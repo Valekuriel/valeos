@@ -10,6 +10,8 @@
 #   - squashfs compression type (zstd)
 #   - GNOME Shell and the Hanabi extension inside the squashfs
 #   - blocked packages (snapd, Ubuntu desktop metapackages) are absent
+#   - the Calamares installer, its desktop entries and their real target
+#   - a desktop that has a background and starts with no visible window
 # and writes the exact package list next to the ISO.
 #
 # Needs: xorriso, squashfs-tools, file. isoinfo is used when it is installed.
@@ -162,6 +164,11 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 	LISTING="${TMP_DIR}/squashfs-files.txt"
 	unsquashfs -l "${TMP_DIR}/filesystem.squashfs" > "${LISTING}" 2>/dev/null || true
 
+	SQ="${TMP_DIR}/filesystem.squashfs"
+	sq_exists() { grep -q "squashfs-root/$1" "${LISTING}"; }
+	sq_cat() { unsquashfs -cat "${SQ}" "$1" 2>/dev/null; }
+	sq_executable() { unsquashfs -ll "${SQ}" "$1" 2>/dev/null | grep -q '^-rwx'; }
+
 	if grep -qx 'squashfs-root/usr/bin/gnome-shell' "${LISTING}"; then
 		pass "GNOME Shell is in the image"
 	else
@@ -200,6 +207,13 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 		grep -q "squashfs-root/${path}" "${LISTING}" &&
 			pass "/${path} exists" ||
 			fail "/${path} is missing"
+	done
+
+	# The desktop, wallpaper and installer checks live in their own files, so
+	# each one stays readable: build/check-iso.d/*.sh.
+	for extra in "${REPO_DIR}/build/check-iso.d/"*.sh; do
+		[ -f "$extra" ] || continue
+		. "$extra"
 	done
 
 	# Exact package list from the image database.
