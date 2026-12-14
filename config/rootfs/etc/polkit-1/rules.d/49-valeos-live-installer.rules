@@ -1,0 +1,21 @@
+// ValeOS live session.
+//
+// pkexec asks for a password. The live user has none, so every answer fails
+// and the installer would never start. This rule lets the live user start
+// Calamares and nothing else.
+//
+// Live image only: an installed system removes this file in
+// /usr/lib/valeos/post-install.sh.
+
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.policykit.exec") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (action.lookup("program") !== "/usr/bin/calamares") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (subject.user !== "valeos") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    return polkit.Result.YES;
+});

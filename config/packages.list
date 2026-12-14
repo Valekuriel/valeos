@@ -28,6 +28,11 @@ zstd
 systemd-sysv
 dbus
 sudo
+# polkitd runs pkexec, the second way into the installer (see install-now).
+polkitd
+# zenity shows a message when a launcher cannot start. Without a dialog the
+# user sees nothing at all.
+zenity
 ca-certificates
 xdg-user-dirs
 

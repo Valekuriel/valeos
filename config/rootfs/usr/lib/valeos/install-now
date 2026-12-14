@@ -1,24 +1,105 @@
 #!/bin/sh
-# Start the live session music, then start the installer.
+# Start the ValeOS installer from the live desktop.
 #
-# This runs as the live user. The live user has passwordless sudo
-# (live-config sets that up), so the installer starts without a prompt.
+# Calamares must run as root, and it is a Qt program that must reach the
+# display of this session. So this script:
+#   - checks that calamares is installed,
+#   - starts it as root with the session's display variables,
+#   - keeps its output in a log file,
+#   - shows a message when it cannot start.
+#
+# A click on "Install ValeOS" must never do nothing.
+set -u
+
+LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/valeos"
+LOG="$LOG_DIR/installer.log"
+mkdir -p "$LOG_DIR" 2> /dev/null || true
+
+say() {
+	printf 'install-now: %s\n' "$*" >> "$LOG" 2> /dev/null || true
+}
+
+# A message the user can read, with whatever dialog tool the image has.
+show_error() {
+	printf 'install-now: %s\n' "$*" >&2
+	say "$*"
+	if command -v zenity > /dev/null 2>&1; then
+		zenity --error --no-wrap --title "Install ValeOS" --text "$*" > /dev/null 2>&1 || true
+	elif command -v notify-send > /dev/null 2>&1; then
+		notify-send -i dialog-error "Install ValeOS" "$*" > /dev/null 2>&1 || true
+	fi
+}
+
+CALAMARES="$(command -v calamares 2> /dev/null || true)"
+[ -n "$CALAMARES" ] || CALAMARES=/usr/bin/calamares
+if [ ! -x "$CALAMARES" ]; then
+	show_error "The installer is not installed in this image. This image should always carry calamares."
+	exit 1
+fi
+
 # The music keeps playing behind the installer window.
-set -eu
-
-if [ "$(id -u)" -eq 0 ]; then
-	exec calamares "$@"
+if [ -x /usr/lib/valeos/start-music.sh ]; then
+	/usr/lib/valeos/start-music.sh > /dev/null 2>&1 || true
 fi
 
-/usr/lib/valeos/start-music.sh > /dev/null 2>&1 || true
+# The installer runs as root but draws in this session, so it needs the
+# variables that say where the display is. sudo drops them, and "sudo -E" is
+# refused by the default sudo setting, so they are handed to env(1).
+DISPLAY="${DISPLAY:-}"
+XAUTHORITY="${XAUTHORITY:-}"
+WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-if command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
-	exec sudo -E calamares "$@"
+# A Wayland session has no X authority file of its own: Xwayland writes one.
+if [ -z "$XAUTHORITY" ]; then
+	for candidate in "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.*; do
+		[ -f "$candidate" ] && XAUTHORITY="$candidate"
+	done
 fi
+[ -n "$DISPLAY" ] || DISPLAY=:0
 
-if command -v pkexec > /dev/null 2>&1; then
-	exec pkexec calamares "$@"
+session_env() {
+	set -- \
+		DISPLAY="$DISPLAY" \
+		WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+		XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+		XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}" \
+		XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}"
+	[ -n "$XAUTHORITY" ] && set -- "$@" XAUTHORITY="$XAUTHORITY"
+	[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && set -- "$@" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+	printf '%s\n' "$@"
+}
+
+start_installer() {
+	if [ "$(id -u)" -eq 0 ]; then
+		"$CALAMARES" "$@"
+		return
+	fi
+	if command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+		# Passwordless sudo for the live user, from
+		# /etc/sudoers.d/valeos-live.
+		sudo -n env $(session_env) "$CALAMARES" "$@"
+		return
+	fi
+	if command -v pkexec > /dev/null 2>&1; then
+		# The live session has a polkit rule for calamares, from
+		# /etc/polkit-1/rules.d/49-valeos-live-installer.rules.
+		pkexec env $(session_env) "$CALAMARES" "$@"
+		return
+	fi
+	say "neither sudo nor pkexec can be used"
+	return 127
+}
+
+say "starting $CALAMARES as root"
+started=$(date +%s)
+start_installer "$@" >> "$LOG" 2>&1
+status=$?
+elapsed=$(( $(date +%s) - started ))
+
+# An exit within a few seconds means the installer never came up. A later
+# exit means the user closed it, which is not an error.
+if [ "$status" -ne 0 ] && [ "$elapsed" -lt 10 ]; then
+	show_error "Calamares did not start (exit code $status). Details: $LOG. You can also run: sudo calamares"
 fi
-
-echo "install-now: no way to start the installer as root" >&2
-exit 1
+exit "$status"

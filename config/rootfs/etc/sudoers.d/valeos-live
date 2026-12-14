@@ -1,0 +1,7 @@
+# ValeOS live session.
+#
+# The live user has no password, so it cannot answer a sudo question. The
+# installer launcher (/usr/lib/valeos/install-now) needs root to start
+# Calamares. This rule is for the live image only: an installed system removes
+# it in /usr/lib/valeos/post-install.sh.
+valeos ALL=(ALL) NOPASSWD: ALL
