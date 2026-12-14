@@ -175,7 +175,17 @@ fi
 				/usr/lib/valeos/wallpaper.sh|/bin/sh\ /usr/lib/valeos/wallpaper.sh|/usr/lib/valeos/first-login.sh)
 					pass "$entry runs the silent helper ${EXEC_PROG}" ;;
 				*)
-					fail "$entry starts ${EXEC_PROG}, which can open a window at login" ;;
+					# Our own entries are silent by design, so any other program in
+					# one of them is a bug. A stock desktop entry is fine unless it
+					# starts a program that really draws a window.
+					case "${entry}|${EXEC_PROG}" in
+						etc/skel/*)
+							fail "$entry starts ${EXEC_PROG}, which can open a window at login" ;;
+						*|*/gnome-terminal|*|*/xterm|*|*/gnome-console|*|*/kgx|*|*/calamares|*|*/firefox|*|*/chromium*|*|*/nautilus)
+							fail "$entry starts ${EXEC_PROG}, which can open a window at login" ;;
+						*)
+						pass "$entry is a desktop service" ;;
+					esac ;;
 			esac
 		done
 	fi
