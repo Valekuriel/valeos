@@ -8,7 +8,10 @@
 # logout. Accepted: MP4, WebM, MKV, MOV, AVI, GIF.
 set -eu
 
-SCHEMA="org.gnome.shell.extensions.hanabi-extension"
+# The schema id of the Hanabi extension. Its dconf path is
+# /io/github/jeffshee/hanabi-extension/, which is the group in
+# /etc/dconf/db/local.d/00-valeos.
+SCHEMA="io.github.jeffshee.hanabi-extension"
 KEY="video-path"
 
 if [ "$#" -ne 1 ]; then
