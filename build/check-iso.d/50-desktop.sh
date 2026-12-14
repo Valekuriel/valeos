@@ -178,14 +178,21 @@ fi
 					# Our own entries are silent by design, so any other program in
 					# one of them is a bug. A stock desktop entry is fine unless it
 					# starts a program that really draws a window.
-					case "${entry}|${EXEC_PROG}" in
-						etc/skel/*)
-							fail "$entry starts ${EXEC_PROG}, which can open a window at login" ;;
-						*|*/gnome-terminal|*|*/xterm|*|*/gnome-console|*|*/kgx|*|*/calamares|*|*/firefox|*|*/chromium*|*|*/nautilus)
-							fail "$entry starts ${EXEC_PROG}, which can open a window at login" ;;
-						*)
-						pass "$entry is a desktop service" ;;
-					esac ;;
+					WINDOW_PROGRAM=0
+					for prog in $EXEC_LINE; do
+						case "${prog##*/}" in
+							gnome-terminal|xterm|gnome-console|kgx|calamares|firefox|chromium|chromium-browser|nautilus|gnome-text-editor)
+								WINDOW_PROGRAM=1 ;;
+						esac
+					done
+					case "$entry" in
+						etc/skel/*|*valeos-*) WINDOW_PROGRAM=1 ;;
+					esac
+					if [ "$WINDOW_PROGRAM" = 1 ]; then
+						fail "$entry starts ${EXEC_PROG}, which can open a window at login"
+					else
+						pass "$entry is a desktop service"
+					fi ;;
 			esac
 		done
 	fi
