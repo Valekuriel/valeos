@@ -62,12 +62,13 @@ Inside the image:
 ```
 /etc/live/config.conf            live user, hostname, locale
 /etc/gdm3/custom.conf            autologin for the live user
-/etc/dconf/db/local.d/00-valeos  desktop defaults, extension on
+/etc/dconf/db/local.d/00-valeos  desktop defaults, Hanabi under its real path
 /etc/os-release                  ValeOS identity
 /usr/share/backgrounds/valeos/   wallpapers, static and animated
 /usr/share/valeos/music/         live session music
 /usr/lib/valeos/                 helper scripts
-/usr/lib/systemd/user/           music service
+/usr/lib/systemd/user/           music and first-login services
+/etc/xdg/autostart/              the background chooser at login
 /usr/share/gnome-shell/extensions/hanabi-extension@jeffshee.github.io/
 /etc/calamares/                  installer settings and modules
 /usr/share/calamares/branding/valeos/   installer branding
@@ -79,20 +80,41 @@ Inside the image:
 
 ## Live desktop and installer
 
-GDM logs the live user `valeos` in and GNOME starts. Three extensions are on:
-Hanabi (animated wallpaper), Ding (desktop icons) and Ubuntu Dock (the dock).
-The desktop defaults come from the system dconf database, so they apply to the
-live user and to users created later.
+GDM logs the live user `valeos` in and GNOME starts. Two extensions are on from
+the start: Ding (desktop icons) and Ubuntu Dock (the dock). The desktop
+defaults come from the system dconf database, so they apply to the live user
+and to users created later.
+
+Hanabi (the animated wallpaper) is enabled at login by
+`/usr/lib/valeos/wallpaper.sh`, and only when it has checked that the video
+plays. Hanabi draws the video with a program of its own that opens a window
+and depends on the shell to hide it; a video that cannot play gives a window
+over the desktop instead of a wallpaper. The script sets the static wallpaper
+first, so the desktop always has a background, and it logs one line either
+way. The static wallpaper is the background of every boot; when the image for
+it is missing from the squashed root, `build/check-iso.sh` fails the ISO,
+because a missing image is a black desktop.
 
 At first login, `valeos-first-login.service` copies the **Install ValeOS**
 launcher to the desktop and marks it trusted, so one click starts the
 installer without a warning. The same launcher is in the dock through
 `favorite-apps`.
 
-`/usr/lib/valeos/install-now` starts the live music and then runs Calamares
-with sudo. Calamares unpacks `/run/live/rootfs/filesystem.squashfs`, writes
-fstab and crypttab, creates the user, installs GRUB for BIOS or UEFI, rebuilds
-the initramfs, enables gdm3 and runs `/usr/lib/valeos/post-install.sh`. That
+`/usr/lib/valeos/install-now` starts the live music and then runs Calamares as
+root. Calamares is a Qt program and must reach the display of the session, so
+the launcher hands the display variables to `env(1)` instead of using
+`sudo -E`, which the default sudo setting refuses. Root comes from
+`/etc/sudoers.d/valeos-live` (passwordless sudo for the live user) with
+`pkexec` and `/etc/polkit-1/rules.d/49-valeos-live-installer.rules` as the
+second way. The launcher keeps the output in
+`~/.local/state/valeos/installer.log` and shows a dialog when Calamares exits
+within ten seconds with an error, so a click never fails silently. Both live
+privilege files are removed from the installed system by
+`/usr/lib/valeos/post-install.sh`.
+
+Calamares unpacks `/run/live/rootfs/filesystem.squashfs`, writes fstab and
+crypttab, creates the user, installs GRUB for BIOS or UEFI, rebuilds the
+initramfs, enables gdm3 and runs `/usr/lib/valeos/post-install.sh`. That
 script copies the wallpaper set into the new user's home and removes the live
 installer entry points and the live music from the installed system.
 

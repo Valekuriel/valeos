@@ -27,10 +27,26 @@ The installer copies the whole set, static and animated, into the new user's
 
 ### Animated wallpapers
 
-The Hanabi extension is installed in the image and enabled for every user with
-`org.gnome.shell enabled-extensions` in
-`/etc/dconf/db/local.d/00-valeos`. An animated wallpaper is set in one of two
-ways:
+The Hanabi extension is installed in the image. It draws the video with a
+second program of its own, and the shell has to hide that program's window.
+When the video cannot play, the program keeps a window open instead. So the
+extension is **not** enabled in `org.gnome.shell enabled-extensions`.
+
+At every login the autostart entry `etc/xdg/autostart/valeos-wallpaper.desktop`
+runs `/usr/lib/valeos/wallpaper.sh`, which does this:
+
+1. it sets the static wallpaper, so the desktop is never empty,
+2. it tests the video without a window (`gst-discoverer-1.0`),
+3. it enables Hanabi only when the video plays, and leaves it off otherwise.
+
+It logs one line to the journal: `valeos-wallpaper: on: ...` or
+`valeos-wallpaper: off: ...`.
+
+Hanabi's settings are under its real dconf path,
+`[io/github/jeffshee/hanabi-extension]` in
+`/etc/dconf/db/local.d/00-valeos`. The schema id is
+`io.github.jeffshee.hanabi-extension`. An animated wallpaper is set in one of
+two ways:
 
 1. GNOME Settings, Extensions, Hanabi, choose the video file.
 2. From a terminal:
