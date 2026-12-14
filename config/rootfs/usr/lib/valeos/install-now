@@ -1,0 +1,24 @@
+#!/bin/sh
+# Start the live session music, then start the installer.
+#
+# This runs as the live user. The live user has passwordless sudo
+# (live-config sets that up), so the installer starts without a prompt.
+# The music keeps playing behind the installer window.
+set -eu
+
+if [ "$(id -u)" -eq 0 ]; then
+	exec calamares "$@"
+fi
+
+/usr/lib/valeos/start-music.sh > /dev/null 2>&1 || true
+
+if command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+	exec sudo -E calamares "$@"
+fi
+
+if command -v pkexec > /dev/null 2>&1; then
+	exec pkexec calamares "$@"
+fi
+
+echo "install-now: no way to start the installer as root" >&2
+exit 1

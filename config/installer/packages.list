@@ -1,0 +1,38 @@
+# Packages for the Calamares installer in the live image.
+#
+# build/build-iso.sh reads config/packages.list and this file. The image boots
+# the live session with the installer available, so the installer is part of
+# the image from version 0.2.0.
+#
+# Keep this list short: it only holds what the installer needs to run and to
+# install a working system. Tools that are not needed belong to extras.
+
+# --- Installer -------------------------------------------------------------
+calamares
+# Calamares 3.3 on Ubuntu needs these at run time (mostly pulled in already).
+pkexec
+libpwquality1
+os-prober
+squashfs-tools
+desktop-file-utils
+
+# --- Partitioning and LUKS ------------------------------------------------
+parted
+dosfstools
+e2fsprogs
+ntfs-3g
+cryptsetup
+cryptsetup-initramfs
+lvm2
+
+# --- Boot loader installation ---------------------------------------------
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+mtools
+
+# --- Live desktop: launcher on the desktop and in the dock ----------------
+gnome-shell-extension-desktop-icons-ng
+gnome-shell-extension-ubuntu-dock

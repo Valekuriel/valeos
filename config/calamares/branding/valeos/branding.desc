@@ -1,0 +1,35 @@
+# Calamares branding for ValeOS. Installed to
+# /usr/share/calamares/branding/valeos/branding.desc.
+#
+# No logo or image files ship yet: branding/ holds the placeholders. The
+# installer window works without them.
+---
+componentName: valeos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 880px,560px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: "ValeOS"
+    shortProductName: "ValeOS"
+    version: "0.1.0"
+    shortVersion: "0.1.0"
+    versionedName: "ValeOS 0.1.0"
+    shortVersionedName: "ValeOS 0.1.0"
+    bootloaderEntryName: "ValeOS"
+    productUrl: "https://github.com/Valekuriel/valeos"
+    supportUrl: "https://github.com/Valekuriel/valeos/issues"
+    knownIssuesUrl: "https://github.com/Valekuriel/valeos/issues"
+    releaseNotesUrl: "https://github.com/Valekuriel/valeos/releases"
+
+style:
+    SidebarBackground: "#14141c"
+    SidebarText: "#e8e8f0"
+    SidebarTextCurrent: "#14141c"
+    SidebarBackgroundCurrent: "#8a7fd6"

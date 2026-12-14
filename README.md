@@ -1,0 +1,88 @@
+# ValeOS
+
+ValeOS is a small Linux distribution for one person. It is built from Ubuntu
+24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
+
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.1.0`.
+
+## Build
+
+On a Linux machine with sudo:
+
+```sh
+sudo ./build/build-iso.sh
+```
+
+The result is `build/out/valeos-0.1.0-amd64.iso`, with its sha256 file and the
+exact package list next to it. The script prints the ISO size when it finishes.
+
+Check the build host first, without root:
+
+```sh
+./build/build-iso.sh --dry-run
+```
+
+The build host needs Ubuntu 24.04 or Debian 12, root, network access and about
+12 GB of free disk. See [docs/build.md](docs/build.md) for the tools to install.
+
+## Build on GitHub Actions
+
+`.github/workflows/build-iso.yml` builds the ISO on a clean `ubuntu-24.04`
+runner, checks it with `build/check-iso.sh`, fails the job if the check fails,
+and uploads the ISO as a build artifact. It runs on manual start
+(`workflow_dispatch`) and on a `v*` tag push. It does **not** publish a
+release.
+
+## What is in the image
+
+- Ubuntu 24.04 LTS package base, built with `debootstrap`. It is not a remaster
+  of the Ubuntu ISO, so no Ubuntu app comes along by accident.
+- GNOME, minimal: no Firefox, no Thunderbird, no Snap store, no Ubuntu
+  metapackages, no Ubuntu theme. Snaps are off.
+- A live session that logs in by itself, with an **Install ValeOS** launcher on
+  the desktop and in the dock.
+- The Calamares installer: automatic and manual partitioning, optional LUKS,
+  locale, keyboard, user creation and GRUB for BIOS and UEFI.
+- Animated wallpapers with the Hanabi GNOME extension, enabled for every user,
+  with one animated sample. `valeos-set-wallpaper` changes it without logout.
+- GRUB for UEFI and BIOS boot, with room for a custom theme.
+- zstd squashfs, no telemetry.
+
+## Repository layout
+
+| Path | What it holds |
+| --- | --- |
+| `.github/workflows/` | ISO build job on GitHub Actions |
+| `build/` | build and ISO check scripts |
+| `config/packages.list` | the base package list |
+| `config/installer/packages.list` | packages the installer needs |
+| `config/calamares/` | Calamares settings, modules and branding |
+| `config/apt/` | packages that must never be installed |
+| `config/rootfs/` | files copied into the image |
+| `config/boot/` | GRUB menu files |
+| `config/hooks/` | scripts run inside the image |
+| `config/extensions/` | animated wallpaper extension source |
+| `config/installer/` | installer hooks and notes |
+| `branding/` | `os-release` and theme placeholders |
+| `wallpapers/` | static wallpapers and the animated sample |
+| `music/` | audio for the live session |
+| `extras/` | plan for the downloadable extras client |
+| `docs/` | build, architecture and decision notes |
+
+## Documentation
+
+- [docs/build.md](docs/build.md) - build the ISO, locally or on GitHub Actions
+- [docs/architecture.md](docs/architecture.md) - how the image is put together
+- [docs/decisions.md](docs/decisions.md) - why each choice was made
+- [docs/media.md](docs/media.md) - wallpapers, music and the extras client
+
+## State
+
+Version 0.1.0 builds a bootable live ISO with plain GNOME and the Calamares
+installer. A real ISO build still needs a machine with root and enough disk:
+see [docs/build.md](docs/build.md).
+
+## Licence
+
+MIT, published by Valekuriel. See [LICENCE](LICENCE). Packages inside the image
+keep their own licences.

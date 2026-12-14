@@ -1,0 +1,122 @@
+name: Build ValeOS ISO
+
+# Builds the ISO on a clean Ubuntu 24.04 runner, checks it, and uploads it as
+# a build artifact. It does not create a release: the owner approves every
+# public step first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_work:
+        description: "Keep the build work directory for debugging"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-iso:
+    name: Build and check the ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      VALEOS_KEEP_WORK: ${{ inputs.keep_work && '1' || '0' }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            --no-install-recommends \
+            debootstrap squashfs-tools xorriso grub-common grub-pc-bin \
+            grub-efi-amd64-bin dosfstools mtools genisoimage file curl
+
+      - name: Build the ISO
+        run: |
+          set -euo pipefail
+          sudo ./build/build-iso.sh
+
+      - name: Check the ISO
+        id: check
+        run: |
+          set -euo pipefail
+          iso="$(find build/out -maxdepth 1 -name 'valeos-*-amd64.iso' | sort | tail -1)"
+          if [ -z "$iso" ]; then
+            echo "No ISO was built." >&2
+            exit 1
+          fi
+          echo "iso=$iso" >> "$GITHUB_OUTPUT"
+          ./build/check-iso.sh "$iso"
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "## ValeOS ISO build"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          iso="$(find build/out -maxdepth 1 -name 'valeos-*-amd64.iso' 2>/dev/null | sort | tail -1 || true)"
+          if [ -n "$iso" ] && [ -f "$iso" ]; then
+            bytes="$(stat --printf='%s' "$iso")"
+            {
+              echo "| Item | Value |"
+              echo "| --- | --- |"
+              echo "| ISO | \`$(basename "$iso")\` |"
+              echo "| Size | $(du -h "$iso" | cut -f1) ($bytes bytes) |"
+              echo "| sha256 | \`$(cut -d' ' -f1 "${iso}.sha256" 2>/dev/null || echo "not written")\` |"
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No ISO file was produced. See the build log above." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          packages="${iso%.iso}.packages.txt"
+          if [ -f "$packages" ]; then
+            {
+              echo "### Packages in the image ($(wc -l < "$packages") installed)"
+              echo
+              echo "<details><summary>Show the package list</summary>"
+              echo
+              echo '```'
+              cat "$packages"
+              echo '```'
+              echo
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No package list was written, because the ISO check did not run or did not pass." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valeos-iso
+          path: |
+            build/out/valeos-*-amd64.iso
+            build/out/valeos-*-amd64.iso.sha256
+            build/out/valeos-*-amd64.packages.txt
+          if-no-files-found: warn
+          retention-days: 7

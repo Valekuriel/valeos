@@ -1,0 +1,10 @@
+# Replaces the Calamares desktop entry from the package, so only one installer
+# launcher shows: "Install ValeOS".
+[Desktop Entry]
+Type=Application
+Name=Install ValeOS
+Exec=/usr/lib/valeos/install-now
+Icon=calamares
+Terminal=false
+Hidden=true
+NoDisplay=true

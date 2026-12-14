@@ -1,0 +1,109 @@
+# Decisions
+
+Each decision below is fixed for version 0.1.0.
+
+## Ubuntu 24.04 package base, built with debootstrap
+
+ValeOS installs its own package set into an empty root file system. It does not
+remaster the Ubuntu desktop ISO, so no Ubuntu application or setting comes in
+by accident. If a package is in the image, it is in `config/packages.list`.
+
+## GNOME, minimal, no Ubuntu apps
+
+`config/packages.list` has the GNOME packages and nothing more: shell, session,
+settings, terminal, files, text editor, GDM, network, sound and video support.
+No Firefox, no Thunderbird, no Snap store, no Ubuntu metapackages, no Ubuntu
+theme. Snaps are off: `snapd` is pinned out and the build fails if it appears.
+
+## Live boot: live-boot, not casper
+
+Ubuntu's `casper` depends on `ubiquity`, the old Ubuntu installer. Installing
+casper would put ubiquity and its whole runtime into the image. ValeOS uses
+`live-boot` and `live-config` from the Debian live tools instead. They mount
+the squashfs with overlayfs, create the live user with sudo, set the hostname
+and turn on the GDM autologin. They add about 200 KB to the image. Calamares
+works with them the same way: it unpacks the squashfs and installs GRUB.
+
+## GRUB for BIOS and UEFI
+Both boot images are built from the same GRUB configuration, so the menu is the
+same on old BIOS machines and on UEFI machines. The menu reads its theme from
+`/boot/grub/themes/valeos/theme.txt` when that file exists. That is the hook
+for a custom theme later.
+
+## Animated wallpapers: Hanabi
+
+The extension is **Hanabi**, the GNOME Shell extension from the Hidamari
+author. Reasons:
+
+- It supports GNOME Shell 45 to 50, so GNOME 46 on Ubuntu 24.04 is supported.
+- Its runtime needs only GStreamer with the GTK4 media sink. On Ubuntu 24.04
+  that is `libgtk-4-media-gstreamer`, `gir1.2-gst-plugins-base-1.0` and
+  `gir1.2-gst-plugins-bad-1.0`, all in the package list already for music.
+- It works on Wayland, which is the GNOME default.
+- It installs as a normal system extension and is enabled with one dconf key.
+
+Komorebi was not chosen: it is unmaintained, it is from the GNOME 3 era, and it
+needs `clutter-gtk`. Hidamari as an application was not chosen either: it
+ships as a Flatpak and needs a downloaded runtime, which does not fit an image
+that must work offline on first boot.
+
+The extension is built from a pinned source tarball with a checked sha256, then
+installed with meson inside the image. Source and checksum are recorded in
+`config/extensions/hanabi.conf`.
+
+## Small image, extras later
+
+Only what the first boot needs is in the image. Tools, helper apps and game
+helpers arrive later from GitHub releases through a small client. The image
+carries no package manager for extras and no repository of them; the client is
+a separate, small program (see `extras/README.md`).
+
+## Performance
+
+- zstd squashfs: small image, fast decompression.
+- No snaps: no squashfs on squashfs, no snap daemon.
+- No telemetry: `popularity-contest`, `apport`, `whoopsie` and
+  `ubuntu-report` are pinned out and removed by the branding hook.
+- One desktop extension only: Hanabi. Every extension costs memory in the
+  GNOME Shell process.
+
+## Installer: Calamares 3.3
+
+Calamares 3.3.5 is in the Ubuntu archive. ValeOS ships its own settings and
+branding instead of the Ubuntu settings package, so no Ubuntu installer
+branding comes in. The module order is the Ubuntu order. Automatic
+partitioning is preselected, manual partitioning is available, and LUKS is
+optional with LUKS 1 so GRUB boots it on BIOS and UEFI.
+
+Calamares 3.3 has no preseed mode. The settings are ready for a scripted run,
+but a person still clicks through the pages. A fully unattended install is a
+separate piece, not a configuration flag.
+
+## Dock: Ubuntu Dock, with a note
+
+GNOME 46 as packaged in Ubuntu has no dock of its own. The only dock in the
+archive for GNOME 46 is `gnome-shell-extension-ubuntu-dock`. ValeOS uses it
+for the "launcher in the dock" requirement, pinned to the bottom, always
+visible. It carries an Ubuntu name in GNOME Settings, Extensions. If that name
+matters, the alternative is to build Dash to Dock from source like the Hanabi
+extension; that is a later piece.
+
+## Desktop icons: Ding
+
+GNOME 46 shows no desktop icons without an extension. `desktop-icons-ng`
+(Ding) is installed and enabled, home and trash icons are off, and the
+installer launcher is placed on the desktop at first login and marked trusted
+with `gio set metadata::trusted true`.
+
+## Animated wallpaper on by default
+
+Hanabi gets `video-path` from the system dconf database, pointing at the
+shipped sample. The desktop therefore shows a moving wallpaper at first login
+on the live image and on the installed system. `valeos-set-wallpaper <file>`
+changes it at once: Hanabi watches the setting, so no logout is needed.
+
+## Identity
+
+The public name is Valekuriel. The hostname is `valeos`, the live user is
+`valeos`, the distribution ID is `valeos`. His real name is not in the image,
+not in the repository and not in the licence.

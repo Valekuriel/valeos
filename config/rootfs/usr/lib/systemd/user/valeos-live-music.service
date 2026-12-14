@@ -1,0 +1,14 @@
+[Unit]
+Description=ValeOS live session music
+Documentation=file:/usr/share/doc/valeos/media.md
+After=pipewire.service wireplumber.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/valeos/live-music.sh
+Restart=no
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

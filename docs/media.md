@@ -1,0 +1,81 @@
+# Wallpapers, music and extras
+
+## Wallpapers
+
+| Path | Contents |
+| --- | --- |
+| `wallpapers/static/` | still images, PNG or JPEG |
+| `wallpapers/animated/` | videos, MP4 or WebM with H.264 or VP9 |
+
+The build copies both into the image at
+`/usr/share/backgrounds/valeos/` and `/usr/share/backgrounds/valeos/animated/`.
+
+`wallpapers/static/valeos-default.png` is a plain dark image, not art. It is
+the desktop background of the image until real wallpapers are added.
+
+`wallpapers/animated/valeos-sample.webm` is a 6 second VP9 sample, made from
+the static image with a slow zoom. It is small (about 50 KB) and it makes the
+animated wallpaper path testable without any other art. The desktop defaults
+play it at login.
+
+To add wallpapers, drop the files in the two directories and build the ISO
+again. The default set will get furry and femboy style wallpapers later.
+
+The installer copies the whole set, static and animated, into the new user's
+`Pictures/ValeOS` directory. The system keeps the set in
+`/usr/share/backgrounds/valeos/` as well.
+
+### Animated wallpapers
+
+The Hanabi extension is installed in the image and enabled for every user with
+`org.gnome.shell enabled-extensions` in
+`/etc/dconf/db/local.d/00-valeos`. An animated wallpaper is set in one of two
+ways:
+
+1. GNOME Settings, Extensions, Hanabi, choose the video file.
+2. From a terminal:
+
+```sh
+valeos-set-wallpaper /usr/share/backgrounds/valeos/animated/my-video.mp4
+```
+
+The setting is per user. A new video can be any file the extension can read,
+not only files on the image. Hanabi watches the setting, so the new video
+starts at once; no logout is needed.
+
+## Music
+
+| Path | Contents |
+| --- | --- |
+| `music/` | audio files: WAV, OGG, FLAC, MP3, M4A |
+
+The build copies the audio files into `/usr/share/valeos/music/`. The files
+stay out of git if they are large; add them on the build machine before the
+build, or keep them in the directory if they are small.
+
+`music/silence.wav` is a short silent placeholder, so the build works before
+the real audio arrives.
+
+The player is `/usr/lib/valeos/live-music.sh`. It plays every file in the music
+directory in file name order. `valeos-live-music.service` is the systemd user
+service that runs it. The installer starts it when the installer window opens:
+
+```sh
+systemctl --user start valeos-live-music.service
+```
+
+The service is not started at login: music belongs to the installer, not to
+every live session. Until the installer is in the image it can be started by
+hand with `systemctl --user start valeos-live-music.service`, or by running
+`/usr/lib/valeos/live-music.sh`.
+
+## Extras client
+
+The ISO stays small. The extras client is a small program that downloads extra
+packages from GitHub releases of the ValeOS repository. It is not in the image
+in version 0.1.0; `extras/README.md` describes the plan and the manifest
+format. The image leaves space for it:
+
+- `/usr/lib/valeos/` for binaries and helpers,
+- `/var/lib/valeos/` for installed extras and their manifest,
+- no second package manager in the image.

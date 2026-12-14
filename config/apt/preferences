@@ -1,0 +1,41 @@
+# Packages that must never enter a ValeOS image.
+#
+# The build copies this file to /etc/apt/preferences.d/ before it installs
+# anything. Pin-Priority -1 makes apt refuse the package even as a dependency,
+# so a wrong dependency fails the build instead of adding Ubuntu software.
+#
+# No snaps, no Ubuntu desktop metapackages, no Ubuntu browser and mail client,
+# no Ubuntu theme.
+
+Package: snapd snap-confine
+Pin: release *
+Pin-Priority: -1
+
+Package: ubuntu-desktop ubuntu-desktop-minimal
+Pin: release *
+Pin-Priority: -1
+
+Package: ubuntu-session
+Pin: release *
+Pin-Priority: -1
+
+Package: ubuntu-report ubuntu-pro-client ubuntu-advantage-tools
+Pin: release *
+Pin-Priority: -1
+
+Package: firefox thunderbird
+Pin: release *
+Pin-Priority: -1
+
+Package: yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound
+Pin: release *
+Pin-Priority: -1
+
+Package: gnome-software gnome-software-plugin-snap
+Pin: release *
+Pin-Priority: -1
+
+# No telemetry packages.
+Package: popularity-contest apport whoopsie
+Pin: release *
+Pin-Priority: -1

@@ -1,0 +1,15 @@
+# Build output
+build/work/
+build/out/
+*.iso
+*.iso.sha256
+*.squashfs
+*.packages.txt
+
+# Local caches
+cache/
+*.log
+
+# Editor and OS files
+*.swp
+.DS_Store

@@ -1,0 +1,49 @@
+# ValeOS desktop defaults for every user on the image.
+# A system dconf database, so it applies before the first login and to the
+# live user "valeos".
+
+[org/gnome/shell]
+# Hanabi draws animated wallpapers. Ding draws desktop icons. The dock shows
+# the installer and the user's favourites.
+enabled-extensions=['hanabi-extension@jeffshee.github.io', 'ding@rastersoft.com', 'ubuntu-dock@ubuntu.com']
+favorite-apps=['valeos-install.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Settings.desktop']
+welcome-dialog-last-shown-version='99'
+
+[org/gnome/shell/extensions/ubuntu-dock]
+dock-position='BOTTOM'
+autohide=false
+dock-fixed=true
+extend-height=false
+show-show-apps-button=true
+
+[org/gnome/shell/extensions/ding]
+show-home=false
+show-trash=false
+show-mounts=false
+
+[org/gnome/shell/extensions/hanabi-extension]
+# The shipped animated sample plays at login. Any other video can be set with
+# valeos-set-wallpaper.
+video-path='/usr/share/backgrounds/valeos/animated/valeos-sample.webm'
+mute=true
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
+picture-uri-dark='file:///usr/share/backgrounds/valeos/valeos-default.png'
+picture-options='zoom'
+primary-color='#101014'
+secondary-color='#1c1c24'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
+primary-color='#101014'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+show-battery-percentage=true
+
+[org/gnome/desktop/sound]
+event-sounds=false
+
+[org/gnome/desktop/notifications]
+show-in-lock-screen=false

@@ -1,0 +1,75 @@
+# ValeOS package list.
+#
+# This is the only package list. The build installs exactly these packages,
+# with --no-install-recommends. One package per line. Blank lines and lines
+# starting with '#' are ignored, and so is text after a '#'.
+#
+# Rule: if a package is not needed on day one, it does not belong here.
+# Extra tools ship later through the extras client (see extras/README.md).
+
+# --- Live system and kernel ------------------------------------------------
+# live-boot mounts the squashfs. live-config creates the live user.
+# casper is not used: in Ubuntu it depends on ubiquity, the Ubuntu installer.
+live-boot
+live-boot-initramfs-tools
+live-config
+live-config-systemd
+live-tools
+user-setup
+initramfs-tools
+linux-image-generic
+# Firmware for Wi-Fi, sound and graphics. Large, but needed to boot and play.
+linux-firmware
+plymouth
+locales
+zstd
+
+# --- Base system -----------------------------------------------------------
+systemd-sysv
+dbus
+sudo
+ca-certificates
+xdg-user-dirs
+
+# --- GNOME desktop, plain --------------------------------------------------
+# gnome-shell depends on ubuntu-wallpapers in Ubuntu. That is one package of
+# images; config/hooks/valeos-branding.chroot removes the Ubuntu artwork.
+gnome-shell
+gnome-session
+gnome-control-center
+gnome-shell-extension-prefs
+gdm3
+gnome-terminal
+nautilus
+gnome-text-editor
+gnome-keyring
+adwaita-icon-theme
+gnome-themes-extra
+fonts-cantarell
+fonts-dejavu-core
+fonts-noto-color-emoji
+dconf-cli
+
+# --- Network ---------------------------------------------------------------
+network-manager
+network-manager-gnome
+
+# --- Sound (PipeWire, as on Ubuntu) ---------------------------------------
+pipewire
+pipewire-pulse
+wireplumber
+gstreamer1.0-pipewire
+
+# --- Video playback for the animated wallpaper extension -------------------
+libgtk-4-media-gstreamer
+gir1.2-gst-plugins-base-1.0
+gir1.2-gst-plugins-bad-1.0
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-libav
+# gst-play-1.0 plays the installer music in music/
+gstreamer1.0-tools
+
+# --- Display ---------------------------------------------------------------
+xwayland
