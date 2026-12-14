@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ValeOS — features</title>
+<meta name="description" content="What is in ValeOS: package base, plain GNOME, live session, Calamares, animated wallpapers, BIOS and UEFI boot, zstd squashfs, no telemetry.">
+<link rel="stylesheet" href="assets/valeos.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">ValeOS</span>
+      <span class="brand-tag">Ubuntu 24.04 package base</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="features.html" aria-current="page">Features</a>
+      <a href="install.html">Install</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="wrap strip-inner">
+    <span>Version <b data-version>—</b></span>
+    <span>Latest <b data-release-state>—</b></span>
+    <span>amd64</span>
+    <span>No telemetry</span>
+  </div>
+</div>
+
+<main>
+
+<section>
+  <div class="wrap pad">
+    <p class="eyebrow">Features</p>
+    <h1>Small, listed, and nothing else.</h1>
+    <p class="lead" style="margin-top:16px">
+      Each item below exists in the image. If it is not on this page, it is
+      not installed.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap pad">
+    <div class="grid" style="margin-top:0">
+      <article>
+        <span class="num">01</span>
+        <h3>Ubuntu 24.04 package base</h3>
+        <p>debootstrap builds an empty root file system, then apt installs the
+        packages from one list, with no recommends.</p>
+      </article>
+      <article>
+        <span class="num">02</span>
+        <h3>Plain GNOME</h3>
+        <p>GNOME Shell, the session, Settings, Files, Terminal, GDM and the
+        needed support packages. No Firefox, no Snap store, no Ubuntu theme.</p>
+      </article>
+      <article>
+        <span class="num">03</span>
+        <h3>Live session with the installer</h3>
+        <p>The live desktop logs in by itself. An Install ValeOS launcher
+        waits on the desktop and in the dock, and one click starts Calamares.</p>
+      </article>
+      <article>
+        <span class="num">04</span>
+        <h3>Calamares 3.3</h3>
+        <p>Automatic partitioning with erase disk preselected, manual
+        partitioning, optional LUKS 1 encryption, locale, keyboard, user
+        account and GRUB.</p>
+      </article>
+      <article>
+        <span class="num">05</span>
+        <h3>BIOS and UEFI from one ISO</h3>
+        <p>Two GRUB boot images sit on the same hybrid ISO. It boots from a
+        DVD, from a USB stick on an old BIOS machine, and in UEFI mode.</p>
+      </article>
+      <article>
+        <span class="num">06</span>
+        <h3>Animated wallpapers</h3>
+        <p>The Hanabi extension plays a video wallpaper with GStreamer. One
+        sample ships with the image, and changing it needs no logout.</p>
+      </article>
+      <article>
+        <span class="num">07</span>
+        <h3>zstd squashfs</h3>
+        <p>The root file system is compressed with zstd, so the image is small
+        and starts quickly.</p>
+      </article>
+      <article>
+        <span class="num">08</span>
+        <h3>No telemetry</h3>
+        <p>popularity-contest, apport, whoopsie and ubuntu-report are pinned
+        out and removed. Nothing reports usage.</p>
+      </article>
+      <article>
+        <span class="num">09</span>
+        <h3>Release feed and updater</h3>
+        <p>One JSON feed lists the releases. The updater reads it, orders
+        versions by semver, and checks the sha256 of what it downloads.</p>
+      </article>
+      <article>
+        <span class="num">10</span>
+        <h3>Room for extras</h3>
+        <p>Only what the first boot needs is in the image. Extra tools come
+        later, as separate downloads, so the system stays small.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>ValeOS, published by Valekuriel. MIT licence.</span>
+    <span>
+      <a href="https://github.com/Valekuriel/valeos">Repository</a> ·
+      <a href="downloads.html">Downloads</a> ·
+      <a href="install.html">Install</a>
+    </span>
+  </div>
+</footer>
+
+<script src="assets/valeos.js"></script>
+</body>
+</html>

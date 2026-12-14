@@ -202,6 +202,9 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 		usr/share/calamares/branding/valeos/branding.desc \
 		usr/share/applications/valeos-install.desktop \
 		usr/lib/valeos/install-now \
+		usr/bin/valeos-update \
+		usr/lib/systemd/system/valeos-update.timer \
+		etc/valeos/update.conf \
 		usr/lib/systemd/user/valeos-first-login.service \
 		usr/share/backgrounds/valeos/animated/valeos-sample.webm; do
 		grep -q "squashfs-root/${path}" "${LISTING}" &&

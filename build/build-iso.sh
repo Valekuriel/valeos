@@ -262,6 +262,8 @@ stage_files() {
 		cp -a "${REPO_DIR}/config/calamares/settings.conf" "${ROOTFS}/etc/calamares/settings.conf"
 		cp -a "${REPO_DIR}/config/calamares/branding/valeos/." \
 			"${ROOTFS}/usr/share/calamares/branding/valeos/"
+		sed -i "s/@VERSION@/${VERSION}/g" \
+			"${ROOTFS}/usr/share/calamares/branding/valeos/branding.desc"
 
 		# Installer hooks, used in the image and in the installed system.
 		install -m 0755 "${REPO_DIR}/config/installer/hooks/10-install-wallpapers.sh" \
@@ -277,7 +279,17 @@ stage_files() {
 			"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"
 	fi
 
-	install -D -m 0644 "${REPO_DIR}/branding/os-release" "${ROOTFS}/tmp/valeos-branding/os-release"
+	# The version lives in one file, VERSION. Everything that carries it is
+	# rendered from that file: os-release here, the ISO volume id and the label
+	# below, the release feed and the website in CI.
+	mkdir -p "${ROOTFS}/tmp/valeos-branding"
+	sed "s/@VERSION@/${VERSION}/g" "${REPO_DIR}/branding/os-release" \
+		> "${ROOTFS}/tmp/valeos-branding/os-release"
+
+	# The daily release check is on in the image and in the installed system.
+	install -d "${ROOTFS}/etc/systemd/system/timers.target.wants"
+	ln -sf /usr/lib/systemd/system/valeos-update.timer \
+		"${ROOTFS}/etc/systemd/system/timers.target.wants/valeos-update.timer"
 	sed "s/@VERSION@/${VERSION}/g" "${REPO_DIR}/config/boot/grub.cfg" \
 		> "${ISO_TREE}/boot/grub/grub.cfg"
 

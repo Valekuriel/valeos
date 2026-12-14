@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ValeOS — changelog</title>
+<meta name="description" content="ValeOS release notes, read from the release feed.">
+<link rel="stylesheet" href="assets/valeos.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">ValeOS</span>
+      <span class="brand-tag">Ubuntu 24.04 package base</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="features.html">Features</a>
+      <a href="install.html">Install</a>
+      <a href="changelog.html" aria-current="page">Changelog</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="wrap strip-inner">
+    <span>Version <b data-version>—</b></span>
+    <span>Latest <b data-release-state>—</b></span>
+    <span>From the feed</span>
+  </div>
+</div>
+
+<main>
+
+<section>
+  <div class="wrap pad">
+    <p class="eyebrow">Changelog</p>
+    <h1>Release notes, newest first.</h1>
+    <p class="lead" style="margin-top:16px">
+      These notes are the release notes of each GitHub release. The page reads
+      them from the same feed the updater uses, so the two cannot disagree.
+    </p>
+
+    <div class="error hidden" data-feed-error>
+      <p><b>The release data could not be loaded.</b></p>
+      <p><span data-feed-reason></span></p>
+      <p>Serve this folder over HTTP. A browser blocks a local JSON read from
+      a <span class="mono">file://</span> page.</p>
+    </div>
+
+    <div id="changelog" style="margin-top:26px"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>ValeOS, published by Valekuriel. MIT licence.</span>
+    <span>
+      <a href="https://github.com/Valekuriel/valeos">Repository</a> ·
+      <a href="downloads.html">Downloads</a> ·
+      <a href="install.html">Install</a>
+    </span>
+  </div>
+</footer>
+
+<script src="assets/valeos.js"></script>
+</body>
+</html>

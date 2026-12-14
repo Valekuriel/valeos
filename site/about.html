@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ValeOS — about</title>
+<meta name="description" content="What ValeOS is, who publishes it, its licence and what it does not do.">
+<link rel="stylesheet" href="assets/valeos.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">ValeOS</span>
+      <span class="brand-tag">Ubuntu 24.04 package base</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="features.html">Features</a>
+      <a href="install.html">Install</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="about.html" aria-current="page">About</a>
+    </nav>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="wrap strip-inner">
+    <span>Version <b data-version>—</b></span>
+    <span>Latest <b data-release-state>—</b></span>
+    <span>MIT licence</span>
+    <span>No telemetry</span>
+  </div>
+</div>
+
+<main>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow">About</p>
+      <h1>A system for one person, built in the open.</h1>
+      <p style="margin-top:16px">ValeOS is a small Linux distribution. It is
+      built from Ubuntu 24.04 LTS packages with debootstrap, so it starts as an
+      empty root file system and gets only the packages its own list names.
+      There is no Ubuntu application in it and no remaster of the Ubuntu
+      desktop image.</p>
+      <p>The desktop is plain GNOME. The installer is Calamares. The boot
+      loader is GRUB, on BIOS and on UEFI. The root file system is a zstd
+      squashfs, and the live session uses live-boot.</p>
+      <p>It is made for one person's own machines, and it is published so that
+      the build is visible and repeatable: a tag builds the ISO in CI, checks
+      it, and publishes the release.</p>
+    </div>
+    <div>
+      <dl class="kv">
+        <div><dt>Publisher</dt><dd>Valekuriel</dd></div>
+        <div><dt>Hostname</dt><dd class="mono">valeos</dd></div>
+        <div><dt>Version</dt><dd class="mono" data-version>—</dd></div>
+        <div><dt>Architecture</dt><dd>amd64 (x86_64)</dd></div>
+        <div><dt>Base</dt><dd>Ubuntu 24.04 LTS, noble</dd></div>
+        <div><dt>Licence</dt><dd>MIT</dd></div>
+        <div><dt>Source</dt><dd><a href="https://github.com/Valekuriel/valeos">github.com/Valekuriel/valeos</a></dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <h2>What it is not.</h2>
+      <p style="margin-top:12px">Not a general purpose distribution with a
+      support desk. Not a rolling release. Not a place for snaps, and not a
+      remaster that carries Ubuntu applications by accident. It does not
+      install updates by itself: the updater reports, and the person decides.</p>
+    </div>
+    <div>
+      <h2>How the build works.</h2>
+      <p style="margin-top:12px">The workflow on GitHub builds the ISO on a
+      clean Ubuntu runner, checks the boot records, the squashfs and the
+      package set, and attaches the image and its sha256 to the release. The
+      same version value names the ISO, the volume and the release feed.</p>
+      <div class="actions">
+        <a class="btn ghost" href="https://github.com/Valekuriel/valeos">Source code</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>ValeOS, published by Valekuriel. MIT licence.</span>
+    <span>
+      <a href="https://github.com/Valekuriel/valeos">Repository</a> ·
+      <a href="downloads.html">Downloads</a> ·
+      <a href="install.html">Install</a>
+    </span>
+  </div>
+</footer>
+
+<script src="assets/valeos.js"></script>
+</body>
+</html>

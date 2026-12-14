@@ -3,6 +3,8 @@
 #
 # No logo or image files ship yet: branding/ holds the placeholders. The
 # installer window works without them.
+#
+# The build fills @VERSION@ from the VERSION file. Do not type a version here.
 ---
 componentName: valeos
 
@@ -18,10 +20,10 @@ navigation: widget
 strings:
     productName: "ValeOS"
     shortProductName: "ValeOS"
-    version: "0.1.1"
-    shortVersion: "0.1.1"
-    versionedName: "ValeOS 0.1.1"
-    shortVersionedName: "ValeOS 0.1.1"
+    version: "@VERSION@"
+    shortVersion: "@VERSION@"
+    versionedName: "ValeOS @VERSION@"
+    shortVersionedName: "ValeOS @VERSION@"
     bootloaderEntryName: "ValeOS"
     productUrl: "https://github.com/Valekuriel/valeos"
     supportUrl: "https://github.com/Valekuriel/valeos/issues"
