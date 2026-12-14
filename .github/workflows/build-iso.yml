@@ -1,8 +1,8 @@
 name: Build ValeOS ISO
 
 # Builds the ISO on a clean Ubuntu 24.04 runner, checks it, and uploads it as
-# a build artifact. It does not create a release: the owner approves every
-# public step first.
+# a build artifact. A run that starts from a tag also publishes a release with
+# the ISO attached.
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-iso-${{ github.ref }}
@@ -120,3 +120,34 @@ jobs:
             build/out/valeos-*-amd64.packages.txt
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          iso="$(find build/out -maxdepth 1 -name 'valeos-*-amd64.iso' | sort | tail -1)"
+          if [ -z "$iso" ]; then
+            echo "No ISO was built, so no release is published." >&2
+            exit 1
+          fi
+          notes="$(mktemp)"
+          {
+            echo "ValeOS $version, built from \`$GITHUB_SHA\`."
+            echo
+            echo "This image boots on BIOS and UEFI machines and in virtual machines."
+            echo
+            echo "| Item | Value |"
+            echo "| --- | --- |"
+            echo "| File | \`$(basename "$iso")\` |"
+            echo "| Size | $(du -h "$iso" | cut -f1) |"
+            echo "| sha256 | \`$(cut -d' ' -f1 "${iso}.sha256")\` |"
+            echo
+            echo "Check the download with \`sha256sum -c $(basename "${iso}.sha256")\`."
+            echo
+            echo "Published by Valekuriel."
+          } > "$notes"
+          gh release create "$GITHUB_REF_NAME" --title "ValeOS $version" --notes-file "$notes" "$iso" "${iso}.sha256" \
+            || gh release upload "$GITHUB_REF_NAME" "$iso" "${iso}.sha256" --clobber
