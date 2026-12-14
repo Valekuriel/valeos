@@ -1,7 +1,7 @@
-PRETTY_NAME="ValeOS 0.1.0"
+PRETTY_NAME="ValeOS 0.1.1"
 NAME="ValeOS"
-VERSION_ID="0.1.0"
-VERSION="0.1.0"
+VERSION_ID="0.1.1"
+VERSION="0.1.1"
 VERSION_CODENAME=valeos
 ID=valeos
 ID_LIKE=ubuntu debian

@@ -89,7 +89,7 @@ hand with `systemctl --user start valeos-live-music.service`, or by running
 
 The ISO stays small. The extras client is a small program that downloads extra
 packages from GitHub releases of the ValeOS repository. It is not in the image
-in version 0.1.0; `extras/README.md` describes the plan and the manifest
+in version 0.1.1; `extras/README.md` describes the plan and the manifest
 format. The image leaves space for it:
 
 - `/usr/lib/valeos/` for binaries and helpers,
