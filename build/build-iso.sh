@@ -394,16 +394,18 @@ stage_iso() {
 	[[ -n "${grub_pc}" ]] || die "missing /usr/lib/grub/i386-pc: install grub-pc-bin"
 	[[ -n "${grub_efi}" ]] || die "missing /usr/lib/grub/x86_64-efi: install grub-efi-amd64-bin"
 
-	# --install-modules="" keeps the core image small: the BIOS El Torito image
-	# has about 480 KB of space. Extra modules live on the ISO, in
-	# boot/grub/i386-pc, and GRUB loads them from there.
-	grub-mkstandalone \
-		--format=i386-pc-eltorito \
-		--directory="${grub_pc}" \
-		--install-modules="" \
-		--output="${ISO_TREE}/boot/grub/bios.img" \
-		--modules="iso9660 part_msdos part_gpt normal linux configfile search search_fs_file echo test all_video gfxterm font png" \
-		"boot/grub/grub.cfg=${REPO_DIR}/config/boot/grub-eltorito.cfg"
+	# The BIOS El Torito core image has only about 480 KB of space, and a core
+	# image that also carries the video, font and png modules is bigger than
+	# that. So the core holds only what is needed to read the ISO and find the
+	# menu. Every other module lives on the ISO in boot/grub/i386-pc, and GRUB
+	# loads it from there because the prefix points at the ISO.
+	grub-mkimage \
+		-O i386-pc-eltorito \
+		-d "${grub_pc}" \
+		-p "(cd)/boot/grub" \
+		-o "${ISO_TREE}/boot/grub/bios.img" \
+		iso9660 biosdisk part_msdos part_gpt normal configfile linux \
+		search search_fs_file echo test
 
 	grub-mkstandalone \
 		--format=x86_64-efi \
