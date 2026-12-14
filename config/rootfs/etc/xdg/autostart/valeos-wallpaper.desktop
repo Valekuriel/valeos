@@ -1,0 +1,17 @@
+# ValeOS background at login.
+#
+# This entry runs a shell script that only reads settings, runs one headless
+# video test and logs one line. It opens no window. build/check-iso.sh fails
+# the image when an autostart entry starts anything else.
+#
+# /bin/sh is named on purpose: the script needs no executable bit, so the file
+# survives a copy that drops file modes.
+[Desktop Entry]
+Type=Application
+Name=ValeOS background
+Comment=Choose the desktop background: animated wallpaper or static image
+Exec=/bin/sh /usr/lib/valeos/wallpaper.sh
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=GNOME;

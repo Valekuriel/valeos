@@ -61,6 +61,9 @@ wireplumber
 gstreamer1.0-pipewire
 
 # --- Video playback for the animated wallpaper extension -------------------
+# The Hanabi renderer is a GJS program: it imports Gtk 4, so it needs the
+# typelib, not only the library that libgtk-4-media-gstreamer pulls in.
+gir1.2-gtk-4.0
 libgtk-4-media-gstreamer
 gir1.2-gst-plugins-base-1.0
 gir1.2-gst-plugins-bad-1.0

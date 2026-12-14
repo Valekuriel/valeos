@@ -1,11 +1,23 @@
 # ValeOS desktop defaults for every user on the image.
 # A system dconf database, so it applies before the first login and to the
 # live user "valeos".
+#
+# Every group name below is a dconf path, not a schema id. Hanabi's schema id
+# is io.github.jeffshee.hanabi-extension and its path is
+# /io/github/jeffshee/hanabi-extension/, so its group is
+# [io/github/jeffshee/hanabi-extension]. A group written under
+# org/gnome/shell/extensions/hanabi-extension goes to a path that no schema
+# reads: the extension keeps its own defaults (empty video path), it opens its
+# preference window at login and the desktop has no wallpaper.
 
 [org/gnome/shell]
-# Hanabi draws animated wallpapers. Ding draws desktop icons. The dock shows
-# the installer and the user's favourites.
-enabled-extensions=['hanabi-extension@jeffshee.github.io', 'ding@rastersoft.com', 'ubuntu-dock@ubuntu.com']
+# Hanabi is deliberately NOT in this list. It starts a video program of its
+# own that opens a window, and the shell has to hide that window. The desktop
+# only enables it after a check that the video really plays: the autostart
+# entry etc/xdg/autostart/valeos-wallpaper.desktop runs /usr/lib/valeos/
+# wallpaper.sh at login.
+# Ding draws desktop icons and the dock shows the installer and favourites.
+enabled-extensions=['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com']
 favorite-apps=['valeos-install.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Settings.desktop']
 welcome-dialog-last-shown-version='99'
 
@@ -21,9 +33,10 @@ show-home=false
 show-trash=false
 show-mounts=false
 
-[org/gnome/shell/extensions/hanabi-extension]
-# The shipped animated sample plays at login. Any other video can be set with
-# valeos-set-wallpaper.
+[io/github/jeffshee/hanabi-extension]
+# The shipped animated sample. valeos-set-wallpaper changes it without a
+# logout; wallpaper.sh writes the same value at login, so the extension never
+# starts with an empty path (an empty path opens its preference window).
 video-path='/usr/share/backgrounds/valeos/animated/valeos-sample.webm'
 mute=true
 
