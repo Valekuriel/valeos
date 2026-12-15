@@ -79,9 +79,7 @@ jobs:
             if [ -f release/feed.json ]; then
               echo "| Field | Value |"
               echo "| --- | --- |"
-              python3 -c 'import json,sys; f=json.load(open("release/feed.json")); \
-                print(f"| Version | {f[\"version\"]} |"); \
-                print(f"| Releases | {len(f[\"releases\"])} |")'
+              python3 -c 'import json; f = json.load(open("release/feed.json")); print("| Version | {} |".format(f["version"])); print("| Releases | {} |".format(len(f["releases"])))'
             else
               echo "No feed was written."
             fi
