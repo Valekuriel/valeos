@@ -127,6 +127,14 @@ with `text/plain` and `text/x-log` defaults in `/etc/xdg/mimeapps.list`,
 `ibus` and `im-config` give the panel and GNOME Shell the input sources behind
 keyboard layouts.
 
+Calamares loads every module named in `/etc/calamares/settings.conf` before
+it shows the first page. A sequence entry names an installed module
+(`partition`) or a custom instance as `<module>@<id>`
+(`shellprocess@valeos-postinstall`). A bare custom id is read as a module
+name, and Calamares then opens with "Calamares Initialization Failed"; the
+check fails the ISO when a sequence entry or an instance names a module that
+is not in the image or a custom instance that is not defined.
+
 Calamares unpacks `/run/live/rootfs/filesystem.squashfs`, writes fstab and
 crypttab, creates the user, installs GRUB for BIOS or UEFI, rebuilds the
 initramfs, enables gdm3 and runs `/usr/lib/valeos/post-install.sh`. That
