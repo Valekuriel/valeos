@@ -2,38 +2,164 @@
 # Start the ValeOS installer from the live desktop.
 #
 # Calamares must run as root, and it is a Qt program that must reach the
-# display of this session. So this script:
-#   - checks that calamares is installed,
-#   - starts it as root with the session's display variables,
-#   - keeps its output in a log file,
-#   - shows a message when it cannot start.
+# display of this session. This script has two modes:
+#
+#   install-now               the desktop launcher: finds out how to become
+#                             root, keeps everything in ~/valeos-install.log
+#                             and shows the log when Calamares cannot start.
+#   install-now --root-start  run by sudo or pkexec as root: builds the
+#                             display environment of the live user and
+#                             starts Calamares.
 #
 # A click on "Install ValeOS" must never do nothing.
 set -u
 
-LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/valeos"
-LOG="$LOG_DIR/installer.log"
-mkdir -p "$LOG_DIR" 2> /dev/null || true
+CALAMARES=/usr/bin/calamares
+SELF=/usr/lib/valeos/install-now
+ROOT_START=--root-start
 
+# --- root mode --------------------------------------------------------------
+# Started by sudo -n (from the live sudoers rule) or by pkexec (from the
+# polkit rule). Both drop the session variables, so the display is found
+# again from the user id and the runtime directory.
+if [ "${1:-}" = "$ROOT_START" ] && [ "$(id -u)" -eq 0 ]; then
+	shift
+	if [ ! -x "$CALAMARES" ]; then
+		echo "install-now: $CALAMARES is missing" >&2
+		exit 1
+	fi
+
+	uid="${PKEXEC_UID:-${SUDO_UID:-}}"
+	if [ -z "$uid" ] || [ "$uid" = 0 ]; then
+		uid="$(id -u "${SUDO_USER:-valeos}" 2> /dev/null || true)"
+	fi
+	[ -n "$uid" ] || uid=1000
+	runtime="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+	export XDG_RUNTIME_DIR="$runtime"
+
+	# X authority file of Xorg or Xwayland.
+	if [ -z "${XAUTHORITY:-}" ]; then
+		for candidate in "$runtime/gdm/Xauthority" "$runtime"/.mutter-Xwaylandauth.* "$runtime"/xauth_*; do
+			if [ -f "$candidate" ] && [ -r "$candidate" ]; then
+				XAUTHORITY="$candidate"
+				break
+			fi
+		done
+	fi
+	if [ -n "${XAUTHORITY:-}" ]; then
+		export XAUTHORITY
+	fi
+
+	# X display and Wayland socket of the session.
+	if [ -z "${DISPLAY:-}" ]; then
+		for socket in /tmp/.X11-unix/X*; do
+			if [ -S "$socket" ]; then
+				DISPLAY=":${socket##*/X}"
+				break
+			fi
+		done
+	fi
+	if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -S "$runtime/wayland-0" ]; then
+		WAYLAND_DISPLAY=wayland-0
+	fi
+	if [ -n "${DISPLAY:-}" ]; then
+		export DISPLAY
+	fi
+	if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+		export WAYLAND_DISPLAY
+	fi
+
+	if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "$runtime/bus" ]; then
+		DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+		export DBUS_SESSION_BUS_ADDRESS
+	fi
+	export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}"
+	if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+		export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+	else
+		export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-x11}"
+	fi
+
+	# Calamares speaks the language of the session; pkexec removes LANG.
+	if [ -z "${LANG:-}" ]; then
+		LANG="$(sed -n 's/^LANG=//p' /etc/default/locale 2> /dev/null | head -1 | tr -d '"\047')"
+		[ -n "$LANG" ] || LANG=C.UTF-8
+		export LANG
+	fi
+
+	# Pick the Qt platform that can really connect to this session: X11
+	# (Xorg or Xwayland) when a display socket and an authority file exist,
+	# otherwise Qt's Wayland plugin from qtwayland5.
+	wayland_plugin=0
+	for plugin in \
+		/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-generic.so \
+		/usr/lib/x86_64-linux-gnu/qt5/plugins/platforms/libqwayland-egl.so \
+		/usr/lib/qt5/plugins/platforms/libqwayland-generic.so; do
+		if [ -f "$plugin" ]; then
+			wayland_plugin=1
+			break
+		fi
+	done
+	x_display=0
+	if [ -n "${DISPLAY:-}" ]; then
+		display_number="${DISPLAY#:}"
+		display_number="${display_number%%.*}"
+		if [ -S "/tmp/.X11-unix/X$display_number" ]; then
+			x_display=1
+		fi
+	fi
+	if [ -z "${QT_QPA_PLATFORM:-}" ]; then
+		if [ "$x_display" = 1 ] && [ -n "${XAUTHORITY:-}" ]; then
+			QT_QPA_PLATFORM=xcb
+		elif [ -n "${WAYLAND_DISPLAY:-}" ] && [ "$wayland_plugin" = 1 ]; then
+			QT_QPA_PLATFORM=wayland
+		elif [ "$x_display" = 1 ]; then
+			QT_QPA_PLATFORM=xcb
+		fi
+	fi
+	if [ -n "${QT_QPA_PLATFORM:-}" ]; then
+		export QT_QPA_PLATFORM
+	fi
+
+	echo "root helper: uid=$uid DISPLAY=${DISPLAY:-none} XAUTHORITY=${XAUTHORITY:-none} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-none} QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-auto}" >&2
+	exec "$CALAMARES" -D2 "$@"
+fi
+
+# --- launcher mode ----------------------------------------------------------
+LOG="${HOME:-/home/valeos}/valeos-install.log"
+: > "$LOG" 2> /dev/null || true
 say() {
 	printf 'install-now: %s\n' "$*" >> "$LOG" 2> /dev/null || true
 }
 
-# A message the user can read, with whatever dialog tool the image has.
+# A readable error dialog, then the log in a window where the text can be
+# selected and copied.
 show_error() {
 	printf 'install-now: %s\n' "$*" >&2
 	say "$*"
 	if command -v zenity > /dev/null 2>&1; then
 		zenity --error --no-wrap --title "Install ValeOS" --text "$*" > /dev/null 2>&1 || true
+		if [ -s "$LOG" ]; then
+			zenity --text-info --title "Install ValeOS log: $LOG" \
+				--filename="$LOG" --width=760 --height=460 \
+				--ok-label="Close" > /dev/null 2>&1 || true
+		fi
 	elif command -v notify-send > /dev/null 2>&1; then
 		notify-send -i dialog-error "Install ValeOS" "$*" > /dev/null 2>&1 || true
 	fi
 }
 
-CALAMARES="$(command -v calamares 2> /dev/null || true)"
-[ -n "$CALAMARES" ] || CALAMARES=/usr/bin/calamares
+say "ValeOS installer launcher"
+[ -n "${HOME:-}" ] && say "user=$(id -un 2>/dev/null || echo '?') home=$HOME"
+say "date=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo '?') kernel=$(uname -r 2>/dev/null || echo '?')"
+say "session=${XDG_SESSION_TYPE:-unknown} display=${DISPLAY:-none} wayland=${WAYLAND_DISPLAY:-none} desktop=${XDG_CURRENT_DESKTOP:-unknown}"
+
 if [ ! -x "$CALAMARES" ]; then
-	show_error "The installer is not installed in this image. This image should always carry calamares."
+	show_error "The installer is not installed in this image (missing $CALAMARES)."
+	exit 1
+fi
+if [ ! -x "$SELF" ]; then
+	show_error "The installer launcher is incomplete (missing $SELF)."
 	exit 1
 fi
 
@@ -42,64 +168,30 @@ if [ -x /usr/lib/valeos/start-music.sh ]; then
 	/usr/lib/valeos/start-music.sh > /dev/null 2>&1 || true
 fi
 
-# The installer runs as root but draws in this session, so it needs the
-# variables that say where the display is. sudo drops them, and "sudo -E" is
-# refused by the default sudo setting, so they are handed to env(1).
-DISPLAY="${DISPLAY:-}"
-XAUTHORITY="${XAUTHORITY:-}"
-WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"
-XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-
-# A Wayland session has no X authority file of its own: Xwayland writes one.
-if [ -z "$XAUTHORITY" ]; then
-	for candidate in "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.*; do
-		[ -f "$candidate" ] && XAUTHORITY="$candidate"
-	done
-fi
-[ -n "$DISPLAY" ] || DISPLAY=:0
-
-session_env() {
-	set -- \
-		DISPLAY="$DISPLAY" \
-		WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
-		XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
-		XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}" \
-		XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}"
-	[ -n "$XAUTHORITY" ] && set -- "$@" XAUTHORITY="$XAUTHORITY"
-	[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && set -- "$@" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
-	printf '%s\n' "$@"
-}
-
-start_installer() {
-	if [ "$(id -u)" -eq 0 ]; then
-		"$CALAMARES" "$@"
-		return
-	fi
-	if command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
-		# Passwordless sudo for the live user, from
-		# /etc/sudoers.d/valeos-live.
-		sudo -n env $(session_env) "$CALAMARES" "$@"
-		return
-	fi
-	if command -v pkexec > /dev/null 2>&1; then
-		# The live session has a polkit rule for calamares, from
-		# /etc/polkit-1/rules.d/49-valeos-live-installer.rules.
-		pkexec env $(session_env) "$CALAMARES" "$@"
-		return
-	fi
-	say "neither sudo nor pkexec can be used"
-	return 127
-}
-
-say "starting $CALAMARES as root"
+say "starting the installer"
 started=$(date +%s)
-start_installer "$@" >> "$LOG" 2>&1
-status=$?
+if [ "$(id -u)" -eq 0 ]; then
+	say "running as root without a privilege helper"
+	"$CALAMARES" -D2 "$@" >> "$LOG" 2>&1
+	status=$?
+elif command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+	say "asking sudo for root"
+	sudo -n "$SELF" "$ROOT_START" "$@" >> "$LOG" 2>&1
+	status=$?
+elif command -v pkexec > /dev/null 2>&1; then
+	say "asking pkexec for root"
+	pkexec "$SELF" "$ROOT_START" "$@" >> "$LOG" 2>&1
+	status=$?
+else
+	say "neither sudo nor pkexec can be used"
+	status=127
+fi
 elapsed=$(( $(date +%s) - started ))
+say "calamares finished with status $status after ${elapsed}s"
 
-# An exit within a few seconds means the installer never came up. A later
-# exit means the user closed it, which is not an error.
+# A fast failure means the installer never came up. A later failure is a
+# normal close or an error inside the installer window.
 if [ "$status" -ne 0 ] && [ "$elapsed" -lt 10 ]; then
-	show_error "Calamares did not start (exit code $status). Details: $LOG. You can also run: sudo calamares"
+	show_error "The installer did not start (exit code $status). The full log is saved to $LOG."
 fi
 exit "$status"
