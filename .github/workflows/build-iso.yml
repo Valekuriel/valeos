@@ -119,7 +119,7 @@ jobs:
             build/out/valeos-*-amd64.iso.sha256
             build/out/valeos-*-amd64.packages.txt
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 2
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
