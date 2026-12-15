@@ -79,4 +79,17 @@ mkdir -p /etc/X11 /etc/systemd/system
 printf '/usr/sbin/gdm3\n' > /etc/X11/default-display-manager
 ln -sf /usr/lib/systemd/system/gdm3.service /etc/systemd/system/display-manager.service
 
+# 9. The UEFI fallback loader needs a config. Calamares copies grubx64.efi
+#    to EFI/BOOT/BOOTX64.EFI but no grub.cfg, so a firmware without a boot
+#    entry stops at the GRUB prompt. Point the fallback at the installed menu.
+if [ -d /boot/efi/EFI/BOOT ]; then
+	cat > /boot/efi/EFI/BOOT/grub.cfg << 'EOF'
+search --no-floppy --set=root --file /boot/grub/grub.cfg
+if [ -f ($root)/boot/grub/grub.cfg ]; then
+  set prefix=($root)/boot/grub
+  configfile ($root)/boot/grub/grub.cfg
+fi
+EOF
+fi
+
 echo "ValeOS post-install done"
