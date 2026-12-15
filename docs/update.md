@@ -84,7 +84,8 @@ hand, with a tag):
 3. `gh release download --pattern '*.iso.sha256'` for the checksum file.
 4. `release/make-feed.py` writes `release/feed.json` and the site copy
    `site/data/feed.json`.
-5. `gh release upload` attaches `release/feed.json` to the release.
+5. `gh release upload` copies `release/feed.json` to `release/valeos-feed.json`
+   and attaches `release/valeos-feed.json` to the release.
 
 The stable feed URL is therefore:
 
