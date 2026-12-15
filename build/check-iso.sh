@@ -2,7 +2,7 @@
 #
 # Headless check of a ValeOS ISO. Does not need root and does not boot anything.
 #
-#     ./build/check-iso.sh build/out/valeos-0.1.1-amd64.iso
+#     ./build/check-iso.sh build/out/valeos-0.0.0-amd64.iso
 #
 # It checks:
 #   - BIOS (El Torito) and UEFI boot records

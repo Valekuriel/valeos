@@ -2,7 +2,7 @@
 #
 # build/build-iso.sh reads config/packages.list and this file. The image boots
 # the live session with the installer available, so the installer is part of
-# the image from version 0.2.0.
+# the image.
 #
 # Keep this list short: it only holds what the installer needs to run and to
 # install a working system. Tools that are not needed belong to extras.

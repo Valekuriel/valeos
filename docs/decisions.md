@@ -1,6 +1,6 @@
 # Decisions
 
-Each decision below is fixed for version 0.1.1.
+Each decision below is fixed for version 0.0.0.
 
 ## Ubuntu 24.04 package base, built with debootstrap
 

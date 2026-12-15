@@ -1,7 +1,7 @@
 # Extras client
 
 The image stays small. This directory holds the plan for the small client that
-downloads extra software later. It is not in the image in version 0.1.3.
+downloads extra software later. It is not in the image in version 0.0.0.
 
 ## Why
 

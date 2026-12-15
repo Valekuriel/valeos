@@ -139,12 +139,6 @@ jobs:
             echo
             echo "This image boots on BIOS and UEFI machines and in virtual machines."
             echo
-            if [ -f "release/notes/${version}.md" ]; then
-              echo "## Changes in $version"
-              echo
-              cat "release/notes/${version}.md"
-              echo
-            fi
             echo "| Item | Value |"
             echo "| --- | --- |"
             echo "| File | \`$(basename "$iso")\` |"

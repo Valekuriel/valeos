@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.1.3`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.0`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.1.3-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.0-amd64.iso`, with its sha256 file and the
 exact package list next to it. The script prints the ISO size when it finishes.
 
 Check the build host first, without root:
@@ -78,7 +78,7 @@ release.
 
 ## State
 
-Version 0.1.3 builds a bootable live ISO with plain GNOME and the Calamares
+Version 0.0.0 builds a bootable live ISO with plain GNOME and the Calamares
 installer. A real ISO build still needs a machine with root and enough disk:
 see [docs/build.md](docs/build.md).
 
