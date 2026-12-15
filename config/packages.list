@@ -42,6 +42,10 @@ xdg-user-dirs
 gnome-shell
 gnome-session
 gnome-control-center
+# ibus runs the input sources of GNOME Shell; the Keyboard panel of Settings
+# adds and switches keyboard layouts through it.
+ibus
+im-config
 gnome-shell-extension-prefs
 gdm3
 gnome-terminal
@@ -81,5 +85,10 @@ gstreamer1.0-tools
 
 # --- Display ---------------------------------------------------------------
 xwayland
+# Calamares is a Qt 5 program and the live session runs GNOME on Wayland:
+# the Qt Platform Abstraction needs its Wayland plugin.
+qtwayland5
+# xauth reads the X authority file of an Xorg or Xwayland session.
+xauth
 
 python3
