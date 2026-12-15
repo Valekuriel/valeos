@@ -57,7 +57,10 @@ jobs:
             --site site/data/feed.json
 
       - name: Attach the feed to the release
-        run: gh release upload "$TAG" release/feed.json --clobber
+        run: |
+          set -euo pipefail
+          cp release/feed.json release/valeos-feed.json
+          gh release upload "$TAG" release/valeos-feed.json --clobber
 
       - name: Upload the feed as an artifact
         uses: actions/upload-artifact@v4
