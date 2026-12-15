@@ -54,7 +54,7 @@ jobs:
       - name: Build the ISO
         run: |
           set -euo pipefail
-          sudo ./build/build-iso.sh
+          sudo bash ./build/build-iso.sh
 
       - name: Check the ISO
         id: check
@@ -66,7 +66,7 @@ jobs:
             exit 1
           fi
           echo "iso=$iso" >> "$GITHUB_OUTPUT"
-          ./build/check-iso.sh "$iso"
+          bash ./build/check-iso.sh "$iso"
 
       - name: Write the job summary
         if: always()

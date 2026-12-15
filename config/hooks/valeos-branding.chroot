@@ -37,8 +37,9 @@ rm -rf /usr/share/plymouth/themes/ubuntu-logo
 rm -f /usr/share/plymouth/ubuntu-logo.png
 
 # No telemetry, even if a dependency tries to add it.
-apt-get purge -y popularity-contest apport whoopsie whoopsie-preferences \
-	ubuntu-report >/dev/null 2>&1 || true
+# Keep whoopsie and whoopsie-preferences: gnome-control-center depends on
+# whoopsie-preferences, so purging it removes Settings and its Keyboard panel.
+apt-get purge -y popularity-contest apport ubuntu-report >/dev/null 2>&1 || true
 rm -f /etc/apt/apt.conf.d/20popularity-contest
 
 # Snaps stay off: snapd is pinned out, and no snap store is installed.

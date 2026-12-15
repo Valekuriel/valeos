@@ -254,6 +254,15 @@ stage_files() {
 	msg "copying ValeOS files into the image"
 	cp -a "${REPO_DIR}/config/rootfs/." "${ROOTFS}/"
 
+	# The image must not depend on the executable bit stored in Git. A
+	# checkout or an edit tool can drop it, so set it on the installed
+	# helpers here: every file under /usr/lib/valeos is a script, and
+	# /usr/bin/valeos-update is the updater.
+	find "${ROOTFS}/usr/lib/valeos" -type f -exec chmod 0755 {} +
+	if [[ -f "${ROOTFS}/usr/bin/valeos-update" ]]; then
+		chmod 0755 "${ROOTFS}/usr/bin/valeos-update"
+	fi
+
 	if [[ "${WITH_INSTALLER}" == "1" ]]; then
 		msg "installing Calamares settings, modules and branding"
 		mkdir -p "${ROOTFS}/etc/calamares" \
@@ -364,6 +373,13 @@ stage_branding() {
 	install -D -m 0755 "${hook}" "${ROOTFS}/tmp/valeos-branding/branding.chroot"
 	chroot_run /bin/bash /tmp/valeos-branding/branding.chroot
 	rm -rf "${ROOTFS}/tmp/valeos-branding"
+
+	# The branding hook removes telemetry. It must never take Settings with
+	# it: gnome-control-center depends on whoopsie-preferences.
+	[[ -x "${ROOTFS}/usr/bin/gnome-control-center" ]] ||
+		die "gnome-control-center is missing after branding: Settings and its Keyboard panel would be absent"
+	[[ -f "${ROOTFS}/usr/share/applications/gnome-keyboard-panel.desktop" ]] ||
+		die "gnome-keyboard-panel.desktop is missing after branding: Settings would have no Keyboard panel"
 }
 
 stage_cleanup_rootfs() {
@@ -476,9 +492,7 @@ stage_report() {
 	sha256sum "${ISO_PATH}" | sed 's#  .*/#  #' > "${ISO_PATH}.sha256"
 
 	msg "verifying the ISO"
-	if [[ -x "${REPO_DIR}/build/check-iso.sh" ]]; then
-		"${REPO_DIR}/build/check-iso.sh" "${ISO_PATH}" || warn "the ISO check reported problems, see above"
-	fi
+	bash "${REPO_DIR}/build/check-iso.sh" "${ISO_PATH}" || warn "the ISO check reported problems, see above"
 
 	cat <<-EOF
 
