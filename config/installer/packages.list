@@ -19,6 +19,8 @@ desktop-file-utils
 rsync
 
 # --- Partitioning and LUKS ------------------------------------------------
+# KPMcore uses sfdisk --json from fdisk to read disks.
+fdisk
 parted
 dosfstools
 e2fsprogs
