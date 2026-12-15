@@ -30,8 +30,8 @@ The build host needs Ubuntu 24.04 or Debian 12, root, network access and about
 `.github/workflows/build-iso.yml` builds the ISO on a clean `ubuntu-24.04`
 runner, checks it with `build/check-iso.sh`, fails the job if the check fails,
 and uploads the ISO as a build artifact. It runs on manual start
-(`workflow_dispatch`) and on a `v*` tag push. It does **not** publish a
-release.
+(`workflow_dispatch`) and on a `v*` tag push. A run from a tag also publishes
+the release with the ISO and its sha256 attached.
 
 ## What is in the image
 

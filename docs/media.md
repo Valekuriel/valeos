@@ -69,8 +69,9 @@ The build copies the audio files into `/usr/share/valeos/music/`. The files
 stay out of git if they are large; add them on the build machine before the
 build, or keep them in the directory if they are small.
 
-`music/silence.wav` is a short silent placeholder, so the build works before
-the real audio arrives.
+If `music/` holds no audio file, the build still works: the player prints a
+message and exits. To add a quiet placeholder before the real audio arrives,
+put a short silent `music/silence.wav` there before the build.
 
 The player is `/usr/lib/valeos/live-music.sh`. It plays every file in the music
 directory in file name order. `valeos-live-music.service` is the systemd user

@@ -135,11 +135,13 @@ name, and Calamares then opens with "Calamares Initialization Failed"; the
 check fails the ISO when a sequence entry or an instance names a module that
 is not in the image or a custom instance that is not defined.
 
-Calamares unpacks `/run/live/rootfs/filesystem.squashfs`, writes fstab and
-crypttab, creates the user, installs GRUB for BIOS or UEFI, rebuilds the
-initramfs, enables gdm3 and runs `/usr/lib/valeos/post-install.sh`. That
-script copies the wallpaper set into the new user's home and removes the live
-installer entry points and the live music from the installed system.
+Calamares copies `/run/live/rootfs/filesystem.squashfs` with rsync, writes
+fstab and crypttab, creates the user, installs GRUB for BIOS or UEFI and runs
+`/usr/lib/valeos/post-install.sh`. That script copies the wallpaper set into
+the new user's home, removes the live installer entry points and the live
+music, restores the real `update-initramfs`, turns off the GDM live autologin
+and writes the `display-manager.service` link. Calamares then rebuilds the
+initramfs, enables NetworkManager and turns off the live services.
 
 The installer configuration lives in `config/calamares/`. See
 `config/installer/README.md` for the module list.

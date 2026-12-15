@@ -86,8 +86,8 @@ The workflow `.github/workflows/build-iso.yml` does the same steps on a clean
    `valeos-iso`.
 
 Start it with Actions, Build ValeOS ISO, Run workflow. It also runs when a tag
-that starts with `v` is pushed. It does not create a release; every public
-step is approved by the owner first.
+that starts with `v` is pushed. A run from a tag also publishes the release
+with the ISO and its sha256 attached.
 
 ## Check the ISO
 

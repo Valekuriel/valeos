@@ -11,6 +11,7 @@ install, finish.
 | Module order and instances | `config/calamares/settings.conf` |
 | Partitioning, automatic and manual, LUKS | `config/calamares/modules/partition.conf` |
 | GRUB for BIOS and UEFI | `config/calamares/modules/bootloader.conf` |
+| Mount /proc, /sys, /dev, /run and UEFI variables | `config/calamares/modules/mount.conf` |
 | Copy the squashfs to the target | `config/calamares/modules/unpackfs.conf` |
 | Locale and keyboard | `locale.conf`, `keyboard.conf` |
 | User creation with Ubuntu groups | `users.conf` |
@@ -51,6 +52,4 @@ A truly hands-off install needs one of these, both a later piece:
 
 ## Not done yet
 
-- No ValeOS artwork in `branding/` yet, so the installer window has no logo.
-- No welcome slideshow.
 - No check of the minimum disk size before partitioning.
