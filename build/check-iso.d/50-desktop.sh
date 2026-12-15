@@ -70,11 +70,11 @@ fi
 		else
 			fail "the installer launcher fails silently: no zenity or notify-send"
 		fi
-		if grep -q 'sudo -n env' "${TMP_DIR}/install-now" &&
-			grep -q 'pkexec env' "${TMP_DIR}/install-now"; then
-			pass "the installer launcher passes the display environment to Calamares"
+		if grep -q 'valeos-install.log' "${TMP_DIR}/install-now" &&
+			grep -qF -- '--text-info' "${TMP_DIR}/install-now"; then
+			pass "the installer launcher logs to ~/valeos-install.log and shows it on failure"
 		else
-			fail "the installer launcher does not pass DISPLAY and the other session variables"
+			fail "the installer launcher does not log to ~/valeos-install.log with a readable window"
 		fi
 	fi
 
