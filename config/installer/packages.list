@@ -15,6 +15,8 @@ libpwquality1
 os-prober
 squashfs-tools
 desktop-file-utils
+# unpackfs copies the mounted root file system directory with rsync.
+rsync
 
 # --- Partitioning and LUKS ------------------------------------------------
 parted
