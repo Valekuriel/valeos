@@ -58,4 +58,33 @@ dconf update
 # Wallpapers shipped by the build are world readable.
 chmod -R a+r /usr/share/backgrounds/valeos /usr/share/valeos 2>/dev/null || true
 
+# Files copied from the checkout keep the owner of the checkout. On a build
+# from a clone owned by another user, sudo rejects /etc/sudoers.d, so set all
+# copied paths back to root:root at the end of the build.
+for path in \
+    /etc/sudoers.d \
+    /etc/gdm3 \
+    /etc/live \
+    /etc/xdg \
+    /etc/dconf \
+    /etc/valeos \
+    /etc/polkit-1/rules.d/49-valeos-live-installer.rules \
+    /etc/calamares \
+    /usr/lib/valeos \
+    /usr/bin/valeos-update \
+    /usr/bin/valeos-set-wallpaper \
+    /usr/lib/systemd/system/valeos-update.service \
+    /usr/lib/systemd/system/valeos-update.timer \
+    /usr/lib/systemd/user/valeos-first-login.service \
+    /usr/lib/systemd/user/valeos-live-music.service \
+    /usr/share/valeos \
+    /usr/share/backgrounds/valeos \
+    /usr/share/applications/calamares.desktop \
+    /usr/share/applications/valeos-install.desktop \
+    /usr/share/calamares/branding/valeos; do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        chown -hR 0:0 "$path"
+    fi
+done
+
 echo "branding done"
