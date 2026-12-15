@@ -92,4 +92,17 @@ fi
 EOF
 fi
 
+# 10. On an encrypted install, include the root key file in the initramfs.
+#     Debian's cryptsetup hook copies a key file only when KEYFILE_PATTERN
+#     matches it. Without this pattern the root mapping has no usable key at
+#     boot and the initramfs stops waiting for the encrypted device.
+if [ -f /etc/crypttab ] && grep -q '/crypto_keyfile.bin' /etc/crypttab; then
+	if [ -f /etc/cryptsetup-initramfs/conf-hook ]; then
+		sed -i 's|^#\?KEYFILE_PATTERN=.*|KEYFILE_PATTERN="/crypto_keyfile.bin"|' \
+			/etc/cryptsetup-initramfs/conf-hook
+		grep -q '^KEYFILE_PATTERN=' /etc/cryptsetup-initramfs/conf-hook ||
+			printf 'KEYFILE_PATTERN="/crypto_keyfile.bin"\n' >> /etc/cryptsetup-initramfs/conf-hook
+	fi
+fi
+
 echo "ValeOS post-install done"
