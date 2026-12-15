@@ -101,16 +101,31 @@ installer without a warning. The same launcher is in the dock through
 `favorite-apps`.
 
 `/usr/lib/valeos/install-now` starts the live music and then runs Calamares as
-root. Calamares is a Qt program and must reach the display of the session, so
-the launcher hands the display variables to `env(1)` instead of using
-`sudo -E`, which the default sudo setting refuses. Root comes from
-`/etc/sudoers.d/valeos-live` (passwordless sudo for the live user) with
-`pkexec` and `/etc/polkit-1/rules.d/49-valeos-live-installer.rules` as the
-second way. The launcher keeps the output in
-`~/.local/state/valeos/installer.log` and shows a dialog when Calamares exits
-within ten seconds with an error, so a click never fails silently. Both live
-privilege files are removed from the installed system by
+root in its own `--root-start` mode. Calamares is a Qt program and must reach
+the display of the session, so root mode finds the session again from the
+user id: it reads the X authority file (`XAUTHORITY`), the X display or the
+Wayland socket, the session bus and `LANG`, and chooses the Qt platform
+(`xcb` when an X display and authority file exist, `wayland` otherwise from
+`qtwayland5`). Both `sudo` and `pkexec` run that same mode, so the polkit rule
+in `/etc/polkit-1/rules.d/49-valeos-live-installer.rules` names
+`/usr/lib/valeos/install-now` and never `env(1)` or `/usr/bin/calamares`.
+Root comes from `/etc/sudoers.d/valeos-live` (passwordless sudo for the live
+user) first, with `pkexec` as the second way. The launcher keeps every step
+and the Calamares output in `~/valeos-install.log` and, when Calamares exits
+within ten seconds with an error, shows a dialog and then the log in a window
+with selectable text, so a click never fails silently. Both live privilege
+files are removed from the installed system by
 `/usr/lib/valeos/post-install.sh`.
+
+Calamares 3.3 also stops at startup when the branding has no `images` map or
+no `slideshow` key, or names an image file that is absent. The branding in
+`config/calamares/branding/valeos/` ships `valeos-installer.png` and lists it
+in both places; `build/check-iso.sh` fails the ISO when either key or a named
+image is missing. The same check requires a text editor (`gnome-text-editor`)
+with `text/plain` and `text/x-log` defaults in `/etc/xdg/mimeapps.list`,
+`gnome-terminal`, and the deb `gnome-control-center` with its Keyboard panel;
+`ibus` and `im-config` give the panel and GNOME Shell the input sources behind
+keyboard layouts.
 
 Calamares unpacks `/run/live/rootfs/filesystem.squashfs`, writes fstab and
 crypttab, creates the user, installs GRUB for BIOS or UEFI, rebuilds the
