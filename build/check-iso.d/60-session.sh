@@ -73,7 +73,8 @@ fi
 			fail "the branding slideshow image is missing: Calamares exits at startup"
 		fi
 		if sq_exists "$BRAND_DIR/valeos-installer.png"; then
-			BHEAD="$(sq_cat "$BRAND_DIR/valeos-installer.png" | head -c 8 | od -An -tx1 | tr -d ' \n')"
+			sq_cat "$BRAND_DIR/valeos-installer.png" > "${TMP_DIR}/brand-head.bin"
+			BHEAD="$(od -An -tx1 -N8 "${TMP_DIR}/brand-head.bin" | tr -d ' \n')"
 			if [ "$BHEAD" = "89504e470d0a1a0a" ]; then
 				pass "branding image valeos-installer.png is a PNG"
 			else
@@ -161,7 +162,10 @@ fi
 		fail "terminal emulator gnome-terminal is missing"
 	fi
 	if sq_exists usr/bin/gnome-control-center; then
-		CHEAD="$(sq_cat usr/bin/gnome-control-center | head -c 4 | od -An -tx1 | tr -d ' \n')"
+		# Read the header through a file: piping a large binary into head(1)
+		# ends in SIGPIPE, and pipefail then stops the whole check.
+		sq_cat usr/bin/gnome-control-center > "${TMP_DIR}/settings-head.bin"
+		CHEAD="$(od -An -tx1 -N4 "${TMP_DIR}/settings-head.bin" | tr -d ' \n')"
 		if [ "$CHEAD" = "7f454c46" ]; then
 			pass "Settings /usr/bin/gnome-control-center is the real binary, not a snap stub"
 		else
