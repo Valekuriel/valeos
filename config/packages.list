@@ -52,6 +52,8 @@ gnome-terminal
 nautilus
 gnome-text-editor
 gnome-keyring
+# The PAM module unlocks the login keyring and avoids a PAM error at login.
+libpam-gnome-keyring
 adwaita-icon-theme
 gnome-themes-extra
 fonts-cantarell
@@ -80,8 +82,10 @@ gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-libav
-# gst-play-1.0 plays the installer music in music/
+# gst-play-1.0 and gst-discoverer-1.0 test and play the wallpaper video and
+# the music; they are in gstreamer1.0-plugins-base-apps, not in -tools.
 gstreamer1.0-tools
+gstreamer1.0-plugins-base-apps
 
 # --- Display ---------------------------------------------------------------
 xwayland
