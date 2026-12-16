@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ValeOS
+Description=Flat dark gray ValeOS boot splash with a quiet amber level line
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/valeos
+ScriptFile=/usr/share/plymouth/themes/valeos/valeos.script

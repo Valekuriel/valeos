@@ -130,7 +130,7 @@ print_plan() {
 	  config/rootfs/            files copied into the image
 	  config/boot/grub.cfg      GRUB menu on the ISO
 	  config/hooks/             scripts run inside the image
-	  branding/                 os-release and theme placeholders
+	  branding/                 os-release, logo, GRUB and Plymouth themes
 	  wallpapers/               static and animated wallpapers
 	  music/                    audio played with the installer
 
@@ -316,6 +316,14 @@ stage_files() {
 		msg "installing the GRUB theme"
 		mkdir -p "${ISO_TREE}/boot/grub/themes/valeos"
 		cp -a "${REPO_DIR}/branding/grub-theme/." "${ISO_TREE}/boot/grub/themes/valeos/"
+	fi
+
+	# The Plymouth theme is installed in the root file system. The branding
+	# hook selects it and update-initramfs copies it into the initramfs.
+	if [[ -f "${REPO_DIR}/branding/plymouth/valeos.plymouth" ]]; then
+		msg "installing the Plymouth theme"
+		install -d "${ROOTFS}/usr/share/plymouth/themes/valeos"
+		cp -a "${REPO_DIR}/branding/plymouth/." "${ROOTFS}/usr/share/plymouth/themes/valeos/"
 	fi
 
 	printf 'ValeOS %s - %s - %s\n' "${VERSION}" "${ARCH}" "$(date -u +%Y-%m-%d)" \

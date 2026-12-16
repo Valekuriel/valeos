@@ -36,6 +36,15 @@ rm -f /usr/share/gnome-background-properties/ubuntu-wallpapers.xml
 rm -rf /usr/share/plymouth/themes/ubuntu-logo
 rm -f /usr/share/plymouth/ubuntu-logo.png
 
+# The ValeOS splash is the default Plymouth theme. The initramfs hook copies
+# it into the initramfs for both BIOS and UEFI boots.
+if [ -f /usr/share/plymouth/themes/valeos/valeos.plymouth ]; then
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
+        default.plymouth /usr/share/plymouth/themes/valeos/valeos.plymouth 200
+    update-alternatives --set default.plymouth \
+        /usr/share/plymouth/themes/valeos/valeos.plymouth
+fi
+
 # No telemetry, even if a dependency tries to add it.
 # Keep whoopsie and whoopsie-preferences: gnome-control-center depends on
 # whoopsie-preferences, so purging it removes Settings and its Keyboard panel.
@@ -56,7 +65,8 @@ EOF
 dconf update
 
 # Wallpapers shipped by the build are world readable.
-chmod -R a+r /usr/share/backgrounds/valeos /usr/share/valeos 2>/dev/null || true
+chmod -R a+r /usr/share/backgrounds/valeos /usr/share/valeos \
+    /usr/share/plymouth/themes/valeos 2>/dev/null || true
 
 # Files copied from the checkout keep the owner of the checkout. On a build
 # from a clone owned by another user, sudo rejects /etc/sudoers.d, so set all
@@ -64,6 +74,7 @@ chmod -R a+r /usr/share/backgrounds/valeos /usr/share/valeos 2>/dev/null || true
 for path in \
     /etc/sudoers.d \
     /etc/gdm3 \
+    /etc/plymouth \
     /etc/live \
     /etc/xdg \
     /etc/dconf \
@@ -79,6 +90,7 @@ for path in \
     /usr/lib/systemd/user/valeos-live-music.service \
     /usr/share/valeos \
     /usr/share/backgrounds/valeos \
+    /usr/share/plymouth/themes/valeos \
     /usr/share/applications/calamares.desktop \
     /usr/share/applications/valeos-install.desktop \
     /usr/share/calamares/branding/valeos; do
