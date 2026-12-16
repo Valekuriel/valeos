@@ -14,11 +14,11 @@ that the release does not carry:
 
 Usage, with the GitHub CLI and a release that exists:
 
-    gh release view v0.1.0 --json tagName,name,body,publishedAt,url,assets \\
+    gh release view v0.0.0 --json tagName,name,body,publishedAt,url,assets \\
         > /tmp/release.json
-    gh release download v0.1.0 --pattern '*.iso.sha256' --dir /tmp/release
+    gh release download v0.0.0 --pattern '*.iso.sha256' --dir /tmp/release
     release/make-feed.py --release-json /tmp/release.json \\
-        --sha256-file /tmp/release/valeos-0.1.0-amd64.iso.sha256
+        --sha256-file /tmp/release/valeos-0.0.0-amd64.iso.sha256
 
 Before the first release, write a feed with the version and no releases:
 
@@ -44,6 +44,10 @@ OUT_FILE = REPO_DIR / "release" / "feed.json"
 SITE_FILE = REPO_DIR / "site" / "data" / "feed.json"
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+SEMVER = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
+)
 CHECKSUM_LINE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(\S+)$")
 
 
@@ -55,6 +59,8 @@ def repo_version() -> str:
     version = VERSION_FILE.read_text("utf-8").strip()
     if not version:
         raise FeedError(f"{VERSION_FILE} is empty")
+    if not SEMVER.match(version):
+        raise FeedError(f"{VERSION_FILE} is not a normal semver version: {version}")
     return version
 
 

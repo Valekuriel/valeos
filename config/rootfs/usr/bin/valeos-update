@@ -133,6 +133,14 @@ def parse_feed(text: str) -> dict:
         raise FeedError("the feed is not a JSON object")
     if feed.get("schema") != SCHEMA:
         raise FeedError(f"the feed schema is not {SCHEMA}")
+    if not isinstance(feed.get("project"), str) or not feed["project"]:
+        raise FeedError("the feed has no project name")
+    if not isinstance(feed.get("version"), str) or version_key(feed["version"]) is None:
+        raise FeedError(f"the feed has no valid version: {feed.get('version')!r}")
+    if "generated" not in feed or not (
+        feed["generated"] is None or isinstance(feed["generated"], str)
+    ):
+        raise FeedError("the feed has no valid generated field")
     releases = feed.get("releases")
     if not isinstance(releases, list) or not releases:
         raise FeedError("the feed lists no releases")
@@ -147,6 +155,9 @@ def check_release(release: object) -> None:
     version = release.get("version")
     if not isinstance(version, str) or version_key(version) is None:
         raise FeedError(f"a release has no valid version: {version!r}")
+    tag = release.get("tag")
+    if not isinstance(tag, str) or tag != f"v{version}":
+        raise FeedError(f"release {version} has no matching tag: {tag!r}")
     for field in ("date", "notes", "url"):
         if not isinstance(release.get(field), str):
             raise FeedError(f"release {version} has no {field}")
