@@ -1,9 +1,10 @@
 # GDM login screen defaults for ValeOS.
-# gdm.service compiles this file into the greeter database before the login
-# screen starts. Use the same warm dark wallpaper as the desktop.
-[org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
-picture-uri-dark='file:///usr/share/backgrounds/valeos/valeos-default.png'
-picture-options='zoom'
-primary-color='#1c1b19'
-secondary-color='#232120'
+# Ubuntu 24.04's GDM greeter reads the com.ubuntu.login-screen schema, not
+# org.gnome.desktop.background. gdm.service compiles this file into the greeter
+# database before the login screen starts. Use the same warm dark static
+# wallpaper as the desktop.
+[com/ubuntu/login-screen]
+background-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
+background-size='cover'
+background-repeat='no-repeat'
+background-color='#1c1b19'

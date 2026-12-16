@@ -65,7 +65,7 @@ EOF
 dconf update
 
 # Wallpapers shipped by the build are world readable.
-chmod -R a+r /usr/share/backgrounds/valeos /usr/share/valeos \
+chmod -R a+rX /usr/share/backgrounds/valeos /usr/share/valeos \
     /usr/share/plymouth/themes/valeos 2>/dev/null || true
 
 # Files copied from the checkout keep the owner of the checkout. On a build

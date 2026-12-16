@@ -254,6 +254,13 @@ stage_files() {
 	msg "copying ValeOS files into the image"
 	cp -a "${REPO_DIR}/config/rootfs/." "${ROOTFS}/"
 
+	# Directory modes are not tracked by Git, and an edit tool or a clone can
+	# leave them restrictive. Keep every copied directory readable and
+	# traversable; /etc/gdm3 in particular must be readable by the gdm user.
+	while IFS= read -r -d '' dir; do
+		chmod u+rwx,go+rx "${ROOTFS}/${dir#./}"
+	done < <(cd "${REPO_DIR}/config/rootfs" && find . -type d -print0)
+
 	# The image must not depend on the executable bit stored in Git. A
 	# checkout or an edit tool can drop it, so set it on the installed
 	# helpers here: every file under /usr/lib/valeos is a script, and

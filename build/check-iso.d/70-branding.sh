@@ -35,7 +35,7 @@ fi
         fail "Plymouth default theme is not valeos: the boot splash shows a stock theme"
     fi
 
-    if grep -F 'squashfs-root/etc/alternatives/default.plymouth' "${LISTING}" |
+    if unsquashfs -ll "${SQ}" etc/alternatives/default.plymouth 2>/dev/null |
         grep -q 'valeos/valeos.plymouth'; then
         pass "the default.plymouth alternative points to the ValeOS theme"
     else
@@ -87,9 +87,9 @@ fi
 
     if sq_exists etc/gdm3/greeter.dconf-defaults &&
         sq_cat etc/gdm3/greeter.dconf-defaults |
-        grep -q "picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'" &&
+        grep -qx '\[com/ubuntu/login-screen\]' &&
         sq_cat etc/gdm3/greeter.dconf-defaults |
-        grep -q "picture-uri-dark='file:///usr/share/backgrounds/valeos/valeos-default.png'"; then
+        grep -q "background-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'"; then
         pass "GDM login background points to the ValeOS static wallpaper"
     else
         fail "GDM login background does not point to the ValeOS static wallpaper"
