@@ -50,6 +50,12 @@ The installer copies the whole set, static and animated, into the new user's
 `Pictures/ValeOS` directory. The system keeps the set in
 `/usr/share/backgrounds/valeos/` as well.
 
+The stock Ubuntu wallpapers (`noble-wallpapers.xml` and the files under
+`/usr/share/backgrounds/`) are removed by the branding hook, so GNOME Settings
+lists only the ValeOS wallpapers and the user's own Pictures. The package
+`ubuntu-wallpapers` stays installed only because `gnome-shell` depends on it;
+none of its artwork remains.
+
 ### How selecting a wallpaper works
 
 GNOME Settings sets `org.gnome.desktop.background picture-uri` (and the dark

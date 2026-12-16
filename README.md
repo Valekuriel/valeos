@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.4`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.5`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.4-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.5-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -52,7 +52,9 @@ the release with the ISO and its sha256 attached.
   locale, keyboard, user creation and GRUB for BIOS and UEFI.
 - A ValeOS wallpaper set in dark warm gray and amber: seven stills (including
   three SFW furry/femboy character pieces) and two animated wallpapers, all
-  own artwork generated for ValeOS.
+  own artwork generated for ValeOS. The stock Ubuntu/GNOME wallpapers are
+  removed, so GNOME Settings only shows ValeOS wallpapers (and the user's own
+  pictures).
 - ValeOS wallpapers in GNOME Settings: still images and animated wallpapers,
   listed through `/usr/share/gnome-background-properties/valeos-wallpapers.xml`.
   A user service watches the selected picture: an animated wallpaper starts the
@@ -97,7 +99,7 @@ the release with the ISO and its sha256 attached.
 
 ## State
 
-Version 0.0.4 builds a bootable live ISO with plain GNOME, the Calamares
+Version 0.0.5 builds a bootable live ISO with plain GNOME, the Calamares
 installer, the App Store, the first-start browser dialog and a working
 wallpaper picker in GNOME Settings. A real ISO build still needs a machine with root
 and enough disk:

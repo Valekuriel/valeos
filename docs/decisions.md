@@ -121,6 +121,20 @@ still image. It runs once at login from `wallpaper.sh` and as the user service
 wallpaper and Settings shows it as selected. The lock screen also uses the
 poster, so a video that has not started yet never leaves a black screen.
 
+## Stock wallpapers removed from Settings
+
+Ubuntu 24.04 ships its wallpaper collection through `ubuntu-wallpapers`, a
+hard dependency of `gnome-shell`, as `/usr/share/backgrounds/*` plus
+`/usr/share/gnome-background-properties/noble-wallpapers.xml`. The Ubuntu
+artwork clashes with the dark warm-gray/amber theme. The package stays
+installed because apt needs it, but the branding hook removes every wallpaper
+XML except the generated `valeos-wallpapers.xml` and every file in
+`/usr/share/backgrounds` except `/usr/share/backgrounds/valeos`. GNOME
+Settings therefore shows the ValeOS set only; the Pictures tab still shows
+the user's own images, and the installer's copy in `Pictures/ValeOS` remains
+available. `build/check-iso.sh` fails the image if any stock XML or background
+file comes back.
+
 ## Wallpaper art: own set, generated for ValeOS
 
 The shipped wallpapers are own artwork made for ValeOS with an image generation

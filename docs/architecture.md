@@ -44,9 +44,12 @@ fails if one is there. `build/check-iso.sh` checks the same list in the
 squashfs.
 
 `gnome-shell` in Ubuntu depends on `ubuntu-wallpapers`. It is a hard
-dependency, so it stays installed. The branding hook deletes the artwork and
-the GNOME background definitions that point at it, and ValeOS sets its own
-wallpaper.
+dependency, so the package stays installed, but the branding hook deletes the
+artwork and the wallpaper XML (`noble-wallpapers.xml`) that GNOME Settings
+reads. It deletes every XML in `/usr/share/gnome-background-properties`
+except `valeos-wallpapers.xml` and every file under `/usr/share/backgrounds`
+except the `valeos` directory. Settings then lists only the ValeOS wallpapers
+and the user's own pictures.
 
 ## Image layout
 

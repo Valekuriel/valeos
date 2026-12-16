@@ -228,7 +228,7 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 	# The desktop, wallpaper and installer checks live in their own files, so
 	# each one stays readable: build/check-iso.d/*.sh. A missing check file must
 	# fail the check instead of silently skipping its checks.
-	for check_name in 50-desktop.sh 60-session.sh 61-calamares.sh 70-branding.sh 80-store.sh 81-browser.sh 82-wallpapers.sh; do
+	for check_name in 50-desktop.sh 60-session.sh 61-calamares.sh 70-branding.sh 80-store.sh 81-browser.sh 82-wallpapers.sh 83-stock-wallpapers.sh; do
 		if [[ -f "${REPO_DIR}/build/check-iso.d/${check_name}" ]]; then
 			pass "check file build/check-iso.d/${check_name} exists"
 		else
