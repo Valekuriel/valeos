@@ -35,20 +35,25 @@ show-mounts=false
 
 [io/github/jeffshee/hanabi-extension]
 # The shipped animated sample. valeos-set-wallpaper changes it without a
-# logout; wallpaper.sh writes the same value at login, so the extension never
-# starts with an empty path (an empty path opens its preference window).
+# logout. wallpaper-watch.sh maps the GNOME picture-uri poster below back to
+# this video, and turns Hanabi off when a still image is chosen in Settings.
+# The extension never starts with an empty path (that opens its preferences).
 video-path='/usr/share/backgrounds/valeos/animated/valeos-sample.webm'
 mute=true
 
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
-picture-uri-dark='file:///usr/share/backgrounds/valeos/valeos-default.png'
+# GNOME Settings reads and writes picture-uri. The animated sample is listed
+# in GNOME Settings by this poster image (valeos-wallpapers.xml); the watcher
+# starts Hanabi's video for it. A still image selected in Settings turns
+# Hanabi off, so the chosen wallpaper is really visible.
+picture-uri='file:///usr/share/backgrounds/valeos/animated/valeos-sample.poster.png'
+picture-uri-dark='file:///usr/share/backgrounds/valeos/animated/valeos-sample.poster.png'
 picture-options='zoom'
 primary-color='#1c1b19'
 secondary-color='#232120'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
+picture-uri='file:///usr/share/backgrounds/valeos/animated/valeos-sample.poster.png'
 primary-color='#1c1b19'
 
 [org/gnome/desktop/interface]

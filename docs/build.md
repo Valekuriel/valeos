@@ -13,7 +13,7 @@ Install the build tools:
 ```sh
 sudo apt update
 sudo apt install debootstrap squashfs-tools xorriso grub-common \
-    grub-pc-bin grub-efi-amd64-bin dosfstools mtools curl file
+    grub-pc-bin grub-efi-amd64-bin dosfstools mtools curl file python3
 ```
 
 ## Build
@@ -27,9 +27,9 @@ sudo ./build/build-iso.sh
 Output:
 
 ```
-build/out/valeos-0.0.2-amd64.iso
-build/out/valeos-0.0.2-amd64.iso.sha256
-build/out/valeos-0.0.2-amd64.packages.txt   (written by the ISO check)
+build/out/valeos-0.0.3-amd64.iso
+build/out/valeos-0.0.3-amd64.iso.sha256
+build/out/valeos-0.0.3-amd64.packages.txt   (written by the ISO check)
 ```
 
 The script prints the ISO size at the end.
@@ -47,6 +47,8 @@ The script prints the ISO size at the end.
 6. Copies `config/rootfs/`, the wallpapers, the music and the branding files
    into the image. That includes the static wallpaper, the installer branding,
    the GDM login background, the Plymouth theme and the GRUB theme on the ISO.
+   It also writes `/usr/share/gnome-background-properties/valeos-wallpapers.xml`
+   from the copied wallpapers with `build/make-wallpaper-xml.py`.
 7. Downloads the Hanabi extension, checks its sha256, builds and installs it.
 8. Runs `config/hooks/valeos-branding.chroot`: identity, wallpaper cleanup,
    the Plymouth default theme and no telemetry.
@@ -96,7 +98,7 @@ with the ISO and its sha256 attached.
 ## Check the ISO
 
 ```sh
-./build/check-iso.sh build/out/valeos-0.0.2-amd64.iso
+./build/check-iso.sh build/out/valeos-0.0.3-amd64.iso
 ```
 
 It needs no root and boots nothing. It reads the boot records with `xorriso`,
@@ -112,15 +114,17 @@ extracts the kernel, the initrd and the squashfs, and confirms:
   entries are wired,
 - the GRUB theme, the Plymouth theme, the wallpaper and the GDM background
   are present and complete,
+- the wallpaper XML lists every ValeOS wallpaper, every animated wallpaper has
+  its poster, and the wallpaper watcher and its user service are wired,
 - no package pinned in `config/apt/preferences` is installed.
 
 It also writes the exact package list to
-`build/out/valeos-0.0.2-amd64.packages.txt`.
+`build/out/valeos-0.0.3-amd64.packages.txt`.
 
 ## Write the ISO to a USB drive
 
 ```sh
-sudo dd if=build/out/valeos-0.0.2-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=build/out/valeos-0.0.3-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 Replace `/dev/sdX` with the USB device. This overwrites the whole device.

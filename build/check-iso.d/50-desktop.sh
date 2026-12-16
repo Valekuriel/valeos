@@ -143,6 +143,11 @@ fi
 		else
 			fail "the wallpaper script has a syntax error"
 		fi
+		# The video test and the Hanabi switch live in wallpaper-watch.sh,
+		# which wallpaper.sh runs; check both scripts together.
+		if sq_exists usr/lib/valeos/wallpaper-watch.sh; then
+			sq_cat usr/lib/valeos/wallpaper-watch.sh >> "${TMP_DIR}/wallpaper.sh"
+		fi
 		if grep -qE 'gst-discoverer-1\.0|gst-play-1\.0' "${TMP_DIR}/wallpaper.sh"; then
 			pass "the wallpaper script tests the video without a window"
 		else

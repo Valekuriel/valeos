@@ -5,7 +5,10 @@
 #   valeos-set-wallpaper /usr/share/backgrounds/valeos/animated/valeos-sample.webm
 #
 # Hanabi watches its "video-path" setting, so the video starts without a
-# logout. Accepted: MP4, WebM, MKV, MOV, AVI, GIF.
+# logout. When the video has a poster image next to it (a ValeOS animated
+# wallpaper has one), the GNOME background and lock screen use that poster,
+# so Settings shows the animated choice and the screen is never black.
+# Accepted: MP4, WebM, MKV, MOV, AVI, GIF.
 set -eu
 
 # The schema id of the Hanabi extension. Its dconf path is
@@ -13,6 +16,7 @@ set -eu
 # /etc/dconf/db/local.d/00-valeos.
 SCHEMA="io.github.jeffshee.hanabi-extension"
 KEY="video-path"
+EXTENSION="hanabi-extension@jeffshee.github.io"
 
 if [ "$#" -ne 1 ]; then
 	echo "usage: valeos-set-wallpaper /path/to/video" >&2
@@ -44,10 +48,25 @@ case "${file##*.}" in
 esac
 
 gsettings set "$SCHEMA" "$KEY" "$file"
+gsettings set "$SCHEMA" mute true 2> /dev/null || true
 
 if [ "$(gsettings get "$SCHEMA" "$KEY" | tr -d "'")" != "$file" ]; then
 	echo "valeos-set-wallpaper: the setting did not change" >&2
 	exit 1
+fi
+
+# Use the poster of a ValeOS animated wallpaper for the GNOME background too.
+poster="${file%.*}.poster.png"
+if [ -f "$poster" ]; then
+	poster_uri="file://$poster"
+	gsettings set org.gnome.desktop.background picture-uri "$poster_uri" 2> /dev/null || true
+	gsettings set org.gnome.desktop.background picture-uri-dark "$poster_uri" 2> /dev/null || true
+	gsettings set org.gnome.desktop.screensaver picture-uri "$poster_uri" 2> /dev/null || true
+fi
+
+# Start Hanabi now, also when a still image had turned it off before.
+if command -v gnome-extensions > /dev/null 2>&1; then
+	gnome-extensions enable "$EXTENSION" > /dev/null 2>&1 || true
 fi
 
 echo "Wallpaper set to $file"

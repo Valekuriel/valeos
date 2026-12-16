@@ -1,0 +1,14 @@
+[Unit]
+Description=ValeOS wallpaper watcher
+Documentation=file:/usr/share/doc/valeos/media.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/bin/sh /usr/lib/valeos/wallpaper-watch.sh --watch
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

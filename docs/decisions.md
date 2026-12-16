@@ -44,8 +44,7 @@ author. Reasons:
   `gir1.2-gst-plugins-bad-1.0`, all in the package list.
 - It works on Wayland, which is the GNOME default.
 - It installs as a normal system extension. The dconf defaults set its video
-  path, and `wallpaper.sh` enables it at login only after proving the video
-  plays.
+  path, and `wallpaper-watch.sh` enables it only after proving the video plays.
 
 Komorebi was not chosen: it is unmaintained, it is from the GNOME 3 era, and it
 needs `clutter-gtk`. Hidamari as an application was not chosen either: it
@@ -102,13 +101,34 @@ GNOME 46 shows no desktop icons without an extension. `desktop-icons-ng`
 installer launcher is placed on the desktop at first login and marked trusted
 with `gio set metadata::trusted true`.
 
+## Wallpaper picker: generated XML and a poster watcher
+
+GNOME Settings only lists wallpapers from XML files in
+`/usr/share/gnome-background-properties/`, and it treats every entry as an
+image file: it checks that the file exists and builds a thumbnail from it. A
+WebM video cannot serve as that file. So the build generates
+`valeos-wallpapers.xml` with every still image and, for every animated
+wallpaper, a `<video>.poster.png` still image. Selecting an animated entry
+sets `picture-uri` to the poster.
+
+The old login script overwrote `picture-uri` on every login, and Hanabi kept
+playing over a still image chosen in Settings. `wallpaper-watch.sh` replaces
+both behaviours: it watches `picture-uri`, maps a ValeOS animated poster to
+its video, tests the video and enables Hanabi, and turns Hanabi off for any
+still image. It runs once at login from `wallpaper.sh` and as the user service
+`valeos-wallpaper-watch.service` for the session. The system dconf default
+`picture-uri` is the animated sample poster, so a fresh user gets the animated
+wallpaper and Settings shows it as selected. The lock screen also uses the
+poster, so a video that has not started yet never leaves a black screen.
+
 ## Animated wallpaper on by default
 
 Hanabi gets `video-path` from the system dconf database, pointing at the
-shipped sample. At each login `wallpaper.sh` checks that the video plays, then
-enables Hanabi, so the desktop shows a moving wallpaper on the live image and
-on the installed system. `valeos-set-wallpaper <file>` changes it at once:
-Hanabi watches the setting, so no logout is needed.
+shipped sample. `wallpaper-watch.sh` checks that the video plays, then enables
+Hanabi, so the desktop shows a moving wallpaper on the live image and on the
+installed system. `valeos-set-wallpaper <file>` changes it at once: Hanabi
+watches the setting, so no logout is needed; for a ValeOS animated wallpaper
+it also sets the GNOME background to the matching poster.
 
 ## App Store: GTK 4 over apt and Flatpak
 

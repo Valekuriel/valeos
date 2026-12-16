@@ -67,7 +67,7 @@ usage() {
 
 HOST_TOOLS=(
 	debootstrap mksquashfs unsquashfs xorriso grub-mkstandalone
-	grub-mkimage mkfs.vfat mmd mcopy curl sha256sum file
+	grub-mkimage mkfs.vfat mmd mcopy curl sha256sum file python3
 )
 
 check_host_tools() {
@@ -80,7 +80,7 @@ check_host_tools() {
 	warn "missing build host tools: ${missing[*]}"
 	warn "install them on the build host with:"
 	warn "  sudo apt install debootstrap squashfs-tools xorriso grub-common \\"
-	warn "      grub-pc-bin grub-efi-amd64-bin dosfstools mtools curl file"
+	warn "      grub-pc-bin grub-efi-amd64-bin dosfstools mtools curl file python3"
 	((${#missing[@]} > 0)) && return 1
 }
 
@@ -331,6 +331,8 @@ stage_files() {
 		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"
 	ln -sf /usr/lib/systemd/user/valeos-browser-setup.service \
 		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-browser-setup.service"
+	ln -sf /usr/lib/systemd/user/valeos-wallpaper-watch.service \
+		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-wallpaper-watch.service"
 
 	# The version lives in one file, VERSION. Everything that carries it is
 	# rendered from that file: os-release here, the ISO volume id and the label
@@ -349,6 +351,15 @@ stage_files() {
 	mkdir -p "${ROOTFS}/usr/share/backgrounds/valeos/animated"
 	cp -a "${REPO_DIR}/wallpapers/static/." "${ROOTFS}/usr/share/backgrounds/valeos/" 2>/dev/null || true
 	cp -a "${REPO_DIR}/wallpapers/animated/." "${ROOTFS}/usr/share/backgrounds/valeos/animated/" 2>/dev/null || true
+
+	# GNOME Settings reads /usr/share/gnome-background-properties/*.xml.
+	# Generate the ValeOS list from the copied files: every still image and
+	# every animated wallpaper (through its <video>.poster.png).
+	[[ -f "${REPO_DIR}/build/make-wallpaper-xml.py" ]] ||
+		die "missing build/make-wallpaper-xml.py"
+	python3 "${REPO_DIR}/build/make-wallpaper-xml.py" \
+		--local-dir "${ROOTFS}/usr/share/backgrounds/valeos" \
+		--output "${ROOTFS}/usr/share/gnome-background-properties/valeos-wallpapers.xml"
 
 	mkdir -p "${ROOTFS}/usr/share/valeos/music"
 	find "${REPO_DIR}/music" -maxdepth 1 -type f \

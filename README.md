@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.2`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.3`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.2-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.3-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -50,9 +50,11 @@ the release with the ISO and its sha256 attached.
   the desktop and in the dock.
 - The Calamares installer: automatic and manual partitioning, optional LUKS,
   locale, keyboard, user creation and GRUB for BIOS and UEFI.
-- Animated wallpapers with the Hanabi GNOME extension, enabled at login when
-  the sample video plays. `valeos-set-wallpaper` changes the video without
-  logout.
+- ValeOS wallpapers in GNOME Settings: still images and animated wallpapers,
+  listed through `/usr/share/gnome-background-properties/valeos-wallpapers.xml`.
+  A user service watches the selected picture: an animated wallpaper starts the
+  Hanabi video, a still image turns Hanabi off. `valeos-set-wallpaper` changes
+  an animated wallpaper without logout.
 - GRUB for UEFI and BIOS boot, with the ValeOS GRUB theme.
 - zstd squashfs, no telemetry.
 
@@ -72,7 +74,7 @@ the release with the ISO and its sha256 attached.
 | `config/extensions/` | Hanabi extension source pin and checksum |
 | `config/installer/` | installer hooks and notes |
 | `branding/` | `os-release`, logo, GRUB and Plymouth themes |
-| `wallpapers/` | static wallpapers and the animated sample |
+| `wallpapers/` | static wallpapers, animated wallpapers and their posters |
 | `music/` | audio for the live session |
 | `extras/` | plan for the downloadable extras client |
 | `release/` | release feed builder and current feed |
@@ -92,8 +94,9 @@ the release with the ISO and its sha256 attached.
 
 ## State
 
-Version 0.0.2 builds a bootable live ISO with plain GNOME, the Calamares
-installer, the App Store and the first-start browser dialog. A real ISO build still needs a machine with root
+Version 0.0.3 builds a bootable live ISO with plain GNOME, the Calamares
+installer, the App Store, the first-start browser dialog and a working
+wallpaper picker in GNOME Settings. A real ISO build still needs a machine with root
 and enough disk:
 see [docs/build.md](docs/build.md).
 

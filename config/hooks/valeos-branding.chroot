@@ -87,6 +87,7 @@ for path in \
     /usr/bin/valeos-store \
     /usr/bin/valeos-browser-setup \
     /usr/lib/systemd/user/valeos-browser-setup.service \
+    /usr/lib/systemd/user/valeos-wallpaper-watch.service \
     /usr/share/applications/valeos-store.desktop \
     /usr/share/icons/hicolor/scalable/apps/valeos-store.svg \
     /usr/lib/systemd/system/valeos-update.service \

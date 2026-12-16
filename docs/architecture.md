@@ -70,7 +70,8 @@ Inside the image:
 /etc/gdm3/custom.conf            autologin for the live user
 /etc/dconf/db/local.d/00-valeos  desktop defaults, Hanabi under its real path
 /etc/os-release                  ValeOS identity
-/usr/share/backgrounds/valeos/   wallpapers, static and animated
+/usr/share/backgrounds/valeos/   wallpapers, static and animated (with .poster.png)
+/usr/share/gnome-background-properties/valeos-wallpapers.xml  wallpaper list for GNOME Settings
 /usr/share/valeos/music/         live session music
 /usr/share/valeos/store/         App Store catalog and stylesheet
 /usr/lib/valeos/                 helper scripts and the App Store
@@ -94,15 +95,27 @@ the start: Ding (desktop icons) and Ubuntu Dock (the dock). The desktop
 defaults come from the system dconf database, so they apply to the live user
 and to users created later.
 
-Hanabi (the animated wallpaper) is enabled at login by
-`/usr/lib/valeos/wallpaper.sh`, and only when it has checked that the video
-plays. Hanabi draws the video with a program of its own that opens a window
-and depends on the shell to hide it; a video that cannot play gives a window
-over the desktop instead of a wallpaper. The script sets the static wallpaper
-first, so the desktop always has a background, and it logs one line either
-way. The static wallpaper is the background of every boot; when the image for
-it is missing from the squashed root, `build/check-iso.sh` fails the ISO,
-because a missing image is a black desktop.
+GNOME Settings fills its Background panel from
+`/usr/share/gnome-background-properties/*.xml`. The build generates
+`valeos-wallpapers.xml` from the copied wallpapers: still images are listed
+directly, animated wallpapers through their `<video>.poster.png` image, so the
+panel has a normal image thumbnail for every choice. Selecting a ValeOS entry
+sets `picture-uri` to that image.
+
+`/usr/lib/valeos/wallpaper-watch.sh` keeps the background and Hanabi in sync.
+It starts once at login from `etc/xdg/autostart/valeos-wallpaper.desktop`
+(`wallpaper.sh --once`) and then runs as the user service
+`valeos-wallpaper-watch.service` for the whole session. It watches
+`org.gnome.desktop.background picture-uri`: when the URI is an animated
+poster it checks the matching video with `gst-discoverer-1.0` and enables
+Hanabi with that video; when the URI is any still image it turns Hanabi off,
+so the chosen image is visible. Hanabi draws the video with a program of its
+own that opens a window and depends on the shell to hide it; a video that
+cannot play gives a window over the desktop instead of a wallpaper, so the
+video test stays. If `picture-uri` is empty or points at a missing file, the
+watcher restores the animated sample poster. It logs one line per change to
+the journal. `build/check-iso.sh` checks the XML, every listed file, every
+animated poster and the watcher.
 
 At first login, `valeos-first-login.service` copies the **Install ValeOS**
 launcher to the desktop and marks it trusted, so one click starts the
