@@ -18,7 +18,9 @@ read it:
 | release feed | `release/make-feed.py`, which refuses a tag that is not `v<VERSION>` |
 | website | `site/data/feed.json`, written by the same script |
 
-Nothing else may hold a version number.
+Do not hard-code the version in any other source or config file. The generated
+feed files `release/feed.json` and `site/data/feed.json` carry the version in
+the repository until `make-feed.py` writes a new feed.
 
 ## The feed
 
@@ -29,18 +31,18 @@ GitHub release, and the workflow attaches the file to that release.
 {
   "schema": 1,
   "project": "ValeOS",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "generated": "2026-12-14T18:00:00Z",
   "releases": [
     {
-      "version": "0.1.0",
-      "tag": "v0.1.0",
+      "version": "0.0.0",
+      "tag": "v0.0.0",
       "date": "2026-12-14",
-      "url": "https://github.com/Valekuriel/valeos/releases/tag/v0.1.0",
+      "url": "https://github.com/Valekuriel/valeos/releases/tag/v0.0.0",
       "notes": "Release notes, plain text. A blank line starts a paragraph.",
       "iso": {
-        "name": "valeos-0.1.0-amd64.iso",
-        "url": "https://github.com/Valekuriel/valeos/releases/download/v0.1.0/valeos-0.1.0-amd64.iso",
+        "name": "valeos-0.0.0-amd64.iso",
+        "url": "https://github.com/Valekuriel/valeos/releases/download/v0.0.0/valeos-0.0.0-amd64.iso",
         "size": 2147483648,
         "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
       }
@@ -52,6 +54,7 @@ GitHub release, and the workflow attaches the file to that release.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `schema` | number | always `1` for this format |
+| `project` | string | project name, `ValeOS` |
 | `version` | string | the version in `VERSION`, the version of the code in the repository |
 | `generated` | string or null | UTC time the feed was written, `null` before the first release |
 | `releases` | array | releases, newest first; an empty array means no release yet |
@@ -159,7 +162,7 @@ valeos-update --feed /tmp/valeos-test/feed.json --check
 VALEOS_UPDATE_STATE=/tmp/valeos-test/state valeos-update --feed /tmp/valeos-test/feed.json --status
 ```
 
-Two environment variables exist for tests and for the build:
+Three environment variables exist for tests and for the build:
 
 | Variable | Use |
 | --- | --- |

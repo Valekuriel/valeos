@@ -7,14 +7,15 @@ Two directories, both copied into the image by the build:
 | `static/` | PNG or JPEG still images | `/usr/share/backgrounds/valeos/` |
 | `animated/` | MP4 or WebM videos | `/usr/share/backgrounds/valeos/animated/` |
 
-`static/valeos-default.png` is a plain dark placeholder, not art. It is the
-desktop background until real wallpapers are added.
+`static/valeos-default.png` is the ValeOS default wallpaper: a flat dark field
+with a faint grid and the ValeOS mark. It is the desktop and login background.
 
-The default set will get furry and femboy style wallpapers later. Add the real
-art files here, then build the ISO again.
+The default set will get more wallpapers later. Add the files here, then build
+the ISO again.
 
-Animated wallpapers work with the Hanabi extension, which the image installs
-and enables for the default user. To set one:
+Animated wallpapers work with the Hanabi extension, which the image installs.
+`wallpaper.sh` enables it at login after it checks that the video plays. To set
+one:
 
 ```sh
 valeos-set-wallpaper /usr/share/backgrounds/valeos/animated/my-video.mp4

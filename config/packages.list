@@ -1,8 +1,9 @@
 # ValeOS package list.
 #
-# This is the only package list. The build installs exactly these packages,
-# with --no-install-recommends. One package per line. Blank lines and lines
-# starting with '#' are ignored, and so is text after a '#'.
+# This is the base package list. build/build-iso.sh also installs
+# config/installer/packages.list, both with --no-install-recommends. One
+# package per line. Blank lines and lines starting with '#' are ignored, and
+# so is text after a '#'.
 #
 # Rule: if a package is not needed on day one, it does not belong here.
 # Extra tools ship later through the extras client (see extras/README.md).
@@ -18,7 +19,7 @@ live-tools
 user-setup
 initramfs-tools
 linux-image-generic
-# Firmware for Wi-Fi, sound and graphics. Large, but needed to boot and play.
+# Firmware for Wi-Fi, sound and graphics. Keep it: boot and playback need it.
 linux-firmware
 plymouth
 # label-pango.so lets the script theme draw the password prompt text.
@@ -79,6 +80,7 @@ gstreamer1.0-pipewire
 gir1.2-gtk-4.0
 libgtk-4-media-gstreamer
 gir1.2-gst-plugins-base-1.0
+libgtk-4-media-gstreamer
 gir1.2-gst-plugins-bad-1.0
 gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
@@ -98,9 +100,9 @@ qtwayland5
 xauth
 
 # --- VirtualBox guest support ----------------------------------------------
-# Integration for VirtualBox hosts: services, shared folders, clipboard and
-# display. Both packages are from Ubuntu 24.04 multiverse; neither pulls a
-# kernel or a blocked package.
+# VirtualBox - integration for VirtualBox hosts: services, shared folders, clipboard and
+display. Both packages are from Ubuntu 24.04 multiverse; neither pulls a
+kernel or a blocked package.
 virtualbox-guest-utils
 virtualbox-guest-x11
 

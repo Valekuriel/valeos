@@ -10,11 +10,12 @@
 The build copies both into the image at
 `/usr/share/backgrounds/valeos/` and `/usr/share/backgrounds/valeos/animated/`.
 
-`wallpapers/static/valeos-default.png` is a plain dark image, not art. It is
-the desktop background of the image until real wallpapers are added.
+`wallpapers/static/valeos-default.png` is the ValeOS default wallpaper: a flat
+dark field with a faint grid and the ValeOS mark in the lower right corner.
+It is the desktop and login background of the image.
 
 `wallpapers/animated/valeos-sample.webm` is a 6 second VP9 sample, made from
-the static image with a slow zoom. It is small (about 50 KB) and it makes the
+the static image with a slow zoom. It is small (about 20 KB) and it makes the
 animated wallpaper path testable without any other art. The desktop defaults
 play it at login.
 
@@ -82,8 +83,8 @@ systemctl --user start valeos-live-music.service
 ```
 
 The service is not started at login: music belongs to the installer, not to
-every live session. Until the installer is in the image it can be started by
-hand with `systemctl --user start valeos-live-music.service`, or by running
+every live session. It can also be started by hand with
+`systemctl --user start valeos-live-music.service`, or by running
 `/usr/lib/valeos/live-music.sh`.
 
 ## Extras client
