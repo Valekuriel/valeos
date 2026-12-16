@@ -40,6 +40,17 @@ fi
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
+[[ -f "${REPO_DIR}/config/apt/preferences" ]] || die "missing config/apt/preferences"
+
+pinned_packages() {
+	awk '
+		/^[[:space:]]*Package:/ {
+			sub(/^[[:space:]]*Package:[[:space:]]*/, "")
+			sub(/#.*/, "")
+			for (i = 1; i <= NF; i++) print $i
+		}' "${REPO_DIR}/config/apt/preferences"
+}
+
 printf 'Checking %s\n\n' "${ISO}"
 pass "file exists, $(( $(stat --printf='%s' "${ISO}") / 1024 / 1024 )) MiB"
 
@@ -203,6 +214,8 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 		usr/share/applications/valeos-install.desktop \
 		usr/lib/valeos/install-now \
 		usr/bin/valeos-update \
+		usr/bin/valeos-set-wallpaper \
+		usr/lib/valeos/set-wallpaper.sh \
 		usr/lib/systemd/system/valeos-update.timer \
 		etc/valeos/update.conf \
 		usr/lib/systemd/user/valeos-first-login.service \
@@ -213,7 +226,15 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 	done
 
 	# The desktop, wallpaper and installer checks live in their own files, so
-	# each one stays readable: build/check-iso.d/*.sh.
+	# each one stays readable: build/check-iso.d/*.sh. A missing check file must
+	# fail the check instead of silently skipping its checks.
+	for check_name in 50-desktop.sh 60-session.sh 61-calamares.sh 70-branding.sh; do
+		if [[ -f "${REPO_DIR}/build/check-iso.d/${check_name}" ]]; then
+			pass "check file build/check-iso.d/${check_name} exists"
+		else
+			fail "check file build/check-iso.d/${check_name} is missing"
+		fi
+	done
 	for extra in "${REPO_DIR}/build/check-iso.d/"*.sh; do
 		[ -f "$extra" ] || continue
 		. "$extra"
@@ -228,16 +249,17 @@ if extract /live/filesystem.squashfs filesystem.squashfs; then
 	if [[ -s "${PACKAGES_FILE}" ]]; then
 		pass "$(wc -l < "${PACKAGES_FILE}") installed packages, listed in $(basename "${PACKAGES_FILE}")"
 
-		for expected in gnome-shell gdm3 live-boot live-config linux-image-generic pipewire calamares; do
+		for expected in gnome-shell gdm3 live-boot live-config linux-image-generic pipewire calamares plymouth-label; do
 			grep -qx "${expected}" "${PACKAGES_FILE}" &&
 				pass "package ${expected} is installed" ||
 				fail "package ${expected} is not installed"
 		done
-		for forbidden in snapd ubuntu-desktop ubuntu-desktop-minimal ubuntu-session firefox thunderbird; do
-			grep -qx "${forbidden}" "${PACKAGES_FILE}" &&
+		while IFS= read -r forbidden; do
+			[[ -n "${forbidden}" ]] || continue
+			grep -qxF "${forbidden}" "${PACKAGES_FILE}" &&
 				fail "blocked package ${forbidden} is installed" ||
 				pass "blocked package ${forbidden} is absent"
-		done
+		done < <(pinned_packages)
 	else
 		fail "cannot read the package database from the squashfs"
 	fi
