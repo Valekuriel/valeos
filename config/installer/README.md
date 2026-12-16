@@ -50,6 +50,13 @@ A truly hands-off install needs one of these, both a later piece:
 2. A separate `shellprocess`-only install path that partitions, unpacks and
    installs GRUB without Calamares.
 
+## Minimum disk size
+
+`modules/welcome.conf` and `modules/partition.conf` both set
+`requiredStorage: 3.5` (GiB). Calamares uses it for the space warning on the
+welcome page and for the disk-size check in the partition module, so a disk
+that is too small cannot be selected for installation.
+
 ## Not done yet
 
-- No check of the minimum disk size before partitioning.
+- Fully unattended installation (see above).

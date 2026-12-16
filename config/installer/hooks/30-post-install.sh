@@ -54,9 +54,9 @@ rm -f /usr/lib/valeos/live-music.sh
 rm -f /usr/lib/valeos/start-music.sh
 rm -rf /usr/share/valeos/music
 
-# 5. The installed system keeps the wallpapers, the Hanabi defaults and the
-#    login wallpaper helper (/usr/lib/valeos/wallpaper.sh), which picks the
-#    static background when the video cannot play.
+# 5. The installed system keeps the wallpapers, the Hanabi defaults, the
+#    wallpaper watcher service (valeos-wallpaper-watch.service) and the
+#    first-start browser dialog service (valeos-browser-setup.service).
 
 # 6. Passwordless root and the polkit rule are for the live session only.
 #    If the installed system kept them, its user would become root without a

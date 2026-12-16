@@ -77,8 +77,9 @@ Inside the image:
 /usr/share/gnome-background-properties/valeos-wallpapers.xml  wallpaper list for GNOME Settings
 /usr/share/valeos/music/         live session music
 /usr/share/valeos/store/         App Store catalog and stylesheet
-/usr/lib/valeos/                 helper scripts and the App Store
+/usr/lib/valeos/                 helper scripts, the App Store and valeos-extras
 /usr/bin/valeos-store            App Store command (symlink)
+/usr/bin/valeos-extras           extras client command (symlink)
 /usr/bin/valeos-browser-setup    first-start browser dialog command (symlink)
 /usr/lib/systemd/user/           music, first-login, browser-setup and wallpaper watcher services
 /etc/xdg/autostart/              the background chooser at login
@@ -196,7 +197,10 @@ login. The live user's choice lives in the live overlay; the new installed user
 is asked once after installation. Details are in `docs/browser.md`.
 
 **Extras client.** The image stays small. Tools that are not needed on day one
-come from GitHub releases through a small client. See `extras/README.md`.
+come from GitHub releases through `valeos-extras`, a Python 3 standard-library
+command-line client. It verifies the size and sha256 of each download and
+installs into the user's own `~/.local/share/valeos/extras/<name>/`. See
+`extras/README.md` and `docs/media.md`.
 
 **Branding.** `branding/` holds `os-release`, the logo source files, the GRUB
 theme and the Plymouth theme. The build copies the GRUB theme to the ISO and

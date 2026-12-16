@@ -307,6 +307,11 @@ stage_files() {
 		die "missing config/rootfs/usr/lib/valeos/valeos-browser-setup.py"
 	ln -sf /usr/lib/valeos/browser-setup.sh "${ROOTFS}/usr/bin/valeos-browser-setup"
 
+	# Extras client command in PATH.
+	[[ -f "${ROOTFS}/usr/lib/valeos/valeos-extras" ]] ||
+		die "missing config/rootfs/usr/lib/valeos/valeos-extras"
+	ln -sf /usr/lib/valeos/valeos-extras "${ROOTFS}/usr/bin/valeos-extras"
+
 	msg "installing Calamares settings, modules and branding"
 	mkdir -p "${ROOTFS}/etc/calamares" \
 		"${ROOTFS}/usr/share/calamares/branding/valeos"

@@ -55,12 +55,15 @@ The extension is built from a pinned source tarball with a checked sha256, then
 installed with meson inside the image. Source and checksum are recorded in
 `config/extensions/hanabi.conf`.
 
-## Small image, extras later
+## Small image, extras via a small client
 
 Only what the first boot needs is in the image. Tools, helper apps and game
-helpers arrive later from GitHub releases through a small client. The image
-carries no package manager for extras and no repository of them; the client is
-a separate, small program (see `extras/README.md`).
+helpers arrive later from GitHub releases through `valeos-extras`. It is a
+Python 3 standard-library command-line program, like the App Store helper
+library, so it adds no runtime to the image. Downloads are checked against
+the size and sha256 in the manifest and installed under the user's own
+`~/.local/share/valeos/extras/<name>/`, with no root, no apt and no daemon
+(see `extras/README.md`).
 
 ## Performance
 

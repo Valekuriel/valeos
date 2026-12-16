@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.5`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.6`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.5-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.6-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -60,6 +60,9 @@ the release with the ISO and its sha256 attached.
   A user service watches the selected picture: an animated wallpaper starts the
   Hanabi video, a still image turns Hanabi off. `valeos-set-wallpaper` changes
   an animated wallpaper without logout.
+- The `valeos-extras` command-line client: it reads an extras manifest,
+  downloads the chosen binary or AppImage into the user's home and verifies
+  size and sha256.
 - GRUB for UEFI and BIOS boot, with the ValeOS GRUB theme.
 - zstd squashfs, no telemetry.
 
@@ -81,7 +84,7 @@ the release with the ISO and its sha256 attached.
 | `branding/` | `os-release`, logo, GRUB and Plymouth themes |
 | `wallpapers/` | static wallpapers, animated wallpapers and their posters |
 | `music/` | audio for the live session |
-| `extras/` | plan for the downloadable extras client |
+| `extras/` | the extras client manifest format and rules |
 | `release/` | release feed builder and current feed |
 | `site/` | static website source |
 | `docs/` | build, architecture, decisions, media, update and branding notes |
@@ -99,7 +102,7 @@ the release with the ISO and its sha256 attached.
 
 ## State
 
-Version 0.0.5 builds a bootable live ISO with plain GNOME, the Calamares
+Version 0.0.6 builds a bootable live ISO with plain GNOME, the Calamares
 installer, the App Store, the first-start browser dialog and a working
 wallpaper picker in GNOME Settings. A real ISO build still needs a machine with root
 and enough disk:

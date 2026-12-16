@@ -1,30 +1,44 @@
 # Extras client
 
-The image stays small. This directory holds the plan for the small client that
-downloads extra software later. It is not in the image in version 0.0.0.
+ValeOS keeps the ISO small. Tools that are not needed on day one come from
+GitHub releases through `valeos-extras`, a small command-line client with no
+dependencies beyond the Python 3 stdlib that the image already has.
 
-## Why
+## What it does
 
-Everything not needed on day one stays out of the ISO: extra tools, helper
-apps and game helpers. They come from GitHub releases of the ValeOS
-repository, so the ISO stays small and fast to download.
+- Reads a JSON manifest (schema 1) that lists the extras: name, version,
+  description, URL, file size, sha256 and licence.
+- `list` shows the available extras and whether each one is installed or has
+  an update.
+- `install NAME` downloads the asset to the user's own directory
+  `~/.local/share/valeos/extras/<name>/`, writes it as an executable, checks
+  the size and the sha256 before keeping it, and creates a desktop launcher
+  when the manifest defines one.
+- `installed` lists installed extras; `remove NAME` deletes the files and the
+  launcher.
+- Extras are single files: static binaries or AppImages. The client does not
+  unpack archives, does not run apt and does not open a listening socket.
 
-## Shape
+## Commands
 
-- One small program, `valeos-extras`, written in Go or Rust so it has no
-  runtime dependencies. It goes into the image in a later version, in
-  `/usr/lib/valeos/valeos-extras`.
-- A manifest in this repository defines each extra: name, description, asset
-  file name and sha256. The client reads the manifest from GitHub, shows the
-  list, downloads the chosen asset to `/var/lib/valeos/extras/<name>/` and
-  checks the sha256 before it runs anything.
-- Extras are static binaries or AppImages with their own desktop file. The
-  client does not add an extra package manager to the image and does not run
-  apt.
-- No listening socket. The client is a command line program, started by the
-  user.
+```sh
+valeos-extras list
+valeos-extras info example-tool
+valeos-extras install example-tool
+valeos-extras installed
+valeos-extras remove example-tool
+```
 
-## Manifest draft
+The manifest URL comes from `--manifest URL_OR_PATH`, then the environment
+variable `VALEOS_EXTRAS_MANIFEST`, then `/etc/valeos/extras.conf`
+(`MANIFEST_URL=...`). The default points at the `valeos-extras.json` asset of
+the latest GitHub release. A local manifest file or `file://` URL works too:
+
+```sh
+valeos-extras list --manifest ./valeos-extras.json
+```
+
+## Manifest format
 
 ```json
 {
@@ -34,16 +48,38 @@ repository, so the ISO stays small and fast to download.
       "name": "example-tool",
       "version": "1.0.0",
       "description": "What it does in one line.",
+      "license": "MIT",
       "url": "https://github.com/Valekuriel/valeos/releases/download/extras-v1.0.0/example-tool-linux-amd64",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "size": 12345678
+      "size": 12345678,
+      "exec": "example-tool",
+      "desktop": {
+        "name": "Example Tool",
+        "exec": "example-tool",
+        "icon": "applications-utilities",
+        "terminal": false
+      }
     }
   ]
 }
 ```
 
+`exec` is optional and defaults to the extra name. `desktop` is optional; when
+present it writes `~/.local/share/applications/valeos-extras-<name>.desktop`.
+The URL must use http or https.
+
+## Files in the image
+
+| Path | What it is |
+| --- | --- |
+| `/usr/lib/valeos/valeos-extras` | the client (Python 3, standard library only) |
+| `/usr/bin/valeos-extras` | symlink in `PATH` |
+| `/etc/valeos/extras.conf` | default manifest URL |
+
 ## Rules
 
-- The client needs network access and nothing else.
-- Every download is checked against the sha256 in the manifest.
-- Extra software keeps its own licence, recorded in the manifest.
+- Every download is checked against the size and sha256 in the manifest; a
+  mismatch removes the partial file and installs nothing.
+- No root access is needed. Everything lives in the user's home.
+- Extra software keeps its own licence, recorded in the manifest and shown by
+  `valeos-extras info`.

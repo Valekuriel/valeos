@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""valeos-extras - download extra ValeOS tools from a manifest.
+
+ValeOS keeps the ISO small. Extras are static binaries or AppImages that live
+in GitHub releases. This small command-line client reads a JSON manifest,
+downloads the chosen asset to the user's own directory, checks its size and
+sha256, and can start or remove it again. It never runs apt and never needs
+root or a network daemon.
+
+Usage:
+    valeos-extras list [--manifest URL_OR_PATH] [--json]
+    valeos-extras info NAME [--manifest URL_OR_PATH]
+    valeos-extras install NAME [--manifest URL_OR_PATH] [--force]
+    valeos-extras installed
+    valeos-extras remove NAME
+
+The manifest URL comes from --manifest, then VALEOS_EXTRAS_MANIFEST, then
+/etc/valeos/extras.conf (MANIFEST_URL=...).
+
+Copyright (c) 2026 Valekuriel. MIT licence, see LICENCE.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+VERSION = "1.0"
+CONFIG_PATH = Path("/etc/valeos/extras.conf")
+DEFAULT_MANIFEST = (
+    "https://github.com/Valekuriel/valeos/releases/latest/download/valeos-extras.json"
+)
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+MAX_MANIFEST_BYTES = 1_000_000
+CHUNK = 64 * 1024
+
+
+def fail(message: str, code: int = 1) -> "NoReturn":  # type: ignore[name-defined]
+    print(f"valeos-extras: {message}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def data_home() -> Path:
+    value = os.environ.get("XDG_DATA_HOME")
+    if value:
+        return Path(value)
+    return Path.home() / ".local" / "share"
+
+
+def extras_root() -> Path:
+    return data_home() / "valeos" / "extras"
+
+
+def applications_dir() -> Path:
+    return data_home() / "applications"
+
+
+def desktop_file(name: str) -> Path:
+    return applications_dir() / f"valeos-extras-{name}.desktop"
+
+
+def read_manifest_url(cli_value: str | None) -> str:
+    if cli_value:
+        return cli_value
+    env_value = os.environ.get("VALEOS_EXTRAS_MANIFEST")
+    if env_value:
+        return env_value
+    try:
+        for line in CONFIG_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("MANIFEST_URL="):
+                value = line.split("=", 1)[1].strip().strip("\"'")
+                if value:
+                    return value
+    except OSError:
+        pass
+    return DEFAULT_MANIFEST
+
+
+def fetch_bytes(url: str, limit: int | None = None) -> bytes:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https", "file"):
+        fail(f"unsupported URL scheme in {url!r}")
+    if parsed.scheme == "file":
+        path = Path(urllib.request.url2pathname(parsed.path))
+        try:
+            data = path.read_bytes()
+        except OSError as error:
+            fail(f"cannot read {path}: {error}")
+        if limit is not None and len(data) > limit:
+            fail(f"{path} is larger than allowed")
+        return data
+    request = urllib.request.Request(
+        url, headers={"User-Agent": f"valeos-extras/{VERSION}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            if limit is not None:
+                length = response.headers.get("Content-Length")
+                if length and length.isdigit() and int(length) > limit:
+                    fail(f"{url} is larger than allowed")
+            data = response.read(limit + 1) if limit is not None else response.read()
+            if limit is not None and len(data) > limit:
+                fail(f"{url} is larger than allowed")
+            return data
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        fail(f"cannot download {url}: {error}")
+
+
+def load_manifest(url: str) -> dict:
+    if url.startswith("file://") or "://" not in url:
+        path = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path)) if url.startswith("file://") else Path(url)
+        try:
+            raw = path.read_bytes()
+        except OSError as error:
+            fail(f"cannot read manifest {path}: {error}")
+    else:
+        raw = fetch_bytes(url, limit=MAX_MANIFEST_BYTES)
+    if len(raw) > MAX_MANIFEST_BYTES:
+        fail("manifest is larger than 1 MB")
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        fail(f"manifest is not valid JSON: {error}")
+    return validate_manifest(manifest)
+
+
+def validate_manifest(manifest: object) -> dict:
+    if not isinstance(manifest, dict):
+        fail("manifest must be a JSON object")
+    if manifest.get("schema") != 1:
+        fail("unsupported manifest schema (expected 1)")
+    extras = manifest.get("extras")
+    if not isinstance(extras, list):
+        fail("manifest has no extras list")
+    seen: set[str] = set()
+    for extra in extras:
+        if not isinstance(extra, dict):
+            fail("every manifest entry must be an object")
+        name = extra.get("name")
+        if not isinstance(name, str) or not NAME_RE.match(name):
+            fail(f"invalid extra name: {name!r}")
+        if name in seen:
+            fail(f"duplicate extra name in manifest: {name}")
+        seen.add(name)
+        for field in ("version", "description", "url", "sha256", "license"):
+            if not isinstance(extra.get(field), str) or not extra[field].strip():
+                fail(f"extra {name} has no {field}")
+        if len(extra["description"]) > 200:
+            fail(f"extra {name} has a description longer than 200 characters")
+        if not SHA256_RE.match(extra["sha256"]):
+            fail(f"extra {name} has an invalid sha256")
+        size = extra.get("size")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            fail(f"extra {name} has an invalid size")
+        exec_name = extra.get("exec", name)
+        if (
+            not isinstance(exec_name, str)
+            or not exec_name
+            or "/" in exec_name
+            or exec_name in (".", "..")
+        ):
+            fail(f"extra {name} has an invalid exec name")
+        desktop = extra.get("desktop")
+        if desktop is not None:
+            if not isinstance(desktop, dict):
+                fail(f"extra {name} has an invalid desktop entry")
+            for field in ("name", "exec"):
+                if not isinstance(desktop.get(field), str) or not desktop[field].strip():
+                    fail(f"extra {name} desktop entry has no {field}")
+            if "/" in desktop["exec"]:
+                fail(f"extra {name} desktop exec must be a file name")
+            if desktop["exec"] != exec_name:
+                fail(f"extra {name} desktop exec must match exec ({exec_name})")
+    return manifest
+
+
+def find_extra(manifest: dict, name: str) -> dict:
+    for extra in manifest["extras"]:
+        if extra["name"] == name:
+            return extra
+    fail(f"no extra named {name!r} in the manifest")
+
+
+def installed_metadata(name: str) -> dict | None:
+    meta_path = extras_root() / name / ".valeos-extra.json"
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def installed_names() -> list[str]:
+    root = extras_root()
+    if not root.is_dir():
+        return []
+    return sorted(p.name for p in root.iterdir() if p.is_dir() and NAME_RE.match(p.name))
+
+
+def write_desktop_entry(extra: dict, target: Path) -> Path | None:
+    desktop = extra.get("desktop")
+    if desktop is None:
+        return None
+    name = extra["name"]
+    exec_path = target / desktop["exec"]
+    entry = [
+        "[Desktop Entry]",
+        "Type=Application",
+        f"Name={desktop['name']}",
+        f"Comment={extra['description']}",
+        f'Exec="{exec_path}"',
+        f"Path={target}",
+        f"Icon={desktop.get('icon', 'applications-utilities')}",
+        f"Terminal={'true' if desktop.get('terminal') else 'false'}",
+        "Categories=Utility;",
+        "X-ValeOS-Extra=true",
+        "",
+    ]
+    apps = applications_dir()
+    apps.mkdir(parents=True, exist_ok=True)
+    path = desktop_file(name)
+    path.write_text("\n".join(entry), encoding="utf-8")
+    return path
+
+
+def download_extra(extra: dict, destination: Path) -> None:
+    url = extra["url"]
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        fail(f"extra {extra['name']} must use an http or https URL")
+    expected_size = extra["size"]
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=destination.name + ".", suffix=".part", dir=destination.parent)
+    os.close(fd)
+    temp = Path(temp_name)
+    digest = hashlib.sha256()
+    received = 0
+    request = urllib.request.Request(
+        url, headers={"User-Agent": f"valeos-extras/{VERSION}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response, temp.open("wb") as output:
+            length = response.headers.get("Content-Length")
+            if length and length.isdigit() and int(length) != expected_size:
+                fail(
+                    f"size mismatch for {extra['name']}: manifest says {expected_size}, "
+                    f"server says {length}"
+                )
+            while True:
+                chunk = response.read(CHUNK)
+                if not chunk:
+                    break
+                received += len(chunk)
+                if received > expected_size:
+                    fail(
+                        f"size mismatch for {extra['name']}: more than the {expected_size} bytes "
+                        "in the manifest"
+                    )
+                digest.update(chunk)
+                output.write(chunk)
+        if received != expected_size:
+            fail(
+                f"size mismatch for {extra['name']}: got {received} bytes, "
+                f"manifest says {expected_size}"
+            )
+        if digest.hexdigest() != extra["sha256"]:
+            fail(f"sha256 mismatch for {extra['name']}: download rejected")
+        temp.chmod(0o755)
+        temp.replace(destination)
+    except SystemExit:
+        temp.unlink(missing_ok=True)
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        temp.unlink(missing_ok=True)
+        fail(f"cannot download {extra['name']} from {url}: {error}")
+
+
+def cmd_list(manifest: dict, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps(manifest, indent=2, sort_keys=True))
+        return 0
+    extras = manifest["extras"]
+    if not extras:
+        print("No extras in the manifest.")
+        return 0
+    print(f"{'NAME':24} {'VERSION':10} {'STATUS':10} DESCRIPTION")
+    for extra in extras:
+        meta = installed_metadata(extra["name"])
+        if meta is None:
+            status = "-"
+        elif meta.get("version") == extra["version"] and meta.get("sha256") == extra["sha256"]:
+            status = "installed"
+        else:
+            status = "update"
+        print(
+            f"{extra['name']:24} {extra['version']:10} {status:10} {extra['description']}"
+        )
+    return 0
+
+
+def cmd_info(manifest: dict, name: str) -> int:
+    extra = find_extra(manifest, name)
+    meta = installed_metadata(name)
+    print(f"Name:        {extra['name']}")
+    print(f"Version:     {extra['version']}")
+    print(f"Description: {extra['description']}")
+    print(f"Licence:     {extra['license']}")
+    print(f"Size:        {extra['size']} bytes")
+    print(f"URL:         {extra['url']}")
+    print(f"SHA-256:     {extra['sha256']}")
+    print(f"Installed:   {'yes' if meta else 'no'}")
+    return 0
+
+
+def cmd_install(manifest: dict, name: str, force: bool) -> int:
+    extra = find_extra(manifest, name)
+    root = extras_root()
+    target_dir = root / name
+    if target_dir.exists() and not force:
+        meta = installed_metadata(name)
+        if (
+            meta is not None
+            and meta.get("version") == extra["version"]
+            and meta.get("sha256") == extra["sha256"]
+        ):
+            print(f"{name} {extra['version']} is already installed in {target_dir}")
+            return 0
+    root.mkdir(parents=True, exist_ok=True)
+    work_dir = root / f".{name}.new"
+    if work_dir.exists():
+        shutil.rmtree(work_dir)
+    work_dir.mkdir(mode=0o755)
+    try:
+        exec_path = work_dir / extra.get("exec", name)
+        download_extra(extra, exec_path)
+        metadata = {
+            "name": name,
+            "version": extra["version"],
+            "description": extra["description"],
+            "license": extra["license"],
+            "sha256": extra["sha256"],
+            "url": extra["url"],
+            "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        (work_dir / ".valeos-extra.json").write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
+        work_dir.rename(target_dir)
+    except BaseException:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise
+    desktop = write_desktop_entry(extra, target_dir)
+    print(f"Installed {name} {extra['version']} in {target_dir}")
+    if desktop is not None:
+        print(f"Launcher: {desktop}")
+    return 0
+
+
+def cmd_installed() -> int:
+    names = installed_names()
+    if not names:
+        print("No extras installed.")
+        return 0
+    for name in names:
+        meta = installed_metadata(name)
+        if meta is None:
+            print(f"{name:24} (no metadata)")
+        else:
+            print(
+                f"{name:24} {meta.get('version', '?'):10} {extras_root() / name}"
+            )
+    return 0
+
+
+def cmd_remove(name: str) -> int:
+    if not NAME_RE.match(name):
+        fail(f"invalid extra name: {name!r}")
+    target_dir = extras_root() / name
+    launcher = desktop_file(name)
+    removed = False
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+        removed = True
+    if launcher.exists():
+        launcher.unlink()
+        removed = True
+    if not removed:
+        fail(f"{name} is not installed")
+    print(f"Removed {name}")
+    return 0
+
+
+def usage() -> str:
+    return __doc__.split("Usage:", 1)[1].split("\nThe manifest", 1)[0].strip()
+
+
+def main(argv: list[str]) -> int:
+    args = list(argv)
+    if not args or args[0] in ("-h", "--help", "help"):
+        print("Usage:")
+        print(usage())
+        return 0
+    command, rest = args[0], args[1:]
+    manifest_arg: str | None = None
+    as_json = False
+    force = False
+    positional: list[str] = []
+    index = 0
+    while index < len(rest):
+        arg = rest[index]
+        if arg == "--manifest":
+            if index + 1 >= len(rest):
+                fail("--manifest needs a URL or file path", 2)
+            manifest_arg = rest[index + 1]
+            index += 2
+            continue
+        if arg.startswith("--manifest="):
+            manifest_arg = arg.split("=", 1)[1]
+        elif arg == "--json":
+            as_json = True
+        elif arg == "--force":
+            force = True
+        elif arg in ("-h", "--help"):
+            print("Usage:")
+            print(usage())
+            return 0
+        elif arg.startswith("-"):
+            fail(f"unknown option: {arg}", 2)
+        else:
+            positional.append(arg)
+        index += 1
+
+    if command == "installed":
+        return cmd_installed()
+    if command == "remove":
+        if len(positional) != 1:
+            fail("usage: valeos-extras remove NAME", 2)
+        return cmd_remove(positional[0])
+    if command not in ("list", "info", "install"):
+        fail(f"unknown command: {command} (try --help)", 2)
+
+    manifest = load_manifest(read_manifest_url(manifest_arg))
+    if command == "list":
+        return cmd_list(manifest, as_json)
+    if command == "info":
+        if len(positional) != 1:
+            fail("usage: valeos-extras info NAME", 2)
+        return cmd_info(manifest, positional[0])
+    if len(positional) != 1:
+        fail("usage: valeos-extras install NAME", 2)
+    return cmd_install(manifest, positional[0], force)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

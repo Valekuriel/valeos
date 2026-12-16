@@ -126,11 +126,19 @@ every live session. It can also be started by hand with
 
 ## Extras client
 
-The ISO stays small. The extras client is a small program that downloads extra
-packages from GitHub releases of the ValeOS repository. It is not in the image
-in version 0.0.0; `extras/README.md` describes the plan and the manifest
-format. The image leaves space for it:
+The ISO stays small. Tools that are not needed on day one come from GitHub
+releases through `valeos-extras`, a small command-line client written in
+Python 3 with only the standard library:
 
-- `/usr/lib/valeos/` for binaries and helpers,
-- `/var/lib/valeos/` for installed extras and their manifest,
-- no second package manager in the image.
+| Path | What it is |
+| --- | --- |
+| `/usr/lib/valeos/valeos-extras` | the client |
+| `/usr/bin/valeos-extras` | symlink in `PATH` |
+| `/etc/valeos/extras.conf` | default manifest URL (`MANIFEST_URL=...`) |
+
+`valeos-extras list` shows the manifest entries, `install NAME` downloads the
+asset to `~/.local/share/valeos/extras/<name>/` after checking size and
+sha256, `installed` lists local extras and `remove NAME` deletes one. A
+manifest can be passed with `--manifest` or `VALEOS_EXTRAS_MANIFEST`, so a
+local file works as well as the release URL. The manifest format and rules
+are in `extras/README.md`.

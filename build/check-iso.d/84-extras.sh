@@ -1,0 +1,68 @@
+#!/bin/bash
+# Checks for the ValeOS extras client: program, launcher symlink, config and
+# a smoke test of its command line.
+#
+# Sourced by build/check-iso.sh after it has extracted live/filesystem.squashfs.
+# It uses the helpers of that script: pass, fail, sq_exists, sq_cat and
+# sq_executable, and the variables SQ, LISTING and TMP_DIR.
+#
+# Copyright (c) 2026 Valekuriel. MIT licence, see LICENCE.
+
+if [ -z "${SQ:-}" ] || [ ! -f "${SQ}" ] || [ -z "${LISTING:-}" ]; then
+	fail "cannot check the extras client: the root file system was not extracted"
+	return 0
+fi
+
+	for path in \
+		usr/lib/valeos/valeos-extras \
+		etc/valeos/extras.conf; do
+		if sq_exists "$path"; then
+			pass "/$path exists"
+		else
+			fail "/$path is missing"
+		fi
+	done
+
+	if sq_exists usr/lib/valeos/valeos-extras; then
+		if sq_executable usr/lib/valeos/valeos-extras; then
+			pass "/usr/lib/valeos/valeos-extras is executable"
+		else
+			fail "/usr/lib/valeos/valeos-extras is not executable"
+		fi
+		sq_cat usr/lib/valeos/valeos-extras > "${TMP_DIR}/valeos-extras" || true
+		if python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' \
+			"${TMP_DIR}/valeos-extras" 2> /dev/null; then
+			pass "the extras client is valid Python"
+		else
+			fail "the extras client has a Python syntax error"
+		fi
+		if grep -q 'sha256' "${TMP_DIR}/valeos-extras" &&
+			grep -q 'urlopen' "${TMP_DIR}/valeos-extras" &&
+			grep -q 'VALEOS_EXTRAS_MANIFEST' "${TMP_DIR}/valeos-extras"; then
+			pass "the extras client checks sha256 and reads a configurable manifest"
+		else
+			fail "the extras client is missing its manifest or checksum path"
+		fi
+		if python3 "${TMP_DIR}/valeos-extras" --help > "${TMP_DIR}/extras-help.txt" 2>&1 &&
+			grep -q 'install NAME' "${TMP_DIR}/extras-help.txt" &&
+			grep -q 'remove NAME' "${TMP_DIR}/extras-help.txt"; then
+			pass "the extras client shows its install and remove commands"
+		else
+			fail "the extras client does not start or has no usable help"
+		fi
+	fi
+
+	if unsquashfs -ll "${SQ}" usr/bin/valeos-extras 2>/dev/null |
+		grep -q 'valeos-extras'; then
+		pass "/usr/bin/valeos-extras points at the extras client"
+	else
+		fail "/usr/bin/valeos-extras is missing or does not point at the extras client"
+	fi
+
+	if sq_exists etc/valeos/extras.conf; then
+		if sq_cat etc/valeos/extras.conf | grep -q '^MANIFEST_URL=http'; then
+			pass "the extras client has a default manifest URL"
+		else
+			fail "the extras client config has no MANIFEST_URL"
+		fi
+	fi

@@ -102,6 +102,7 @@ for path in \
     /usr/bin/valeos-set-wallpaper \
     /usr/bin/valeos-store \
     /usr/bin/valeos-browser-setup \
+    /usr/bin/valeos-extras \
     /usr/lib/systemd/user/valeos-browser-setup.service \
     /usr/lib/systemd/user/valeos-wallpaper-watch.service \
     /usr/share/applications/valeos-store.desktop \
