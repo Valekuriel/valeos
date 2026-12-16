@@ -7,7 +7,7 @@ without the theme still boots.
 
 The menu text uses `boot/grub/fonts/unicode.pf2`, which `grub.cfg` loads before
 the theme, so the existing entries and translated menu labels keep their
-glyphs. `background.png` (1280x800) carries the dark grid, the small ValeOS
-wordmark and the amber rule. `menu_*.png` is the dark panel and
+glyphs. `background.png` (1280x800) carries the dark flat field, the angular frame,
+the small pixel ValeOS wordmark and the amber rule. `menu_*.png` is the dark panel and
 `select_*.png` is the amber selection for the current entry. The theme stays
 flat: sharp corners, 1 px borders, no gradients or glow.
