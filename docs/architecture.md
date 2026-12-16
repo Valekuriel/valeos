@@ -4,8 +4,9 @@
 
 1. BIOS or UEFI firmware reads the ISO.
 2. GRUB starts from the El Torito boot image:
-   - BIOS: `boot/grub/bios.img`, built with `grub-mkstandalone`.
-   - UEFI: `boot/grub/efi.img`, a FAT16 image with `EFI/BOOT/BOOTX64.EFI`.
+   - BIOS: `boot/grub/bios.img`, built with `grub-mkimage`.
+   - UEFI: `boot/grub/efi.img`, a FAT16 image with `EFI/BOOT/BOOTX64.EFI`,
+     built with `grub-mkstandalone`.
    Both images carry a small `grub.cfg` that finds `/boot/grub/grub.cfg` on the
    ISO and hands over to it. This keeps the theme and the menu on the ISO,
    where they are easy to change.
@@ -20,8 +21,10 @@ mode and from a USB drive in UEFI mode.
 
 ## Package policy
 
-`config/packages.list` is the only package list. The build installs it with
-`--no-install-recommends`, so a package brings what it needs and nothing more.
+The build reads two package lists: `config/packages.list` for the base system
+and `config/installer/packages.list` for Calamares. It installs both with
+`--no-install-recommends`, so a package brings what it needs and nothing more,
+and the installer is always part of the image.
 
 `config/apt/preferences` pins packages that must never appear at priority -1:
 
@@ -35,8 +38,10 @@ mode and from a USB drive in UEFI mode.
 
 A pin at -1 stops apt from installing the package even as a dependency. If a
 package needs one of them, the build fails with a clear apt error instead of
-quietly adding Ubuntu software. After the install, the build also checks the
-package database and fails if a blocked package is there.
+quietly adding Ubuntu software. After the install, the build checks the
+package database against every package named in `config/apt/preferences` and
+fails if one is there. `build/check-iso.sh` checks the same list in the
+squashfs.
 
 `gnome-shell` in Ubuntu depends on `ubuntu-wallpapers`. It is a hard
 dependency, so it stays installed. The branding hook deletes the artwork and
@@ -49,7 +54,8 @@ wallpaper.
 /boot/grub/grub.cfg              menu, translated with the version
 /boot/grub/bios.img              BIOS boot image
 /boot/grub/efi.img               UEFI boot image
-/boot/grub/themes/valeos/        optional theme, from branding/grub-theme
+/boot/grub/themes/valeos/        GRUB theme, from branding/grub-theme
+/boot/grub/fonts/unicode.pf2     font for the themed menu
 /live/vmlinuz                    kernel
 /live/initrd.img                 initramfs with live-boot
 /live/filesystem.squashfs        zstd squashfs
@@ -75,8 +81,6 @@ Inside the image:
 /usr/share/applications/valeos-install.desktop  installer launcher
 /usr/share/valeos/desktop/       the same launcher, for the desktop icon
 ```
-
-## Additions that come later
 
 ## Live desktop and installer
 
@@ -149,5 +153,7 @@ The installer configuration lives in `config/calamares/`. See
 **Extras client.** The image stays small. Tools that are not needed on day one
 come from GitHub releases through a small client. See `extras/README.md`.
 
-**Branding.** `branding/` holds placeholders for the GRUB theme, the plymouth
-splash and the logo. `branding/os-release` is in use now.
+**Branding.** `branding/` holds `os-release`, the logo source files, the GRUB
+theme and the Plymouth theme. The build copies the GRUB theme to the ISO and
+the Plymouth theme into the image and its initramfs. `docs/branding/` holds
+screenshots of the boot and login screens.

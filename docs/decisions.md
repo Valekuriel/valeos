@@ -6,11 +6,12 @@ Each decision below is fixed for version 0.0.0.
 
 ValeOS installs its own package set into an empty root file system. It does not
 remaster the Ubuntu desktop ISO, so no Ubuntu application or setting comes in
-by accident. If a package is in the image, it is in `config/packages.list`.
+by accident. If a package is in the image, it is in `config/packages.list` or
+`config/installer/packages.list`.
 
 ## GNOME, minimal, no Ubuntu apps
 
-`config/packages.list` has the GNOME packages and nothing more: shell, session,
+The base package list has the GNOME packages and nothing more: shell, session,
 settings, terminal, files, text editor, GDM, network, sound and video support.
 No Firefox, no Thunderbird, no Snap store, no Ubuntu metapackages, no Ubuntu
 theme. Snaps are off: `snapd` is pinned out and the build fails if it appears.
@@ -27,8 +28,10 @@ works with them the same way: it unpacks the squashfs and installs GRUB.
 ## GRUB for BIOS and UEFI
 Both boot images are built from the same GRUB configuration, so the menu is the
 same on old BIOS machines and on UEFI machines. The menu reads its theme from
-`/boot/grub/themes/valeos/theme.txt` when that file exists. That is the hook
-for a custom theme later.
+`/boot/grub/themes/valeos/theme.txt` when that file exists. The ValeOS theme
+ships in `branding/grub-theme/` and draws the mark from its own image so it is
+not stretched at other screen sizes; the text menu remains the fallback when
+the theme files are absent.
 
 ## Animated wallpapers: Hanabi
 
@@ -38,9 +41,11 @@ author. Reasons:
 - It supports GNOME Shell 45 to 50, so GNOME 46 on Ubuntu 24.04 is supported.
 - Its runtime needs only GStreamer with the GTK4 media sink. On Ubuntu 24.04
   that is `libgtk-4-media-gstreamer`, `gir1.2-gst-plugins-base-1.0` and
-  `gir1.2-gst-plugins-bad-1.0`, all in the package list already for music.
+  `gir1.2-gst-plugins-bad-1.0`, all in the package list.
 - It works on Wayland, which is the GNOME default.
-- It installs as a normal system extension and is enabled with one dconf key.
+- It installs as a normal system extension. The dconf defaults set its video
+  path, and `wallpaper.sh` enables it at login only after proving the video
+  plays.
 
 Komorebi was not chosen: it is unmaintained, it is from the GNOME 3 era, and it
 needs `clutter-gtk`. Hidamari as an application was not chosen either: it
@@ -63,9 +68,11 @@ a separate, small program (see `extras/README.md`).
 - zstd squashfs: small image, fast decompression.
 - No snaps: no squashfs on squashfs, no snap daemon.
 - No telemetry: `popularity-contest`, `apport`, `whoopsie` and
-  `ubuntu-report` are pinned out and removed by the branding hook.
-- One desktop extension only: Hanabi. Every extension costs memory in the
-  GNOME Shell process.
+  `ubuntu-report` are pinned out, and the branding hook purges
+  `popularity-contest`, `apport` and `ubuntu-report`.
+- Only one wallpaper extension: Hanabi. Ding and Ubuntu Dock are the required
+  GNOME Shell extensions for desktop icons and the dock; no other extension is
+  added.
 
 ## Installer: Calamares 3.3
 
@@ -98,9 +105,10 @@ with `gio set metadata::trusted true`.
 ## Animated wallpaper on by default
 
 Hanabi gets `video-path` from the system dconf database, pointing at the
-shipped sample. The desktop therefore shows a moving wallpaper at first login
-on the live image and on the installed system. `valeos-set-wallpaper <file>`
-changes it at once: Hanabi watches the setting, so no logout is needed.
+shipped sample. At each login `wallpaper.sh` checks that the video plays, then
+enables Hanabi, so the desktop shows a moving wallpaper on the live image and
+on the installed system. `valeos-set-wallpaper <file>` changes it at once:
+Hanabi watches the setting, so no logout is needed.
 
 ## Identity
 

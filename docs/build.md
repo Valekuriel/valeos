@@ -40,18 +40,20 @@ The script prints the ISO size at the end.
 2. Runs `debootstrap` with Ubuntu `noble`, variant `minbase`.
 3. Writes the Ubuntu apt sources and the pin file that blocks snapd, Ubuntu
    desktop metapackages, Firefox, Thunderbird and the Ubuntu theme.
-4. Installs the packages from `config/packages.list`, with
-   `--no-install-recommends` only.
-5. Fails the build if a blocked package came in as a dependency.
+4. Installs the packages from `config/packages.list` and
+   `config/installer/packages.list`, with `--no-install-recommends`.
+5. Fails the build if a package pinned in `config/apt/preferences` came in as
+   a dependency.
 6. Copies `config/rootfs/`, the wallpapers, the music and the branding files
    into the image. That includes the static wallpaper, the installer branding,
-   the GDM login background and the Plymouth theme.
+   the GDM login background, the Plymouth theme and the GRUB theme on the ISO.
 7. Downloads the Hanabi extension, checks its sha256, builds and installs it.
 8. Runs `config/hooks/valeos-branding.chroot`: identity, wallpaper cleanup,
    the Plymouth default theme and no telemetry.
-9. Builds the initramfs, then the zstd squashfs.
+9. Builds the initramfs, cleans the image and writes the zstd squashfs.
 10. Writes the BIOS and UEFI GRUB boot images and assembles the ISO.
-11. Runs `build/check-iso.sh` and prints the size.
+11. Runs `build/check-iso.sh`, fails the build when the check fails, and prints
+    the size.
 
 ## Options
 
@@ -60,11 +62,12 @@ The script prints the ISO size at the end.
 | `VALEOS_WORK` | `build/work` | work directory |
 | `VALEOS_OUT` | `build/out` | output directory |
 | `VALEOS_CACHE` | `build/work/cache` | downloads |
+| `VALEOS_SUITE` | `noble` | Ubuntu suite |
 | `VALEOS_MIRROR` | `http://archive.ubuntu.com/ubuntu` | package mirror |
+| `VALEOS_SECURITY_MIRROR` | `http://security.ubuntu.com/ubuntu` | security mirror |
 | `VALEOS_MIN_FREE_GB` | `12` | free disk space needed |
-| `VALEOS_KEEP_WORK` | `0` | keep the work directory |
+| `VALEOS_KEEP_WORK` | `0` | keep the rootfs and ISO trees |
 | `VALEOS_SKIP_EXTENSION` | `0` | build without animated wallpapers |
-| `VALEOS_WITH_INSTALLER` | `1` | add Calamares and its packages |
 
 Example with a closer mirror:
 
@@ -103,7 +106,10 @@ extracts the kernel, the initrd and the squashfs, and confirms:
 - a kernel and an initrd are on the ISO,
 - the squashfs uses zstd,
 - GNOME Shell and the Hanabi extension are inside,
-- no blocked package is installed.
+- the Calamares installer, its branding and its launcher are wired,
+- the GRUB theme, the Plymouth theme, the wallpaper and the GDM background
+  are present and complete,
+- no package pinned in `config/apt/preferences` is installed.
 
 It also writes the exact package list to
 `build/out/valeos-0.0.0-amd64.packages.txt`.

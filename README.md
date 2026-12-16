@@ -14,7 +14,8 @@ sudo ./build/build-iso.sh
 ```
 
 The result is `build/out/valeos-0.0.0-amd64.iso`, with its sha256 file and the
-exact package list next to it. The script prints the ISO size when it finishes.
+exact package list next to it. The build runs `build/check-iso.sh`, fails when
+the check fails, and prints the ISO size when it finishes.
 
 Check the build host first, without root:
 
@@ -43,16 +44,17 @@ the release with the ISO and its sha256 attached.
   the desktop and in the dock.
 - The Calamares installer: automatic and manual partitioning, optional LUKS,
   locale, keyboard, user creation and GRUB for BIOS and UEFI.
-- Animated wallpapers with the Hanabi GNOME extension, enabled for every user,
-  with one animated sample. `valeos-set-wallpaper` changes it without logout.
-- GRUB for UEFI and BIOS boot, with room for a custom theme.
+- Animated wallpapers with the Hanabi GNOME extension, enabled at login when
+  the sample video plays. `valeos-set-wallpaper` changes the video without
+  logout.
+- GRUB for UEFI and BIOS boot, with the ValeOS GRUB theme.
 - zstd squashfs, no telemetry.
 
 ## Repository layout
 
 | Path | What it holds |
 | --- | --- |
-| `.github/workflows/` | ISO build job on GitHub Actions |
+| `.github/workflows/` | ISO build and release feed jobs on GitHub Actions |
 | `build/` | build and ISO check scripts |
 | `config/packages.list` | the base package list |
 | `config/installer/packages.list` | packages the installer needs |
@@ -61,13 +63,15 @@ the release with the ISO and its sha256 attached.
 | `config/rootfs/` | files copied into the image |
 | `config/boot/` | GRUB menu files |
 | `config/hooks/` | scripts run inside the image |
-| `config/extensions/` | animated wallpaper extension source |
+| `config/extensions/` | Hanabi extension source pin and checksum |
 | `config/installer/` | installer hooks and notes |
 | `branding/` | `os-release`, logo, GRUB and Plymouth themes |
 | `wallpapers/` | static wallpapers and the animated sample |
 | `music/` | audio for the live session |
 | `extras/` | plan for the downloadable extras client |
-| `docs/` | build, architecture and decision notes |
+| `release/` | release feed builder and current feed |
+| `site/` | static website source |
+| `docs/` | build, architecture, decisions, media, update and branding notes |
 
 ## Documentation
 
@@ -75,6 +79,8 @@ the release with the ISO and its sha256 attached.
 - [docs/architecture.md](docs/architecture.md) - how the image is put together
 - [docs/decisions.md](docs/decisions.md) - why each choice was made
 - [docs/media.md](docs/media.md) - wallpapers, music and the extras client
+- [docs/update.md](docs/update.md) - release feed and the update checker
+- [docs/branding/README.md](docs/branding/README.md) - branding screenshots
 
 ## State
 
