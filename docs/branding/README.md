@@ -36,13 +36,18 @@ and a VNC server bound to `127.0.0.1` only. UEFI used OVMF 4M firmware.
   screenshot, autologin was disabled in the running live session
   (`rm /etc/gdm3/custom.conf` followed by `systemctl restart gdm`) so the GDM
   greeter stays on screen. The shipped ISO keeps autologin enabled.
+- **Smaller screens:** the GRUB theme and the Plymouth theme were also checked
+  in headless QEMU at 1024x768 and 800x600. The GRUB mark is a fixed-size image
+  component on a flat background, so it keeps its shape and the menu text stays
+  readable. Plymouth keeps the centered mark, line and prompt inside the
+  screen.
 - The live desktop uses the same static wallpaper at
   `/usr/share/backgrounds/valeos/valeos-default.png` and the same palette as
   the animated sample in `/usr/share/backgrounds/valeos/animated/`.
 
 The ISO used was `valeos-0.0.0-amd64.iso`, size 1682915328 bytes, sha256
-`80fd69d696b7fd32b1e515bc0306dde2c2cfbf6ebc09aea3307da58c57cab1d4`.
+`9ebc7e8f6b1ca8566010751f6d378dd8ac13f88600c50956ebbcb0541dbd138c`.
 It includes `plymouth-label`, which removes the initramfs `label-pango.so`
-warning. The boot splash looks the same as before: the static mark, line and
-background are unchanged; only the moving amber fill position differs between
-frames.
+warning. The GRUB screenshots show the current flat theme with the separate
+logo image; the boot splash is unchanged: the static mark, line and background
+are the same, and only the moving amber fill position differs between frames.
