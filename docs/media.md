@@ -21,12 +21,30 @@ an animated video gets " (animated)" appended).
 a flat dark field with a faint grid and the ValeOS mark. The login screen uses
 it.
 
-`wallpapers/animated/valeos-sample.webm` is a 6 second VP9 sample, made from
-the static image with a slow zoom. `valeos-sample.poster.png` is its poster.
-The system dconf default for `picture-uri`, `picture-uri-dark` and the lock
-screen is this poster, so a fresh user gets the animated sample and Settings
-shows it as the selected wallpaper. More wallpapers are listed in
-`wallpapers/README.md`; adding files and building again is all it takes.
+### Shipped set
+
+All artwork in `wallpapers/` is own work generated for ValeOS in the dark
+warm-gray and amber palette; no third-party images are used. The set has seven
+stills (1920x1080) and two animated wallpapers:
+
+| File | Name in Settings | Motif |
+| --- | --- | --- |
+| `static/valeos-default.png` | ValeOS Default | flat dark grid with the ValeOS mark |
+| `static/valeos-amber-rift.jpg` | ValeOS Amber Rift | angular dark canyon with an amber rift |
+| `static/valeos-amber-dunes.jpg` | ValeOS Amber Dunes | layered dark dunes under an amber sun |
+| `static/valeos-night-circuit.jpg` | ValeOS Night Circuit | dark panels with amber circuit traces |
+| `static/valeos-night-fox.jpg` | ValeOS Night Fox | SFW adult fox man on a rooftop over an amber city |
+| `static/valeos-fox-femboy.jpg` | ValeOS Fox Femboy | SFW adult femboy with fox ears and tail in a warm room |
+| `static/valeos-cozy-wolf.jpg` | ValeOS Cozy Wolf | SFW adult wolf reading under an amber lamp |
+| `animated/valeos-sample.webm` | ValeOS Sample (animated) | 6 second VP9 slow zoom of the default still |
+| `animated/valeos-amber-dunes.webm` | ValeOS Amber Dunes (animated) | 8 second 720p VP9 slow zoom of Amber Dunes |
+
+Each animated video has a matching `<video>.poster.png` in `animated/`. Those
+posters are what GNOME Settings lists. The system dconf default for
+`picture-uri`, `picture-uri-dark` and the lock screen is the animated sample
+poster, so a fresh user gets the animated sample and Settings shows it as the
+selected wallpaper. More wallpapers are listed in `wallpapers/README.md`;
+adding files and building again is all it takes.
 
 The installer copies the whole set, static and animated, into the new user's
 `Pictures/ValeOS` directory. The system keeps the set in

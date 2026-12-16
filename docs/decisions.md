@@ -121,6 +121,16 @@ still image. It runs once at login from `wallpaper.sh` and as the user service
 wallpaper and Settings shows it as selected. The lock screen also uses the
 poster, so a video that has not started yet never leaves a black screen.
 
+## Wallpaper art: own set, generated for ValeOS
+
+The shipped wallpapers are own artwork made for ValeOS with an image generation
+tool in the palette of the system (dark warm gray, amber, flat, angular), then
+cropped to 1920x1080 and stored as compact progressive JPEGs. Three of the
+stills are SFW furry/femboy character motifs with adult, fully clothed
+characters; all files are covered by the project licence and no third-party
+art is included. The animated set is made from the stills with a slow zoom in
+VP9, so the files stay small.
+
 ## Animated wallpaper on by default
 
 Hanabi gets `video-path` from the system dconf database, pointing at the

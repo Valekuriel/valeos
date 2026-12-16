@@ -7,14 +7,34 @@ Two directories, both copied into the image by the build:
 | `static/` | PNG or JPEG still images | `/usr/share/backgrounds/valeos/` |
 | `animated/` | MP4 or WebM videos and their `<video>.poster.png` posters | `/usr/share/backgrounds/valeos/animated/` |
 
-`static/valeos-default.png` is the ValeOS default wallpaper: a flat dark field
-with a faint grid and the ValeOS mark. It is the login background and the
-first still image in the set.
+## Shipped set
 
-`animated/valeos-sample.webm` is the 6 second VP9 sample, made from the static
-image with a slow zoom. Its poster is
-`animated/valeos-sample.poster.png`. The desktop defaults play this animated
-wallpaper.
+All artwork here is own work generated for ValeOS (dark warm gray and amber,
+flat, angular) and covered by the project licence; no third-party images are
+used.
+
+Still images (`static/`, 1920x1080 JPEG or PNG):
+
+| File | Name in Settings | Motif |
+| --- | --- | --- |
+| `valeos-default.png` | ValeOS Default | flat dark grid with the ValeOS mark; login background |
+| `valeos-amber-rift.jpg` | ValeOS Amber Rift | angular dark canyon with an amber rift |
+| `valeos-amber-dunes.jpg` | ValeOS Amber Dunes | layered dark dunes under an amber sun |
+| `valeos-night-circuit.jpg` | ValeOS Night Circuit | dark panels with amber circuit traces |
+| `valeos-night-fox.jpg` | ValeOS Night Fox | SFW adult fox man on a rooftop over an amber city |
+| `valeos-fox-femboy.jpg` | ValeOS Fox Femboy | SFW adult femboy with fox ears and tail in a warm room |
+| `valeos-cozy-wolf.jpg` | ValeOS Cozy Wolf | SFW adult wolf reading under an amber lamp |
+
+Animated wallpapers (`animated/`, each with a `<video>.poster.png`):
+
+| Video | Poster | Name in Settings |
+| --- | --- | --- |
+| `valeos-sample.webm` | `valeos-sample.poster.png` | ValeOS Sample (animated) |
+| `valeos-amber-dunes.webm` | `valeos-amber-dunes.poster.png` | ValeOS Amber Dunes (animated) |
+
+`valeos-sample.webm` is a 6 second VP9 sample made from the default static
+image with a slow zoom. `valeos-amber-dunes.webm` is an 8 second 720p VP9 slow
+zoom over the Amber Dunes still. The desktop defaults play the animated sample.
 
 ## Picking wallpapers in GNOME Settings
 
