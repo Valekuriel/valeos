@@ -11,7 +11,8 @@
 #     ./build/build-iso.sh --dry-run
 #
 # The image is built from Ubuntu 24.04 (noble) packages with debootstrap,
-# not from the Ubuntu desktop ISO. Every package comes from config/packages.list.
+# not from the Ubuntu desktop ISO. Packages come from config/packages.list
+# and config/installer/packages.list.
 #
 # Environment variables:
 #   VALEOS_WORK          work directory                 (default: build/work)
@@ -44,12 +45,17 @@ ISO_PATH="${OUT_DIR}/${ISO_NAME}"
 MIN_FREE_GB="${VALEOS_MIN_FREE_GB:-12}"
 DRY_RUN=0
 EXTENSION_ENABLED=1
-WITH_INSTALLER="${VALEOS_WITH_INSTALLER:-1}"
 [[ "${VALEOS_SKIP_EXTENSION:-0}" == "1" ]] && EXTENSION_ENABLED=0
 
 msg()  { printf '[valeos] %s\n' "$*"; }
 warn() { printf '[valeos] WARNING: %s\n' "$*" >&2; }
 die()  { printf '[valeos] ERROR: %s\n' "$*" >&2; exit 1; }
+
+validate_version() {
+	[[ -n "${VERSION}" ]] || die "VERSION is empty"
+	[[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] ||
+		die "VERSION is not semver: ${VERSION}"
+}
 
 usage() {
 	sed -n '3,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -74,7 +80,7 @@ check_host_tools() {
 	warn "missing build host tools: ${missing[*]}"
 	warn "install them on the build host with:"
 	warn "  sudo apt install debootstrap squashfs-tools xorriso grub-common \\"
-	warn "      grub-pc-bin grub-efi-amd64-bin dosfstools mtools"
+	warn "      grub-pc-bin grub-efi-amd64-bin dosfstools mtools curl file"
 	((${#missing[@]} > 0)) && return 1
 }
 
@@ -97,9 +103,7 @@ require_root() {
 read_packages() {
 	# One package per line. Blank lines and '#' comments are ignored.
 	sed -e 's/#.*//' -e 's/[[:space:]]//g' "${REPO_DIR}/config/packages.list" | grep -v '^$'
-	if [[ "${WITH_INSTALLER}" == "1" ]]; then
-		sed -e 's/#.*//' -e 's/[[:space:]]//g' "${REPO_DIR}/config/installer/packages.list" | grep -v '^$'
-	fi
+	sed -e 's/#.*//' -e 's/[[:space:]]//g' "${REPO_DIR}/config/installer/packages.list" | grep -v '^$'
 }
 
 # ---------------------------------------------------------------------------
@@ -125,7 +129,8 @@ print_plan() {
 	  output        ${ISO_PATH}
 
 	Repository layout the build reads:
-	  config/packages.list      package list (one file, one package per line)
+	  config/packages.list      base package list
+	  config/installer/packages.list  installer package list
 	  config/apt/preferences    packages that must never be installed
 	  config/rootfs/            files copied into the image
 	  config/boot/grub.cfg      GRUB menu on the ISO
@@ -163,20 +168,25 @@ stage_bootstrap() {
 CHROOT_MOUNTS=()
 
 mount_chroot() {
+	CHROOT_MOUNTS=()
 	mkdir -p "${ROOTFS}/proc" "${ROOTFS}/sys" "${ROOTFS}/dev/pts"
 	mount -t proc proc "${ROOTFS}/proc"
+	CHROOT_MOUNTS+=("${ROOTFS}/proc")
 	mount -t sysfs sysfs "${ROOTFS}/sys"
+	CHROOT_MOUNTS+=("${ROOTFS}/sys")
 	mount --bind /dev "${ROOTFS}/dev"
+	CHROOT_MOUNTS+=("${ROOTFS}/dev")
 	mount --bind /dev/pts "${ROOTFS}/dev/pts"
-	CHROOT_MOUNTS=("${ROOTFS}/dev/pts" "${ROOTFS}/dev" "${ROOTFS}/sys" "${ROOTFS}/proc")
+	CHROOT_MOUNTS+=("${ROOTFS}/dev/pts")
 	if [[ -f /etc/resolv.conf ]]; then
 		cp -L /etc/resolv.conf "${ROOTFS}/etc/resolv.conf"
 	fi
 }
 
 unmount_chroot() {
-	local target
-	for target in "${CHROOT_MOUNTS[@]:-}"; do
+	local i target
+	for ((i = ${#CHROOT_MOUNTS[@]} - 1; i >= 0; i--)); do
+		target="${CHROOT_MOUNTS[$i]}"
 		[[ -n "${target}" ]] || continue
 		mountpoint -q "${target}" 2>/dev/null && umount -lf "${target}" 2>/dev/null || true
 	done
@@ -244,10 +254,19 @@ stage_packages() {
 		"${packages[@]}"
 
 	msg "checking that no blocked package came in as a dependency"
-	local blocked
-	blocked="$(chroot_run dpkg-query -W -f='${Package}\n' 2>/dev/null |
-		grep -E '^(snapd|ubuntu-desktop|ubuntu-desktop-minimal|ubuntu-session|ubuntu-report|firefox|thunderbird)$' || true)"
-	[[ -z "${blocked}" ]] || die "blocked packages installed: ${blocked//$'\n'/ }"
+	local blocked blocked_pkg
+	blocked="$(chroot_run dpkg-query -W -f='${Package}\n' 2>/dev/null || true)"
+	while read -r blocked_pkg; do
+		[[ -n "${blocked_pkg}" ]] || continue
+		if grep -qxF "${blocked_pkg}" <<< "${blocked}"; then
+			die "blocked package installed: ${blocked_pkg}"
+		fi
+	done < <(awk '
+		/^[[:space:]]*Package:/ {
+			sub(/^[[:space:]]*Package:[[:space:]]*/, "")
+			sub(/#.*/, "")
+			for (i = 1; i <= NF; i++) print $i
+		}' "${REPO_DIR}/config/apt/preferences")
 }
 
 stage_files() {
@@ -270,30 +289,35 @@ stage_files() {
 		chmod 0755 "${ROOTFS}/usr/bin/valeos-update"
 	fi
 
-	if [[ "${WITH_INSTALLER}" == "1" ]]; then
-		msg "installing Calamares settings, modules and branding"
-		mkdir -p "${ROOTFS}/etc/calamares" \
-			"${ROOTFS}/usr/share/calamares/branding/valeos"
-		cp -a "${REPO_DIR}/config/calamares/modules/." "${ROOTFS}/etc/calamares/modules/"
-		cp -a "${REPO_DIR}/config/calamares/settings.conf" "${ROOTFS}/etc/calamares/settings.conf"
-		cp -a "${REPO_DIR}/config/calamares/branding/valeos/." \
-			"${ROOTFS}/usr/share/calamares/branding/valeos/"
-		sed -i "s/@VERSION@/${VERSION}/g" \
-			"${ROOTFS}/usr/share/calamares/branding/valeos/branding.desc"
+	# Make the documented wallpaper command available in PATH. The script stays
+	# in /usr/lib/valeos, where the build sets its mode.
+	[[ -f "${ROOTFS}/usr/lib/valeos/set-wallpaper.sh" ]] ||
+		die "missing config/rootfs/usr/lib/valeos/set-wallpaper.sh"
+	mkdir -p "${ROOTFS}/usr/bin"
+	ln -sf /usr/lib/valeos/set-wallpaper.sh "${ROOTFS}/usr/bin/valeos-set-wallpaper"
 
-		# Installer hooks, used in the image and in the installed system.
-		install -m 0755 "${REPO_DIR}/config/installer/hooks/10-install-wallpapers.sh" \
-			"${ROOTFS}/usr/lib/valeos/copy-wallpapers.sh"
-		install -m 0755 "${REPO_DIR}/config/installer/hooks/20-start-music.sh" \
-			"${ROOTFS}/usr/lib/valeos/start-music.sh"
-		install -m 0755 "${REPO_DIR}/config/installer/hooks/30-post-install.sh" \
-			"${ROOTFS}/usr/lib/valeos/post-install.sh"
+	msg "installing Calamares settings, modules and branding"
+	mkdir -p "${ROOTFS}/etc/calamares" \
+		"${ROOTFS}/usr/share/calamares/branding/valeos"
+	cp -a "${REPO_DIR}/config/calamares/modules/." "${ROOTFS}/etc/calamares/modules/"
+	cp -a "${REPO_DIR}/config/calamares/settings.conf" "${ROOTFS}/etc/calamares/settings.conf"
+	cp -a "${REPO_DIR}/config/calamares/branding/valeos/." \
+		"${ROOTFS}/usr/share/calamares/branding/valeos/"
+	sed -i "s/@VERSION@/${VERSION}/g" \
+		"${ROOTFS}/usr/share/calamares/branding/valeos/branding.desc"
 
-		# The live desktop prepares the installer launcher at first login.
-		install -d "${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants"
-		ln -sf /usr/lib/systemd/user/valeos-first-login.service \
-			"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"
-	fi
+	# Installer hooks, used in the image and in the installed system.
+	install -m 0755 "${REPO_DIR}/config/installer/hooks/10-install-wallpapers.sh" \
+		"${ROOTFS}/usr/lib/valeos/copy-wallpapers.sh"
+	install -m 0755 "${REPO_DIR}/config/installer/hooks/20-start-music.sh" \
+		"${ROOTFS}/usr/lib/valeos/start-music.sh"
+	install -m 0755 "${REPO_DIR}/config/installer/hooks/30-post-install.sh" \
+		"${ROOTFS}/usr/lib/valeos/post-install.sh"
+
+	# The live desktop prepares the installer launcher at first login.
+	install -d "${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants"
+	ln -sf /usr/lib/systemd/user/valeos-first-login.service \
+		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"
 
 	# The version lives in one file, VERSION. Everything that carries it is
 	# rendered from that file: os-release here, the ISO volume id and the label
@@ -507,7 +531,8 @@ stage_report() {
 	sha256sum "${ISO_PATH}" | sed 's#  .*/#  #' > "${ISO_PATH}.sha256"
 
 	msg "verifying the ISO"
-	bash "${REPO_DIR}/build/check-iso.sh" "${ISO_PATH}" || warn "the ISO check reported problems, see above"
+	bash "${REPO_DIR}/build/check-iso.sh" "${ISO_PATH}" ||
+		die "the ISO check failed: fix the problems above before using this ISO"
 
 	cat <<-EOF
 
@@ -537,6 +562,7 @@ main() {
 	done
 
 	msg "ValeOS ${VERSION} (${ARCH}) build"
+	validate_version
 	check_arch
 	if ! check_host_tools; then
 		die "install the missing tools and run again"
@@ -569,7 +595,7 @@ main() {
 	stage_report
 
 	if [[ "${VALEOS_KEEP_WORK:-0}" != "1" ]]; then
-		msg "removing the work directory (set VALEOS_KEEP_WORK=1 to keep it)"
+		msg "removing the build trees (set VALEOS_KEEP_WORK=1 to keep them)"
 		rm -rf "${ROOTFS}" "${ISO_TREE}" "${WORK_DIR}/bootx64.efi"
 	fi
 }
