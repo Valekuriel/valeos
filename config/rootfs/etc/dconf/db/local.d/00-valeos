@@ -44,12 +44,12 @@ mute=true
 picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
 picture-uri-dark='file:///usr/share/backgrounds/valeos/valeos-default.png'
 picture-options='zoom'
-primary-color='#101014'
-secondary-color='#1c1c24'
+primary-color='#1c1b19'
+secondary-color='#232120'
 
 [org/gnome/desktop/screensaver]
 picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'
-primary-color='#101014'
+primary-color='#1c1b19'
 
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'

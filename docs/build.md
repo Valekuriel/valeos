@@ -44,10 +44,11 @@ The script prints the ISO size at the end.
    `--no-install-recommends` only.
 5. Fails the build if a blocked package came in as a dependency.
 6. Copies `config/rootfs/`, the wallpapers, the music and the branding files
-   into the image.
+   into the image. That includes the static wallpaper, the installer branding,
+   the GDM login background and the Plymouth theme.
 7. Downloads the Hanabi extension, checks its sha256, builds and installs it.
 8. Runs `config/hooks/valeos-branding.chroot`: identity, wallpaper cleanup,
-   no telemetry.
+   the Plymouth default theme and no telemetry.
 9. Builds the initramfs, then the zstd squashfs.
 10. Writes the BIOS and UEFI GRUB boot images and assembles the ISO.
 11. Runs `build/check-iso.sh` and prints the size.

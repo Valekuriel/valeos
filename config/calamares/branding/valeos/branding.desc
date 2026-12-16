@@ -46,7 +46,7 @@ strings:
     releaseNotesUrl: "https://github.com/Valekuriel/valeos/releases"
 
 style:
-    SidebarBackground: "#14141c"
-    SidebarText: "#e8e8f0"
-    SidebarTextCurrent: "#14141c"
-    SidebarBackgroundCurrent: "#8a7fd6"
+    SidebarBackground: "#1c1b19"
+    SidebarText: "#e8e2d8"
+    SidebarTextCurrent: "#1c1b19"
+    SidebarBackgroundCurrent: "#d9a441"

@@ -63,7 +63,7 @@ the release with the ISO and its sha256 attached.
 | `config/hooks/` | scripts run inside the image |
 | `config/extensions/` | animated wallpaper extension source |
 | `config/installer/` | installer hooks and notes |
-| `branding/` | `os-release` and theme placeholders |
+| `branding/` | `os-release`, logo, GRUB and Plymouth themes |
 | `wallpapers/` | static wallpapers and the animated sample |
 | `music/` | audio for the live session |
 | `extras/` | plan for the downloadable extras client |
