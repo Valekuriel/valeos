@@ -72,13 +72,17 @@ Inside the image:
 /etc/os-release                  ValeOS identity
 /usr/share/backgrounds/valeos/   wallpapers, static and animated
 /usr/share/valeos/music/         live session music
-/usr/lib/valeos/                 helper scripts
+/usr/share/valeos/store/         App Store catalog and stylesheet
+/usr/lib/valeos/                 helper scripts and the App Store
+/usr/bin/valeos-store            App Store command (symlink)
 /usr/lib/systemd/user/           music and first-login services
 /etc/xdg/autostart/              the background chooser at login
 /usr/share/gnome-shell/extensions/hanabi-extension@jeffshee.github.io/
 /etc/calamares/                  installer settings and modules
 /usr/share/calamares/branding/valeos/   installer branding
 /usr/share/applications/valeos-install.desktop  installer launcher
+/usr/share/applications/valeos-store.desktop    App Store launcher
+/usr/share/icons/hicolor/scalable/apps/valeos-store.svg
 /usr/share/valeos/desktop/       the same launcher, for the desktop icon
 ```
 
@@ -139,6 +143,12 @@ name, and Calamares then opens with "Calamares Initialization Failed"; the
 check fails the ISO when a sequence entry or an instance names a module that
 is not in the image or a custom instance that is not defined.
 
+The App Store is available in the live session and in the installed system.
+In the live session its helper runs through the live user's passwordless sudo;
+on the installed system it uses pkexec, which opens the normal GNOME password
+dialog. The store's desktop defaults, launcher and Flatpak packages stay in the
+installed system.
+
 Calamares copies `/run/live/rootfs/filesystem.squashfs` with rsync, writes
 fstab and crypttab, creates the user, installs GRUB for BIOS or UEFI and runs
 `/usr/lib/valeos/post-install.sh`. That script copies the wallpaper set into
@@ -149,6 +159,13 @@ initramfs, enables NetworkManager and turns off the live services.
 
 The installer configuration lives in `config/calamares/`. See
 `config/installer/README.md` for the module list.
+
+**App Store.** The image carries a native GTK 4 App Store, in the dock and in
+the application grid. It installs curated apps from Ubuntu packages (apt) and
+from Flatpak (Flathub, plus FlatPark for Helium) through one small root helper,
+shows progress and errors, and detects installed apps. Its catalog is
+`config/rootfs/usr/share/valeos/store/catalog.json`; the format is described in
+`docs/store.md`. The store never opens a terminal for the user.
 
 **Extras client.** The image stays small. Tools that are not needed on day one
 come from GitHub releases through a small client. See `extras/README.md`.

@@ -1,6 +1,6 @@
 # Decisions
 
-Each decision below is fixed for version 0.0.0.
+Each decision below is fixed for this version.
 
 ## Ubuntu 24.04 package base, built with debootstrap
 
@@ -109,6 +109,17 @@ shipped sample. At each login `wallpaper.sh` checks that the video plays, then
 enables Hanabi, so the desktop shows a moving wallpaper on the live image and
 on the installed system. `valeos-set-wallpaper <file>` changes it at once:
 Hanabi watches the setting, so no logout is needed.
+
+## App Store: GTK 4 over apt and Flatpak
+
+The App Store is a native GTK 4 program with a catalog in
+`config/rootfs/usr/share/valeos/store/catalog.json`. It does not rebuild GNOME
+Software and brings no second AppImage or Snap stack into the image. Ubuntu
+packages install through apt; Flatpak apps install from Flathub, and FlatPark
+provides browsers that are not on Flathub (Helium). A small root helper is the
+only root part; it checks every package name and app id before it runs
+apt-get or flatpak. The image gets `flatpak`, `python3-gi` and the two desktop
+portals, about 50 MB, and stays otherwise minimal.
 
 ## Identity
 

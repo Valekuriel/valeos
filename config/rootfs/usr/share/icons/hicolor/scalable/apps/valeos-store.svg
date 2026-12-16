@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="ValeOS App Store">
+  <title>ValeOS App Store</title>
+  <!-- The ValeOS mark: five sharp signal bars whose top edge forms a V. -->
+  <rect width="128" height="128" fill="#1c1b19"/>
+  <rect x="2" y="2" width="124" height="124" fill="none" stroke="#3a342c" stroke-width="4"/>
+  <g fill="#d9a441">
+    <rect x="25" y="34" width="10" height="60"/>
+    <rect x="42" y="46" width="10" height="48"/>
+    <rect x="59" y="58" width="10" height="36"/>
+    <rect x="76" y="46" width="10" height="48"/>
+    <rect x="93" y="34" width="10" height="60"/>
+  </g>
+</svg>

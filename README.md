@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.0`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.1`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.0-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.1-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -40,6 +40,9 @@ the release with the ISO and its sha256 attached.
   of the Ubuntu ISO, so no Ubuntu app comes along by accident.
 - GNOME, minimal: no Firefox, no Thunderbird, no Snap store, no Ubuntu
   metapackages, no Ubuntu theme. Snaps are off.
+- A **ValeOS App Store** in the dock: a GTK 4 app in the dark warm-gray and
+  amber palette that installs curated apps from Ubuntu packages and Flatpak
+  (Flathub and FlatPark) with progress, errors, search and categories.
 - A live session that logs in by itself, with an **Install ValeOS** launcher on
   the desktop and in the dock.
 - The Calamares installer: automatic and manual partitioning, optional LUKS,
@@ -78,14 +81,16 @@ the release with the ISO and its sha256 attached.
 - [docs/build.md](docs/build.md) - build the ISO, locally or on GitHub Actions
 - [docs/architecture.md](docs/architecture.md) - how the image is put together
 - [docs/decisions.md](docs/decisions.md) - why each choice was made
+- [docs/store.md](docs/store.md) - the App Store, its catalog and install paths
 - [docs/media.md](docs/media.md) - wallpapers, music and the extras client
 - [docs/update.md](docs/update.md) - release feed and the update checker
 - [docs/branding/README.md](docs/branding/README.md) - branding screenshots
 
 ## State
 
-Version 0.0.0 builds a bootable live ISO with plain GNOME and the Calamares
-installer. A real ISO build still needs a machine with root and enough disk:
+Version 0.0.1 builds a bootable live ISO with plain GNOME, the Calamares
+installer and the App Store. A real ISO build still needs a machine with root
+and enough disk:
 see [docs/build.md](docs/build.md).
 
 ## Licence

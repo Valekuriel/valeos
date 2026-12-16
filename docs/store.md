@@ -1,0 +1,65 @@
+# App Store
+
+The ValeOS App Store is a native GTK 4 application in the ValeOS palette:
+warm dark grays (`#1c1b19`, `#232120`), amber (`#d9a441`), flat and sharp.
+It installs curated apps without a terminal, shows progress and errors in the
+window, and marks apps that are already installed.
+
+## Files in the image
+
+| Path | What it is |
+| --- | --- |
+| `/usr/lib/valeos/valeos-store.py` | the GTK 4 store window |
+| `/usr/lib/valeos/valeos_store_lib.py` | catalog, installed detection and install helpers (standard library only) |
+| `/usr/lib/valeos/valeos-store-helper` | the root helper, run through sudo or pkexec |
+| `/usr/share/valeos/store/catalog.json` | the curated app catalog |
+| `/usr/share/valeos/store/store.css` | the flat dark/amber stylesheet |
+| `/usr/share/applications/valeos-store.desktop` | the launcher "App Store" |
+| `/usr/bin/valeos-store` | symlink to the store program |
+
+The App Store is in the dock favourites and in the application grid.
+
+## How installs work
+
+Each catalog entry names one backend:
+
+- `"backend": "apt"` installs an Ubuntu 24.04 package with
+  `apt-get update` and `apt-get install -y --no-install-recommends`.
+- `"backend": "flatpak"` installs a Flatpak app. `"remote"` is `flathub`
+  (default) or `flatpark` for apps that are not on Flathub, such as Helium.
+  The helper adds the remote if needed and installs system-wide.
+
+The App Store itself runs as the logged-in user. It runs the helper with
+`sudo -n` when the user has passwordless sudo (the live session), and with
+`pkexec` otherwise (an installed system, where the normal GNOME password dialog
+opens). After a Flatpak install the helper links the exported desktop files and
+icons into `/usr/local/share`, so the new app appears in the app grid, in
+Settings and as a default-browser choice without a logout.
+
+## Catalog format
+
+`catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a
+list of `apps`. An app has:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | short unique id, lowercase letters, digits, `.`, `_`, `-` |
+| `name` | display name |
+| `description` | one line, at most 160 characters |
+| `category` | one of the category ids |
+| `backend` | `apt` or `flatpak` |
+| `package` | apt package name or Flatpak app id |
+| `remote` | Flatpak remote, `flathub` or `flatpark` (optional, default `flathub`) |
+| `icon` | icon theme name; the store falls back to a package icon |
+| `run` | command list that starts the app (optional; Flatpak defaults to `flatpak run`) |
+| `desktop` | desktop file id, used to make a browser the default (optional) |
+| `browser` | `true` makes the app a choice in the first-start browser dialog |
+| `keywords` | search words (optional) |
+
+`valeos_store_lib.validate_catalog` checks the whole file. The build check
+`build/check-iso.d/80-store.sh` runs it inside the ISO check and also requires
+that every category has an app, that browsers and Helium are present, and that
+both backends are used.
+
+Add or change an app by editing `catalog.json`. No code change is needed for a
+new entry that follows the format.

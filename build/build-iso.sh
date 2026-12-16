@@ -296,6 +296,12 @@ stage_files() {
 	mkdir -p "${ROOTFS}/usr/bin"
 	ln -sf /usr/lib/valeos/set-wallpaper.sh "${ROOTFS}/usr/bin/valeos-set-wallpaper"
 
+	# App Store command in PATH. The program and its library stay in
+	# /usr/lib/valeos, where the build sets their mode.
+	[[ -f "${ROOTFS}/usr/lib/valeos/valeos-store.py" ]] ||
+		die "missing config/rootfs/usr/lib/valeos/valeos-store.py"
+	ln -sf /usr/lib/valeos/valeos-store.py "${ROOTFS}/usr/bin/valeos-store"
+
 	msg "installing Calamares settings, modules and branding"
 	mkdir -p "${ROOTFS}/etc/calamares" \
 		"${ROOTFS}/usr/share/calamares/branding/valeos"

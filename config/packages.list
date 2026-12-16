@@ -64,6 +64,16 @@ fonts-dejavu-core
 fonts-noto-color-emoji
 dconf-cli
 
+# --- App Store -------------------------------------------------------------
+# The App Store is a GTK 4 program; gir1.2-gtk-4.0 is already listed above for
+# Hanabi, and python3-gi gives Python the typelib bindings. flatpak installs
+# apps from Flathub and FlatPark. The portals give Flatpak apps native file
+# pickers and screen sharing.
+python3-gi
+flatpak
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+
 # --- Network ---------------------------------------------------------------
 network-manager
 network-manager-gnome

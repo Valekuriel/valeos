@@ -1,0 +1,654 @@
+#!/usr/bin/env python3
+"""ValeOS App Store.
+
+A flat, dense GTK 4 app in the ValeOS palette (warm dark grays with amber)
+that installs curated apps from Ubuntu packages and from Flathub/FlatPark.
+It never opens a terminal and shows progress and errors in the window.
+
+Copyright (c) 2026 Valekuriel. MIT licence, see LICENCE.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+from collections import deque
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import valeos_store_lib as lib  # noqa: E402
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+APP_ID = "org.valeos.Store"
+CSS_PATH = Path(
+    os.environ.get("VALEOS_STORE_CSS", "/usr/share/valeos/store/store.css")
+)
+
+
+def make_label(text: str, css_class: str = "", xalign: float = 0.0) -> Gtk.Label:
+    label = Gtk.Label(label=text)
+    label.set_xalign(xalign)
+    if css_class:
+        label.add_css_class(css_class)
+    return label
+
+
+class StoreWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application, catalog: dict) -> None:
+        super().__init__(application=app)
+        self.catalog = catalog
+        self.apps = lib.all_apps(catalog)
+        self.app_by_id = {app["id"]: app for app in self.apps}
+        self.categories = lib.categories(catalog)
+        self.installed = lib.installed_app_ids(self.apps)
+
+        self.selected_filter = "all"
+        self.cards: dict[str, dict] = {}
+        self.side_rows: dict[str, tuple[Gtk.ListBoxRow, Gtk.Label]] = {}
+        self.busy = False
+        self.busy_app: str | None = None
+        self.operation_lines: deque[str] = deque(maxlen=60)
+        self.pulse_source = 0
+
+        self.set_title("App Store")
+        self.set_default_size(1080, 700)
+        self.set_size_request(720, 480)
+        self.add_css_class("store-window")
+
+        self._load_css()
+        self._build_ui()
+
+        # Select the all-apps entry last, so every widget exists when the
+        # row-selected signal fires.
+        self.side_list.select_row(self.side_rows["all"][0])
+
+    # -----------------------------------------------------------------
+    # Styling
+    # -----------------------------------------------------------------
+
+    def _load_css(self) -> None:
+        settings = Gtk.Settings.get_default()
+        if settings is not None:
+            settings.set_property("gtk-application-prefer-dark-theme", True)
+        display = Gdk.Display.get_default()
+        if display is None or not CSS_PATH.is_file():
+            return
+        provider = Gtk.CssProvider()
+        try:
+            provider.load_from_path(str(CSS_PATH))
+        except Exception as error:  # pragma: no cover - only on broken installs
+            print(f"valeos-store: CSS error: {error}", file=sys.stderr)
+            return
+        Gtk.StyleContext.add_provider_for_display(
+            display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+    # -----------------------------------------------------------------
+    # Interface
+    # -----------------------------------------------------------------
+
+    def _build_ui(self) -> None:
+        header = Gtk.HeaderBar()
+        header.add_css_class("store-header")
+        header.set_show_title_buttons(True)
+        title_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        title_box.set_valign(Gtk.Align.CENTER)
+        mark = make_label("V", "header-mark")
+        mark.set_valign(Gtk.Align.CENTER)
+        title = make_label("APP STORE", "header-title")
+        title_box.append(mark)
+        title_box.append(title)
+        header.set_title_widget(title_box)
+
+        refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        refresh.set_tooltip_text("Refresh installed apps")
+        refresh.add_css_class("header-btn")
+        refresh.connect("clicked", self._on_refresh)
+        header.pack_end(refresh)
+        self.set_titlebar(header)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        root.set_hexpand(True)
+        root.set_vexpand(True)
+        self.set_child(root)
+
+        # --- sidebar -------------------------------------------------
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        sidebar.add_css_class("sidebar")
+        sidebar.set_size_request(194, -1)
+        root.append(sidebar)
+
+        brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        brand.set_margin_top(16)
+        brand.set_margin_bottom(14)
+        brand.set_margin_start(14)
+        brand.set_margin_end(12)
+        brand_mark = make_label("V", "brand-mark")
+        brand_mark.set_valign(Gtk.Align.CENTER)
+        brand_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        brand_text.append(make_label("ValeOS", "brand-title"))
+        brand_text.append(make_label("APP STORE", "brand-sub"))
+        brand.append(brand_mark)
+        brand.append(brand_text)
+        sidebar.append(brand)
+
+        rule = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        rule.add_css_class("sidebar-rule")
+        sidebar.append(rule)
+
+        self.side_list = Gtk.ListBox()
+        self.side_list.add_css_class("sidebar-list")
+        self.side_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.side_list.set_activate_on_single_click(True)
+        entries = [("all", "All apps")]
+        entries += [(category["id"], category["name"]) for category in self.categories]
+        entries.append(("installed", "Installed"))
+        for key, label_text in entries:
+            row = Gtk.ListBoxRow()
+            row.set_activatable(True)
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            box.set_margin_top(9)
+            box.set_margin_bottom(9)
+            box.set_margin_start(14)
+            box.set_margin_end(12)
+            label = make_label(label_text, "side-label")
+            label.set_hexpand(True)
+            count = make_label("", "side-count", 1.0)
+            box.append(label)
+            box.append(count)
+            row.set_child(box)
+            self.side_list.append(row)
+            self.side_rows[key] = (row, count)
+        self.side_list.connect("row-selected", self._on_side_selected)
+        sidebar.append(self.side_list)
+
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        sidebar.append(spacer)
+        footer = make_label("Ubuntu packages + Flatpak", "side-footer")
+        footer.set_margin_start(14)
+        footer.set_margin_end(14)
+        footer.set_margin_bottom(14)
+        sidebar.append(footer)
+
+        # --- main area -----------------------------------------------
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        main.set_hexpand(True)
+        main.set_vexpand(True)
+        root.append(main)
+
+        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        toolbar.add_css_class("toolbar")
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Search apps...")
+        self.search.set_hexpand(True)
+        self.search.set_max_width_chars(48)
+        self.search.add_css_class("store-search")
+        self.search.connect("search-changed", self._on_search_changed)
+        toolbar.append(self.search)
+        self.count_label = make_label("", "count-label", 1.0)
+        self.count_label.set_valign(Gtk.Align.CENTER)
+        toolbar.append(self.count_label)
+        main.append(toolbar)
+
+        self.content_stack = Gtk.Stack()
+        self.content_stack.set_hexpand(True)
+        self.content_stack.set_vexpand(True)
+        main.append(self.content_stack)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_hexpand(True)
+        scroller.set_vexpand(True)
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.add_css_class("store-scroll")
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_homogeneous(True)
+        self.flow.set_max_children_per_line(2)
+        self.flow.set_min_children_per_line(1)
+        self.flow.set_row_spacing(10)
+        self.flow.set_column_spacing(10)
+        self.flow.set_margin_top(6)
+        self.flow.set_margin_bottom(18)
+        self.flow.set_margin_start(16)
+        self.flow.set_margin_end(16)
+        self.flow.set_valign(Gtk.Align.START)
+        self.flow.set_halign(Gtk.Align.FILL)
+        scroller.set_child(self.flow)
+        self.content_stack.add_named(scroller, "list")
+
+        empty_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        empty_box.set_valign(Gtk.Align.CENTER)
+        empty_box.set_halign(Gtk.Align.CENTER)
+        self.empty_label = make_label("No apps match this search.", "empty-label", 0.5)
+        empty_box.append(self.empty_label)
+        self.content_stack.add_named(empty_box, "empty")
+
+        self.status_revealer = Gtk.Revealer()
+        self.status_revealer.set_reveal_child(False)
+        self.status_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_UP)
+        status = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        status.add_css_class("statusbar")
+        self.status_spinner = Gtk.Spinner()
+        status.append(self.status_spinner)
+        self.status_label = make_label("", "status-text")
+        self.status_label.set_hexpand(True)
+        self.status_label.set_ellipsize(Pango.EllipsizeMode.END)
+        status.append(self.status_label)
+        self.progress = Gtk.ProgressBar()
+        self.progress.set_size_request(150, -1)
+        self.progress.set_valign(Gtk.Align.CENTER)
+        self.progress.add_css_class("store-progress")
+        self.progress.set_visible(False)
+        status.append(self.progress)
+        self.status_revealer.set_child(status)
+        main.append(self.status_revealer)
+
+    # -----------------------------------------------------------------
+    # Filtering and cards
+    # -----------------------------------------------------------------
+
+    def _on_side_selected(self, _listbox: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        if row is None:
+            return
+        for key, (candidate, _count) in self.side_rows.items():
+            if candidate == row:
+                self.selected_filter = key
+                break
+        self._rebuild()
+
+    def _on_search_changed(self, _entry: Gtk.SearchEntry) -> None:
+        self._rebuild()
+
+    def _on_refresh(self, _button: Gtk.Button) -> None:
+        if self.busy:
+            return
+        self.installed = lib.installed_app_ids(self.apps)
+        self._rebuild()
+        self._set_status("App list refreshed.", error=False, busy=False)
+
+    def _clear_flow(self) -> None:
+        child = self.flow.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self.flow.remove(child)
+            child = next_child
+
+    def _rebuild(self) -> None:
+        query = self.search.get_text()
+        self._clear_flow()
+        self.cards = {}
+        visible: list[dict] = []
+        for app in self.apps:
+            if self.selected_filter == "installed":
+                if app["id"] not in self.installed:
+                    continue
+            elif self.selected_filter != "all" and app["category"] != self.selected_filter:
+                continue
+            if not lib.app_matches(app, query):
+                continue
+            visible.append(app)
+            self.flow.append(self._make_card(app))
+
+        count = len(visible)
+        self.count_label.set_label(f"{count} app" + ("" if count == 1 else "s"))
+        if visible:
+            self.content_stack.set_visible_child_name("list")
+        else:
+            if self.selected_filter == "installed" and not query.strip():
+                self.empty_label.set_label("Nothing installed yet.")
+            else:
+                self.empty_label.set_label("No apps match this search.")
+            self.content_stack.set_visible_child_name("empty")
+        self._update_side_counts()
+
+    def _update_side_counts(self) -> None:
+        for key, (_row, count_label) in self.side_rows.items():
+            if key == "all":
+                count = len(self.apps)
+            elif key == "installed":
+                count = len(self.installed)
+            else:
+                count = sum(1 for app in self.apps if app["category"] == key)
+            count_label.set_label(str(count))
+
+    def _icon_image(self, name: str) -> Gtk.Image:
+        display = Gdk.Display.get_default()
+        theme = Gtk.IconTheme.get_for_display(display) if display is not None else None
+        candidates = [name + "-symbolic", name, "package-x-generic-symbolic", "package-x-generic"]
+        chosen = candidates[-1]
+        if theme is not None:
+            for candidate in candidates:
+                if theme.has_icon(candidate):
+                    chosen = candidate
+                    break
+        image = Gtk.Image.new_from_icon_name(chosen)
+        image.set_pixel_size(24)
+        return image
+
+    def _make_card(self, app: dict) -> Gtk.FlowBoxChild:
+        cell = Gtk.FlowBoxChild()
+        cell.add_css_class("card-cell")
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
+        card.add_css_class("app-card")
+        if app["id"] in self.installed:
+            card.add_css_class("is-installed")
+
+        icon_tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        icon_tile.add_css_class("app-icon")
+        icon_tile.set_valign(Gtk.Align.START)
+        icon_tile.set_size_request(42, 42)
+        icon = self._icon_image(app.get("icon") or "package-x-generic")
+        icon.set_halign(Gtk.Align.CENTER)
+        icon.set_valign(Gtk.Align.CENTER)
+        icon_tile.append(icon)
+        card.append(icon_tile)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_hexpand(True)
+        name = make_label(app["name"], "app-name")
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        desc = make_label(app["description"], "app-desc")
+        desc.set_wrap(True)
+        desc.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        desc.set_lines(2)
+        desc.set_ellipsize(Pango.EllipsizeMode.END)
+        desc.set_max_width_chars(28)
+        source = "Flatpak" if app["backend"] == "flatpak" else "Ubuntu package"
+        meta = make_label(f"{app['category'].upper()}  ·  {source.upper()}", "pill")
+        text.append(name)
+        text.append(desc)
+        text.append(meta)
+        card.append(text)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        right.set_valign(Gtk.Align.CENTER)
+        right.set_halign(Gtk.Align.END)
+        badge = make_label("", "installed-badge", 1.0)
+        right.append(badge)
+        button = Gtk.Button()
+        button.add_css_class("card-button")
+        button.set_valign(Gtk.Align.CENTER)
+        button.connect("clicked", self._on_card_clicked, app["id"])
+        right.append(button)
+        card.append(right)
+
+        cell.set_child(card)
+        self.cards[app["id"]] = {
+            "cell": cell,
+            "card": card,
+            "button": button,
+            "badge": badge,
+        }
+        self._refresh_card(app["id"])
+        return cell
+
+    def _refresh_card(self, app_id: str) -> None:
+        card = self.cards.get(app_id)
+        if card is None:
+            return
+        installed = app_id in self.installed
+        button = card["button"]
+        badge = card["badge"]
+        card_box = card["card"]
+
+        for css_class in ("install-btn", "open-btn", "busy-btn"):
+            button.remove_css_class(css_class)
+        card_box.remove_css_class("is-installed")
+
+        if self.busy and self.busy_app == app_id:
+            text = "Installing..."
+            css_class = "busy-btn"
+            sensitive = False
+        elif installed:
+            text = "Open"
+            css_class = "open-btn"
+            sensitive = not self.busy
+        else:
+            text = "Install"
+            css_class = "install-btn"
+            sensitive = not self.busy
+
+        label = make_label(text, "button-label", 0.5)
+        label.set_width_chars(9)
+        button.set_child(label)
+        button.set_sensitive(sensitive)
+        button.add_css_class(css_class)
+
+        if installed:
+            card_box.add_css_class("is-installed")
+        badge.set_label("INSTALLED" if installed else "")
+
+    def _refresh_all_cards(self) -> None:
+        for app_id in list(self.cards):
+            self._refresh_card(app_id)
+
+    # -----------------------------------------------------------------
+    # Actions
+    # -----------------------------------------------------------------
+
+    def _on_card_clicked(self, _button: Gtk.Button, app_id: str) -> None:
+        if self.busy:
+            return
+        app = self.app_by_id.get(app_id)
+        if app is None:
+            return
+        if app_id in self.installed:
+            self._open_app(app)
+        else:
+            self._start_install(app)
+
+    def _open_app(self, app: dict) -> None:
+        command = lib.open_command(app)
+        if not command:
+            self._show_error_dialog(
+                f"Cannot open {app['name']}",
+                "The App Store has no start command for this app.",
+                "",
+            )
+            return
+        try:
+            subprocess.Popen(
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as error:
+            self._show_error_dialog(
+                f"Cannot start {app['name']}",
+                "The start command failed.",
+                f"{' '.join(command)}\n{error}",
+            )
+
+    def _start_install(self, app: dict) -> None:
+        self.busy = True
+        self.busy_app = app["id"]
+        self.operation_lines.clear()
+        self._refresh_all_cards()
+        self._set_status(f"Preparing {app['name']}...", error=False, busy=True)
+        thread = threading.Thread(target=self._install_thread, args=(app,), daemon=True)
+        thread.start()
+
+    def _install_thread(self, app: dict) -> None:
+        command = lib.install_command(app)
+        try:
+            process = subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                errors="replace",
+            )
+        except OSError as error:
+            GLib.idle_add(
+                self._finish_install,
+                app["id"],
+                127,
+                f"Cannot start the install helper: {error}",
+            )
+            return
+
+        assert process.stdout is not None
+        for raw_line in process.stdout:
+            for part in raw_line.replace("\r", "\n").splitlines():
+                line = part.strip()
+                if not line:
+                    continue
+                self.operation_lines.append(line)
+                GLib.idle_add(self._show_progress_line, line)
+        code = process.wait()
+        GLib.idle_add(self._finish_install, app["id"], code, "")
+
+    def _show_progress_line(self, line: str) -> bool:
+        if self.busy:
+            self.status_label.set_label(line[:130])
+        return False
+
+    def _finish_install(self, app_id: str, code: int, message: str) -> bool:
+        self.busy = False
+        self.busy_app = None
+        app = self.app_by_id.get(app_id)
+        name = app["name"] if app else app_id
+        if code == 0:
+            self.installed = lib.installed_app_ids(self.apps)
+            self.installed.add(app_id)
+            self._rebuild()
+            self._set_status(f"{name} installed.", error=False, busy=False)
+            return False
+
+        detail = message or "\n".join(self.operation_lines) or "(no output)"
+        self._refresh_all_cards()
+        self._set_status(f"Could not install {name}.", error=True, busy=False)
+        self._show_error_dialog(
+            f"Could not install {name}",
+            f"The installation failed with exit code {code}.",
+            detail,
+        )
+        return False
+
+    # -----------------------------------------------------------------
+    # Status and errors
+    # -----------------------------------------------------------------
+
+    def _set_status(self, text: str, error: bool, busy: bool) -> None:
+        self.status_label.set_label(text)
+        if error:
+            self.status_label.add_css_class("status-error")
+        else:
+            self.status_label.remove_css_class("status-error")
+        self.status_revealer.set_reveal_child(True)
+        if busy:
+            self.status_spinner.start()
+            self.progress.set_visible(True)
+            self._start_pulse()
+        else:
+            self.status_spinner.stop()
+            self.progress.set_visible(False)
+            self._stop_pulse()
+
+    def _start_pulse(self) -> None:
+        self._stop_pulse()
+
+        def tick() -> bool:
+            if self.busy:
+                self.progress.pulse()
+                return True
+            self.pulse_source = 0
+            return False
+
+        self.pulse_source = GLib.timeout_add(120, tick)
+
+    def _stop_pulse(self) -> None:
+        if self.pulse_source:
+            GLib.source_remove(self.pulse_source)
+            self.pulse_source = 0
+
+    def _show_error_dialog(self, title: str, message: str, details: str) -> None:
+        dialog = Gtk.Window()
+        dialog.set_transient_for(self)
+        dialog.set_modal(True)
+        dialog.set_title(title)
+        dialog.set_default_size(640, 380)
+        dialog.add_css_class("store-dialog")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(16)
+        box.set_margin_bottom(16)
+        box.set_margin_start(16)
+        box.set_margin_end(16)
+        box.append(make_label(title, "dialog-title"))
+        body = make_label(message, "dialog-body")
+        body.set_wrap(True)
+        box.append(body)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_hexpand(True)
+        scroll.set_vexpand(True)
+        scroll.set_min_content_height(170)
+        textview = Gtk.TextView()
+        textview.set_editable(False)
+        textview.set_cursor_visible(False)
+        textview.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        textview.add_css_class("error-log")
+        textview.get_buffer().set_text(details or "(no output)")
+        scroll.set_child(textview)
+        box.append(scroll)
+
+        close = Gtk.Button()
+        close.set_halign(Gtk.Align.END)
+        close.add_css_class("install-btn")
+        close.set_child(make_label("Close", "button-label", 0.5))
+        close.connect("clicked", lambda _button: dialog.close())
+        box.append(close)
+
+        dialog.set_child(box)
+        dialog.present()
+
+
+class StoreApplication(Gtk.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id=APP_ID, flags=0)
+        self.window: Gtk.Window | None = None
+
+    def do_activate(self) -> None:
+        if self.window is not None:
+            self.window.present()
+            return
+        try:
+            catalog = lib.load_catalog()
+        except lib.CatalogError as error:
+            window = Gtk.ApplicationWindow(application=self)
+            window.set_title("App Store")
+            window.set_default_size(560, 240)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            box.set_margin_top(20)
+            box.set_margin_bottom(20)
+            box.set_margin_start(20)
+            box.set_margin_end(20)
+            box.append(make_label("The app catalog cannot be read.", "dialog-title"))
+            detail = make_label(str(error), "dialog-body")
+            detail.set_wrap(True)
+            box.append(detail)
+            window.set_child(box)
+            self.window = window
+        else:
+            self.window = StoreWindow(self, catalog)
+        self.window.present()
+
+
+def main(argv: list[str]) -> int:
+    app = StoreApplication()
+    return app.run(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

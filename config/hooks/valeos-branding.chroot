@@ -84,6 +84,9 @@ for path in \
     /usr/lib/valeos \
     /usr/bin/valeos-update \
     /usr/bin/valeos-set-wallpaper \
+    /usr/bin/valeos-store \
+    /usr/share/applications/valeos-store.desktop \
+    /usr/share/icons/hicolor/scalable/apps/valeos-store.svg \
     /usr/lib/systemd/system/valeos-update.service \
     /usr/lib/systemd/system/valeos-update.timer \
     /usr/lib/systemd/user/valeos-first-login.service \

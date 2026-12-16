@@ -27,9 +27,9 @@ sudo ./build/build-iso.sh
 Output:
 
 ```
-build/out/valeos-0.0.0-amd64.iso
-build/out/valeos-0.0.0-amd64.iso.sha256
-build/out/valeos-0.0.0-amd64.packages.txt   (written by the ISO check)
+build/out/valeos-0.0.1-amd64.iso
+build/out/valeos-0.0.1-amd64.iso.sha256
+build/out/valeos-0.0.1-amd64.packages.txt   (written by the ISO check)
 ```
 
 The script prints the ISO size at the end.
@@ -96,7 +96,7 @@ with the ISO and its sha256 attached.
 ## Check the ISO
 
 ```sh
-./build/check-iso.sh build/out/valeos-0.0.0-amd64.iso
+./build/check-iso.sh build/out/valeos-0.0.1-amd64.iso
 ```
 
 It needs no root and boots nothing. It reads the boot records with `xorriso`,
@@ -107,6 +107,7 @@ extracts the kernel, the initrd and the squashfs, and confirms:
 - the squashfs uses zstd,
 - GNOME Shell and the Hanabi extension are inside,
 - the Calamares installer, its branding and its launcher are wired,
+- the App Store, its catalog, helper and dock launcher are wired,
 - the GRUB theme, the Plymouth theme, the wallpaper and the GDM background
   are present and complete,
 - no package pinned in `config/apt/preferences` is installed.
