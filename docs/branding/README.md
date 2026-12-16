@@ -10,6 +10,9 @@ under 300 KB.
 | `grub-uefi.png` | GRUB menu with the ValeOS theme | UEFI (OVMF) |
 | `plymouth-bios.png` | Plymouth boot splash | BIOS |
 | `plymouth-uefi.png` | Plymouth boot splash | UEFI (OVMF) |
+| `plymouth-reboot.png` | Plymouth splash during reboot | BIOS |
+| `plymouth-shutdown.png` | Plymouth splash during shutdown | BIOS |
+| `plymouth-password.png` | Plymouth password prompt below the progress line | BIOS |
 | `gdm-bios.png` | GDM login screen with the ValeOS background | BIOS |
 | `gdm-uefi.png` | GDM login screen with the ValeOS background | UEFI (OVMF) |
 
@@ -20,6 +23,15 @@ and a VNC server bound to `127.0.0.1` only. UEFI used OVMF 4M firmware.
 
 - **GRUB and Plymouth:** captured with the QEMU monitor `screendump` command
   during boot, so the short splash is not missed.
+- **Reboot and shutdown:** inside the running live desktop, a terminal ran
+  `sudo systemctl reboot` and `sudo systemctl poweroff` while the QEMU monitor
+  saved framebuffer dumps. Both show the same splash as boot.
+- **Plymouth password prompt:** the live ISO uses autologin, so no Plymouth
+  prompt appears normally. For this screenshot, the stock kernel and initrd
+  from the ISO booted with a test-only initrd hook that called
+  `/usr/bin/plymouth ask-for-password --prompt password` right after
+  `plymouth --show-splash`. The theme draws the prompt text below the line.
+  The shipped initrd was not changed.
 - **GDM:** the live ISO logs the `valeos` user in automatically. For this
   screenshot, autologin was disabled in the running live session
   (`rm /etc/gdm3/custom.conf` followed by `systemctl restart gdm`) so the GDM
@@ -28,5 +40,9 @@ and a VNC server bound to `127.0.0.1` only. UEFI used OVMF 4M firmware.
   `/usr/share/backgrounds/valeos/valeos-default.png` and the same palette as
   the animated sample in `/usr/share/backgrounds/valeos/animated/`.
 
-The ISO used was `valeos-0.0.0-amd64.iso`, size 1667891200 bytes, built from
-the commit that adds these screenshots' supporting fixes.
+The ISO used was `valeos-0.0.0-amd64.iso`, size 1682915328 bytes, sha256
+`80fd69d696b7fd32b1e515bc0306dde2c2cfbf6ebc09aea3307da58c57cab1d4`.
+It includes `plymouth-label`, which removes the initramfs `label-pango.so`
+warning. The boot splash looks the same as before: the static mark, line and
+background are unchanged; only the moving amber fill position differs between
+frames.
