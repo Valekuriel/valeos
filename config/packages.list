@@ -21,6 +21,8 @@ linux-image-generic
 # Firmware for Wi-Fi, sound and graphics. Large, but needed to boot and play.
 linux-firmware
 plymouth
+# label-pango.so lets the script theme draw the password prompt text.
+plymouth-label
 locales
 zstd
 
