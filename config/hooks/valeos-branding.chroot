@@ -86,7 +86,7 @@ for path in \
     /usr/bin/valeos-set-wallpaper \
     /usr/lib/systemd/system/valeos-update.service \
     /usr/lib/systemd/system/valeos-update.timer \
-    /usr/lib/systemd/system/valeos-first-login.service \
+    /usr/lib/systemd/user/valeos-first-login.service \
     /usr/lib/systemd/user/valeos-live-music.service \
     /usr/share/valeos \
     /usr/share/backgrounds/valeos \

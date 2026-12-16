@@ -100,8 +100,8 @@ xauth
 
 # --- VirtualBox guest support ----------------------------------------------
 # Integration for VirtualBox hosts: services, shared folders, clipboard and
-display. Both packages are from Ubuntu 24.04 multiverse; neither pulls a
-kernel or a blocked package.
+# display. Both packages are from Ubuntu 24.04 multiverse; neither pulls a
+# kernel or a blocked package.
 virtualbox-guest-utils
 virtualbox-guest-x11
 
