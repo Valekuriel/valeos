@@ -85,6 +85,8 @@ for path in \
     /usr/bin/valeos-update \
     /usr/bin/valeos-set-wallpaper \
     /usr/bin/valeos-store \
+    /usr/bin/valeos-browser-setup \
+    /usr/lib/systemd/user/valeos-browser-setup.service \
     /usr/share/applications/valeos-store.desktop \
     /usr/share/icons/hicolor/scalable/apps/valeos-store.svg \
     /usr/lib/systemd/system/valeos-update.service \
@@ -92,6 +94,7 @@ for path in \
     /usr/lib/systemd/user/valeos-first-login.service \
     /usr/lib/systemd/user/valeos-live-music.service \
     /usr/share/valeos \
+    /usr/share/doc/valeos \
     /usr/share/backgrounds/valeos \
     /usr/share/plymouth/themes/valeos \
     /usr/share/applications/calamares.desktop \

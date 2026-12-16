@@ -121,6 +121,17 @@ only root part; it checks every package name and app id before it runs
 apt-get or flatpak. The image gets `flatpak`, `python3-gi` and the two desktop
 portals, about 50 MB, and stays otherwise minimal.
 
+## First-start browser dialog: one full-screen GTK 4 window
+
+ValeOS ships no browser in the base image: the user picks one at the first
+graphical login. A small user service runs once per user, checks the saved
+choice and opens a full-screen window with the browser entries of the App
+Store catalog. The dialog uses the same install helper and library as the
+store, so there is one install path for apt and Flatpak. It sets the default
+with `gio mime` and saves the choice in `~/.config/valeos/browser-setup.conf`.
+"Set up later" leaves no file, so the question returns at the next login. The
+service stays in the installed system; the user is asked once there too.
+
 ## Identity
 
 The public name is Valekuriel. The hostname is `valeos`, the live user is

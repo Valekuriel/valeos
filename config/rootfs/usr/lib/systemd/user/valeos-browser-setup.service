@@ -1,0 +1,13 @@
+[Unit]
+Description=ValeOS first-start browser choice
+Documentation=file:/usr/share/doc/valeos/browser.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/valeos/browser-setup.sh
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target

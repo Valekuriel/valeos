@@ -302,6 +302,11 @@ stage_files() {
 		die "missing config/rootfs/usr/lib/valeos/valeos-store.py"
 	ln -sf /usr/lib/valeos/valeos-store.py "${ROOTFS}/usr/bin/valeos-store"
 
+	# First-start browser dialog command in PATH.
+	[[ -f "${ROOTFS}/usr/lib/valeos/valeos-browser-setup.py" ]] ||
+		die "missing config/rootfs/usr/lib/valeos/valeos-browser-setup.py"
+	ln -sf /usr/lib/valeos/browser-setup.sh "${ROOTFS}/usr/bin/valeos-browser-setup"
+
 	msg "installing Calamares settings, modules and branding"
 	mkdir -p "${ROOTFS}/etc/calamares" \
 		"${ROOTFS}/usr/share/calamares/branding/valeos"
@@ -324,6 +329,8 @@ stage_files() {
 	install -d "${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants"
 	ln -sf /usr/lib/systemd/user/valeos-first-login.service \
 		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"
+	ln -sf /usr/lib/systemd/user/valeos-browser-setup.service \
+		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-browser-setup.service"
 
 	# The version lives in one file, VERSION. Everything that carries it is
 	# rendered from that file: os-release here, the ISO volume id and the label
@@ -347,6 +354,10 @@ stage_files() {
 	find "${REPO_DIR}/music" -maxdepth 1 -type f \
 		\( -name '*.wav' -o -name '*.ogg' -o -name '*.flac' -o -name '*.mp3' -o -name '*.m4a' \) \
 		-exec cp -a {} "${ROOTFS}/usr/share/valeos/music/" \;
+
+	# Markdown notes shipped in the image, also linked by the user services.
+	install -d "${ROOTFS}/usr/share/doc/valeos"
+	cp -a "${REPO_DIR}/docs/"*.md "${ROOTFS}/usr/share/doc/valeos/"
 
 	# A custom GRUB theme stays optional: the menu loads one only if it exists.
 	if [[ -f "${REPO_DIR}/branding/grub-theme/theme.txt" ]]; then

@@ -75,7 +75,8 @@ Inside the image:
 /usr/share/valeos/store/         App Store catalog and stylesheet
 /usr/lib/valeos/                 helper scripts and the App Store
 /usr/bin/valeos-store            App Store command (symlink)
-/usr/lib/systemd/user/           music and first-login services
+/usr/bin/valeos-browser-setup    first-start browser dialog command (symlink)
+/usr/lib/systemd/user/           music, first-login, browser-setup and wallpaper watcher services
 /etc/xdg/autostart/              the background chooser at login
 /usr/share/gnome-shell/extensions/hanabi-extension@jeffshee.github.io/
 /etc/calamares/                  installer settings and modules
@@ -166,6 +167,17 @@ from Flatpak (Flathub, plus FlatPark for Helium) through one small root helper,
 shows progress and errors, and detects installed apps. Its catalog is
 `config/rootfs/usr/share/valeos/store/catalog.json`; the format is described in
 `docs/store.md`. The store never opens a terminal for the user.
+
+**First-start browser dialog.** `valeos-browser-setup.service` starts
+`/usr/lib/valeos/browser-setup.sh` at the first graphical login of each user.
+The launcher exits at once when `~/.config/valeos/browser-setup.conf` exists.
+Otherwise `/usr/lib/valeos/valeos-browser-setup.py` opens a full-screen GTK 4
+dialog with the browser entries of the App Store catalog. It installs the
+chosen browser through the same helper as the App Store, sets it as the
+default for web links and pages with `gio mime`, and writes the choice file.
+"Set up later" closes the dialog without a choice so it asks again at the next
+login. The live user's choice lives in the live overlay; the new installed user
+is asked once after installation. Details are in `docs/browser.md`.
 
 **Extras client.** The image stays small. Tools that are not needed on day one
 come from GitHub releases through a small client. See `extras/README.md`.

@@ -319,3 +319,178 @@ textview.error-log {
   border: 1px solid #302c27;
   border-radius: 0;
 }
+/* First-start browser dialog. Full screen, flat, sharp, warm dark + amber. */
+
+window.browser-window {
+  background-color: #1c1b19;
+  color: #e8e2d8;
+}
+
+window.browser-window decoration {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.welcome-top {
+  background-color: #232120;
+  border-bottom: 1px solid #35302a;
+  padding: 13px 34px;
+}
+
+.welcome-brand-mark {
+  background-color: #d9a441;
+  color: #1c1b19;
+  font-weight: 800;
+  font-size: 16pt;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 0;
+}
+
+.welcome-brand-name {
+  color: #f1ebe0;
+  font-weight: 700;
+  font-size: 13pt;
+}
+
+.welcome-brand-sub {
+  color: #d9a441;
+  font-size: 7.5pt;
+  font-weight: 700;
+}
+
+.welcome-tag {
+  color: #8d857a;
+  font-size: 7.5pt;
+  font-weight: 700;
+}
+
+.welcome-title {
+  color: #f1ebe0;
+  font-size: 22pt;
+  font-weight: 700;
+}
+
+.welcome-sub {
+  color: #aaa297;
+  font-size: 10.5pt;
+}
+
+.browser-icon {
+  background-color: #2c2925;
+  border: 1px solid #3a352e;
+  border-radius: 0;
+  color: #d9a441;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.welcome-progress {
+  background-color: transparent;
+}
+
+progressbar.welcome-progress > trough {
+  background-color: #35302a;
+  border: none;
+  border-radius: 0;
+  min-height: 6px;
+}
+
+progressbar.welcome-progress > trough > progress {
+  background-color: #d9a441;
+  border-radius: 0;
+  min-height: 6px;
+}
+
+flowbox.browser-grid > flowboxchild {
+  background-color: #232120;
+  border: 1px solid #302c27;
+  border-radius: 0;
+  padding: 0;
+}
+
+flowbox.browser-grid > flowboxchild:hover {
+  background-color: #272421;
+  border-color: #4a4237;
+}
+
+flowbox.browser-grid > flowboxchild:selected {
+  background-color: #2a2621;
+  border-color: #d9a441;
+  box-shadow: inset 0 0 0 1px #d9a441;
+}
+
+.browser-name {
+  color: #f1ebe0;
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.browser-desc {
+  color: #aaa297;
+  font-size: 8.5pt;
+}
+
+.welcome-footer {
+  background-color: #232120;
+  border-top: 1px solid #302c27;
+  padding: 12px 34px;
+}
+
+button.later-btn {
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid #35302a;
+  border-radius: 0;
+  box-shadow: none;
+  color: #b9b1a5;
+  padding: 8px 14px;
+}
+
+button.later-btn:hover {
+  background-color: #2c2925;
+  color: #e8e2d8;
+}
+
+button.welcome-btn {
+  background-color: #d9a441;
+  background-image: none;
+  border: 1px solid #d9a441;
+  border-radius: 0;
+  box-shadow: none;
+  color: #1c1b19;
+  padding: 8px 18px;
+  font-weight: 700;
+}
+
+button.welcome-btn:hover {
+  background-color: #e6b552;
+  border-color: #e6b552;
+}
+
+button.welcome-btn:disabled {
+  background-color: #3a342c;
+  border-color: #3a342c;
+  color: #8e8578;
+}
+
+.footer-note {
+  color: #8d857a;
+  font-size: 9pt;
+}
+
+.done-mark {
+  background-color: #d9a441;
+  color: #1c1b19;
+  font-weight: 800;
+  font-size: 24pt;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 0;
+}
+
+.welcome-error {
+  color: #e07a5f;
+  font-weight: 700;
+  font-size: 16pt;
+}
