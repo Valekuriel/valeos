@@ -19,7 +19,7 @@ live-tools
 user-setup
 initramfs-tools
 linux-image-generic
-# Firmware for Wi-Fi, sound and graphics. Keep it: boot and playback need it.
+# Firmware for Wi-Fi, sound and graphics. Large, but needed to boot and play.
 linux-firmware
 plymouth
 # label-pango.so lets the script theme draw the password prompt text.
@@ -80,7 +80,6 @@ gstreamer1.0-pipewire
 gir1.2-gtk-4.0
 libgtk-4-media-gstreamer
 gir1.2-gst-plugins-base-1.0
-libgtk-4-media-gstreamer
 gir1.2-gst-plugins-bad-1.0
 gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
@@ -100,7 +99,7 @@ qtwayland5
 xauth
 
 # --- VirtualBox guest support ----------------------------------------------
-# VirtualBox - integration for VirtualBox hosts: services, shared folders, clipboard and
+# Integration for VirtualBox hosts: services, shared folders, clipboard and
 display. Both packages are from Ubuntu 24.04 multiverse; neither pulls a
 kernel or a blocked package.
 virtualbox-guest-utils
