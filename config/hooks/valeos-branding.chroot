@@ -46,8 +46,8 @@ if [ -f /usr/share/plymouth/themes/valeos/valeos.plymouth ]; then
 fi
 
 # No telemetry, even if a dependency tries to add it.
-# Keep whoopsie and whoopsie-preferences: gnome-control-center depends on
-# whoopsie-preferences, so purging it removes Settings and its Keyboard panel.
+# Keep whoopsie-preferences: gnome-control-center depends on it, so purging
+# it removes Settings and its Keyboard panel.
 apt-get purge -y popularity-contest apport ubuntu-report >/dev/null 2>&1 || true
 rm -f /etc/apt/apt.conf.d/20popularity-contest
 
@@ -86,7 +86,7 @@ for path in \
     /usr/bin/valeos-set-wallpaper \
     /usr/lib/systemd/system/valeos-update.service \
     /usr/lib/systemd/system/valeos-update.timer \
-    /usr/lib/systemd/user/valeos-first-login.service \
+    /usr/lib/systemd/system/valeos-first-login.service \
     /usr/lib/systemd/user/valeos-live-music.service \
     /usr/share/valeos \
     /usr/share/backgrounds/valeos \

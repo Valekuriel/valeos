@@ -1,3 +1,0 @@
-# Seconds of music before the installer window appears, when it is tuned.
-# 0 means: open the installer at once and play the music behind it.
-0

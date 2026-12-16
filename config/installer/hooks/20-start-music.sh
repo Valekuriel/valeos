@@ -1,8 +1,8 @@
 #!/bin/sh
-# Draft hook: start the live session music when the installer starts.
+# Start the live session music when the installer starts.
 #
-# The installer piece runs this as the live user, not as root, so the music
-# lands in the live session's audio. Example wrapper:
+# The installer runs this as the live user, not as root, so the music lands
+# in the live session's audio. Example wrapper:
 #
 #   sudo -u valeos XDG_RUNTIME_DIR=/run/user/1000 \
 #       systemctl --user start valeos-live-music.service
