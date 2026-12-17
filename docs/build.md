@@ -88,8 +88,10 @@ The workflow `.github/workflows/build-iso.yml` does the same steps on a clean
 4. Run `./build/check-iso.sh` as a normal user. The job fails when the check
    fails.
 5. Write the ISO size and the package list to the job summary.
-6. Upload the ISO, its sha256 and the package list as the artifact
-   `valeos-iso`.
+6. Try to upload the ISO, its sha256 and the package list as the artifact
+   `valeos-iso`. A failed upload (for example when the ISO is larger than the
+   artifact storage of a private repository) does not fail the run and does
+   not block a release run.
 
 Start it with Actions, Build ValeOS ISO, Run workflow. It also runs when a tag
 that starts with `v` is pushed. A run from a tag also publishes the release
