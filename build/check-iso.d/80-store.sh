@@ -86,6 +86,10 @@ if not any(app["backend"] == "apt" for app in apps):
     raise SystemExit("no app uses the Ubuntu package backend")
 if not any(app["backend"] == "flatpak" for app in apps):
     raise SystemExit("no app uses the Flatpak backend")
+if lib.uninstall_args({"backend": "apt", "package": "gimp"}) != ["apt-remove", "gimp"]:
+    raise SystemExit("apt removal helper args are wrong")
+if lib.uninstall_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-remove", "org.gnome.Boxes"]:
+    raise SystemExit("Flatpak removal helper args are wrong")
 print(f"{len(apps)} apps in {len(categories)} categories")
 PY
 		then
@@ -102,10 +106,12 @@ PY
 		if grep -q 'apt-get' "${TMP_DIR}/store-helper" &&
 			grep -q 'flatpak' "${TMP_DIR}/store-helper" &&
 			grep -q 'dl.flathub.org' "${TMP_DIR}/store-helper" &&
-			grep -q 'dl.flatpark.org' "${TMP_DIR}/store-helper"; then
-			pass "the App Store helper can install apt packages and Flatpak apps"
+			grep -q 'dl.flatpark.org' "${TMP_DIR}/store-helper" &&
+			grep -q 'apt-remove' "${TMP_DIR}/store-helper" &&
+			grep -q 'flatpak-remove' "${TMP_DIR}/store-helper"; then
+			pass "the App Store helper can install and remove apt packages and Flatpak apps"
 		else
-			fail "the App Store helper is missing its apt or Flatpak install paths"
+			fail "the App Store helper is missing its apt or Flatpak install or remove paths"
 		fi
 		if grep -q 'not enough free disk space' "${TMP_DIR}/store-helper" &&
 			grep -q 'no network connection' "${TMP_DIR}/store-helper"; then

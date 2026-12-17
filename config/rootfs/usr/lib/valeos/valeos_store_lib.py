@@ -284,6 +284,18 @@ def install_command(app: dict, helper: str | None = None) -> list[str]:
     return privileged_command([helper or HELPER_PATH] + install_args(app))
 
 
+def uninstall_args(app: dict) -> list[str]:
+    """Helper arguments that remove one installed catalog entry."""
+    if app.get("backend") == "apt":
+        return ["apt-remove", str(app["package"])]
+    return ["flatpak-remove", str(app["package"])]
+
+
+def uninstall_command(app: dict, helper: str | None = None) -> list[str]:
+    """Full command that removes one catalog entry and can be run by Popen."""
+    return privileged_command([helper or HELPER_PATH] + uninstall_args(app))
+
+
 def explain_install_failure(lines: list[str], fallback: str) -> str:
     """Turn install output into a short, helpful message for the user."""
     text = "\n".join(lines).lower()

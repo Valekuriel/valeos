@@ -8,7 +8,9 @@ argument and only runs apt-get or flatpak.
 
 Commands:
     apt-install <package>
+    apt-remove <package>
     flatpak-install <flathub|flatpark> <app-id>
+    flatpak-remove <app-id>
     flatpak-refresh
 
 Output goes to stdout (and errors to stderr), so the App Store can show the
@@ -48,7 +50,9 @@ def fail(message: str) -> None:
 def usage() -> int:
     print(
         "usage: valeos-store-helper apt-install <package>\n"
+        "       valeos-store-helper apt-remove <package>\n"
         "       valeos-store-helper flatpak-install <flathub|flatpark> <app-id>\n"
+        "       valeos-store-helper flatpak-remove <app-id>\n"
         "       valeos-store-helper flatpak-refresh",
         file=sys.stderr,
     )
@@ -152,6 +156,29 @@ def apt_install(package: str) -> None:
     if "install ok installed" not in status.stdout:
         fail(f"{package} is not installed after apt-get")
     say(f"Installed {package}.")
+
+
+def apt_remove(package: str) -> None:
+    if not APT_PKG.match(package):
+        fail(f"invalid package name: {package!r}")
+    if shutil.which("apt-get") is None:
+        fail("apt-get is not installed in this image")
+
+    say(f"Removing {package}...")
+    code, lines = run_stream(["apt-get", "remove", "-y", package])
+    if code != 0:
+        fail(explain_failure(f"apt-get remove {package}", code, lines))
+
+    status = subprocess.run(
+        ["dpkg-query", "-W", "-f=${Status}", package],
+        env=ENV,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if "install ok installed" in status.stdout:
+        fail(f"{package} is still installed after apt-get remove")
+    say(f"Removed {package}.")
 
 
 # ---------------------------------------------------------------------------
@@ -313,6 +340,12 @@ def refresh_flatpak_exports() -> None:
                     link.symlink_to(item)
             except OSError:
                 pass
+        for link in destination.glob("*.desktop"):
+            try:
+                if link.is_symlink() and not link.exists():
+                    link.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     icons = source / "icons"
     if icons.is_dir():
@@ -327,6 +360,14 @@ def refresh_flatpak_exports() -> None:
                     link.symlink_to(item)
             except OSError:
                 pass
+        icon_root = target_root / "icons"
+        if icon_root.is_dir():
+            for link in icon_root.rglob("*"):
+                try:
+                    if link.is_symlink() and not link.exists():
+                        link.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     if shutil.which("update-desktop-database"):
         subprocess.run(
@@ -378,6 +419,32 @@ def flatpak_install(remote: str, app_id: str) -> None:
     say(f"Installed {app_id}.")
 
 
+def flatpak_remove(app_id: str) -> None:
+    if not APP_ID.match(app_id):
+        fail(f"invalid Flatpak app id: {app_id!r}")
+    ensure_flatpak()
+
+    say(f"Removing {app_id}...")
+    code, lines = run_stream(
+        ["flatpak", "uninstall", "--system", "--noninteractive", "-y", app_id]
+    )
+    if code != 0:
+        fail(explain_failure(f"flatpak uninstall {app_id}", code, lines))
+
+    check = subprocess.run(
+        ["flatpak", "info", "--system", app_id],
+        env=ENV,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if check.returncode == 0:
+        fail(f"{app_id} is still installed after flatpak uninstall")
+
+    refresh_flatpak_exports()
+    say(f"Removed {app_id}.")
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -392,8 +459,12 @@ def main(argv: list[str]) -> int:
     action = argv[1]
     if action == "apt-install" and len(argv) == 3:
         apt_install(argv[2])
+    elif action == "apt-remove" and len(argv) == 3:
+        apt_remove(argv[2])
     elif action == "flatpak-install" and len(argv) == 4:
         flatpak_install(argv[2], argv[3])
+    elif action == "flatpak-remove" and len(argv) == 3:
+        flatpak_remove(argv[2])
     elif action == "flatpak-refresh" and len(argv) == 2:
         ensure_flatpak()
         refresh_flatpak_exports()

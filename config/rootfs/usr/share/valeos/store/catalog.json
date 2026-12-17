@@ -375,6 +375,127 @@
       "icon": "document-revert",
       "description": "Take system snapshots and restore the system.",
       "keywords": ["backup", "snapshot", "restore", "system"]
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.signal.Signal",
+      "icon": "network-workgroup",
+      "description": "Private messaging and calls with end-to-end encryption.",
+      "keywords": ["chat", "messenger", "privacy", "calls"]
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.telegram.desktop",
+      "icon": "network-workgroup",
+      "description": "Fast cloud messaging with groups, channels and file sharing.",
+      "keywords": ["chat", "messenger", "groups", "cloud"]
+    },
+    {
+      "id": "element",
+      "name": "Element",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "im.riot.Riot",
+      "icon": "network-workgroup",
+      "description": "Matrix chat for teams and private rooms.",
+      "keywords": ["chat", "matrix", "messenger", "rooms"]
+    },
+    {
+      "id": "keepassxc",
+      "name": "KeePassXC",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.keepassxc.KeePassXC",
+      "icon": "dialog-password",
+      "description": "Offline password manager with a local encrypted database.",
+      "keywords": ["password", "passwords", "vault", "security"]
+    },
+    {
+      "id": "bitwarden",
+      "name": "Bitwarden",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "com.bitwarden.desktop",
+      "icon": "dialog-password",
+      "description": "Password manager that syncs across devices.",
+      "keywords": ["password", "passwords", "vault", "sync"]
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.qbittorrent.qBittorrent",
+      "icon": "folder-download",
+      "description": "Torrent client with search and a simple interface.",
+      "keywords": ["torrent", "download", "files", "sharing"]
+    },
+    {
+      "id": "transmission",
+      "name": "Transmission",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "com.transmissionbt.Transmission",
+      "icon": "folder-download",
+      "description": "Light torrent client for quick downloads.",
+      "keywords": ["torrent", "download", "light", "files"]
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "tools",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "md.obsidian.Obsidian",
+      "icon": "text-x-generic",
+      "description": "Markdown notes linked into a local knowledge base.",
+      "keywords": ["notes", "markdown", "writing", "wiki"]
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "category": "creative",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "fr.handbrake.ghb",
+      "icon": "applications-multimedia",
+      "description": "Convert and compress video files for phones and discs.",
+      "keywords": ["video", "convert", "encode", "transcode"]
+    },
+    {
+      "id": "darktable",
+      "name": "darktable",
+      "category": "creative",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.darktable.Darktable",
+      "icon": "image-x-generic",
+      "description": "Edit RAW photos and sort a large photo library.",
+      "keywords": ["photo", "raw", "edit", "camera"]
+    },
+    {
+      "id": "boxes",
+      "name": "GNOME Boxes",
+      "category": "system",
+      "backend": "flatpak",
+      "remote": "flathub",
+      "package": "org.gnome.Boxes",
+      "icon": "computer",
+      "description": "Try and manage virtual machines with a simple interface.",
+      "keywords": ["virtual", "vm", "machine", "qemu"]
     }
   ]
 }

@@ -36,6 +36,12 @@ opens). After a Flatpak install the helper links the exported desktop files and
 icons into `/usr/local/share`, so the new app appears in the app grid, in
 Settings and as a default-browser choice without a logout.
 
+Installed apps show a **Remove** button next to **Open**. Remove asks for
+confirmation, then runs the same helper with `apt-remove` or `flatpak-remove`.
+An apt app is removed with `apt-get remove -y`. A Flatpak app is removed with
+`flatpak uninstall --system --noninteractive -y`; the helper also deletes
+dangling desktop and icon links from `/usr/local/share`.
+
 When an install fails, the error dialog keeps the full output and shows a short
 hint first: no network connection, or not enough free disk space (the live
 session keeps changes in RAM, so a large Flatpak runtime needs more RAM or an

@@ -255,6 +255,27 @@ button.open-btn:hover {
   background-color: #2c2925;
 }
 
+button.remove-btn {
+  background-color: transparent;
+  border: 1px solid #4a2d27;
+  color: #d58a75;
+  min-height: 22px;
+  padding: 2px 8px;
+  font-size: 8pt;
+}
+
+button.remove-btn:hover {
+  background-color: #3a2420;
+  border-color: #e07a5f;
+  color: #f0a58e;
+}
+
+button.remove-btn:disabled {
+  background-color: #2a2623;
+  border-color: #35302a;
+  color: #746b60;
+}
+
 button.busy-btn {
   background-color: #2c2925;
   border: 1px solid #d9a441;

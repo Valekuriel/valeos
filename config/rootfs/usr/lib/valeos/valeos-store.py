@@ -53,6 +53,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.side_rows: dict[str, tuple[Gtk.ListBoxRow, Gtk.Label]] = {}
         self.busy = False
         self.busy_app: str | None = None
+        self.busy_operation: str | None = None
         self.operation_lines: deque[str] = deque(maxlen=60)
         self.pulse_source = 0
 
@@ -383,6 +384,13 @@ class StoreWindow(Gtk.ApplicationWindow):
         button.set_valign(Gtk.Align.CENTER)
         button.connect("clicked", self._on_card_clicked, app["id"])
         right.append(button)
+        remove = Gtk.Button()
+        remove.add_css_class("card-button")
+        remove.add_css_class("remove-btn")
+        remove.set_valign(Gtk.Align.CENTER)
+        remove.set_child(make_label("Remove", "button-label", 0.5))
+        remove.connect("clicked", self._on_remove_clicked, app["id"])
+        right.append(remove)
         card.append(right)
 
         cell.set_child(card)
@@ -390,6 +398,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             "cell": cell,
             "card": card,
             "button": button,
+            "remove": remove,
             "badge": badge,
         }
         self._refresh_card(app["id"])
@@ -401,6 +410,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             return
         installed = app_id in self.installed
         button = card["button"]
+        remove = card["remove"]
         badge = card["badge"]
         card_box = card["card"]
 
@@ -409,7 +419,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         card_box.remove_css_class("is-installed")
 
         if self.busy and self.busy_app == app_id:
-            text = "Installing..."
+            text = "Removing..." if self.busy_operation == "remove" else "Installing..."
             css_class = "busy-btn"
             sensitive = False
         elif installed:
@@ -422,10 +432,12 @@ class StoreWindow(Gtk.ApplicationWindow):
             sensitive = not self.busy
 
         label = make_label(text, "button-label", 0.5)
-        label.set_width_chars(9)
+        label.set_width_chars(11)
         button.set_child(label)
         button.set_sensitive(sensitive)
         button.add_css_class(css_class)
+        remove.set_visible(installed)
+        remove.set_sensitive(installed and not self.busy)
 
         if installed:
             card_box.add_css_class("is-installed")
@@ -449,6 +461,61 @@ class StoreWindow(Gtk.ApplicationWindow):
             self._open_app(app)
         else:
             self._start_install(app)
+
+    def _on_remove_clicked(self, _button: Gtk.Button, app_id: str) -> None:
+        if self.busy:
+            return
+        app = self.app_by_id.get(app_id)
+        if app is None or app_id not in self.installed:
+            return
+        self._show_remove_confirm(app)
+
+    def _show_remove_confirm(self, app: dict) -> None:
+        dialog = Gtk.Window()
+        dialog.set_transient_for(self)
+        dialog.set_modal(True)
+        dialog.set_title(f"Remove {app['name']}?")
+        dialog.set_default_size(500, 220)
+        dialog.add_css_class("store-dialog")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(18)
+        box.set_margin_bottom(16)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
+        box.append(make_label(f"Remove {app['name']}?", "dialog-title"))
+        message = make_label(
+            f"This removes {app['name']} from this system. "
+            "You can install it again from the App Store later.",
+            "dialog-body",
+        )
+        message.set_wrap(True)
+        box.append(message)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_valign(Gtk.Align.END)
+        buttons.set_vexpand(True)
+        cancel = Gtk.Button()
+        cancel.add_css_class("open-btn")
+        cancel.set_child(make_label("Cancel", "button-label", 0.5))
+        cancel.connect("clicked", lambda _button: dialog.close())
+        confirm = Gtk.Button()
+        confirm.add_css_class("install-btn")
+        confirm.set_child(make_label("Remove", "button-label", 0.5))
+        confirm.connect("clicked", self._on_remove_confirmed, app, dialog)
+        buttons.append(cancel)
+        buttons.append(confirm)
+        box.append(buttons)
+
+        dialog.set_child(box)
+        dialog.present()
+
+    def _on_remove_confirmed(
+        self, _button: Gtk.Button, app: dict, dialog: Gtk.Window
+    ) -> None:
+        dialog.close()
+        self._start_remove(app)
 
     def _open_app(self, app: dict) -> None:
         command = lib.open_command(app)
@@ -476,6 +543,7 @@ class StoreWindow(Gtk.ApplicationWindow):
     def _start_install(self, app: dict) -> None:
         self.busy = True
         self.busy_app = app["id"]
+        self.busy_operation = "install"
         self.operation_lines.clear()
         self._refresh_all_cards()
         self._set_status(f"Preparing {app['name']}...", error=False, busy=True)
@@ -521,6 +589,7 @@ class StoreWindow(Gtk.ApplicationWindow):
     def _finish_install(self, app_id: str, code: int, message: str) -> bool:
         self.busy = False
         self.busy_app = None
+        self.busy_operation = None
         app = self.app_by_id.get(app_id)
         name = app["name"] if app else app_id
         if code == 0:
@@ -539,6 +608,74 @@ class StoreWindow(Gtk.ApplicationWindow):
         self._set_status(f"Could not install {name}.", error=True, busy=False)
         self._show_error_dialog(
             f"Could not install {name}",
+            friendly,
+            detail,
+        )
+        return False
+
+    def _start_remove(self, app: dict) -> None:
+        self.busy = True
+        self.busy_app = app["id"]
+        self.busy_operation = "remove"
+        self.operation_lines.clear()
+        self._refresh_all_cards()
+        self._set_status(f"Removing {app['name']}...", error=False, busy=True)
+        thread = threading.Thread(target=self._remove_thread, args=(app,), daemon=True)
+        thread.start()
+
+    def _remove_thread(self, app: dict) -> None:
+        command = lib.uninstall_command(app)
+        try:
+            process = subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                errors="replace",
+            )
+        except OSError as error:
+            GLib.idle_add(
+                self._finish_remove,
+                app["id"],
+                127,
+                f"Cannot start the remove helper: {error}",
+            )
+            return
+
+        assert process.stdout is not None
+        for raw_line in process.stdout:
+            for part in raw_line.replace("\r", "\n").splitlines():
+                line = part.strip()
+                if not line:
+                    continue
+                self.operation_lines.append(line)
+                GLib.idle_add(self._show_progress_line, line)
+        code = process.wait()
+        GLib.idle_add(self._finish_remove, app["id"], code, "")
+
+    def _finish_remove(self, app_id: str, code: int, message: str) -> bool:
+        self.busy = False
+        self.busy_app = None
+        self.busy_operation = None
+        app = self.app_by_id.get(app_id)
+        name = app["name"] if app else app_id
+        if code == 0:
+            self.installed = lib.installed_app_ids(self.apps)
+            self.installed.discard(app_id)
+            self._rebuild()
+            self._set_status(f"{name} removed.", error=False, busy=False)
+            return False
+
+        detail = message or "\n".join(self.operation_lines) or "(no output)"
+        friendly = lib.explain_install_failure(
+            list(self.operation_lines),
+            message or f"The removal failed with exit code {code}.",
+        )
+        self._refresh_all_cards()
+        self._set_status(f"Could not remove {name}.", error=True, busy=False)
+        self._show_error_dialog(
+            f"Could not remove {name}",
             friendly,
             detail,
         )
