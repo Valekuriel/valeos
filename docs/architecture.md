@@ -195,6 +195,15 @@ shows progress and errors, and detects installed apps. Its catalog is
 `config/rootfs/usr/share/valeos/store/catalog.json`; the format is described in
 `docs/store.md`. The store never opens a terminal for the user.
 
+**First-start welcome window.** On an installed system,
+`valeos-welcome.service` starts `/usr/lib/valeos/welcome.sh` at the first
+graphical login. The window points to the App Store, the browser dialog and
+GNOME Settings, and writes `~/.config/valeos/welcome.conf` when it closes. The
+live session skips it through the `boot=live` check, because it has the browser
+dialog and the installer launcher instead. `/usr/share/applications/valeos-welcome.desktop`
+reopens it from the app grid with `valeos-welcome --force`. See
+`docs/welcome.md`.
+
 **First-start browser dialog.** `valeos-browser-setup.service` starts
 `/usr/lib/valeos/browser-setup.sh` at the first graphical login of each user.
 The launcher exits at once when `~/.config/valeos/browser-setup.conf` exists.
@@ -210,7 +219,7 @@ is asked once after installation. Details are in `docs/browser.md`.
 come from GitHub releases through `valeos-extras`, a Python 3 standard-library
 command-line client. It verifies the size and sha256 of each download and
 installs into the user's own `~/.local/share/valeos/extras/<name>/`. See
-`extras/README.md` and `docs/media.md`.
+extras/README.md and `docs/media.md`.
 
 **Branding.** `branding/` holds `os-release`, the logo source files, the GRUB
 theme and the Plymouth theme. The build copies the GRUB theme to the ISO and
