@@ -142,8 +142,11 @@ PY
 			grep -q 'apt-update' "${TMP_DIR}/store-helper" &&
 			grep -q 'flatpak-update' "${TMP_DIR}/store-helper" &&
 			grep -q 'apt-remove' "${TMP_DIR}/store-helper" &&
+			grep -q '"purge"' "${TMP_DIR}/store-helper" &&
+			grep -q 'autoremove' "${TMP_DIR}/store-helper" &&
+			grep -q -- '--unused' "${TMP_DIR}/store-helper" &&
 			grep -q 'flatpak-remove' "${TMP_DIR}/store-helper"; then
-			pass "the App Store helper can install, update and remove apt packages and Flatpak apps"
+			pass "the App Store helper can install, update and remove apt packages and Flatpak apps and clean up after removal"
 		else
 			fail "the App Store helper is missing its apt or Flatpak install or remove paths"
 		fi

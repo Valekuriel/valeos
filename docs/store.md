@@ -55,9 +55,12 @@ and search.
 
 Installed apps show a **Remove** button next to **Open**. Remove asks for
 confirmation, then runs the same helper with `apt-remove` or `flatpak-remove`.
-An apt app is removed with `apt-get remove -y`. A Flatpak app is removed with
-`flatpak uninstall --system --noninteractive -y`; the helper also deletes
-dangling desktop and icon links from `/usr/local/share`.
+An apt app is purged with `apt-get purge -y`; the helper then runs
+`apt-get autoremove -y` and `apt-get clean` to remove unused packages and the
+package cache. A Flatpak app is removed with
+`flatpak uninstall --system --noninteractive -y`; the helper then removes
+unused runtimes with `flatpak uninstall --unused` and deletes dangling desktop
+and icon links from `/usr/local/share`.
 
 When an install fails, the error dialog keeps the full output and shows a short
 hint first: no network connection, or not enough free disk space (the live

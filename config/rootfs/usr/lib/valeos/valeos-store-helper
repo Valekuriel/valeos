@@ -233,9 +233,13 @@ def apt_remove(package: str) -> None:
         fail("apt-get is not installed in this image")
 
     progress(10, f"Removing {package}...")
-    code, lines = run_stream(["apt-get", "remove", "-y", package])
+    code, lines = run_stream(["apt-get", "purge", "-y", package])
     if code != 0:
-        fail(explain_failure(f"apt-get remove {package}", code, lines))
+        fail(explain_failure(f"apt-get purge {package}", code, lines))
+
+    progress(75, "Cleaning unused packages...")
+    run_stream(["apt-get", "autoremove", "-y"])
+    run_stream(["apt-get", "clean"])
 
     progress(90, f"Finishing removal of {package}...")
     status = subprocess.run(
@@ -246,7 +250,7 @@ def apt_remove(package: str) -> None:
         check=False,
     )
     if "install ok installed" in status.stdout:
-        fail(f"{package} is still installed after apt-get remove")
+        fail(f"{package} is still installed after apt-get purge")
     progress(100, f"Removed {package}.")
     say(f"Removed {package}.")
 
@@ -503,6 +507,11 @@ def flatpak_remove(app_id: str) -> None:
     )
     if code != 0:
         fail(explain_failure(f"flatpak uninstall {app_id}", code, lines))
+
+    progress(80, "Removing unused Flatpak runtimes...")
+    run_stream(
+        ["flatpak", "uninstall", "--system", "--noninteractive", "-y", "--unused"]
+    )
 
     progress(85, "Cleaning desktop entries...")
     check = subprocess.run(
