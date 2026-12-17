@@ -59,6 +59,56 @@ def run(cmd: list[str]) -> int:
     return subprocess.run(cmd, env=ENV, check=False).returncode
 
 
+def run_stream(cmd: list[str]) -> tuple[int, list[str]]:
+    """Run a command, print its output live and keep the last lines."""
+    process = subprocess.Popen(
+        cmd,
+        env=ENV,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+        errors="replace",
+    )
+    lines: list[str] = []
+    assert process.stdout is not None
+    for raw_line in process.stdout:
+        for part in raw_line.replace("\r", "\n").splitlines():
+            line = part.rstrip()
+            if not line:
+                continue
+            print(line, flush=True)
+            lines.append(line)
+            if len(lines) > 80:
+                lines.pop(0)
+    return process.wait(), lines
+
+
+def explain_failure(action: str, code: int, lines: list[str]) -> str:
+    text = "\n".join(lines).lower()
+    if "not enough disk space" in text or "no space left on device" in text:
+        return (
+            f"{action} failed: not enough free disk space. In the live session "
+            "changes are kept in RAM; install ValeOS to disk or use a machine "
+            "with more RAM."
+        )
+    if any(
+        phrase in text
+        for phrase in (
+            "couldn't resolve host name",
+            "could not resolve host",
+            "temporary failure in name resolution",
+            "name or service not known",
+            "failed to fetch",
+            "unable to connect",
+            "network is unreachable",
+            "connection timed out",
+        )
+    ):
+        return f"{action} failed: no network connection. Check the internet connection and try again."
+    return f"{action} failed with exit code {code}"
+
+
 # ---------------------------------------------------------------------------
 # apt packages
 # ---------------------------------------------------------------------------
@@ -71,12 +121,12 @@ def apt_install(package: str) -> None:
         fail("apt-get is not installed in this image")
 
     say("Refreshing package lists...")
-    code = run(["apt-get", "-q", "update"])
+    code, lines = run_stream(["apt-get", "-q", "update"])
     if code != 0:
-        fail(f"apt-get update failed with exit code {code}")
+        fail(explain_failure("apt-get update", code, lines))
 
     say(f"Installing {package}...")
-    code = run(
+    code, lines = run_stream(
         [
             "apt-get",
             "install",
@@ -90,7 +140,7 @@ def apt_install(package: str) -> None:
         ]
     )
     if code != 0:
-        fail(f"apt-get install {package} failed with exit code {code}")
+        fail(explain_failure(f"apt-get install {package}", code, lines))
 
     status = subprocess.run(
         ["dpkg-query", "-W", "-f=${Status}", package],
@@ -184,7 +234,7 @@ def flatpak_install(remote: str, app_id: str) -> None:
         add_remote(remote)
 
     say(f"Installing {app_id} from {remote}...")
-    code = run(
+    code, lines = run_stream(
         [
             "flatpak",
             "install",
@@ -196,7 +246,7 @@ def flatpak_install(remote: str, app_id: str) -> None:
         ]
     )
     if code != 0:
-        fail(f"flatpak install {app_id} failed with exit code {code}")
+        fail(explain_failure(f"flatpak install {app_id}", code, lines))
 
     check = subprocess.run(
         ["flatpak", "info", "--system", app_id],

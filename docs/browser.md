@@ -17,8 +17,9 @@ change. On success the choice is stored in
 user.
 
 **Set up later** closes the dialog without saving a choice, so the user is asked
-again at the next login. If an install fails, the error page shows the output
-tail and offers **Back** and **Try again**.
+again at the next login. If an install fails, the error page shows a short hint
+(no network connection or not enough free disk space), the output tail, and
+**Back** and **Try again**.
 
 ## Files
 

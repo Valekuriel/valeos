@@ -63,6 +63,11 @@ fi
 		else
 			fail "the browser setup is not wired to a full-screen install and default-browser step"
 		fi
+		if grep -q 'explain_install_failure' "${TMP_DIR}/valeos-browser-setup.py"; then
+			pass "the browser setup shows a helpful hint when an install fails"
+		else
+			fail "the browser setup has no helpful install failure hint"
+		fi
 	fi
 
 	if sq_exists usr/lib/systemd/user/valeos-browser-setup.service; then

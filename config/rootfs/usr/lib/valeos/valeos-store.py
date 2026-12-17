@@ -526,11 +526,15 @@ class StoreWindow(Gtk.ApplicationWindow):
             return False
 
         detail = message or "\n".join(self.operation_lines) or "(no output)"
+        friendly = lib.explain_install_failure(
+            list(self.operation_lines),
+            message or f"The installation failed with exit code {code}.",
+        )
         self._refresh_all_cards()
         self._set_status(f"Could not install {name}.", error=True, busy=False)
         self._show_error_dialog(
             f"Could not install {name}",
-            f"The installation failed with exit code {code}.",
+            friendly,
             detail,
         )
         return False

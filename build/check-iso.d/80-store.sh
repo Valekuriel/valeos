@@ -107,6 +107,12 @@ PY
 		else
 			fail "the App Store helper is missing its apt or Flatpak install paths"
 		fi
+		if grep -q 'not enough free disk space' "${TMP_DIR}/store-helper" &&
+			grep -q 'no network connection' "${TMP_DIR}/store-helper"; then
+			pass "the App Store helper explains network and disk-space failures"
+		else
+			fail "the App Store helper has no helpful network or disk-space error message"
+		fi
 	fi
 
 	# -----------------------------------------------------------------

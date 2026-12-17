@@ -36,6 +36,11 @@ opens). After a Flatpak install the helper links the exported desktop files and
 icons into `/usr/local/share`, so the new app appears in the app grid, in
 Settings and as a default-browser choice without a logout.
 
+When an install fails, the error dialog keeps the full output and shows a short
+hint first: no network connection, or not enough free disk space (the live
+session keeps changes in RAM, so a large Flatpak runtime needs more RAM or an
+installed system).
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a

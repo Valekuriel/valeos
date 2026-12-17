@@ -438,10 +438,14 @@ class BrowserSetupWindow(Gtk.ApplicationWindow):
                     GLib.idle_add(self._show_progress_line, line)
             code = process.wait()
             if code != 0:
+                message = lib.explain_install_failure(
+                    list(self.operation_lines),
+                    f"The installation failed with exit code {code}.",
+                )
                 GLib.idle_add(
                     self._install_done,
                     False,
-                    f"The installation failed with exit code {code}.",
+                    message,
                     "",
                 )
                 return
