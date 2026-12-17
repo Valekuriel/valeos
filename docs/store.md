@@ -55,7 +55,9 @@ focuses the search field, and `Esc` clears the search or leaves the field. The
 count next to the search field shows how many apps match the current filter
 and search. When a search or filter is active, a **Clear filters** button
 appears in the toolbar. It resets the search, the source filter and the sidebar
-filter to **All apps**. Installed apps are listed first in every view (All
+filter to **All apps**. When no app matches, the empty state also shows a
+**Show all apps** or **Clear search and filters** button below the message.
+Installed apps are listed first in every view (All
 apps, Popular, the categories and search results); **Available** shows only
 apps that are not installed. Every card shows the category, the source and the approximate app
 size (for example `~450 MB`). The first Flatpak app also downloads a shared

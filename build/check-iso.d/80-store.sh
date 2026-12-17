@@ -194,10 +194,12 @@ PY
 			grep -q '_on_card_context_pressed' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'Queue install' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_on_clear_filters' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'Clear filters' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu and Clear filters"
+			grep -q 'Clear filters' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'empty_button' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'Show all apps' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters and the empty-state action"
 		else
-			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu or Clear filters"
+			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters or the empty-state action"
 		fi
 		if sq_exists usr/share/valeos/store/store.css &&
 			sq_cat usr/share/valeos/store/store.css > "${TMP_DIR}/store-store.css" &&

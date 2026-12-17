@@ -265,11 +265,19 @@ class StoreWindow(Gtk.ApplicationWindow):
         scroller.set_child(self.flow)
         self.content_stack.add_named(scroller, "list")
 
-        empty_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        empty_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         empty_box.set_valign(Gtk.Align.CENTER)
         empty_box.set_halign(Gtk.Align.CENTER)
         self.empty_label = make_label("No apps match this search.", "empty-label", 0.5)
         empty_box.append(self.empty_label)
+        self.empty_button = Gtk.Button()
+        self.empty_button.add_css_class("card-button")
+        self.empty_button.set_halign(Gtk.Align.CENTER)
+        self.empty_button.set_valign(Gtk.Align.CENTER)
+        self.empty_button_label = make_label("Show all apps", "button-label", 0.5)
+        self.empty_button.set_child(self.empty_button_label)
+        self.empty_button.connect("clicked", self._on_clear_filters)
+        empty_box.append(self.empty_button)
         self.content_stack.add_named(empty_box, "empty")
 
         self.status_revealer = Gtk.Revealer()
@@ -397,14 +405,19 @@ class StoreWindow(Gtk.ApplicationWindow):
         else:
             if not query.strip() and self.selected_filter == "installed":
                 self.empty_label.set_label("Nothing installed yet.")
+                self.empty_button_label.set_label("Show all apps")
             elif not query.strip() and self.selected_filter == "available":
                 self.empty_label.set_label("Every catalog app is installed.")
+                self.empty_button_label.set_label("Show all apps")
             elif not query.strip() and self.selected_filter == "popular":
                 self.empty_label.set_label("No popular apps match this filter.")
+                self.empty_button_label.set_label("Show all apps")
             elif not query.strip() and self.backend_filter != "all":
                 self.empty_label.set_label("No apps from this source.")
+                self.empty_button_label.set_label("Show all apps")
             else:
                 self.empty_label.set_label("No apps match this search.")
+                self.empty_button_label.set_label("Clear search and filters")
             self.content_stack.set_visible_child_name("empty")
         self._update_clear_button()
         self._update_side_counts()
