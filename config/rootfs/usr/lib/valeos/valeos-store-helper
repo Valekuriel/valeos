@@ -11,6 +11,7 @@ Commands:
     apt-update <package>
     apt-remove <package>
     flatpak-install <flathub|flatpark> <app-id>
+    flatpak-update <app-id>
     flatpak-remove <app-id>
     flatpak-refresh
 
@@ -59,6 +60,7 @@ def usage() -> int:
         "       valeos-store-helper apt-update <package>\n"
         "       valeos-store-helper apt-remove <package>\n"
         "       valeos-store-helper flatpak-install <flathub|flatpark> <app-id>\n"
+        "       valeos-store-helper flatpak-update <app-id>\n"
         "       valeos-store-helper flatpak-remove <app-id>\n"
         "       valeos-store-helper flatpak-refresh",
         file=sys.stderr,
@@ -518,6 +520,43 @@ def flatpak_remove(app_id: str) -> None:
     say(f"Removed {app_id}.")
 
 
+def flatpak_update(app_id: str) -> None:
+    if not APP_ID.match(app_id):
+        fail(f"invalid Flatpak app id: {app_id!r}")
+    ensure_flatpak()
+
+    check = subprocess.run(
+        ["flatpak", "info", "--system", app_id],
+        env=ENV,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if check.returncode != 0:
+        fail(f"{app_id} is not installed")
+
+    progress(10, f"Checking updates for {app_id}...")
+    code, lines = run_stream(
+        ["flatpak", "update", "--system", "--noninteractive", "-y", app_id]
+    )
+    if code != 0:
+        fail(explain_failure(f"flatpak update {app_id}", code, lines))
+
+    text = "\n".join(lines).lower()
+    progress(90, "Refreshing desktop entries...")
+    refresh_flatpak_exports()
+    if (
+        "nothing to do" in text
+        or "already up to date" in text
+        or "no updates" in text
+    ):
+        progress(100, f"{app_id} is already up to date.")
+        say(f"{app_id} is already up to date.")
+    else:
+        progress(100, f"Updated {app_id}.")
+        say(f"Updated {app_id}.")
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -538,6 +577,8 @@ def main(argv: list[str]) -> int:
         apt_remove(argv[2])
     elif action == "flatpak-install" and len(argv) == 4:
         flatpak_install(argv[2], argv[3])
+    elif action == "flatpak-update" and len(argv) == 3:
+        flatpak_update(argv[2])
     elif action == "flatpak-remove" and len(argv) == 3:
         flatpak_remove(argv[2])
     elif action == "flatpak-refresh" and len(argv) == 2:

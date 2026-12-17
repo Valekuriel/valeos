@@ -100,8 +100,8 @@ if lib.uninstall_args({"backend": "apt", "package": "gimp"}) != ["apt-remove", "
     raise SystemExit("apt removal helper args are wrong")
 if lib.update_args({"backend": "apt", "package": "gimp"}) != ["apt-update", "gimp"]:
     raise SystemExit("apt update helper args are wrong")
-if lib.update_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) is not None:
-    raise SystemExit("Flatpak apps must not have apt update args")
+if lib.update_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-update", "org.gnome.Boxes"]:
+    raise SystemExit("Flatpak update helper args are wrong")
 if lib.uninstall_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-remove", "org.gnome.Boxes"]:
     raise SystemExit("Flatpak removal helper args are wrong")
 if lib.parse_progress("valeos-progress: 42 Installing gimp") != 0.42:
@@ -140,6 +140,7 @@ PY
 			grep -q 'dl.flathub.org' "${TMP_DIR}/store-helper" &&
 			grep -q 'dl.flatpark.org' "${TMP_DIR}/store-helper" &&
 			grep -q 'apt-update' "${TMP_DIR}/store-helper" &&
+			grep -q 'flatpak-update' "${TMP_DIR}/store-helper" &&
 			grep -q 'apt-remove' "${TMP_DIR}/store-helper" &&
 			grep -q 'flatpak-remove' "${TMP_DIR}/store-helper"; then
 			pass "the App Store helper can install, update and remove apt packages and Flatpak apps"

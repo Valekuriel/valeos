@@ -503,7 +503,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         button.set_child(label)
         button.set_sensitive(sensitive)
         button.add_css_class(css_class)
-        can_update = installed and app.get("backend") == "apt"
+        can_update = installed
         update.set_visible(can_update)
         update.set_sensitive(can_update and not self.busy)
         updating = (
@@ -552,7 +552,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         if self.busy:
             return
         app = self.app_by_id.get(app_id)
-        if app is None or app_id not in self.installed or app.get("backend") != "apt":
+        if app is None or app_id not in self.installed:
             return
         self._start_update(app)
 
