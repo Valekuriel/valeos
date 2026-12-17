@@ -209,12 +209,12 @@ class StoreWindow(Gtk.ApplicationWindow):
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         toolbar.add_css_class("toolbar")
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Search apps...")
+        self.search.set_placeholder_text("Search apps or descriptions...")
         self.search.set_hexpand(True)
         self.search.set_max_width_chars(48)
         self.search.add_css_class("store-search")
         self.search.connect("search-changed", self._on_search_changed)
-        self.search.set_tooltip_text("Search apps (Ctrl+F)")
+        self.search.set_tooltip_text("Search name, description, category or keywords (Ctrl+F)")
         toolbar.append(self.search)
         self.source_filter = Gtk.DropDown.new_from_strings(
             ["All sources", "Ubuntu packages", "Flatpak"]

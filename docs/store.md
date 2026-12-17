@@ -49,8 +49,9 @@ as before. Progress markers are kept out of the error log.
 The sidebar has **All apps**, **Popular** (a hand-picked set with at least
 one app from each big group), **Available** (not installed), the five
 categories and **Installed**. The toolbar has a search field and a source
-filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
-name, description, category and keywords; every word must match. `Ctrl+F`
+filter (**All sources**, **Ubuntu packages**, **Flatpak**). The search field
+says **Search apps or descriptions...**; search matches the name, description,
+category and keywords, and every word must match. `Ctrl+F`
 focuses the search field, and `Esc` clears the search; when the search is
 empty, it clears active filters, then leaves the field. The
 count next to the search field shows how many apps match the current filter
