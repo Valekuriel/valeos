@@ -1,0 +1,29 @@
+name: Apply 0.0.30 sync
+
+on:
+  push:
+    branches: [sync/store-clear]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply changes
+        env:
+          SCRIPT_B64: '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'
+        run: |
+          set -euo pipefail
+          echo "$SCRIPT_B64" | base64 -d | gunzip > /tmp/apply.py
+          python3 /tmp/apply.py
+          rm -f .github/workflows/apply-sync.yml
+          git config user.name "Valekuriel"
+          git config user.email "singledev.felix@gmail.com"
+          git add -A
+          git commit -m "0.0.30: App Store Clear filters button"
+          git push origin HEAD:main
