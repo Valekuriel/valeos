@@ -65,6 +65,14 @@ the size and sha256 in the manifest and installed under the user's own
 `~/.local/share/valeos/extras/<name>/`, with no root, no apt and no daemon
 (see `extras/README.md`).
 
+## Network: wired connections are managed too
+
+Ubuntu's NetworkManager default only manages Wi-Fi and mobile broadband
+devices, so Ethernet stays unmanaged. ValeOS ships its own
+`/etc/NetworkManager/conf.d/10-globally-managed-devices.conf` that keeps
+Ethernet managed as well. Without it a wired live session has no network and
+the App Store and browser dialog cannot download anything.
+
 ## Performance
 
 - zstd squashfs: small image, fast decompression.

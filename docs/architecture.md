@@ -161,6 +161,12 @@ name, and Calamares then opens with "Calamares Initialization Failed"; the
 check fails the ISO when a sequence entry or an instance names a module that
 is not in the image or a custom instance that is not defined.
 
+NetworkManager manages wired, Wi-Fi and mobile broadband devices. Ubuntu's
+default `/usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf` only
+manages Wi-Fi and mobile broadband, which leaves Ethernet unmanaged. The image
+overrides it with `/etc/NetworkManager/conf.d/10-globally-managed-devices.conf`
+so a wired connection comes up in the live session and on the installed system.
+
 The App Store is available in the live session and in the installed system.
 In the live session its helper runs through the live user's passwordless sudo;
 on the installed system it uses pkexec, which opens the normal GNOME password
