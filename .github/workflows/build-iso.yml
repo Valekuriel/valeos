@@ -109,8 +109,12 @@ jobs:
             echo "No package list was written, because the ISO check did not run or did not pass." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # Artifact storage can be too small for a full ISO (for example in a
+      # private repository). Keep the upload optional so it does not fail the
+      # run and does not block the release publish step on a tag push.
       - name: Upload the ISO
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: valeos-iso
