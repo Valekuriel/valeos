@@ -202,8 +202,10 @@ PY
 			grep -q 'Search name, description, category or keywords' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'empty_hint' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'Try a different word or clear the filters' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'Search and filters cleared' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters, the empty-state action and hint, Esc reset, the clear status and the description search hint"
+			grep -q 'Search and filters cleared' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'Gdk.KEY_r' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'Ctrl+R' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters, the empty-state action and hint, Esc reset, the clear status, Ctrl+R refresh and the description search hint"
 		else
 			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters or the empty-state action"
 		fi

@@ -117,9 +117,10 @@ class StoreWindow(Gtk.ApplicationWindow):
         header.set_title_widget(title_box)
 
         refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
-        refresh.set_tooltip_text("Refresh installed apps and the list")
+        refresh.set_tooltip_text("Refresh installed apps and the list (Ctrl+R)")
         refresh.add_css_class("header-btn")
         refresh.connect("clicked", self._on_refresh)
+        self.refresh_button = refresh
         header.pack_end(refresh)
         self.set_titlebar(header)
 
@@ -359,6 +360,9 @@ class StoreWindow(Gtk.ApplicationWindow):
     ) -> bool:
         if keyval in (Gdk.KEY_f, Gdk.KEY_F) and state & Gdk.ModifierType.CONTROL_MASK:
             self.search.grab_focus()
+            return True
+        if keyval in (Gdk.KEY_r, Gdk.KEY_R) and state & Gdk.ModifierType.CONTROL_MASK:
+            self._on_refresh(self.refresh_button)
             return True
         if keyval == Gdk.KEY_Escape:
             if self.search.get_text():
