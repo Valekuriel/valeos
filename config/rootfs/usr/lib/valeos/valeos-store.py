@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
 from pathlib import Path
 
@@ -59,6 +60,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.operation_lines: deque[str] = deque(maxlen=60)
         self.pulse_source = 0
         self.progress_fraction: float | None = None
+        self.last_refreshed = time.strftime("%H:%M")
 
         self.set_title("App Store")
         self.set_default_size(1080, 700)
@@ -115,7 +117,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         header.set_title_widget(title_box)
 
         refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
-        refresh.set_tooltip_text("Refresh installed apps")
+        refresh.set_tooltip_text("Refresh installed apps and the list")
         refresh.add_css_class("header-btn")
         refresh.connect("clicked", self._on_refresh)
         header.pack_end(refresh)
@@ -187,8 +189,16 @@ class StoreWindow(Gtk.ApplicationWindow):
         footer.set_max_width_chars(24)
         footer.set_margin_start(14)
         footer.set_margin_end(14)
-        footer.set_margin_bottom(14)
+        footer.set_margin_bottom(4)
         sidebar.append(footer)
+        self.refresh_label = make_label(
+            f"List refreshed: {self.last_refreshed}",
+            "side-footer",
+        )
+        self.refresh_label.set_margin_start(14)
+        self.refresh_label.set_margin_end(14)
+        self.refresh_label.set_margin_bottom(14)
+        sidebar.append(self.refresh_label)
 
         # --- main area -----------------------------------------------
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -314,12 +324,24 @@ class StoreWindow(Gtk.ApplicationWindow):
                 return True
         return False
 
+    def _mark_refreshed(self) -> None:
+        self.last_refreshed = time.strftime("%H:%M")
+        if getattr(self, "refresh_label", None) is not None:
+            self.refresh_label.set_label(
+                f"List refreshed: {self.last_refreshed}"
+            )
+
     def _on_refresh(self, _button: Gtk.Button) -> None:
         if self.busy:
             return
         self.installed = lib.installed_app_ids(self.apps)
         self._rebuild()
-        self._set_status("App list refreshed.", error=False, busy=False)
+        self._mark_refreshed()
+        self._set_status(
+            f"App list refreshed at {self.last_refreshed}.",
+            error=False,
+            busy=False,
+        )
 
     def _clear_flow(self) -> None:
         child = self.flow.get_first_child()
@@ -529,6 +551,7 @@ class StoreWindow(Gtk.ApplicationWindow):
     def _refresh_all_cards(self) -> None:
         for app_id in list(self.cards):
             self._refresh_card(app_id)
+        self._mark_refreshed()
 
     # -----------------------------------------------------------------
     # Actions

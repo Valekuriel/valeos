@@ -95,6 +95,11 @@ active. Pressing it adds the app to the queue and changes the button to
 app by itself. Only installs use the queue; **Update**, **Remove** and
 **Open** wait until the current install is done.
 
+The bottom of the sidebar shows **List refreshed: HH:MM**. It is set when the
+store opens and updates whenever the refresh button in the header is pressed
+or an install, update or remove finishes. The header refresh button also
+reloads the installed app list and shows the time in the status line.
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a

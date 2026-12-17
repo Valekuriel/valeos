@@ -161,10 +161,12 @@ PY
 			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '"popular", "Popular"' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_start_update' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q '_start_next_queued' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update and the install queue"
+			grep -q '_start_next_queued' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '_mark_refreshed' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'List refreshed' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue and the last refresh time"
 		else
-			fail "the App Store is missing progress markers, the source filter, Popular, Update or the install queue"
+			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue or the last refresh time"
 		fi
 	fi
 
