@@ -157,10 +157,11 @@ PY
 			grep -q 'parse_progress' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '"popular", "Popular"' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q '_start_update' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular and Update"
+			grep -q '_start_update' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '_start_next_queued' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update and the install queue"
 		else
-			fail "the App Store is missing progress markers, the source filter, Popular or Update"
+			fail "the App Store is missing progress markers, the source filter, Popular, Update or the install queue"
 		fi
 	fi
 

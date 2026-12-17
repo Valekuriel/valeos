@@ -55,6 +55,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.busy = False
         self.busy_app: str | None = None
         self.busy_operation: str | None = None
+        self.queue: list[str] = []
         self.operation_lines: deque[str] = deque(maxlen=60)
         self.pulse_source = 0
         self.progress_fraction: float | None = None
@@ -493,10 +494,14 @@ class StoreWindow(Gtk.ApplicationWindow):
             text = "Open"
             css_class = "open-btn"
             sensitive = not self.busy
+        elif app_id in self.queue:
+            text = "Queued"
+            css_class = "open-btn"
+            sensitive = False
         else:
             text = "Install"
             css_class = "install-btn"
-            sensitive = not self.busy
+            sensitive = not self.busy or self.busy_operation == "install"
 
         label = make_label(text, "button-label", 0.5)
         label.set_width_chars(11)
@@ -530,15 +535,39 @@ class StoreWindow(Gtk.ApplicationWindow):
     # -----------------------------------------------------------------
 
     def _on_card_clicked(self, _button: Gtk.Button, app_id: str) -> None:
-        if self.busy:
-            return
         app = self.app_by_id.get(app_id)
         if app is None:
             return
         if app_id in self.installed:
-            self._open_app(app)
+            if not self.busy:
+                self._open_app(app)
+        elif self.busy:
+            if self.busy_operation == "install":
+                self._enqueue_install(app)
         else:
             self._start_install(app)
+
+    def _enqueue_install(self, app: dict) -> None:
+        if app["id"] in self.queue or app["id"] == self.busy_app:
+            return
+        self.queue.append(app["id"])
+        self._refresh_card(app["id"])
+        current = self.app_by_id.get(self.busy_app or "")
+        current_name = current["name"] if current else "the current app"
+        self._set_status(
+            f"Queued {app['name']} after {current_name} (#{len(self.queue)}).",
+            error=False,
+            busy=True,
+        )
+
+    def _start_next_queued(self) -> None:
+        while self.queue:
+            next_id = self.queue.pop(0)
+            app = self.app_by_id.get(next_id)
+            if app is None or next_id in self.installed:
+                continue
+            self._start_install(app)
+            return
 
     def _on_remove_clicked(self, _button: Gtk.Button, app_id: str) -> None:
         if self.busy:
@@ -700,6 +729,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             self.installed.add(app_id)
             self._rebuild()
             self._set_status(f"{name} installed.", error=False, busy=False)
+            self._start_next_queued()
             return False
 
         detail = message or "\n".join(self.operation_lines) or "(no output)"
@@ -714,6 +744,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             friendly,
             detail,
         )
+        self._start_next_queued()
         return False
 
     def _start_remove(self, app: dict) -> None:

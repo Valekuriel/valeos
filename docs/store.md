@@ -84,6 +84,14 @@ For a Flatpak app it runs `flatpak-update <app-id>`: it updates only that
 app, refreshes the desktop entries, and reports the update or that the app
 is already up to date.
 
+## Install queue
+
+While an install is running, the **Install** button of other apps stays
+active. Pressing it adds the app to the queue and changes the button to
+**Queued**. When the current install ends, the store starts the next queued
+app by itself. Only installs use the queue; **Update**, **Remove** and
+**Open** wait until the current install is done.
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a
