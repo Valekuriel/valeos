@@ -307,6 +307,11 @@ stage_files() {
 		die "missing config/rootfs/usr/lib/valeos/valeos-browser-setup.py"
 	ln -sf /usr/lib/valeos/browser-setup.sh "${ROOTFS}/usr/bin/valeos-browser-setup"
 
+	# First-start welcome window command in PATH.
+	[[ -f "${ROOTFS}/usr/lib/valeos/valeos-welcome.py" ]] ||
+		die "missing config/rootfs/usr/lib/valeos/valeos-welcome.py"
+	ln -sf /usr/lib/valeos/welcome.sh "${ROOTFS}/usr/bin/valeos-welcome"
+
 	# Extras client command in PATH.
 	[[ -f "${ROOTFS}/usr/lib/valeos/valeos-extras" ]] ||
 		die "missing config/rootfs/usr/lib/valeos/valeos-extras"
@@ -338,6 +343,8 @@ stage_files() {
 		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-browser-setup.service"
 	ln -sf /usr/lib/systemd/user/valeos-wallpaper-watch.service \
 		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-wallpaper-watch.service"
+	ln -sf /usr/lib/systemd/user/valeos-welcome.service \
+		"${ROOTFS}/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-welcome.service"
 
 	# The version lives in one file, VERSION. Everything that carries it is
 	# rendered from that file: os-release here, the ISO volume id and the label
