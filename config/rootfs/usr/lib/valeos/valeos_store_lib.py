@@ -212,7 +212,11 @@ def visible_apps(
         if not app_matches(app, query):
             continue
         visible.append(app)
-    return visible
+    order = sorted(
+        enumerate(visible),
+        key=lambda pair: (pair[1].get("id", "") not in installed_ids, pair[0]),
+    )
+    return [app for _index, app in order]
 
 
 def parse_progress(line: str) -> float | None:

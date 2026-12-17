@@ -127,6 +127,14 @@ if not lib.is_progress_line("valeos-progress: 42 Installing gimp"):
     raise SystemExit("progress marker detection is wrong")
 if len(lib.visible_apps(apps, set(), "available", "", "all")) != len(apps):
     raise SystemExit("available filter is wrong for an empty installed set")
+ordered = lib.visible_apps(apps, {apps[2]["id"]}, "all", "", "all")
+if not ordered or ordered[0]["id"] != apps[2]["id"]:
+    raise SystemExit("installed apps are not listed first")
+if any(
+    app["id"] == apps[2]["id"]
+    for app in lib.visible_apps(apps, {apps[2]["id"]}, "available", "", "all")
+):
+    raise SystemExit("available filter shows an installed app")
 if len(lib.visible_apps(apps, set(), "all", "", "flatpak")) != sum(
     1 for app in apps if app["backend"] == "flatpak"
 ):

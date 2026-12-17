@@ -51,7 +51,9 @@ filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
 name, description, category and keywords; every word must match. `Ctrl+F`
 focuses the search field, and `Esc` clears the search or leaves the field. The
 count next to the search field shows how many apps match the current filter
-and search.
+and search. Installed apps are listed first in every view (All apps, Popular,
+the categories and search results); **Available** shows only apps that are not
+installed.
 
 Installed apps show a **Remove** button next to **Open**. Remove asks for
 confirmation, then runs the same helper with `apt-remove` or `flatpak-remove`.
