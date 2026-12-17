@@ -190,10 +190,19 @@ PY
 			grep -q '_start_next_queued' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_mark_refreshed' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'List refreshed' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'app.get("size")' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time and app sizes"
+			grep -q 'app.get("size")' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '_on_card_context_pressed' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'Queue install' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes and the right-click menu"
 		else
-			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time or app sizes"
+			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes or the right-click menu"
+		fi
+		if sq_exists usr/share/valeos/store/store.css &&
+			sq_cat usr/share/valeos/store/store.css > "${TMP_DIR}/store-store.css" &&
+			grep -q 'context-item' "${TMP_DIR}/store-store.css"; then
+			pass "the App Store stylesheet has the right-click menu styles"
+		else
+			fail "the App Store stylesheet is missing the right-click menu styles"
 		fi
 	fi
 

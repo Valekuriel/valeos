@@ -104,6 +104,13 @@ store opens and updates whenever the refresh button in the header is pressed
 or an install, update or remove finishes. The header refresh button also
 reloads the installed app list and shows the time in the status line.
 
+## Right-click menu
+
+Right-click an app card for a menu. An installed app offers **Open**,
+**Update** and **Remove**. An app that is not installed offers **Install**, or
+**Queue install** while another install is running. A left click still starts
+the default action.
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a

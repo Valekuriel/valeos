@@ -474,6 +474,11 @@ class StoreWindow(Gtk.ApplicationWindow):
         right.append(remove)
         card.append(right)
 
+        gesture = Gtk.GestureClick()
+        gesture.set_button(3)
+        gesture.connect("pressed", self._on_card_context_pressed, app["id"], card)
+        card.add_controller(gesture)
+
         cell.set_child(card)
         self.cards[app["id"]] = {
             "cell": cell,
@@ -572,6 +577,83 @@ class StoreWindow(Gtk.ApplicationWindow):
                 self._enqueue_install(app)
         else:
             self._start_install(app)
+
+    def _on_card_context_pressed(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        _x: float,
+        _y: float,
+        app_id: str,
+        card: Gtk.Widget,
+    ) -> None:
+        app = self.app_by_id.get(app_id)
+        if app is None:
+            return
+        popover = Gtk.Popover()
+        popover.add_css_class("context-menu")
+        popover.set_parent(card)
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        if app_id in self.installed:
+            self._add_context_item(
+                menu, popover, "Open", lambda: self._open_app(app)
+            )
+            self._add_context_item(
+                menu,
+                popover,
+                "Update",
+                lambda: self._start_update(app),
+                sensitive=not self.busy,
+            )
+            self._add_context_item(
+                menu,
+                popover,
+                "Remove",
+                lambda: self._show_remove_confirm(app),
+                sensitive=not self.busy,
+            )
+        elif self.busy:
+            self._add_context_item(
+                menu,
+                popover,
+                "Queue install",
+                lambda: self._enqueue_install(app),
+                sensitive=(
+                    self.busy_operation == "install"
+                    and app_id not in self.queue
+                    and app_id != self.busy_app
+                ),
+            )
+        else:
+            self._add_context_item(
+                menu, popover, "Install", lambda: self._start_install(app)
+            )
+        popover.set_child(menu)
+        popover.connect("closed", self._on_context_closed)
+        popover.popup()
+
+    def _on_context_closed(self, popover: Gtk.Popover) -> None:
+        popover.unparent()
+
+    def _add_context_item(
+        self,
+        menu: Gtk.Box,
+        popover: Gtk.Popover,
+        text: str,
+        action,
+        sensitive: bool = True,
+    ) -> None:
+        button = Gtk.Button()
+        button.add_css_class("context-item")
+        button.set_sensitive(sensitive)
+        button.set_child(make_label(text, "context-label"))
+
+        def on_clicked(_button: Gtk.Button) -> None:
+            popover.popdown()
+            action()
+
+        button.connect("clicked", on_clicked)
+        menu.append(button)
 
     def _enqueue_install(self, app: dict) -> None:
         if app["id"] in self.queue or app["id"] == self.busy_app:

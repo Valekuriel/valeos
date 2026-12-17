@@ -537,6 +537,43 @@ button.welcome-btn:disabled {
   color: #8e8578;
 }
 
+popover.context-menu,
+popover.context-menu > contents {
+  background-color: #232120;
+  border: 1px solid #3a342c;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+popover.context-menu > contents {
+  padding: 4px;
+}
+
+button.context-item {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: #e8e2d8;
+  padding: 7px 14px;
+  min-width: 130px;
+}
+
+button.context-item:hover {
+  background-color: #2c2925;
+}
+
+button.context-item:disabled {
+  color: #7d756a;
+}
+
+.context-label {
+  color: #e8e2d8;
+  font-weight: 600;
+  font-size: 9.5pt;
+}
+
 .footer-note {
   color: #8d857a;
   font-size: 9pt;
