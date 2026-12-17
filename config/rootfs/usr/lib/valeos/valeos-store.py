@@ -49,6 +49,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.installed = lib.installed_app_ids(self.apps)
 
         self.selected_filter = "all"
+        self.backend_filter = "all"
         self.cards: dict[str, dict] = {}
         self.side_rows: dict[str, tuple[Gtk.ListBoxRow, Gtk.Label]] = {}
         self.busy = False
@@ -56,6 +57,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.busy_operation: str | None = None
         self.operation_lines: deque[str] = deque(maxlen=60)
         self.pulse_source = 0
+        self.progress_fraction: float | None = None
 
         self.set_title("App Store")
         self.set_default_size(1080, 700)
@@ -64,6 +66,10 @@ class StoreWindow(Gtk.ApplicationWindow):
 
         self._load_css()
         self._build_ui()
+
+        key_controller = Gtk.EventControllerKey()
+        key_controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_controller)
 
         # Select the all-apps entry last, so every widget exists when the
         # row-selected signal fires.
@@ -147,7 +153,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.side_list.add_css_class("sidebar-list")
         self.side_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.side_list.set_activate_on_single_click(True)
-        entries = [("all", "All apps")]
+        entries = [("all", "All apps"), ("available", "Available")]
         entries += [(category["id"], category["name"]) for category in self.categories]
         entries.append(("installed", "Installed"))
         for key, label_text in entries:
@@ -197,7 +203,17 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.search.set_max_width_chars(48)
         self.search.add_css_class("store-search")
         self.search.connect("search-changed", self._on_search_changed)
+        self.search.set_tooltip_text("Search apps (Ctrl+F)")
         toolbar.append(self.search)
+        self.source_filter = Gtk.DropDown.new_from_strings(
+            ["All sources", "Ubuntu packages", "Flatpak"]
+        )
+        self.source_filter.set_selected(0)
+        self.source_filter.set_valign(Gtk.Align.CENTER)
+        self.source_filter.set_tooltip_text("Filter by app source")
+        self.source_filter.add_css_class("store-filter")
+        self.source_filter.connect("notify::selected", self._on_source_changed)
+        toolbar.append(self.source_filter)
         self.count_label = make_label("", "count-label", 1.0)
         self.count_label.set_valign(Gtk.Align.CENTER)
         toolbar.append(self.count_label)
@@ -273,6 +289,30 @@ class StoreWindow(Gtk.ApplicationWindow):
     def _on_search_changed(self, _entry: Gtk.SearchEntry) -> None:
         self._rebuild()
 
+    def _on_source_changed(self, dropdown: Gtk.DropDown, _pspec: object) -> None:
+        selected = dropdown.get_selected()
+        self.backend_filter = {0: "all", 1: "apt", 2: "flatpak"}.get(selected, "all")
+        self._rebuild()
+
+    def _on_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        if keyval in (Gdk.KEY_f, Gdk.KEY_F) and state & Gdk.ModifierType.CONTROL_MASK:
+            self.search.grab_focus()
+            return True
+        if keyval == Gdk.KEY_Escape:
+            if self.search.get_text():
+                self.search.set_text("")
+                return True
+            if self.search.has_focus():
+                self.set_focus(None)
+                return True
+        return False
+
     def _on_refresh(self, _button: Gtk.Button) -> None:
         if self.busy:
             return
@@ -291,16 +331,14 @@ class StoreWindow(Gtk.ApplicationWindow):
         query = self.search.get_text()
         self._clear_flow()
         self.cards = {}
-        visible: list[dict] = []
-        for app in self.apps:
-            if self.selected_filter == "installed":
-                if app["id"] not in self.installed:
-                    continue
-            elif self.selected_filter != "all" and app["category"] != self.selected_filter:
-                continue
-            if not lib.app_matches(app, query):
-                continue
-            visible.append(app)
+        visible = lib.visible_apps(
+            self.apps,
+            self.installed,
+            self.selected_filter,
+            query,
+            self.backend_filter,
+        )
+        for app in visible:
             self.flow.append(self._make_card(app))
 
         count = len(visible)
@@ -308,8 +346,12 @@ class StoreWindow(Gtk.ApplicationWindow):
         if visible:
             self.content_stack.set_visible_child_name("list")
         else:
-            if self.selected_filter == "installed" and not query.strip():
+            if not query.strip() and self.selected_filter == "installed":
                 self.empty_label.set_label("Nothing installed yet.")
+            elif not query.strip() and self.selected_filter == "available":
+                self.empty_label.set_label("Every catalog app is installed.")
+            elif not query.strip() and self.backend_filter != "all":
+                self.empty_label.set_label("No apps from this source.")
             else:
                 self.empty_label.set_label("No apps match this search.")
             self.content_stack.set_visible_child_name("empty")
@@ -321,6 +363,8 @@ class StoreWindow(Gtk.ApplicationWindow):
                 count = len(self.apps)
             elif key == "installed":
                 count = len(self.installed)
+            elif key == "available":
+                count = max(0, len(self.apps) - len(self.installed))
             else:
                 count = sum(1 for app in self.apps if app["category"] == key)
             count_label.set_label(str(count))
@@ -545,6 +589,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.busy_app = app["id"]
         self.busy_operation = "install"
         self.operation_lines.clear()
+        self.progress_fraction = None
         self._refresh_all_cards()
         self._set_status(f"Preparing {app['name']}...", error=False, busy=True)
         thread = threading.Thread(target=self._install_thread, args=(app,), daemon=True)
@@ -576,14 +621,30 @@ class StoreWindow(Gtk.ApplicationWindow):
                 line = part.strip()
                 if not line:
                     continue
-                self.operation_lines.append(line)
+                if not lib.is_progress_line(line):
+                    self.operation_lines.append(line)
                 GLib.idle_add(self._show_progress_line, line)
         code = process.wait()
         GLib.idle_add(self._finish_install, app["id"], code, "")
 
     def _show_progress_line(self, line: str) -> bool:
-        if self.busy:
-            self.status_label.set_label(line[:130])
+        if not self.busy:
+            return False
+        fraction = lib.parse_progress(line)
+        text = lib.progress_text(line)
+        if fraction is not None:
+            self._set_progress(fraction)
+            if text:
+                self.status_label.set_label(
+                    f"{text[:105]}  {int(round(fraction * 100))}%"
+                )
+        elif text:
+            if self.progress_fraction is not None:
+                self.status_label.set_label(
+                    f"{text[:105]}  {int(round(self.progress_fraction * 100))}%"
+                )
+            else:
+                self.status_label.set_label(text[:130])
         return False
 
     def _finish_install(self, app_id: str, code: int, message: str) -> bool:
@@ -618,6 +679,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.busy_app = app["id"]
         self.busy_operation = "remove"
         self.operation_lines.clear()
+        self.progress_fraction = None
         self._refresh_all_cards()
         self._set_status(f"Removing {app['name']}...", error=False, busy=True)
         thread = threading.Thread(target=self._remove_thread, args=(app,), daemon=True)
@@ -649,7 +711,8 @@ class StoreWindow(Gtk.ApplicationWindow):
                 line = part.strip()
                 if not line:
                     continue
-                self.operation_lines.append(line)
+                if not lib.is_progress_line(line):
+                    self.operation_lines.append(line)
                 GLib.idle_add(self._show_progress_line, line)
         code = process.wait()
         GLib.idle_add(self._finish_remove, app["id"], code, "")
@@ -695,11 +758,21 @@ class StoreWindow(Gtk.ApplicationWindow):
         if busy:
             self.status_spinner.start()
             self.progress.set_visible(True)
-            self._start_pulse()
+            if self.progress_fraction is None:
+                self._start_pulse()
+            else:
+                self._stop_pulse()
+                self.progress.set_fraction(self.progress_fraction)
         else:
             self.status_spinner.stop()
             self.progress.set_visible(False)
+            self.progress_fraction = None
             self._stop_pulse()
+
+    def _set_progress(self, fraction: float) -> None:
+        self.progress_fraction = max(0.0, min(1.0, fraction))
+        self._stop_pulse()
+        self.progress.set_fraction(self.progress_fraction)
 
     def _start_pulse(self) -> None:
         self._stop_pulse()

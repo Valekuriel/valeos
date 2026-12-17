@@ -36,6 +36,22 @@ opens). After a Flatpak install the helper links the exported desktop files and
 icons into `/usr/local/share`, so the new app appears in the app grid, in
 Settings and as a default-browser choice without a logout.
 
+During an install or remove, the helper prints `valeos-progress: <percent>
+<text>` markers. The App Store turns them into a determinate progress bar and
+shows the stage with its percent in the status bar. Percent values in the
+output of `flatpak` also move the bar. When no percent is known, the bar pulses
+as before. Progress markers are kept out of the error log.
+
+## Search and filters
+
+The sidebar has **All apps**, **Available** (not installed), the five
+categories and **Installed**. The toolbar has a search field and a source
+filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
+name, description, category and keywords; every word must match. `Ctrl+F`
+focuses the search field, and `Esc` clears the search or leaves the field. The
+count next to the search field shows how many apps match the current filter
+and search.
+
 Installed apps show a **Remove** button next to **Open**. Remove asks for
 confirmation, then runs the same helper with `apt-remove` or `flatpak-remove`.
 An apt app is removed with `apt-get remove -y`. A Flatpak app is removed with

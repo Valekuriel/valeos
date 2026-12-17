@@ -154,6 +154,27 @@ entry.store-search:focus-within {
   border-color: #d9a441;
 }
 
+dropdown.store-filter > button {
+  background-color: #232120;
+  background-image: none;
+  color: #e8e2d8;
+  border: 1px solid #35302a;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 9pt;
+}
+
+dropdown.store-filter > button:hover {
+  border-color: #4a4237;
+  background-color: #272421;
+}
+
+dropdown.store-filter > button:focus {
+  border-color: #d9a441;
+}
+
 .count-label {
   color: #8d857a;
   font-size: 9pt;

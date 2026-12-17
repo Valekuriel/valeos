@@ -42,6 +42,11 @@ def say(message: str) -> None:
     print(message, flush=True)
 
 
+def progress(percent: int, message: str) -> None:
+    """Print a progress line the App Store can show as a bar and status text."""
+    print(f"valeos-progress: {percent} {message}", flush=True)
+
+
 def fail(message: str) -> None:
     print(f"valeos-store-helper: {message}", file=sys.stderr, flush=True)
     sys.exit(1)
@@ -124,12 +129,12 @@ def apt_install(package: str) -> None:
     if shutil.which("apt-get") is None:
         fail("apt-get is not installed in this image")
 
-    say("Refreshing package lists...")
+    progress(5, "Refreshing package lists...")
     code, lines = run_stream(["apt-get", "-q", "update"])
     if code != 0:
         fail(explain_failure("apt-get update", code, lines))
 
-    say(f"Installing {package}...")
+    progress(20, f"Installing {package}...")
     code, lines = run_stream(
         [
             "apt-get",
@@ -146,6 +151,7 @@ def apt_install(package: str) -> None:
     if code != 0:
         fail(explain_failure(f"apt-get install {package}", code, lines))
 
+    progress(90, f"Finishing {package}...")
     status = subprocess.run(
         ["dpkg-query", "-W", "-f=${Status}", package],
         env=ENV,
@@ -155,6 +161,7 @@ def apt_install(package: str) -> None:
     )
     if "install ok installed" not in status.stdout:
         fail(f"{package} is not installed after apt-get")
+    progress(100, f"Installed {package}.")
     say(f"Installed {package}.")
 
 
@@ -164,11 +171,12 @@ def apt_remove(package: str) -> None:
     if shutil.which("apt-get") is None:
         fail("apt-get is not installed in this image")
 
-    say(f"Removing {package}...")
+    progress(10, f"Removing {package}...")
     code, lines = run_stream(["apt-get", "remove", "-y", package])
     if code != 0:
         fail(explain_failure(f"apt-get remove {package}", code, lines))
 
+    progress(90, f"Finishing removal of {package}...")
     status = subprocess.run(
         ["dpkg-query", "-W", "-f=${Status}", package],
         env=ENV,
@@ -178,6 +186,7 @@ def apt_remove(package: str) -> None:
     )
     if "install ok installed" in status.stdout:
         fail(f"{package} is still installed after apt-get remove")
+    progress(100, f"Removed {package}.")
     say(f"Removed {package}.")
 
 
@@ -289,7 +298,7 @@ def check_flatpak_space(remote: str, app_id: str) -> None:
         free = shutil.disk_usage(probe).free
     except OSError:
         return
-    say(f"Space check: about {format_size(needed)} needed, {format_size(free)} free.")
+    progress(12, f"Space check: about {format_size(needed)} needed, {format_size(free)} free.")
     reserve = 96 * 1024 * 1024
     if needed + reserve > free:
         if Path("/run/live/rootfs").exists():
@@ -308,7 +317,7 @@ def check_flatpak_space(remote: str, app_id: str) -> None:
 
 def add_remote(remote: str) -> None:
     url = REMOTES[remote]
-    say(f"Adding the {remote} app source...")
+    progress(5, f"Adding the {remote} app source...")
     code = run(
         ["flatpak", "remote-add", "--system", "--if-not-exists", remote, url]
     )
@@ -389,8 +398,9 @@ def flatpak_install(remote: str, app_id: str) -> None:
     if remote != "flathub":
         add_remote(remote)
 
+    progress(10, "Checking free space...")
     check_flatpak_space(remote, app_id)
-    say(f"Installing {app_id} from {remote}...")
+    progress(20, f"Installing {app_id} from {remote}...")
     code, lines = run_stream(
         [
             "flatpak",
@@ -415,7 +425,9 @@ def flatpak_install(remote: str, app_id: str) -> None:
     if check.returncode != 0:
         fail(f"{app_id} is not installed after flatpak install")
 
+    progress(90, "Linking desktop entries...")
     refresh_flatpak_exports()
+    progress(100, f"Installed {app_id}.")
     say(f"Installed {app_id}.")
 
 
@@ -424,13 +436,14 @@ def flatpak_remove(app_id: str) -> None:
         fail(f"invalid Flatpak app id: {app_id!r}")
     ensure_flatpak()
 
-    say(f"Removing {app_id}...")
+    progress(10, f"Removing {app_id}...")
     code, lines = run_stream(
         ["flatpak", "uninstall", "--system", "--noninteractive", "-y", app_id]
     )
     if code != 0:
         fail(explain_failure(f"flatpak uninstall {app_id}", code, lines))
 
+    progress(85, "Cleaning desktop entries...")
     check = subprocess.run(
         ["flatpak", "info", "--system", app_id],
         env=ENV,
@@ -442,6 +455,7 @@ def flatpak_remove(app_id: str) -> None:
         fail(f"{app_id} is still installed after flatpak uninstall")
 
     refresh_flatpak_exports()
+    progress(100, f"Removed {app_id}.")
     say(f"Removed {app_id}.")
 
 

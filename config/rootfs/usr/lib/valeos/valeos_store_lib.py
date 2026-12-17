@@ -26,6 +26,8 @@ HELPER_PATH = os.environ.get(
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9._-]*$")
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]*$")
 APT_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
+PROGRESS_MARKER_RE = re.compile(r"^valeos-progress:\s*(\d{1,3})(?:\s+(.*))?$")
+PERCENT_RE = re.compile(r"(?<![\d.])(\d{1,3})\s*%")
 FLATPAK_REMOTES = ("flathub", "flatpark")
 BROWSER_MIME_TYPES = (
     "x-scheme-handler/http",
@@ -180,6 +182,61 @@ def app_matches(app: dict, query: str) -> bool:
         )
     ).lower()
     return all(word in haystack for word in words)
+
+
+def visible_apps(
+    apps: list[dict],
+    installed_ids: set[str],
+    selected_filter: str = "all",
+    query: str = "",
+    backend: str = "all",
+) -> list[dict]:
+    """Apps that match the sidebar filter, the source filter and the search."""
+    visible: list[dict] = []
+    for app in apps:
+        app_id = app.get("id", "")
+        if selected_filter == "installed" and app_id not in installed_ids:
+            continue
+        if selected_filter == "available" and app_id in installed_ids:
+            continue
+        if selected_filter not in ("all", "installed", "available"):
+            if app.get("category") != selected_filter:
+                continue
+        if backend != "all" and app.get("backend") != backend:
+            continue
+        if not app_matches(app, query):
+            continue
+        visible.append(app)
+    return visible
+
+
+def parse_progress(line: str) -> float | None:
+    """Return a 0..1 progress fraction from a helper line, or None."""
+    text = line.strip()
+    marker = PROGRESS_MARKER_RE.match(text)
+    if marker:
+        value = int(marker.group(1))
+        return max(0.0, min(1.0, value / 100.0))
+    percent = PERCENT_RE.search(text)
+    if percent:
+        value = int(percent.group(1))
+        if 0 <= value <= 100:
+            return value / 100.0
+    return None
+
+
+def progress_text(line: str) -> str:
+    """The user-facing text of a progress line, without the marker prefix."""
+    text = line.strip()
+    marker = PROGRESS_MARKER_RE.match(text)
+    if marker:
+        return (marker.group(2) or "").strip()
+    return text
+
+
+def is_progress_line(line: str) -> bool:
+    """True for a helper progress marker that should not appear in error logs."""
+    return PROGRESS_MARKER_RE.match(line.strip()) is not None
 
 
 def browser_choices(catalog: dict) -> list[dict]:

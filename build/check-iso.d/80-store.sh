@@ -90,6 +90,24 @@ if lib.uninstall_args({"backend": "apt", "package": "gimp"}) != ["apt-remove", "
     raise SystemExit("apt removal helper args are wrong")
 if lib.uninstall_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-remove", "org.gnome.Boxes"]:
     raise SystemExit("Flatpak removal helper args are wrong")
+if lib.parse_progress("valeos-progress: 42 Installing gimp") != 0.42:
+    raise SystemExit("progress marker parsing is wrong")
+if lib.parse_progress("Downloading 12%") != 0.12:
+    raise SystemExit("percent progress parsing is wrong")
+if lib.parse_progress("plain output line") is not None:
+    raise SystemExit("plain output must not count as progress")
+if lib.progress_text("valeos-progress: 42 Installing gimp") != "Installing gimp":
+    raise SystemExit("progress text parsing is wrong")
+if not lib.is_progress_line("valeos-progress: 42 Installing gimp"):
+    raise SystemExit("progress marker detection is wrong")
+if len(lib.visible_apps(apps, set(), "available", "", "all")) != len(apps):
+    raise SystemExit("available filter is wrong for an empty installed set")
+if len(lib.visible_apps(apps, set(), "all", "", "flatpak")) != sum(
+    1 for app in apps if app["backend"] == "flatpak"
+):
+    raise SystemExit("source filter is wrong")
+if len(lib.visible_apps(apps, set(), "all", "flatseal", "all")) != 1:
+    raise SystemExit("search filter is wrong")
 print(f"{len(apps)} apps in {len(categories)} categories")
 PY
 		then
@@ -118,6 +136,13 @@ PY
 			pass "the App Store helper explains network and disk-space failures"
 		else
 			fail "the App Store helper has no helpful network or disk-space error message"
+		fi
+		if grep -q 'valeos-progress:' "${TMP_DIR}/store-helper" &&
+			grep -q 'parse_progress' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress and has the source filter"
+		else
+			fail "the App Store is missing progress markers or the source filter"
 		fi
 	fi
 

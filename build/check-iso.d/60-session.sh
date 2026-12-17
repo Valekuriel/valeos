@@ -20,18 +20,23 @@ fi
 
 	BRAND_DIR=usr/share/calamares/branding/valeos
 	if sq_exists "$BRAND_DIR/branding.desc"; then
-		BRAND="$(sq_cat "$BRAND_DIR/branding.desc")"
-		if printf '%s\n' "$BRAND" | grep -q '^images:'; then
+		# Read the file into a real file before grepping. Piping a variable
+		# into grep -q lets grep exit early, printf gets SIGPIPE, and pipefail
+		# then fails the check even when the line is present.
+		sq_cat "$BRAND_DIR/branding.desc" > "${TMP_DIR}/calamares-branding.desc"
+		BRAND_FILE="${TMP_DIR}/calamares-branding.desc"
+		BRAND="$(cat "$BRAND_FILE")"
+		if grep -q '^images:' "$BRAND_FILE"; then
 			pass "Calamares branding has an images section"
 		else
 			fail "Calamares branding has no images section: Calamares exits at startup"
 		fi
-		if printf '%s\n' "$BRAND" | grep -q '^slideshow:'; then
+		if grep -q '^slideshow:' "$BRAND_FILE"; then
 			pass "Calamares branding has a slideshow section"
 		else
 			fail "Calamares branding has no slideshow section: Calamares exits at startup"
 		fi
-		if printf '%s\n' "$BRAND" | grep -q '^componentName: valeos'; then
+		if grep -q '^componentName: valeos' "$BRAND_FILE"; then
 			pass "Calamares branding names the valeos component"
 		else
 			fail "Calamares branding does not name the valeos component"
