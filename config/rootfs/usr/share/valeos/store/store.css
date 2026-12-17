@@ -99,7 +99,7 @@ button.clear-btn:hover {
 }
 
 .brand-sub {
-  color: #8d857a;
+  color: #a39a8d;
   font-size: 7.5pt;
   font-weight: 700;
 }
@@ -140,12 +140,12 @@ listbox.sidebar-list > row:selected .side-label {
 }
 
 .side-count {
-  color: #7d756a;
+  color: #a39a8d;
   font-size: 8.5pt;
 }
 
 .side-footer {
-  color: #6f685f;
+  color: #9a9286;
   font-size: 7.5pt;
 }
 
@@ -191,7 +191,7 @@ dropdown.store-filter > button:focus {
 }
 
 .count-label {
-  color: #8d857a;
+  color: #a39a8d;
   font-size: 9pt;
 }
 
@@ -241,7 +241,7 @@ flowboxchild.card-cell {
 }
 
 .pill {
-  color: #8d857a;
+  color: #a39a8d;
   font-size: 7pt;
   font-weight: 700;
 }
@@ -344,7 +344,7 @@ button.busy-btn {
 }
 
 .empty-label {
-  color: #8d857a;
+  color: #b8b0a4;
   font-size: 11pt;
   padding: 40px;
 }

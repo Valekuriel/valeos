@@ -3,7 +3,9 @@
 The ValeOS App Store is a native GTK 4 application in the ValeOS palette:
 warm dark grays (`#1c1b19`, `#232120`), amber (`#d9a441`), flat and sharp.
 It installs curated apps without a terminal, shows progress and errors in the
-window, and marks apps that are already installed.
+window, and marks apps that are already installed. Secondary text uses lighter
+warm grays (`#9a9286`, `#a39a8d`) so small labels stay readable on the dark
+background.
 
 ## Files in the image
 

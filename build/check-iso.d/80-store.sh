@@ -202,10 +202,12 @@ PY
 		if sq_exists usr/share/valeos/store/store.css &&
 			sq_cat usr/share/valeos/store/store.css > "${TMP_DIR}/store-store.css" &&
 			grep -q 'context-item' "${TMP_DIR}/store-store.css" &&
-			grep -q 'clear-btn' "${TMP_DIR}/store-store.css"; then
-			pass "the App Store stylesheet has the right-click menu and Clear filters styles"
+			grep -q 'clear-btn' "${TMP_DIR}/store-store.css" &&
+			grep -q '#9a9286' "${TMP_DIR}/store-store.css" &&
+			grep -q '#a39a8d' "${TMP_DIR}/store-store.css"; then
+			pass "the App Store stylesheet has the right-click menu, Clear filters and contrast styles"
 		else
-			fail "the App Store stylesheet is missing the right-click menu or Clear filters styles"
+			fail "the App Store stylesheet is missing the right-click menu, Clear filters or contrast styles"
 		fi
 	fi
 
