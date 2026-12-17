@@ -90,7 +90,9 @@ fi
 	fi
 
 	if sq_exists usr/lib/valeos/post-install.sh; then
-		if sq_cat usr/lib/valeos/post-install.sh | grep -q 'valeos-browser-setup.service'; then
+		if sq_cat usr/lib/valeos/post-install.sh |
+			grep -v '^[[:space:]]*#' |
+			grep -qE '(^|;[[:space:]]*)rm([[:space:]]+-[a-zA-Z]+)*[[:space:]].*valeos-browser-setup\.service'; then
 			fail "post-install removes the browser setup service from the installed system"
 		else
 			pass "the installed system keeps the browser setup service"

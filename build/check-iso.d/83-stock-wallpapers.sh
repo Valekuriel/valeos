@@ -40,7 +40,7 @@ fi
 
 	# No stock image or contest playlist may stay under /usr/share/backgrounds.
 	STOCK_BG="$(grep -E '^squashfs-root/usr/share/backgrounds/.+' "${LISTING}" |
-		grep -v '^squashfs-root/usr/share/backgrounds/valeos/' || true)"
+		grep -vE '^squashfs-root/usr/share/backgrounds/valeos(/|$)' || true)"
 	if [ -z "$STOCK_BG" ]; then
 		pass "only the ValeOS wallpapers remain in /usr/share/backgrounds"
 	else
