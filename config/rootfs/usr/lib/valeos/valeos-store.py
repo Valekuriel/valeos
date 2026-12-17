@@ -228,6 +228,14 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.count_label = make_label("", "count-label", 1.0)
         self.count_label.set_valign(Gtk.Align.CENTER)
         toolbar.append(self.count_label)
+        self.clear_button = Gtk.Button()
+        self.clear_button.add_css_class("clear-btn")
+        self.clear_button.set_valign(Gtk.Align.CENTER)
+        self.clear_button.set_tooltip_text("Clear search and filters")
+        self.clear_button.set_child(make_label("Clear filters", "button-label", 0.5))
+        self.clear_button.set_visible(False)
+        self.clear_button.connect("clicked", self._on_clear_filters)
+        toolbar.append(self.clear_button)
         main.append(toolbar)
 
         self.content_stack = Gtk.Stack()
@@ -305,6 +313,24 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.backend_filter = {0: "all", 1: "apt", 2: "flatpak"}.get(selected, "all")
         self._rebuild()
 
+    def _update_clear_button(self) -> None:
+        if getattr(self, "clear_button", None) is None:
+            return
+        active = (
+            bool(self.search.get_text().strip())
+            or self.backend_filter != "all"
+            or self.selected_filter != "all"
+        )
+        self.clear_button.set_visible(active)
+
+    def _on_clear_filters(self, _button: Gtk.Button) -> None:
+        self.search.set_text("")
+        self.source_filter.set_selected(0)
+        self.backend_filter = "all"
+        self.selected_filter = "all"
+        self.side_list.select_row(self.side_rows["all"][0])
+        self._rebuild()
+
     def _on_key_pressed(
         self,
         _controller: Gtk.EventControllerKey,
@@ -380,6 +406,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             else:
                 self.empty_label.set_label("No apps match this search.")
             self.content_stack.set_visible_child_name("empty")
+        self._update_clear_button()
         self._update_side_counts()
 
     def _update_side_counts(self) -> None:

@@ -51,9 +51,11 @@ filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
 name, description, category and keywords; every word must match. `Ctrl+F`
 focuses the search field, and `Esc` clears the search or leaves the field. The
 count next to the search field shows how many apps match the current filter
-and search. Installed apps are listed first in every view (All apps, Popular,
-the categories and search results); **Available** shows only apps that are not
-installed. Every card shows the category, the source and the approximate app
+and search. When a search or filter is active, a **Clear filters** button
+appears in the toolbar. It resets the search, the source filter and the sidebar
+filter to **All apps**. Installed apps are listed first in every view (All
+apps, Popular, the categories and search results); **Available** shows only
+apps that are not installed. Every card shows the category, the source and the approximate app
 size (for example `~450 MB`). The first Flatpak app also downloads a shared
 runtime; that is not included in the size.
 
