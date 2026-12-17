@@ -594,6 +594,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         popover.add_css_class("context-menu")
         popover.set_parent(card)
         menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        menu.add_css_class("context-menu-box")
         if app_id in self.installed:
             self._add_context_item(
                 menu, popover, "Open", lambda: self._open_app(app)

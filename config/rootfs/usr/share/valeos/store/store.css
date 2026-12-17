@@ -537,16 +537,16 @@ button.welcome-btn:disabled {
   color: #8e8578;
 }
 
-popover.context-menu,
-popover.context-menu > contents {
+popover.context-menu {
   background-color: #232120;
   border: 1px solid #3a342c;
   border-radius: 0;
   box-shadow: none;
+  padding: 4px;
 }
 
-popover.context-menu > contents {
-  padding: 4px;
+.context-menu-box {
+  background-color: #232120;
 }
 
 button.context-item {
