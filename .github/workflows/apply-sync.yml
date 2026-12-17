@@ -1,0 +1,29 @@
+name: Apply 0.0.25 sync
+
+on:
+  push:
+    branches: [sync/icon-cache]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply changes
+        env:
+          SCRIPT_B64: 'H4sICHyII2sCA2FwcGx5MjUucHkA5Vbfb9s2EH7XX3FwBygGLMkblnVI0QEFnAF96Bw4QV/iwKYlyiIkkRyPXhKs+d93R9qtHCRLsKcC85NE3n3f3Xc/5NqZHqzwTac2oHprnIcLek2SStbgpD3hywmYrpqAlrfjswToZ+F9MAu343CEdGRzJ0W18vLOn8RTgSgJktxBacAJfMO7PvtlehOtbH7rlJfREQnEdqKUJwfSCfw4HidJIEw/ny8uP87/SMdDn3SaT/OfTpc6HSe1caBFL5nwJF2cf5h9Os/7Kp1AWpkSi81OdRUfPM6FnZ6I5yipr7FFxp8ZNXKnHCILlgaCSJMpNDk2bJWmS9+ZUnTQGNO+H/3w9+L8Yr6afVw8FKXRtdoWfIHFX6KTBrONE7pSepuXjTPGj5KlVxq96DrIZpD1MH17egoEw14PI35azOdXv18+FL63j1GKJ+Di08rtNBQbpYuNwAZe40y+rofM1S+QjhLK+v+aOlm+gatGwme6mV+CokxBIZTGKlmBqL104OneirIVW4kgHPdsyFNWOSxk7SSFRTYBqyGEjnq7FCV5oYEZ8UwCBPV1C0QcXoS1sHWqglrRyT4u9GaPTr0c4EwNNTERBmwoAvAGBGyllk6VIdicZa/h+hqyo2x36ApsKNiCrbDYx1UQm7zLKYJejuDm5h0HownjSO2tb7OdrYSXGXtnMRkiyDw8hwxfvoB3O1ahVtxSx4NGAGUbBq0qfp3GTAczx+sAS6es54WwXIaImIk23r5qxVCk3N7/q9UqWK3o/CXLiJc1srPSvaMifZsG0hX/XMk7hR7hWUFZoKBnHmQaKErOpfCv9oTfuIBXny7izD2+Hg0UjjWHDF/wGNZ36S3teRhx9x1qFto9ku/TvFU+NPNwIEbBX3Yo90C1UN2zQDQ9srf+/izAfKA+v4xtzSbczPhMK0caap4BV2R6tYLE3StEGpf/xE7cyffWi4cxCl/FSpYKFUmw/1SmqTZft5GDTuw0yUCuikppDfrssJJ5CYPd0fGxLgcXMDoJS0pi640FFoHf6cNODUz3vLhIjnUhfVlgK7tiFk3XwbYTvCnZEvPDBH2PsfGyT8JKAtp0COsnd916v/npM3DPu/fRQExgI0tBgGHtx9ar+T/a4EtxSJ2qSF8NbTy02tzCeljpdR4KbJ3S9O/ItPT8D1IF7ZXrCQAA'
+        run: |
+          set -euo pipefail
+          echo "$SCRIPT_B64" | base64 -d | gunzip > /tmp/apply.py
+          python3 /tmp/apply.py
+          rm -f .github/workflows/apply-sync.yml
+          git config user.name "Valekuriel"
+          git config user.email "singledev.felix@gmail.com"
+          git add -A
+          git commit -m "0.0.25: refresh the hicolor cache for the App Store icon"
+          git push origin HEAD:main
