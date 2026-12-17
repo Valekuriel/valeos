@@ -1,0 +1,78 @@
+name: Apply 0.0.18 sync
+
+on:
+  push:
+    branches: [sync/store-popular]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply changes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+from pathlib import Path
+
+def rep(path, old, new):
+    p = Path(path)
+    s = p.read_text()
+    assert old in s, (path, old[:60])
+    p.write_text(s.replace(old, new, 1))
+
+def put(path, text):
+    Path(path).write_text(text)
+
+put('VERSION', '0.0.18\n')
+rep('README.md', 'Version: `0.0.17`.', 'Version: `0.0.18`.')
+rep('README.md', 'valeos-0.0.17-amd64.iso', 'valeos-0.0.18-amd64.iso')
+rep('README.md', 'Version 0.0.17 builds a bootable live ISO', 'Version 0.0.18 builds a bootable live ISO')
+rep('README.md', '(Flathub and FlatPark) with progress, errors, search and categories.', '(Flathub and FlatPark) with progress, errors, search, a **Popular** filter and categories.')
+rep('docs/build.md', '0.0.16', '0.0.18')
+rep('docs/store.md', 'The sidebar has **All apps**, **Available** (not installed), the five\ncategories and **Installed**.', 'The sidebar has **All apps**, **Popular** (a hand-picked set with at least\none app from each big group), **Available** (not installed), the five\ncategories and **Installed**.')
+rep('docs/store.md', '| `browser` | `true` makes the app a choice in the first-start browser dialog |', '| `browser` | `true` makes the app a choice in the first-start browser dialog |\n| `popular` | `true` lists the app under **Popular** (optional) |')
+
+p = Path('config/rootfs/usr/share/valeos/store/catalog.json')
+lines = p.read_text().splitlines()
+popular = {'brave','firefox','epiphany','gimp','inkscape','blender','vlc','libreoffice','spotify','discord','signal','steam'}
+out = []
+added = set()
+for line in lines:
+    out.append(line)
+    stripped = line.strip()
+    if stripped.startswith('"id": "'):
+        app_id = stripped.split('"')[3]
+        if app_id in popular:
+            indent = line[:len(line)-len(line.lstrip())]
+            out.append(f'{indent}"popular": true,')
+            added.add(app_id)
+assert added == popular, (added, popular - added)
+p.write_text('\n'.join(out) + '\n')
+
+rep('config/rootfs/usr/lib/valeos/valeos_store_lib.py', '        if "keywords" in app:', '        if "popular" in app and not isinstance(app["popular"], bool):\n            errors.append(f"{label} has a non-boolean popular field")\n\n        if "keywords" in app:')
+rep('config/rootfs/usr/lib/valeos/valeos_store_lib.py', '        if selected_filter == "available" and app_id in installed_ids:\n            continue\n        if selected_filter not in ("all", "installed", "available"):', '        if selected_filter == "available" and app_id in installed_ids:\n            continue\n        if selected_filter == "popular" and app.get("popular") is not True:\n            continue\n        if selected_filter not in ("all", "installed", "available", "popular"):')
+
+rep('config/rootfs/usr/lib/valeos/valeos-store.py', '        entries = [("all", "All apps"), ("available", "Available")]', '        entries = [("all", "All apps"), ("popular", "Popular"), ("available", "Available")]')
+rep('config/rootfs/usr/lib/valeos/valeos-store.py', '            elif key == "available":\n                count = max(0, len(self.apps) - len(self.installed))\n            else:', '            elif key == "available":\n                count = max(0, len(self.apps) - len(self.installed))\n            elif key == "popular":\n                count = sum(1 for app in self.apps if app.get("popular") is True)\n            else:')
+rep('config/rootfs/usr/lib/valeos/valeos-store.py', '            elif not query.strip() and self.selected_filter == "available":\n                self.empty_label.set_label("Every catalog app is installed.")', '            elif not query.strip() and self.selected_filter == "available":\n                self.empty_label.set_label("Every catalog app is installed.")\n            elif not query.strip() and self.selected_filter == "popular":\n                self.empty_label.set_label("No popular apps match this filter.")')
+
+rep('build/check-iso.d/70-branding.sh', 'if unsquashfs -ll "${SQ}" etc/alternatives/default.plymouth 2>/dev/null |\n\tgrep -q \'valeos/valeos.plymouth\'; then', 'if unsquashfs -ll "${SQ}" etc/alternatives/default.plymouth \\\n\t> "${TMP_DIR}/default-plymouth-link.txt" 2>/dev/null &&\n\tgrep -q \'valeos/valeos.plymouth\' "${TMP_DIR}/default-plymouth-link.txt"; then')
+rep('build/check-iso.d/84-extras.sh', '\tif unsquashfs -ll "${SQ}" usr/bin/valeos-extras 2>/dev/null |\n\t\tgrep -q \'valeos-extras\'; then', '\tif unsquashfs -ll "${SQ}" usr/bin/valeos-extras \\\n\t\t> "${TMP_DIR}/extras-link.txt" 2>/dev/null &&\n\t\tgrep -q \'valeos-extras\' "${TMP_DIR}/extras-link.txt"; then')
+
+rep('build/check-iso.d/80-store.sh', '\tif unsquashfs -ll "${SQ}" usr/bin/valeos-store 2>/dev/null |\n\t\tgrep -q \'valeos-store.py\'; then', '\tif unsquashfs -ll "${SQ}" usr/bin/valeos-store \\\n\t\t> "${TMP_DIR}/store-bin-link.txt" 2>/dev/null &&\n\t\tgrep -q \'valeos-store.py\' "${TMP_DIR}/store-bin-link.txt"; then')
+rep('build/check-iso.d/80-store.sh', 'if not any(app["backend"] == "flatpak" for app in apps):\n    raise SystemExit("no app uses the Flatpak backend")', 'if not any(app["backend"] == "flatpak" for app in apps):\n    raise SystemExit("no app uses the Flatpak backend")\npopular = [app for app in apps if app.get("popular") is True]\nif len(popular) < 6:\n    raise SystemExit("too few popular apps in the catalog")\nif len(lib.visible_apps(apps, set(), "popular", "", "all")) != len(popular):\n    raise SystemExit("popular filter is wrong")\nif lib.validate_catalog({"schema": 1, "categories": [{"id": "tools", "name": "Tools"}], "apps": [{"id": "x", "name": "X", "description": "d", "category": "tools", "backend": "apt", "package": "x", "icon": "x", "popular": "yes"}]}):\n    pass\nelse:\n    raise SystemExit("a non-boolean popular field must be invalid")')
+rep('build/check-iso.d/80-store.sh', '\t\tif grep -q \'valeos-progress:\' "${TMP_DIR}/store-helper" &&\n\t\t\tgrep -q \'parse_progress\' "${TMP_DIR}/store-valeos-store.py" &&\n\t\t\tgrep -q \'store-filter\' "${TMP_DIR}/store-valeos-store.py"; then\n\t\t\tpass "the App Store shows install progress and has the source filter"\n\t\telse\n\t\t\tfail "the App Store is missing progress markers or the source filter"\n\t\tfi', '\t\tif grep -q \'valeos-progress:\' "${TMP_DIR}/store-helper" &&\n\t\t\tgrep -q \'parse_progress\' "${TMP_DIR}/store-valeos-store.py" &&\n\t\t\tgrep -q \'store-filter\' "${TMP_DIR}/store-valeos-store.py" &&\n\t\t\tgrep -q \'"popular", "Popular"\' "${TMP_DIR}/store-valeos-store.py"; then\n\t\t\tpass "the App Store shows install progress, the source filter and Popular"\n\t\telse\n\t\t\tfail "the App Store is missing progress markers, the source filter or Popular"\n\t\tfi')
+print('ok')
+PY
+          rm -f .github/workflows/apply-sync.yml
+          git config user.name "Valekuriel"
+          git config user.email "singledev.felix@gmail.com"
+          git add -A
+          git commit -m "0.0.18: App Store Popular filter and remaining check hardening"
+          git push origin HEAD:main
