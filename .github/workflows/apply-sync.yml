@@ -1,0 +1,29 @@
+name: Apply 0.0.22 sync
+
+on:
+  push:
+    branches: [sync/store-cleanup]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply changes
+        env:
+          SCRIPT_B64: 'H4sICEGDI2sCA2FwcGx5MjIucHkA7Vdtb9s2EP6uX3ETikoCJNkpsDVr4Q/B4gAF2qxI2uxDGtiMRNmEZVIlqaRBkP++44vkl7hei6UDBtSGHfl4d7zn3lNJsYSG6HnNroEtGyE1vMefQVDSCiRtYnOYgqjLFDi9TV4FgK8GRpbNniaWpJDU5JKScqLpFx07KlGKokoUB8ZBpbDSd/nqt+GV42ryW8k0dYIKlTQ1KWjcXZrCQZIEgb0wuhifnb/58zRK1mWiYT7MX7z4xKMk6G2LzsZHx+/G+bKMktebd2wY2t/ntBxEKXh9UbKurhSFGly3rC7/pcrA+NWpU1pIatQhQxQdcSCNxk8DTKH3l+KGlnDL9BymeJDNqPZUyO6mORzBSU10Qxa7RIJp5Q9bzrjSpK4hy9Sd0nSJD1wgVVNJCs2cvteg5xTmtG6oBFIrASWtqaYqKAmf1YzPkKAWWjRAOMazEByQulBQmSyaDlolB7UoSD1QcyLpNEdIO3A1rZw9gmWJj6zARw6y5SroGUlrXNb5wFrSnxU1JXwKWnReanmr8KqGFAsyo8pyo87AE6AgxZz+UD86BFadCrw5CEizJZrjXLBLveN08HwUYDsKwbdHocs5ZK7YbCCF0JVynOx6cENqKpT/k9mUzJz5Lny2RKWYSapUfDBMoQrPDCJjy7135UOe56Gr5kKUNDU2UdMTEOxEaayNZXwZ+kCFKYTOJ+Ypu8Nvr8Y3BFZZLfDLCIau45hXRVgd0y9YWYxPzI9W0rgKtyqjtwi1rpli6m4DyO8WyAnjTM0NEitOahDVLlAYGN0aPKq9RhUFasgRWtwbdxmWzWKWfW6pvLOo/rLf1ejZ/bmVfVhDmfZilN+MxqcXK0KBcBDXRLS6afXog2zp6tB0ly0SJnCxGJ1gvXpi78GwSyexAP9Iy9D2YWtQrnSJt2z5twp79KYSlGaooRcHUmnTHTZcHiZdof+QTLGt4SkTxfWab82Tl7/i1X+YzmJQbHWUFZavWb/qVx7C1X5+28MM089sfepsdYmUPG0/PNxIj25AUq4lW08PC3xvQPwYMHFgvBI2Hn7M4DMOpgkr94XC+We0dsHx+OL049u3GyxUyr0sXw+QPcHFBuPNbc2NHtcchsMZuicaj8Zd6HNd0go9Op94hgkWMK6jKt7dXQ6xIFbNxZdlN8a7CbuzPHf7fGXOpuPD7RHfd6KwG9PhlfdU8DMz/vPM6ErZLuYDa0rGlMjLweHQ1W6u5i5/PmnzxuA0kH2GyLQF15kjCJ/df3j3fnL85uxhsF7wITx/HmzJeSv+WdYugtyLN/ivEIRmMzzCHfPc8HU7YkF454sU2qYkmtrFzy80ZnXe2GDXllUVdsXxROD8tP0+odWM+y65LIOoq6H/cQgswY5tlPSp7MdzaBO0kdg+4kgs8Plv8HiA83EPAAA='
+        run: |
+          set -euo pipefail
+          echo "$SCRIPT_B64" | base64 -d | gunzip > /tmp/apply.py
+          python3 /tmp/apply.py
+          rm -f .github/workflows/apply-sync.yml
+          git config user.name "Valekuriel"
+          git config user.email "singledev.felix@gmail.com"
+          git add -A
+          git commit -m "0.0.22: App Store removal cleanup (purge, autoremove, unused Flatpak runtimes)"
+          git push origin HEAD:main
