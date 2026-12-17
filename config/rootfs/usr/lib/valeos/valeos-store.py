@@ -332,6 +332,9 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.clear_button.set_visible(active)
 
     def _on_clear_filters(self, _button: Gtk.Button) -> None:
+        self._clear_filters()
+
+    def _clear_filters(self) -> None:
         self.search.set_text("")
         self.source_filter.set_selected(0)
         self.backend_filter = "all"
@@ -352,6 +355,9 @@ class StoreWindow(Gtk.ApplicationWindow):
         if keyval == Gdk.KEY_Escape:
             if self.search.get_text():
                 self.search.set_text("")
+                return True
+            if self.selected_filter != "all" or self.backend_filter != "all":
+                self._clear_filters()
                 return True
             if self.search.has_focus():
                 self.set_focus(None)

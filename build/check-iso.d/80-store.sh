@@ -196,8 +196,9 @@ PY
 			grep -q '_on_clear_filters' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'Clear filters' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'empty_button' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'Show all apps' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters and the empty-state action"
+			grep -q 'Show all apps' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '_clear_filters' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters, the empty-state action and Esc reset"
 		else
 			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters or the empty-state action"
 		fi

@@ -51,7 +51,8 @@ one app from each big group), **Available** (not installed), the five
 categories and **Installed**. The toolbar has a search field and a source
 filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
 name, description, category and keywords; every word must match. `Ctrl+F`
-focuses the search field, and `Esc` clears the search or leaves the field. The
+focuses the search field, and `Esc` clears the search; when the search is
+empty, it clears active filters, then leaves the field. The
 count next to the search field shows how many apps match the current filter
 and search. When a search or filter is active, a **Clear filters** button
 appears in the toolbar. It resets the search, the source filter and the sidebar
