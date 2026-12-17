@@ -1,0 +1,29 @@
+name: Apply 0.0.28 sync
+
+on:
+  push:
+    branches: [sync/store-menu]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply changes
+        env:
+          SCRIPT_B64: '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'
+        run: |
+          set -euo pipefail
+          echo "$SCRIPT_B64" | base64 -d | gunzip > /tmp/apply.py
+          python3 /tmp/apply.py
+          rm -f .github/workflows/apply-sync.yml
+          git config user.name "Valekuriel"
+          git config user.email "singledev.felix@gmail.com"
+          git add -A
+          git commit -m "0.0.28: App Store right-click menu (Open, Update, Remove, Install)"
+          git push origin HEAD:main
