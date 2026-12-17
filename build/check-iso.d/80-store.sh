@@ -135,6 +135,13 @@ if any(
     for app in lib.visible_apps(apps, {apps[2]["id"]}, "available", "", "all")
 ):
     raise SystemExit("available filter shows an installed app")
+missing_size = [app["id"] for app in apps if not app.get("size")]
+if missing_size:
+    raise SystemExit("apps without a size: " + ", ".join(missing_size))
+if lib.validate_catalog({"schema": 1, "categories": [{"id": "tools", "name": "Tools"}], "apps": [{"id": "x", "name": "X", "description": "d", "category": "tools", "backend": "apt", "package": "x", "icon": "x", "size": "big"}]}):
+    pass
+else:
+    raise SystemExit("an invalid size field must be rejected")
 if len(lib.visible_apps(apps, set(), "all", "", "flatpak")) != sum(
     1 for app in apps if app["backend"] == "flatpak"
 ):
@@ -182,10 +189,11 @@ PY
 			grep -q '_start_update' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_start_next_queued' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_mark_refreshed' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'List refreshed' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue and the last refresh time"
+			grep -q 'List refreshed' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'app.get("size")' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time and app sizes"
 		else
-			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue or the last refresh time"
+			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time or app sizes"
 		fi
 	fi
 

@@ -26,6 +26,7 @@ HELPER_PATH = os.environ.get(
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9._-]*$")
 FLATPAK_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]*$")
 APT_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
+SIZE_RE = re.compile(r"^[0-9]+(\.[0-9]+)? (MB|GB)$")
 PROGRESS_MARKER_RE = re.compile(r"^valeos-progress:\s*(\d{1,3})(?:\s+(.*))?$")
 PERCENT_RE = re.compile(r"(?<![\d.])(\d{1,3})\s*%")
 FLATPAK_REMOTES = ("flathub", "flatpark")
@@ -150,6 +151,11 @@ def validate_catalog(data: object) -> list[str]:
                 isinstance(word, str) for word in keywords
             ):
                 errors.append(f"{label} has invalid keywords")
+
+        if "size" in app:
+            size = app["size"]
+            if not isinstance(size, str) or not SIZE_RE.match(size):
+                errors.append(f"{label} has an invalid size")
 
         if "desktop" in app and not isinstance(app["desktop"], str):
             errors.append(f"{label} has an invalid desktop id")

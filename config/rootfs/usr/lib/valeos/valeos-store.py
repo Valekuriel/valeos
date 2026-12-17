@@ -439,7 +439,10 @@ class StoreWindow(Gtk.ApplicationWindow):
         desc.set_ellipsize(Pango.EllipsizeMode.END)
         desc.set_max_width_chars(28)
         source = "Flatpak" if app["backend"] == "flatpak" else "Ubuntu package"
-        meta = make_label(f"{app['category'].upper()}  ·  {source.upper()}", "pill")
+        meta_text = f"{app['category'].upper()}  ·  {source.upper()}"
+        if app.get("size"):
+            meta_text += f"  ·  ~{app['size']}"
+        meta = make_label(meta_text, "pill")
         text.append(name)
         text.append(desc)
         text.append(meta)

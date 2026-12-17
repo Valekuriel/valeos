@@ -53,7 +53,9 @@ focuses the search field, and `Esc` clears the search or leaves the field. The
 count next to the search field shows how many apps match the current filter
 and search. Installed apps are listed first in every view (All apps, Popular,
 the categories and search results); **Available** shows only apps that are not
-installed.
+installed. Every card shows the category, the source and the approximate app
+size (for example `~450 MB`). The first Flatpak app also downloads a shared
+runtime; that is not included in the size.
 
 Installed apps show a **Remove** button next to **Open**. Remove asks for
 confirmation, then runs the same helper with `apt-remove` or `flatpak-remove`.
@@ -121,6 +123,7 @@ list of `apps`. An app has:
 | `desktop` | desktop file id, used to make a browser the default (optional) |
 | `browser` | `true` makes the app a choice in the first-start browser dialog |
 | `popular` | `true` lists the app under **Popular** (optional) |
+| `size` | approximate app size, for example `450 MB` or `1.2 GB` (optional; shown with `~`) |
 | `keywords` | search words (optional) |
 
 `valeos_store_lib.validate_catalog` checks the whole file. The build check

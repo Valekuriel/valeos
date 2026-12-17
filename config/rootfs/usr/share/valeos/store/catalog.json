@@ -10,6 +10,7 @@
   "apps": [
     {
       "id": "brave",
+      "size": "450 MB",
       "popular": true,
       "name": "Brave",
       "category": "browsers",
@@ -24,6 +25,7 @@
     },
     {
       "id": "chrome",
+      "size": "550 MB",
       "name": "Google Chrome",
       "category": "browsers",
       "backend": "flatpak",
@@ -37,6 +39,7 @@
     },
     {
       "id": "zen",
+      "size": "400 MB",
       "name": "Zen Browser",
       "category": "browsers",
       "backend": "flatpak",
@@ -50,6 +53,7 @@
     },
     {
       "id": "helium",
+      "size": "350 MB",
       "name": "Helium",
       "category": "browsers",
       "backend": "flatpak",
@@ -63,6 +67,7 @@
     },
     {
       "id": "firefox",
+      "size": "450 MB",
       "popular": true,
       "name": "Firefox",
       "category": "browsers",
@@ -77,6 +82,7 @@
     },
     {
       "id": "chromium",
+      "size": "550 MB",
       "name": "Chromium",
       "category": "browsers",
       "backend": "flatpak",
@@ -90,6 +96,7 @@
     },
     {
       "id": "vivaldi",
+      "size": "500 MB",
       "name": "Vivaldi",
       "category": "browsers",
       "backend": "flatpak",
@@ -103,6 +110,7 @@
     },
     {
       "id": "epiphany",
+      "size": "45 MB",
       "popular": true,
       "name": "GNOME Web",
       "category": "browsers",
@@ -117,6 +125,7 @@
     },
     {
       "id": "gimp",
+      "size": "120 MB",
       "popular": true,
       "name": "GIMP",
       "category": "creative",
@@ -129,6 +138,7 @@
     },
     {
       "id": "inkscape",
+      "size": "150 MB",
       "popular": true,
       "name": "Inkscape",
       "category": "creative",
@@ -141,6 +151,7 @@
     },
     {
       "id": "krita",
+      "size": "300 MB",
       "name": "Krita",
       "category": "creative",
       "backend": "apt",
@@ -152,6 +163,7 @@
     },
     {
       "id": "blender",
+      "size": "450 MB",
       "popular": true,
       "name": "Blender",
       "category": "creative",
@@ -164,6 +176,7 @@
     },
     {
       "id": "kdenlive",
+      "size": "350 MB",
       "name": "Kdenlive",
       "category": "creative",
       "backend": "apt",
@@ -175,6 +188,7 @@
     },
     {
       "id": "audacity",
+      "size": "90 MB",
       "name": "Audacity",
       "category": "creative",
       "backend": "apt",
@@ -186,6 +200,7 @@
     },
     {
       "id": "obs",
+      "size": "300 MB",
       "name": "OBS Studio",
       "category": "creative",
       "backend": "flatpak",
@@ -197,6 +212,7 @@
     },
     {
       "id": "discord",
+      "size": "300 MB",
       "popular": true,
       "name": "Discord",
       "category": "tools",
@@ -209,6 +225,7 @@
     },
     {
       "id": "spotify",
+      "size": "300 MB",
       "popular": true,
       "name": "Spotify",
       "category": "tools",
@@ -221,6 +238,7 @@
     },
     {
       "id": "vlc",
+      "size": "100 MB",
       "popular": true,
       "name": "VLC",
       "category": "tools",
@@ -233,6 +251,7 @@
     },
     {
       "id": "thunderbird",
+      "size": "350 MB",
       "name": "Thunderbird",
       "category": "tools",
       "backend": "flatpak",
@@ -244,6 +263,7 @@
     },
     {
       "id": "libreoffice",
+      "size": "500 MB",
       "popular": true,
       "name": "LibreOffice",
       "category": "tools",
@@ -256,6 +276,7 @@
     },
     {
       "id": "bottles",
+      "size": "250 MB",
       "name": "Bottles",
       "category": "tools",
       "backend": "flatpak",
@@ -267,6 +288,7 @@
     },
     {
       "id": "prism",
+      "size": "250 MB",
       "name": "Prism Launcher",
       "category": "games",
       "backend": "flatpak",
@@ -278,6 +300,7 @@
     },
     {
       "id": "steam",
+      "size": "500 MB",
       "popular": true,
       "name": "Steam",
       "category": "games",
@@ -290,6 +313,7 @@
     },
     {
       "id": "supertuxkart",
+      "size": "800 MB",
       "name": "SuperTuxKart",
       "category": "games",
       "backend": "flatpak",
@@ -301,6 +325,7 @@
     },
     {
       "id": "luanti",
+      "size": "150 MB",
       "name": "Luanti",
       "category": "games",
       "backend": "flatpak",
@@ -312,6 +337,7 @@
     },
     {
       "id": "zeroad",
+      "size": "1.2 GB",
       "name": "0 A.D.",
       "category": "games",
       "backend": "flatpak",
@@ -323,6 +349,7 @@
     },
     {
       "id": "lutris",
+      "size": "250 MB",
       "name": "Lutris",
       "category": "games",
       "backend": "flatpak",
@@ -334,6 +361,7 @@
     },
     {
       "id": "flatseal",
+      "size": "120 MB",
       "name": "Flatseal",
       "category": "system",
       "backend": "flatpak",
@@ -345,6 +373,7 @@
     },
     {
       "id": "tweaks",
+      "size": "20 MB",
       "name": "GNOME Tweaks",
       "category": "system",
       "backend": "apt",
@@ -356,6 +385,7 @@
     },
     {
       "id": "gparted",
+      "size": "60 MB",
       "name": "GParted",
       "category": "system",
       "backend": "apt",
@@ -367,6 +397,7 @@
     },
     {
       "id": "disks",
+      "size": "40 MB",
       "name": "Disks",
       "category": "system",
       "backend": "apt",
@@ -378,6 +409,7 @@
     },
     {
       "id": "timeshift",
+      "size": "80 MB",
       "name": "Timeshift",
       "category": "system",
       "backend": "apt",
@@ -389,6 +421,7 @@
     },
     {
       "id": "signal",
+      "size": "350 MB",
       "popular": true,
       "name": "Signal",
       "category": "tools",
@@ -401,6 +434,7 @@
     },
     {
       "id": "telegram",
+      "size": "300 MB",
       "name": "Telegram",
       "category": "tools",
       "backend": "flatpak",
@@ -412,6 +446,7 @@
     },
     {
       "id": "element",
+      "size": "250 MB",
       "name": "Element",
       "category": "tools",
       "backend": "flatpak",
@@ -423,6 +458,7 @@
     },
     {
       "id": "keepassxc",
+      "size": "150 MB",
       "name": "KeePassXC",
       "category": "tools",
       "backend": "flatpak",
@@ -434,6 +470,7 @@
     },
     {
       "id": "bitwarden",
+      "size": "250 MB",
       "name": "Bitwarden",
       "category": "tools",
       "backend": "flatpak",
@@ -445,6 +482,7 @@
     },
     {
       "id": "qbittorrent",
+      "size": "120 MB",
       "name": "qBittorrent",
       "category": "tools",
       "backend": "flatpak",
@@ -456,6 +494,7 @@
     },
     {
       "id": "transmission",
+      "size": "50 MB",
       "name": "Transmission",
       "category": "tools",
       "backend": "flatpak",
@@ -467,6 +506,7 @@
     },
     {
       "id": "obsidian",
+      "size": "300 MB",
       "name": "Obsidian",
       "category": "tools",
       "backend": "flatpak",
@@ -478,6 +518,7 @@
     },
     {
       "id": "handbrake",
+      "size": "130 MB",
       "name": "HandBrake",
       "category": "creative",
       "backend": "flatpak",
@@ -489,6 +530,7 @@
     },
     {
       "id": "darktable",
+      "size": "200 MB",
       "name": "darktable",
       "category": "creative",
       "backend": "flatpak",
@@ -500,6 +542,7 @@
     },
     {
       "id": "boxes",
+      "size": "250 MB",
       "name": "GNOME Boxes",
       "category": "system",
       "backend": "flatpak",
