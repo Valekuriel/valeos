@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.14`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.15`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.14-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.15-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -46,7 +46,8 @@ the release with the ISO and its sha256 attached.
   (Flathub and FlatPark) with progress, errors, search and categories.
 - A **first-start browser dialog** in the same palette: on the first login of
   each user it offers Brave, Chrome, Zen, Helium, Firefox and more, installs the
-  choice, makes it the default browser and saves the choice.
+  choice, makes it the default browser and saves the choice. A **Choose
+  Browser** launcher in the app grid reopens the dialog later.
 - A live session that logs in by itself, with an **Install ValeOS** launcher on
   the desktop and in the dock. Changes live in RAM; the writable overlay uses up
   to 80% of physical RAM, so Flatpak runtimes have room on a machine with
@@ -107,7 +108,7 @@ the release with the ISO and its sha256 attached.
 
 ## State
 
-Version 0.0.14 builds a bootable live ISO with plain GNOME, the Calamares
+Version 0.0.15 builds a bootable live ISO with plain GNOME, the Calamares
 installer, the App Store, the first-start browser dialog and a working
 wallpaper picker in GNOME Settings. A real ISO build still needs a machine with root
 and enough disk:

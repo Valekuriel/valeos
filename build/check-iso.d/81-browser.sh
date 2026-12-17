@@ -94,6 +94,20 @@ fi
 		fail "/usr/bin/valeos-browser-setup is missing or does not point at the launcher"
 	fi
 
+	if sq_exists usr/share/applications/valeos-browser-setup.desktop; then
+		sq_cat usr/share/applications/valeos-browser-setup.desktop > "${TMP_DIR}/browser-setup.desktop" || true
+		if grep -qiE '^(Hidden|NoDisplay)=true' "${TMP_DIR}/browser-setup.desktop"; then
+			fail "valeos-browser-setup.desktop is hidden: the app grid has no Choose Browser launcher"
+		elif grep -qxF 'Exec=/usr/bin/valeos-browser-setup --force' "${TMP_DIR}/browser-setup.desktop" &&
+			grep -qxF 'TryExec=/usr/bin/valeos-browser-setup' "${TMP_DIR}/browser-setup.desktop"; then
+			pass "the Choose Browser launcher in the app grid reopens the browser dialog"
+		else
+			fail "valeos-browser-setup.desktop does not run /usr/bin/valeos-browser-setup --force"
+		fi
+	else
+		fail "usr/share/applications/valeos-browser-setup.desktop is missing: no Choose Browser launcher"
+	fi
+
 	if sq_exists usr/lib/valeos/post-install.sh; then
 		if sq_cat usr/lib/valeos/post-install.sh |
 			grep -v '^[[:space:]]*#' |

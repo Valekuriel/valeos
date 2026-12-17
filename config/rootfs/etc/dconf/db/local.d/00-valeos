@@ -59,6 +59,19 @@ primary-color='#1c1b19'
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 show-battery-percentage=true
+# A calm desktop: the top bar shows the weekday and a 24-hour clock, and the
+# top-left hot corner stays off so a pointer move never opens the overview.
+clock-show-weekday=true
+clock-format='24h'
+enable-hot-corners=false
+
+[org/gnome/desktop/calendar]
+show-weekdate=true
+
+[org/gnome/desktop/wm/preferences]
+# Keep minimise, maximise and close on the right where the ValeOS palettes
+# expect them.
+button-layout=':minimize,maximize,close'
 
 [org/gnome/desktop/sound]
 event-sounds=false

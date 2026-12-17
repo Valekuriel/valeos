@@ -30,12 +30,15 @@ again at the next login. If an install fails, the error page shows a short hint
 | `/usr/lib/systemd/user/valeos-browser-setup.service` | user service started after the graphical session |
 | `/etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-browser-setup.service` | enables the service for new users, including the live user |
 | `/usr/bin/valeos-browser-setup` | symlink to the launcher |
+| `/usr/share/applications/valeos-browser-setup.desktop` | **Choose Browser** launcher in the app grid |
 
 The dialog works in the live session and in the installed system. The live
 user's saved choice lives in the live overlay and does not carry over to an
 installed system, so the new user is asked once more after installation.
 
 ## Choosing a browser again
+
+Open **Choose Browser** in the app grid, or run:
 
 ```sh
 valeos-browser-setup --force

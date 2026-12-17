@@ -107,24 +107,35 @@ fi
 	# The dconf group must be Hanabi's schema path, or the video path is never
 	# read and the extension opens its preference window at login.
 	if sq_exists etc/dconf/db/local.d/00-valeos; then
-		DCONF_TEXT="$(sq_cat etc/dconf/db/local.d/00-valeos)"
-		if printf '%s\n' "$DCONF_TEXT" | grep -qx '\[io/github/jeffshee/hanabi-extension\]'; then
+		# Write the file first: piping a variable into grep -q can end in
+		# SIGPIPE and fail under pipefail even when the line is present.
+		sq_cat etc/dconf/db/local.d/00-valeos > "${TMP_DIR}/00-valeos"
+		DCONF_FILE="${TMP_DIR}/00-valeos"
+		DCONF_TEXT="$(cat "$DCONF_FILE")"
+		if grep -qx '\[io/github/jeffshee/hanabi-extension\]' "$DCONF_FILE"; then
 			pass "Hanabi settings use the real dconf path"
 		else
 			fail "Hanabi settings are not under [io/github/jeffshee/hanabi-extension]: the video path is ignored"
 		fi
-		if printf '%s\n' "$DCONF_TEXT" | grep -qx '\[org/gnome/shell/extensions/hanabi-extension\]'; then
+		if grep -qx '\[org/gnome/shell/extensions/hanabi-extension\]' "$DCONF_FILE"; then
 			fail "Hanabi settings also use the path org/gnome/shell/extensions/hanabi-extension, which no schema reads"
 		else
 			pass "no Hanabi setting uses a path without a schema"
 		fi
-		ENABLED="$(printf '%s\n' "$DCONF_TEXT" | sed -n 's/^enabled-extensions=//p' | head -1)"
+		ENABLED="$(sed -n 's/^enabled-extensions=//p' "$DCONF_FILE" | head -1)"
 		case "$ENABLED" in
 			*hanabi*)
 				fail "Hanabi is enabled at login before the video is checked: a video that cannot play leaves a window" ;;
 			*)
 				pass "Hanabi is not enabled before the wallpaper check" ;;
 		esac
+			for key in "clock-show-weekday=true" "clock-format='24h'" "enable-hot-corners=false" "show-weekdate=true" "button-layout=':minimize,maximize,close'"; do
+			if grep -qF "$key" "$DCONF_FILE"; then
+				pass "desktop default $key is set"
+			else
+				fail "desktop default $key is missing from 00-valeos"
+			fi
+		done
 	else
 		fail "/etc/dconf/db/local.d/00-valeos is missing: the desktop has no ValeOS defaults"
 	fi

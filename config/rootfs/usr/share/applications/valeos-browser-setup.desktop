@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Choose Browser
+GenericName=Default browser
+Comment=Pick the default browser and install it
+Exec=/usr/bin/valeos-browser-setup --force
+TryExec=/usr/bin/valeos-browser-setup
+Icon=web-browser
+Terminal=false
+StartupNotify=true
+Categories=Network;Settings;
+Keywords=browser;default;web;internet;valeos;
