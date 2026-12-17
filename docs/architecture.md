@@ -77,6 +77,7 @@ Inside the image:
 /usr/share/gnome-background-properties/valeos-wallpapers.xml  wallpaper list for GNOME Settings
 /usr/share/valeos/music/         live session music
 /usr/share/valeos/store/         App Store catalog and stylesheet
+/usr/share/valeos/extras/        bundled extras manifest and files
 /usr/lib/valeos/                 helper scripts, the App Store and valeos-extras
 /usr/bin/valeos-store            App Store command (symlink)
 /usr/bin/valeos-extras           extras client command (symlink)

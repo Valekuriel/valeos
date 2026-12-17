@@ -1,0 +1,50 @@
+#!/bin/sh
+# ValeOS System Info - a small bundled extra.
+#
+# Shows the ValeOS version, kernel, desktop session, network, memory and disk
+# in a simple window. It uses only tools that are already in the image.
+set -u
+
+os_name="ValeOS"
+os_version="unknown"
+if [ -r /etc/os-release ]; then
+	# shellcheck disable=SC1091
+	. /etc/os-release
+	os_name="${PRETTY_NAME:-ValeOS}"
+	os_version="${VERSION_ID:-unknown}"
+fi
+
+kernel="$(uname -r 2>/dev/null || echo unknown)"
+host="$(hostname 2>/dev/null || echo unknown)"
+user="$(id -un 2>/dev/null || echo unknown)"
+desktop="${XDG_CURRENT_DESKTOP:-unknown}"
+session="${XDG_SESSION_TYPE:-unknown}"
+memory="$(free -h 2>/dev/null | awk '/^Mem:/ {print $3 " used of " $2}')"
+disk="$(df -h / 2>/dev/null | awk 'NR == 2 {print $3 " used of " $2 " (" $5 ")"}')"
+network="$(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status 2>/dev/null |
+	grep -v '^lo:' | head -n 5 | tr ':' ' ' | sed 's/^/  /')"
+[ -n "$network" ] || network="  no NetworkManager device found"
+wallpaper="$(gsettings get org.gnome.desktop.background picture-uri 2>/dev/null | tr -d "'")"
+[ -n "$wallpaper" ] || wallpaper="unknown"
+
+text="$(printf '%s\n' \
+	"ValeOS System Info" \
+	"" \
+	"System:    $os_name (ValeOS $os_version)" \
+	"Kernel:    $kernel" \
+	"Host:      $host" \
+	"User:      $user" \
+	"Desktop:   $desktop ($session)" \
+	"Memory:    ${memory:-unknown}" \
+	"Disk /:    ${disk:-unknown}" \
+	"Wallpaper: $wallpaper" \
+	"" \
+	"Network:" \
+	"$network")"
+
+if command -v zenity >/dev/null 2>&1; then
+	printf '%s\n' "$text" | zenity --text-info --title="ValeOS System Info" \
+		--width=640 --height=420 --ok-label="Close" >/dev/null 2>&1 || true
+else
+	printf '%s\n' "$text"
+fi

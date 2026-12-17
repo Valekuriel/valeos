@@ -1,6 +1,6 @@
 #!/bin/bash
-# Checks for the ValeOS extras client: program, launcher symlink, config and
-# a smoke test of its command line.
+# Checks for the ValeOS extras client: program, launcher symlink, bundled
+# manifest, config and a smoke test of its command line.
 #
 # Sourced by build/check-iso.sh after it has extracted live/filesystem.squashfs.
 # It uses the helpers of that script: pass, fail, sq_exists, sq_cat and
@@ -15,7 +15,9 @@ fi
 
 	for path in \
 		usr/lib/valeos/valeos-extras \
-		etc/valeos/extras.conf; do
+		etc/valeos/extras.conf \
+		usr/share/valeos/extras/valeos-extras.json \
+		usr/share/valeos/extras/files/valeos-system-info; do
 		if sq_exists "$path"; then
 			pass "/$path exists"
 		else
@@ -60,9 +62,55 @@ fi
 	fi
 
 	if sq_exists etc/valeos/extras.conf; then
-		if sq_cat etc/valeos/extras.conf | grep -q '^MANIFEST_URL=http'; then
-			pass "the extras client has a default manifest URL"
+		if sq_cat etc/valeos/extras.conf |
+			grep -qx 'MANIFEST_URL=file:///usr/share/valeos/extras/valeos-extras.json'; then
+			pass "the extras client defaults to the manifest bundled in the ISO"
 		else
-			fail "the extras client config has no MANIFEST_URL"
+			fail "the extras client config does not point at the bundled manifest"
+		fi
+	fi
+
+	if sq_exists usr/share/valeos/extras/valeos-extras.json &&
+		sq_exists usr/share/valeos/extras/files/valeos-system-info; then
+		sq_cat usr/share/valeos/extras/valeos-extras.json > "${TMP_DIR}/extras-manifest.json" || true
+		sq_cat usr/share/valeos/extras/files/valeos-system-info > "${TMP_DIR}/valeos-system-info" || true
+		if python3 - "${TMP_DIR}/extras-manifest.json" "${TMP_DIR}/valeos-system-info" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+if manifest.get("schema") != 1:
+    raise SystemExit("manifest schema is not 1")
+extras = manifest.get("extras")
+if not isinstance(extras, list) or not extras:
+    raise SystemExit("manifest has no extras")
+for extra in extras:
+    if extra.get("name") != "valeos-system-info":
+        continue
+    data = Path(sys.argv[2]).read_bytes()
+    if extra.get("size") != len(data):
+        raise SystemExit("bundled extra size does not match the manifest")
+    if extra.get("sha256") != hashlib.sha256(data).hexdigest():
+        raise SystemExit("bundled extra sha256 does not match the manifest")
+    if extra.get("url") != "file:///usr/share/valeos/extras/files/valeos-system-info":
+        raise SystemExit("bundled extra URL is not the ISO path")
+    break
+else:
+    raise SystemExit("valeos-system-info is not in the bundled manifest")
+print(f"{len(extras)} bundled extra(s)")
+PY
+		then
+			pass "the bundled extras manifest is valid and matches the bundled extra"
+		else
+			fail "the bundled extras manifest is invalid or does not match the bundled extra"
+		fi
+		if python3 "${TMP_DIR}/valeos-extras" list \
+			--manifest "${TMP_DIR}/extras-manifest.json" > "${TMP_DIR}/extras-list.txt" 2>&1 &&
+			grep -q 'valeos-system-info' "${TMP_DIR}/extras-list.txt"; then
+			pass "valeos-extras list works with the bundled manifest and no network"
+		else
+			fail "valeos-extras list does not work with the bundled manifest"
 		fi
 	fi

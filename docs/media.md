@@ -134,11 +134,16 @@ Python 3 with only the standard library:
 | --- | --- |
 | `/usr/lib/valeos/valeos-extras` | the client |
 | `/usr/bin/valeos-extras` | symlink in `PATH` |
-| `/etc/valeos/extras.conf` | default manifest URL (`MANIFEST_URL=...`) |
+| `/etc/valeos/extras.conf` | default manifest URL (`MANIFEST_URL=...`), pointing at the bundled manifest |
+| `/usr/share/valeos/extras/valeos-extras.json` | bundled extras manifest |
+| `/usr/share/valeos/extras/files/` | files for bundled extras |
 
 `valeos-extras list` shows the manifest entries, `install NAME` downloads the
 asset to `~/.local/share/valeos/extras/<name>/` after checking size and
-sha256, `installed` lists local extras and `remove NAME` deletes one. A
-manifest can be passed with `--manifest` or `VALEOS_EXTRAS_MANIFEST`, so a
-local file works as well as the release URL. The manifest format and rules
-are in `extras/README.md`.
+sha256, `installed` lists local extras and `remove NAME` deletes one. The ISO
+ships a local manifest at `/usr/share/valeos/extras/valeos-extras.json` and
+`/etc/valeos/extras.conf` points at it, so `list` and `install` work without a
+public release and without `--manifest`. The bundled extra `valeos-system-info`
+shows ValeOS version, hardware, network and disk information. A manifest can
+still be passed with `--manifest` or `VALEOS_EXTRAS_MANIFEST`; http, https and
+`file://` URLs work. The manifest format and rules are in `extras/README.md`.

@@ -31,12 +31,18 @@ valeos-extras remove example-tool
 
 The manifest URL comes from `--manifest URL_OR_PATH`, then the environment
 variable `VALEOS_EXTRAS_MANIFEST`, then `/etc/valeos/extras.conf`
-(`MANIFEST_URL=...`). The default points at the `valeos-extras.json` asset of
-the latest GitHub release. A local manifest file or `file://` URL works too:
+(`MANIFEST_URL=...`). The default is the manifest bundled in the ISO at
+`/usr/share/valeos/extras/valeos-extras.json`, so `valeos-extras list` and
+`valeos-extras install` work without a public release and without `--manifest`.
+A local manifest file or `file://` URL works too:
 
 ```sh
 valeos-extras list --manifest ./valeos-extras.json
 ```
+
+The ISO currently bundles one extra, `valeos-system-info`, a small system
+information window. Its file lives in the ISO and its manifest URL uses
+`file:///usr/share/valeos/extras/files/valeos-system-info`.
 
 ## Manifest format
 
@@ -66,7 +72,8 @@ valeos-extras list --manifest ./valeos-extras.json
 
 `exec` is optional and defaults to the extra name. `desktop` is optional; when
 present it writes `~/.local/share/applications/valeos-extras-<name>.desktop`.
-The URL must use http or https.
+The URL must use http, https or file. A `file://` URL is used for extras that
+are bundled in the ISO.
 
 ## Files in the image
 
@@ -74,7 +81,9 @@ The URL must use http or https.
 | --- | --- |
 | `/usr/lib/valeos/valeos-extras` | the client (Python 3, standard library only) |
 | `/usr/bin/valeos-extras` | symlink in `PATH` |
-| `/etc/valeos/extras.conf` | default manifest URL |
+| `/etc/valeos/extras.conf` | default manifest URL (the bundled manifest) |
+| `/usr/share/valeos/extras/valeos-extras.json` | bundled extras manifest |
+| `/usr/share/valeos/extras/files/` | files for bundled extras |
 
 ## Rules
 

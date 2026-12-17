@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "extras": [
+    {
+      "name": "valeos-system-info",
+      "version": "1.0.0",
+      "description": "Show ValeOS version, hardware, network and disk information.",
+      "license": "MIT",
+      "url": "file:///usr/share/valeos/extras/files/valeos-system-info",
+      "sha256": "7791846d01068f12c2f3863a7059b5aa0d672123290dbb70300e2110b437a67b",
+      "size": 1683,
+      "exec": "valeos-system-info",
+      "desktop": {
+        "name": "ValeOS System Info",
+        "exec": "valeos-system-info",
+        "icon": "utilities-system-monitor",
+        "terminal": false
+      }
+    }
+  ]
+}
