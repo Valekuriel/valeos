@@ -98,6 +98,10 @@ else:
     raise SystemExit("a non-boolean popular field must be invalid")
 if lib.uninstall_args({"backend": "apt", "package": "gimp"}) != ["apt-remove", "gimp"]:
     raise SystemExit("apt removal helper args are wrong")
+if lib.update_args({"backend": "apt", "package": "gimp"}) != ["apt-update", "gimp"]:
+    raise SystemExit("apt update helper args are wrong")
+if lib.update_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) is not None:
+    raise SystemExit("Flatpak apps must not have apt update args")
 if lib.uninstall_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-remove", "org.gnome.Boxes"]:
     raise SystemExit("Flatpak removal helper args are wrong")
 if lib.parse_progress("valeos-progress: 42 Installing gimp") != 0.42:
@@ -135,9 +139,10 @@ PY
 			grep -q 'flatpak' "${TMP_DIR}/store-helper" &&
 			grep -q 'dl.flathub.org' "${TMP_DIR}/store-helper" &&
 			grep -q 'dl.flatpark.org' "${TMP_DIR}/store-helper" &&
+			grep -q 'apt-update' "${TMP_DIR}/store-helper" &&
 			grep -q 'apt-remove' "${TMP_DIR}/store-helper" &&
 			grep -q 'flatpak-remove' "${TMP_DIR}/store-helper"; then
-			pass "the App Store helper can install and remove apt packages and Flatpak apps"
+			pass "the App Store helper can install, update and remove apt packages and Flatpak apps"
 		else
 			fail "the App Store helper is missing its apt or Flatpak install or remove paths"
 		fi
@@ -150,10 +155,11 @@ PY
 		if grep -q 'valeos-progress:' "${TMP_DIR}/store-helper" &&
 			grep -q 'parse_progress' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q '"popular", "Popular"' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter and Popular"
+			grep -q '"popular", "Popular"' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '_start_update' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular and Update"
 		else
-			fail "the App Store is missing progress markers, the source filter or Popular"
+			fail "the App Store is missing progress markers, the source filter, Popular or Update"
 		fi
 	fi
 

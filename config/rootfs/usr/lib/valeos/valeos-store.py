@@ -432,6 +432,13 @@ class StoreWindow(Gtk.ApplicationWindow):
         button.set_valign(Gtk.Align.CENTER)
         button.connect("clicked", self._on_card_clicked, app["id"])
         right.append(button)
+        update = Gtk.Button()
+        update.add_css_class("card-button")
+        update.add_css_class("update-btn")
+        update.set_valign(Gtk.Align.CENTER)
+        update.set_child(make_label("Update", "button-label", 0.5))
+        update.connect("clicked", self._on_update_clicked, app["id"])
+        right.append(update)
         remove = Gtk.Button()
         remove.add_css_class("card-button")
         remove.add_css_class("remove-btn")
@@ -446,6 +453,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             "cell": cell,
             "card": card,
             "button": button,
+            "update": update,
             "remove": remove,
             "badge": badge,
         }
@@ -457,7 +465,9 @@ class StoreWindow(Gtk.ApplicationWindow):
         if card is None:
             return
         installed = app_id in self.installed
+        app = self.app_by_id.get(app_id) or {}
         button = card["button"]
+        update = card["update"]
         remove = card["remove"]
         badge = card["badge"]
         card_box = card["card"]
@@ -467,9 +477,18 @@ class StoreWindow(Gtk.ApplicationWindow):
         card_box.remove_css_class("is-installed")
 
         if self.busy and self.busy_app == app_id:
-            text = "Removing..." if self.busy_operation == "remove" else "Installing..."
-            css_class = "busy-btn"
-            sensitive = False
+            if self.busy_operation == "remove":
+                text = "Removing..."
+                css_class = "busy-btn"
+                sensitive = False
+            elif self.busy_operation == "update":
+                text = "Open"
+                css_class = "open-btn"
+                sensitive = False
+            else:
+                text = "Installing..."
+                css_class = "busy-btn"
+                sensitive = False
         elif installed:
             text = "Open"
             css_class = "open-btn"
@@ -484,6 +503,17 @@ class StoreWindow(Gtk.ApplicationWindow):
         button.set_child(label)
         button.set_sensitive(sensitive)
         button.add_css_class(css_class)
+        can_update = installed and app.get("backend") == "apt"
+        update.set_visible(can_update)
+        update.set_sensitive(can_update and not self.busy)
+        updating = (
+            self.busy
+            and self.busy_app == app_id
+            and self.busy_operation == "update"
+        )
+        update.set_child(
+            make_label("Updating..." if updating else "Update", "button-label", 0.5)
+        )
         remove.set_visible(installed)
         remove.set_sensitive(installed and not self.busy)
 
@@ -517,6 +547,14 @@ class StoreWindow(Gtk.ApplicationWindow):
         if app is None or app_id not in self.installed:
             return
         self._show_remove_confirm(app)
+
+    def _on_update_clicked(self, _button: Gtk.Button, app_id: str) -> None:
+        if self.busy:
+            return
+        app = self.app_by_id.get(app_id)
+        if app is None or app_id not in self.installed or app.get("backend") != "apt":
+            return
+        self._start_update(app)
 
     def _show_remove_confirm(self, app: dict) -> None:
         dialog = Gtk.Window()
@@ -743,6 +781,88 @@ class StoreWindow(Gtk.ApplicationWindow):
         self._set_status(f"Could not remove {name}.", error=True, busy=False)
         self._show_error_dialog(
             f"Could not remove {name}",
+            friendly,
+            detail,
+        )
+        return False
+
+    def _start_update(self, app: dict) -> None:
+        self.busy = True
+        self.busy_app = app["id"]
+        self.busy_operation = "update"
+        self.operation_lines.clear()
+        self.progress_fraction = None
+        self._refresh_all_cards()
+        self._set_status(f"Checking updates for {app['name']}...", error=False, busy=True)
+        thread = threading.Thread(target=self._update_thread, args=(app,), daemon=True)
+        thread.start()
+
+    def _update_thread(self, app: dict) -> None:
+        command = lib.update_command(app)
+        if command is None:
+            GLib.idle_add(
+                self._finish_update,
+                app["id"],
+                127,
+                f"{app['name']} is not an Ubuntu package.",
+            )
+            return
+        try:
+            process = subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                errors="replace",
+            )
+        except OSError as error:
+            GLib.idle_add(
+                self._finish_update,
+                app["id"],
+                127,
+                f"Cannot start the update helper: {error}",
+            )
+            return
+
+        assert process.stdout is not None
+        for raw_line in process.stdout:
+            for part in raw_line.replace("\r", "\n").splitlines():
+                line = part.strip()
+                if not line:
+                    continue
+                if not lib.is_progress_line(line):
+                    self.operation_lines.append(line)
+                GLib.idle_add(self._show_progress_line, line)
+        code = process.wait()
+        GLib.idle_add(self._finish_update, app["id"], code, "")
+
+    def _finish_update(self, app_id: str, code: int, message: str) -> bool:
+        self.busy = False
+        self.busy_app = None
+        self.busy_operation = None
+        app = self.app_by_id.get(app_id)
+        name = app["name"] if app else app_id
+        if code == 0:
+            self.installed = lib.installed_app_ids(self.apps)
+            self._rebuild()
+            summary = (
+                self.operation_lines[-1]
+                if self.operation_lines
+                else f"{name} is already up to date."
+            )
+            self._set_status(summary, error=False, busy=False)
+            return False
+
+        detail = message or "\n".join(self.operation_lines) or "(no output)"
+        friendly = lib.explain_install_failure(
+            list(self.operation_lines),
+            message or f"The update failed with exit code {code}.",
+        )
+        self._refresh_all_cards()
+        self._set_status(f"Could not update {name}.", error=True, busy=False)
+        self._show_error_dialog(
+            f"Could not update {name}",
             friendly,
             detail,
         )

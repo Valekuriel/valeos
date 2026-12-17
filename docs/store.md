@@ -74,6 +74,15 @@ shared runtime, adds a margin, and compares that with the free space on
 the size it needs, the free space and the live-session hint. On an installed
 system the same check reports disk space instead of RAM.
 
+## Update an installed Ubuntu package
+
+Installed apps from the Ubuntu package backend have an **Update** button next
+to **Remove** in their card. The button runs the helper command
+`apt-update <package>`: it refreshes the package lists, asks apt to upgrade
+only that package, and reports either the new version or that the package is
+already up to date. Flatpak apps do not show this button; Flatpak updates are
+not part of the store yet.
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a

@@ -27,7 +27,7 @@ sudo ./build/build-iso.sh
 Output:
 
 ```
-build/out/valeos-0.0.18-amd64.iso
+build/out/valeos-0.0.19-amd64.iso
 build/out/valeos-0.0.16-amd64.iso.sha256
 build/out/valeos-0.0.16-amd64.packages.txt   (written by the ISO check)
 ```

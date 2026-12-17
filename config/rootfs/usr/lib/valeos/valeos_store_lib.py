@@ -358,6 +358,21 @@ def uninstall_command(app: dict, helper: str | None = None) -> list[str]:
     return privileged_command([helper or HELPER_PATH] + uninstall_args(app))
 
 
+def update_args(app: dict) -> list[str] | None:
+    """Helper arguments that update one installed apt entry, or None for Flatpak."""
+    if app.get("backend") == "apt":
+        return ["apt-update", str(app["package"])]
+    return None
+
+
+def update_command(app: dict, helper: str | None = None) -> list[str] | None:
+    """Full command that updates one apt entry, or None for Flatpak."""
+    args = update_args(app)
+    if args is None:
+        return None
+    return privileged_command([helper or HELPER_PATH] + args)
+
+
 def explain_install_failure(lines: list[str], fallback: str) -> str:
     """Turn install output into a short, helpful message for the user."""
     text = "\n".join(lines).lower()

@@ -8,6 +8,7 @@ argument and only runs apt-get or flatpak.
 
 Commands:
     apt-install <package>
+    apt-update <package>
     apt-remove <package>
     flatpak-install <flathub|flatpark> <app-id>
     flatpak-remove <app-id>
@@ -55,6 +56,7 @@ def fail(message: str) -> None:
 def usage() -> int:
     print(
         "usage: valeos-store-helper apt-install <package>\n"
+        "       valeos-store-helper apt-update <package>\n"
         "       valeos-store-helper apt-remove <package>\n"
         "       valeos-store-helper flatpak-install <flathub|flatpark> <app-id>\n"
         "       valeos-store-helper flatpak-remove <app-id>\n"
@@ -163,6 +165,63 @@ def apt_install(package: str) -> None:
         fail(f"{package} is not installed after apt-get")
     progress(100, f"Installed {package}.")
     say(f"Installed {package}.")
+
+
+def apt_update(package: str) -> None:
+    if not APT_PKG.match(package):
+        fail(f"invalid package name: {package!r}")
+    if shutil.which("apt-get") is None:
+        fail("apt-get is not installed in this image")
+
+    before = subprocess.run(
+        ["dpkg-query", "-W", "-f=${Status} ${Version}", package],
+        env=ENV,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if "install ok installed" not in before.stdout:
+        fail(f"{package} is not installed")
+    old_version = before.stdout.split("install ok installed", 1)[1].strip()
+
+    progress(5, "Refreshing package lists...")
+    code, lines = run_stream(["apt-get", "-q", "update"])
+    if code != 0:
+        fail(explain_failure("apt-get update", code, lines))
+
+    progress(20, f"Checking for updates to {package}...")
+    code, lines = run_stream(
+        [
+            "apt-get",
+            "install",
+            "-y",
+            "--only-upgrade",
+            "--no-install-recommends",
+            "-o",
+            "Dpkg::Options::=--force-confdef",
+            "-o",
+            "Dpkg::Options::=--force-confold",
+            package,
+        ]
+    )
+    if code != 0:
+        fail(explain_failure(f"apt-get update {package}", code, lines))
+
+    progress(90, f"Finishing update of {package}...")
+    after = subprocess.run(
+        ["dpkg-query", "-W", "-f=${Version}", package],
+        env=ENV,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    new_version = after.stdout.strip()
+    if new_version and new_version != old_version:
+        progress(100, f"Updated {package} to {new_version}.")
+        say(f"Updated {package} to {new_version}.")
+    else:
+        progress(100, f"{package} is already up to date.")
+        say(f"{package} is already up to date.")
 
 
 def apt_remove(package: str) -> None:
@@ -473,6 +532,8 @@ def main(argv: list[str]) -> int:
     action = argv[1]
     if action == "apt-install" and len(argv) == 3:
         apt_install(argv[2])
+    elif action == "apt-update" and len(argv) == 3:
+        apt_update(argv[2])
     elif action == "apt-remove" and len(argv) == 3:
         apt_remove(argv[2])
     elif action == "flatpak-install" and len(argv) == 4:
