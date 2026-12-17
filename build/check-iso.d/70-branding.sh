@@ -37,8 +37,9 @@ else
 	fail "Plymouth default theme is not valeos: the boot splash shows a stock theme"
 fi
 
-if unsquashfs -ll "${SQ}" etc/alternatives/default.plymouth 2>/dev/null |
-	grep -q 'valeos/valeos.plymouth'; then
+if unsquashfs -ll "${SQ}" etc/alternatives/default.plymouth \
+	> "${TMP_DIR}/default-plymouth-link.txt" 2>/dev/null &&
+	grep -q 'valeos/valeos.plymouth' "${TMP_DIR}/default-plymouth-link.txt"; then
 	pass "the default.plymouth alternative points to the ValeOS theme"
 else
 	fail "the default.plymouth alternative does not point to the ValeOS theme"

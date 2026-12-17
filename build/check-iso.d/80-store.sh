@@ -52,8 +52,9 @@ fi
 		fi
 	done
 
-	if unsquashfs -ll "${SQ}" usr/bin/valeos-store 2>/dev/null |
-		grep -q 'valeos-store.py'; then
+	if unsquashfs -ll "${SQ}" usr/bin/valeos-store \
+		> "${TMP_DIR}/store-bin-link.txt" 2>/dev/null &&
+		grep -q 'valeos-store.py' "${TMP_DIR}/store-bin-link.txt"; then
 		pass "/usr/bin/valeos-store points at the App Store program"
 	else
 		fail "/usr/bin/valeos-store is missing or does not point at the App Store program"
@@ -86,6 +87,15 @@ if not any(app["backend"] == "apt" for app in apps):
     raise SystemExit("no app uses the Ubuntu package backend")
 if not any(app["backend"] == "flatpak" for app in apps):
     raise SystemExit("no app uses the Flatpak backend")
+popular = [app for app in apps if app.get("popular") is True]
+if len(popular) < 6:
+    raise SystemExit("too few popular apps in the catalog")
+if len(lib.visible_apps(apps, set(), "popular", "", "all")) != len(popular):
+    raise SystemExit("popular filter is wrong")
+if lib.validate_catalog({"schema": 1, "categories": [{"id": "tools", "name": "Tools"}], "apps": [{"id": "x", "name": "X", "description": "d", "category": "tools", "backend": "apt", "package": "x", "icon": "x", "popular": "yes"}]}):
+    pass
+else:
+    raise SystemExit("a non-boolean popular field must be invalid")
 if lib.uninstall_args({"backend": "apt", "package": "gimp"}) != ["apt-remove", "gimp"]:
     raise SystemExit("apt removal helper args are wrong")
 if lib.uninstall_args({"backend": "flatpak", "package": "org.gnome.Boxes"}) != ["flatpak-remove", "org.gnome.Boxes"]:
@@ -139,10 +149,11 @@ PY
 		fi
 		if grep -q 'valeos-progress:' "${TMP_DIR}/store-helper" &&
 			grep -q 'parse_progress' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress and has the source filter"
+			grep -q 'store-filter' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q '"popular", "Popular"' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter and Popular"
 		else
-			fail "the App Store is missing progress markers or the source filter"
+			fail "the App Store is missing progress markers, the source filter or Popular"
 		fi
 	fi
 

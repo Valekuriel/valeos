@@ -54,8 +54,9 @@ fi
 		fi
 	fi
 
-	if unsquashfs -ll "${SQ}" usr/bin/valeos-extras 2>/dev/null |
-		grep -q 'valeos-extras'; then
+	if unsquashfs -ll "${SQ}" usr/bin/valeos-extras \
+		> "${TMP_DIR}/extras-link.txt" 2>/dev/null &&
+		grep -q 'valeos-extras' "${TMP_DIR}/extras-link.txt"; then
 		pass "/usr/bin/valeos-extras points at the extras client"
 	else
 		fail "/usr/bin/valeos-extras is missing or does not point at the extras client"

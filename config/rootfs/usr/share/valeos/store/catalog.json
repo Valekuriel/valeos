@@ -10,6 +10,7 @@
   "apps": [
     {
       "id": "brave",
+      "popular": true,
       "name": "Brave",
       "category": "browsers",
       "backend": "flatpak",
@@ -62,6 +63,7 @@
     },
     {
       "id": "firefox",
+      "popular": true,
       "name": "Firefox",
       "category": "browsers",
       "backend": "flatpak",
@@ -101,6 +103,7 @@
     },
     {
       "id": "epiphany",
+      "popular": true,
       "name": "GNOME Web",
       "category": "browsers",
       "backend": "apt",
@@ -114,6 +117,7 @@
     },
     {
       "id": "gimp",
+      "popular": true,
       "name": "GIMP",
       "category": "creative",
       "backend": "apt",
@@ -125,6 +129,7 @@
     },
     {
       "id": "inkscape",
+      "popular": true,
       "name": "Inkscape",
       "category": "creative",
       "backend": "apt",
@@ -147,6 +152,7 @@
     },
     {
       "id": "blender",
+      "popular": true,
       "name": "Blender",
       "category": "creative",
       "backend": "apt",
@@ -191,6 +197,7 @@
     },
     {
       "id": "discord",
+      "popular": true,
       "name": "Discord",
       "category": "tools",
       "backend": "flatpak",
@@ -202,6 +209,7 @@
     },
     {
       "id": "spotify",
+      "popular": true,
       "name": "Spotify",
       "category": "tools",
       "backend": "flatpak",
@@ -213,6 +221,7 @@
     },
     {
       "id": "vlc",
+      "popular": true,
       "name": "VLC",
       "category": "tools",
       "backend": "apt",
@@ -235,6 +244,7 @@
     },
     {
       "id": "libreoffice",
+      "popular": true,
       "name": "LibreOffice",
       "category": "tools",
       "backend": "flatpak",
@@ -268,6 +278,7 @@
     },
     {
       "id": "steam",
+      "popular": true,
       "name": "Steam",
       "category": "games",
       "backend": "flatpak",
@@ -378,6 +389,7 @@
     },
     {
       "id": "signal",
+      "popular": true,
       "name": "Signal",
       "category": "tools",
       "backend": "flatpak",

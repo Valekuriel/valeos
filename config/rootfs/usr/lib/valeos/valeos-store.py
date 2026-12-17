@@ -153,7 +153,7 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.side_list.add_css_class("sidebar-list")
         self.side_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.side_list.set_activate_on_single_click(True)
-        entries = [("all", "All apps"), ("available", "Available")]
+        entries = [("all", "All apps"), ("popular", "Popular"), ("available", "Available")]
         entries += [(category["id"], category["name"]) for category in self.categories]
         entries.append(("installed", "Installed"))
         for key, label_text in entries:
@@ -350,6 +350,8 @@ class StoreWindow(Gtk.ApplicationWindow):
                 self.empty_label.set_label("Nothing installed yet.")
             elif not query.strip() and self.selected_filter == "available":
                 self.empty_label.set_label("Every catalog app is installed.")
+            elif not query.strip() and self.selected_filter == "popular":
+                self.empty_label.set_label("No popular apps match this filter.")
             elif not query.strip() and self.backend_filter != "all":
                 self.empty_label.set_label("No apps from this source.")
             else:
@@ -365,6 +367,8 @@ class StoreWindow(Gtk.ApplicationWindow):
                 count = len(self.installed)
             elif key == "available":
                 count = max(0, len(self.apps) - len(self.installed))
+            elif key == "popular":
+                count = sum(1 for app in self.apps if app.get("popular") is True)
             else:
                 count = sum(1 for app in self.apps if app["category"] == key)
             count_label.set_label(str(count))

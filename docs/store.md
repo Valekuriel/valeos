@@ -44,7 +44,8 @@ as before. Progress markers are kept out of the error log.
 
 ## Search and filters
 
-The sidebar has **All apps**, **Available** (not installed), the five
+The sidebar has **All apps**, **Popular** (a hand-picked set with at least
+one app from each big group), **Available** (not installed), the five
 categories and **Installed**. The toolbar has a search field and a source
 filter (**All sources**, **Ubuntu packages**, **Flatpak**). Search matches the
 name, description, category and keywords; every word must match. `Ctrl+F`
@@ -91,6 +92,7 @@ list of `apps`. An app has:
 | `run` | command list that starts the app (optional; Flatpak defaults to `flatpak run`) |
 | `desktop` | desktop file id, used to make a browser the default (optional) |
 | `browser` | `true` makes the app a choice in the first-start browser dialog |
+| `popular` | `true` lists the app under **Popular** (optional) |
 | `keywords` | search words (optional) |
 
 `valeos_store_lib.validate_catalog` checks the whole file. The build check

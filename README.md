@@ -3,7 +3,7 @@
 ValeOS is a small Linux distribution for one person. It is built from Ubuntu
 24.04 LTS packages, with a plain GNOME desktop and the Calamares installer.
 
-Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.17`.
+Public name: **Valekuriel**. Hostname: `valeos`. Version: `0.0.18`.
 
 ## Build
 
@@ -13,7 +13,7 @@ On a Linux machine with sudo:
 sudo ./build/build-iso.sh
 ```
 
-The result is `build/out/valeos-0.0.17-amd64.iso`, with its sha256 file and the
+The result is `build/out/valeos-0.0.18-amd64.iso`, with its sha256 file and the
 exact package list next to it. The build runs `build/check-iso.sh`, fails when
 the check fails, and prints the ISO size when it finishes.
 
@@ -43,7 +43,7 @@ the release with the ISO and its sha256 attached.
   metapackages, no Ubuntu theme. Snaps are off.
 - A **ValeOS App Store** in the dock: a GTK 4 app in the dark warm-gray and
   amber palette that installs curated apps from Ubuntu packages and Flatpak
-  (Flathub and FlatPark) with progress, errors, search and categories.
+  (Flathub and FlatPark) with progress, errors, search, a **Popular** filter and categories.
 - A **first-start welcome window** on the installed system: it points to the App Store, the browser dialog and Settings.
 - A **first-start browser dialog** in the same palette: on the first login of
   each user it offers Brave, Chrome, Zen, Helium, Firefox and more, installs the
@@ -110,7 +110,7 @@ the release with the ISO and its sha256 attached.
 
 ## State
 
-Version 0.0.17 builds a bootable live ISO with plain GNOME, the Calamares
+Version 0.0.18 builds a bootable live ISO with plain GNOME, the Calamares
 installer, the App Store, the first-start browser dialog and a working
 wallpaper picker in GNOME Settings. The ISO check writes command output to
 temp files before it greps, so it cannot fail with SIGPIPE under `pipefail`. A real ISO build still needs a machine with root

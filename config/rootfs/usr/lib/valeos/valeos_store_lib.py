@@ -141,6 +141,9 @@ def validate_catalog(data: object) -> list[str]:
             ):
                 errors.append(f"{label} has an invalid run command")
 
+        if "popular" in app and not isinstance(app["popular"], bool):
+            errors.append(f"{label} has a non-boolean popular field")
+
         if "keywords" in app:
             keywords = app["keywords"]
             if not isinstance(keywords, list) or not all(
@@ -199,7 +202,9 @@ def visible_apps(
             continue
         if selected_filter == "available" and app_id in installed_ids:
             continue
-        if selected_filter not in ("all", "installed", "available"):
+        if selected_filter == "popular" and app.get("popular") is not True:
+            continue
+        if selected_filter not in ("all", "installed", "available", "popular"):
             if app.get("category") != selected_filter:
                 continue
         if backend != "all" and app.get("backend") != backend:
