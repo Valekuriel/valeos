@@ -347,6 +347,8 @@ class StoreWindow(Gtk.ApplicationWindow):
         self.selected_filter = "all"
         self.side_list.select_row(self.side_rows["all"][0])
         self._rebuild()
+        if not self.busy:
+            self._set_status("Search and filters cleared.", error=False, busy=False)
 
     def _on_key_pressed(
         self,
