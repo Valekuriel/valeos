@@ -24,6 +24,7 @@ import valeos_store_lib as lib  # noqa: E402
 import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 APP_ID = "org.valeos.BrowserSetup"
@@ -197,7 +198,7 @@ class BrowserSetupWindow(Gtk.ApplicationWindow):
         self.grid.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.grid.set_homogeneous(True)
         self.grid.set_max_children_per_line(4)
-        self.grid.set_min_children_per_line(2)
+        self.grid.set_min_children_per_line(4)
         self.grid.set_row_spacing(10)
         self.grid.set_column_spacing(10)
         self.grid.set_margin_top(14)
@@ -558,8 +559,20 @@ class BrowserSetupApplication(Gtk.Application):
             return
         window = BrowserSetupWindow(self, catalog)
         self.window = window
-        window.fullscreen()
+        display = Gdk.Display.get_default()
+        if display is not None:
+            monitors = display.get_monitors()
+            if monitors is not None and monitors.get_n_items() > 0:
+                geometry = monitors.get_item(0).get_geometry()
+                window.set_default_size(geometry.width, geometry.height)
         window.present()
+        window.fullscreen()
+        GLib.idle_add(self._ensure_fullscreen, window)
+
+    def _ensure_fullscreen(self, window: Gtk.Window) -> bool:
+        if window.get_visible() and not window.is_fullscreen():
+            window.fullscreen()
+        return False
 
 
 def main(argv: list[str]) -> int:
