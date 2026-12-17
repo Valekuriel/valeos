@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Welcome to ValeOS
+GenericName=First steps
+Comment=Open the first steps for your new ValeOS desktop
+Exec=/usr/bin/valeos-welcome --force
+TryExec=/usr/bin/valeos-welcome
+Icon=help-about
+Terminal=false
+StartupNotify=true
+Categories=Utility;Settings;
+Keywords=welcome;first;setup;help;valeos;

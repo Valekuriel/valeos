@@ -1,0 +1,13 @@
+[Unit]
+Description=ValeOS first-start welcome window
+Documentation=file:/usr/share/doc/valeos/welcome.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/valeos/welcome.sh
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target
