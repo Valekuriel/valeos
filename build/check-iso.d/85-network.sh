@@ -30,7 +30,8 @@ fi
 	INSTALLED="$(sq_cat var/lib/dpkg/status 2>/dev/null |
 		awk '/^Package: /{pkg=$2} /^Status: install ok installed/{print pkg}' || true)"
 	if [ -n "$INSTALLED" ]; then
-		if printf '%s\n' "$INSTALLED" | grep -qx 'network-manager'; then
+		printf '%s\n' "$INSTALLED" > "${TMP_DIR}/network-installed.txt"
+		if grep -qx 'network-manager' "${TMP_DIR}/network-installed.txt"; then
 			pass "package network-manager is installed"
 		else
 			fail "package network-manager is not installed"

@@ -152,7 +152,8 @@ PY
 
 	if sq_exists usr/share/applications/valeos-store.desktop; then
 		ENTRY="$(sq_cat usr/share/applications/valeos-store.desktop)"
-		if printf '%s\n' "$ENTRY" | grep -qiE '^(Hidden|NoDisplay)=true'; then
+		printf '%s\n' "$ENTRY" > "${TMP_DIR}/store-entry.desktop"
+		if grep -qiE '^(Hidden|NoDisplay)=true' "${TMP_DIR}/store-entry.desktop"; then
 			fail "valeos-store.desktop is hidden: the user cannot start the App Store"
 		else
 			pass "the App Store launcher is visible"
@@ -166,7 +167,8 @@ PY
 	fi
 
 	if sq_exists etc/dconf/db/local.d/00-valeos &&
-		sq_cat etc/dconf/db/local.d/00-valeos | grep -q 'valeos-store.desktop'; then
+		sq_cat etc/dconf/db/local.d/00-valeos > "${TMP_DIR}/store-dconf" &&
+		grep -q 'valeos-store.desktop' "${TMP_DIR}/store-dconf"; then
 		pass "the App Store is in the dock favourites"
 	else
 		fail "the App Store is not in the dock favourites"
@@ -179,8 +181,9 @@ PY
 	INSTALLED="$(sq_cat var/lib/dpkg/status 2>/dev/null |
 		awk '/^Package: /{pkg=$2} /^Status: install ok installed/{print pkg}' || true)"
 	if [ -n "$INSTALLED" ]; then
+		printf '%s\n' "$INSTALLED" > "${TMP_DIR}/store-installed.txt"
 		for expected in python3-gi flatpak xdg-desktop-portal xdg-desktop-portal-gnome; do
-			if printf '%s\n' "$INSTALLED" | grep -qx "$expected"; then
+			if grep -qx "$expected" "${TMP_DIR}/store-installed.txt"; then
 				pass "package $expected is installed for the App Store"
 			else
 				fail "package $expected is not installed: the App Store or its apps cannot work"

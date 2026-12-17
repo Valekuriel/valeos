@@ -71,8 +71,8 @@ fi
 	fi
 
 	if sq_exists usr/lib/systemd/user/valeos-browser-setup.service; then
-		SERVICE="$(sq_cat usr/lib/systemd/user/valeos-browser-setup.service)"
-		if printf '%s\n' "$SERVICE" | grep -qx 'ExecStart=/usr/lib/valeos/browser-setup.sh'; then
+		sq_cat usr/lib/systemd/user/valeos-browser-setup.service > "${TMP_DIR}/browser-setup.service" || true
+		if grep -qx 'ExecStart=/usr/lib/valeos/browser-setup.sh' "${TMP_DIR}/browser-setup.service"; then
 			pass "the browser setup service runs the launcher"
 		else
 			fail "the browser setup service does not run /usr/lib/valeos/browser-setup.sh"
@@ -81,14 +81,16 @@ fi
 
 	if unsquashfs -ll "${SQ}" \
 		etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-browser-setup.service \
-		2>/dev/null | grep -q 'valeos-browser-setup.service'; then
+		> "${TMP_DIR}/browser-skel-link.txt" 2>/dev/null &&
+		grep -q 'valeos-browser-setup.service' "${TMP_DIR}/browser-skel-link.txt"; then
 		pass "new users get the browser setup service at first login"
 	else
 		fail "the skel symlink for valeos-browser-setup.service is missing: users are never asked"
 	fi
 
-	if unsquashfs -ll "${SQ}" usr/bin/valeos-browser-setup 2>/dev/null |
-		grep -q 'browser-setup.sh'; then
+	if unsquashfs -ll "${SQ}" usr/bin/valeos-browser-setup \
+		> "${TMP_DIR}/browser-setup-link.txt" 2>/dev/null &&
+		grep -q 'browser-setup.sh' "${TMP_DIR}/browser-setup-link.txt"; then
 		pass "/usr/bin/valeos-browser-setup points at the browser setup launcher"
 	else
 		fail "/usr/bin/valeos-browser-setup is missing or does not point at the launcher"

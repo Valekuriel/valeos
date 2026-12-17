@@ -187,8 +187,8 @@ PY
 
 	if sq_exists usr/lib/systemd/user/valeos-wallpaper-watch.service; then
 		SERVICE_TEXT="$(sq_cat usr/lib/systemd/user/valeos-wallpaper-watch.service)"
-		if printf '%s\n' "$SERVICE_TEXT" |
-			grep -qx 'ExecStart=/bin/sh /usr/lib/valeos/wallpaper-watch.sh --watch'; then
+		printf '%s\n' "$SERVICE_TEXT" > "${TMP_DIR}/wallpaper-watch.service"
+		if grep -qx 'ExecStart=/bin/sh /usr/lib/valeos/wallpaper-watch.sh --watch' "${TMP_DIR}/wallpaper-watch.service"; then
 			pass "the wallpaper watcher service runs in watch mode"
 		else
 			fail "the wallpaper watcher service does not run wallpaper-watch.sh --watch"
@@ -197,7 +197,8 @@ PY
 
 	if unsquashfs -ll "${SQ}" \
 		etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-wallpaper-watch.service \
-		2>/dev/null | grep -q 'valeos-wallpaper-watch.service'; then
+		> "${TMP_DIR}/wallpaper-skel-link.txt" 2>/dev/null &&
+		grep -q 'valeos-wallpaper-watch.service' "${TMP_DIR}/wallpaper-skel-link.txt"; then
 		pass "new users get the wallpaper watcher service"
 	else
 		fail "the skel symlink for valeos-wallpaper-watch.service is missing"

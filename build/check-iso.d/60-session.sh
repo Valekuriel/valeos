@@ -125,13 +125,14 @@ fi
 
 	RULE=etc/polkit-1/rules.d/49-valeos-live-installer.rules
 	if sq_exists "$RULE"; then
-		RULE_TEXT="$(sq_cat "$RULE")"
-		if printf '%s\n' "$RULE_TEXT" | grep -qF '"/usr/lib/valeos/install-now"'; then
+		sq_cat "$RULE" > "${TMP_DIR}/valeos-live-installer.rules" || true
+		RULE_FILE="${TMP_DIR}/valeos-live-installer.rules"
+		if grep -qF '"/usr/lib/valeos/install-now"' "$RULE_FILE"; then
 			pass "the polkit rule names the installer launcher program"
 		else
 			fail "the polkit rule does not name /usr/lib/valeos/install-now: pkexec asks for a password"
 		fi
-		if printf '%s\n' "$RULE_TEXT" | grep -qE '"/usr/bin/(env|calamares)"'; then
+		if grep -qE '"/usr/bin/(env|calamares)"' "$RULE_FILE"; then
 			fail "the polkit rule trusts /usr/bin/env or /usr/bin/calamares directly instead of the launcher"
 		else
 			pass "the polkit rule trusts no program other than the installer launcher"
@@ -148,14 +149,16 @@ fi
 		fail "no text editor: /usr/bin/gnome-text-editor is missing"
 	fi
 	if sq_exists usr/share/applications/org.gnome.TextEditor.desktop &&
-		sq_cat usr/share/applications/org.gnome.TextEditor.desktop | grep -q 'MimeType=.*text/plain'; then
+		sq_cat usr/share/applications/org.gnome.TextEditor.desktop > "${TMP_DIR}/text-editor.desktop" &&
+		grep -q 'MimeType=.*text/plain' "${TMP_DIR}/text-editor.desktop"; then
 		pass "Text Editor is the desktop handler for text/plain"
 	else
 		fail "the Text Editor desktop entry is missing or does not claim text/plain"
 	fi
 	if sq_exists etc/xdg/mimeapps.list &&
-		sq_cat etc/xdg/mimeapps.list | grep -qx 'text/plain=org.gnome.TextEditor.desktop' &&
-		sq_cat etc/xdg/mimeapps.list | grep -qx 'text/x-log=org.gnome.TextEditor.desktop'; then
+		sq_cat etc/xdg/mimeapps.list > "${TMP_DIR}/mimeapps.list" &&
+		grep -qx 'text/plain=org.gnome.TextEditor.desktop' "${TMP_DIR}/mimeapps.list" &&
+		grep -qx 'text/x-log=org.gnome.TextEditor.desktop' "${TMP_DIR}/mimeapps.list"; then
 		pass "double click on a .log or text file opens Text Editor"
 	else
 		fail "no default text editor for text/plain and text/x-log: a .log file does not open on double click"
@@ -180,7 +183,8 @@ fi
 		fail "Settings /usr/bin/gnome-control-center is missing"
 	fi
 	if sq_exists usr/share/applications/gnome-keyboard-panel.desktop; then
-		if sq_cat usr/share/applications/gnome-keyboard-panel.desktop | grep -q '^Exec=gnome-control-center keyboard'; then
+		sq_cat usr/share/applications/gnome-keyboard-panel.desktop > "${TMP_DIR}/gnome-keyboard-panel.desktop" || true
+		if grep -q '^Exec=gnome-control-center keyboard' "${TMP_DIR}/gnome-keyboard-panel.desktop"; then
 			pass "Settings has the Keyboard panel with its input sources"
 		else
 			fail "the Keyboard panel desktop entry does not start gnome-control-center keyboard"
@@ -193,10 +197,11 @@ fi
 	INSTALLED="$(sq_cat var/lib/dpkg/status 2>/dev/null |
 		awk '/^Package: /{pkg=$2} /^Status: install ok installed/{print pkg}')"
 	if [ -n "$INSTALLED" ]; then
+		printf '%s\n' "$INSTALLED" > "${TMP_DIR}/session-installed.txt"
 		for expected in calamares qtwayland5 xauth zenity pkexec python3 \
 			python3-yaml python3-gi gnome-control-center gnome-control-center-data \
 			gnome-text-editor gnome-terminal ibus im-config tecla xkb-data iso-codes; do
-			if printf '%s\n' "$INSTALLED" | grep -qx "$expected"; then
+			if grep -qx "$expected" "${TMP_DIR}/session-installed.txt"; then
 				pass "package $expected is installed"
 			else
 				fail "package $expected is not installed"

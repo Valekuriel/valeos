@@ -31,7 +31,8 @@ fi
 		fi
 		pass "/$launcher exists"
 		ENTRY="$(sq_cat "$launcher")"
-		if printf '%s\n' "$ENTRY" | grep -qiE '^(Hidden|NoDisplay)=true'; then
+		printf '%s\n' "$ENTRY" > "${TMP_DIR}/launcher-entry.desktop"
+		if grep -qiE '^(Hidden|NoDisplay)=true' "${TMP_DIR}/launcher-entry.desktop"; then
 			fail "/$launcher is hidden, so the user cannot start the installer"
 		else
 			pass "/$launcher is visible"
@@ -51,7 +52,8 @@ fi
 	done
 
 	if sq_exists usr/share/applications/calamares.desktop; then
-		if sq_cat usr/share/applications/calamares.desktop | grep -qi '^Hidden=true'; then
+		sq_cat usr/share/applications/calamares.desktop > "${TMP_DIR}/calamares.desktop" || true
+		if grep -qi '^Hidden=true' "${TMP_DIR}/calamares.desktop"; then
 			pass "the package Calamares entry is hidden: one installer launcher only"
 		else
 			fail "usr/share/applications/calamares.desktop is visible: two installer launchers"
@@ -87,7 +89,8 @@ fi
 		fi
 	done
 	if sq_exists etc/sudoers.d/valeos-live &&
-		sq_cat etc/sudoers.d/valeos-live | grep -q 'NOPASSWD'; then
+		sq_cat etc/sudoers.d/valeos-live > "${TMP_DIR}/valeos-live.sudoers" &&
+		grep -q 'NOPASSWD' "${TMP_DIR}/valeos-live.sudoers"; then
 		pass "the live user has passwordless sudo for the installer"
 	else
 		fail "the live sudoers rule has no NOPASSWD: sudo asks for a password the live user does not have"
@@ -181,7 +184,8 @@ fi
 	else
 		for entry in $AUTOSTART; do
 			ENTRY="$(sq_cat "$entry")"
-			if printf '%s\n' "$ENTRY" | grep -qiE '^(Hidden=true|X-GNOME-Autostart-enabled=false)'; then
+			printf '%s\n' "$ENTRY" > "${TMP_DIR}/autostart-entry.desktop"
+			if grep -qiE '^(Hidden=true|X-GNOME-Autostart-enabled=false)' "${TMP_DIR}/autostart-entry.desktop"; then
 				pass "$entry is disabled"
 				continue
 			fi

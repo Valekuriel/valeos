@@ -30,7 +30,8 @@ else
 fi
 
 if sq_exists etc/plymouth/plymouthd.conf &&
-	sq_cat etc/plymouth/plymouthd.conf | grep -qx 'Theme=valeos'; then
+	sq_cat etc/plymouth/plymouthd.conf > "${TMP_DIR}/plymouthd.conf" &&
+	grep -qx 'Theme=valeos' "${TMP_DIR}/plymouthd.conf"; then
 	pass "Plymouth default theme is valeos"
 else
 	fail "Plymouth default theme is not valeos: the boot splash shows a stock theme"
@@ -105,20 +106,18 @@ else
 fi
 
 if sq_exists usr/share/calamares/branding/valeos/branding.desc &&
-	sq_cat usr/share/calamares/branding/valeos/branding.desc |
-	grep -q 'SidebarBackground: "#1c1b19"' &&
-	sq_cat usr/share/calamares/branding/valeos/branding.desc |
-	grep -q 'SidebarBackgroundCurrent: "#d9a441"'; then
+	sq_cat usr/share/calamares/branding/valeos/branding.desc > "${TMP_DIR}/branding-palette.desc" &&
+	grep -q 'SidebarBackground: "#1c1b19"' "${TMP_DIR}/branding-palette.desc" &&
+	grep -q 'SidebarBackgroundCurrent: "#d9a441"' "${TMP_DIR}/branding-palette.desc"; then
 	pass "Calamares branding uses the warm dark and amber palette"
 else
 	fail "Calamares branding does not use the warm dark and amber palette"
 fi
 
 if sq_exists etc/gdm3/greeter.dconf-defaults &&
-	sq_cat etc/gdm3/greeter.dconf-defaults |
-	grep -qx '\[com/ubuntu/login-screen\]' &&
-	sq_cat etc/gdm3/greeter.dconf-defaults |
-	grep -q "background-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'"; then
+	sq_cat etc/gdm3/greeter.dconf-defaults > "${TMP_DIR}/greeter.dconf-defaults" &&
+	grep -qx '\[com/ubuntu/login-screen\]' "${TMP_DIR}/greeter.dconf-defaults" &&
+	grep -q "background-picture-uri='file:///usr/share/backgrounds/valeos/valeos-default.png'" "${TMP_DIR}/greeter.dconf-defaults"; then
 	pass "GDM login background points to the ValeOS static wallpaper"
 else
 	fail "GDM login background does not point to the ValeOS static wallpaper"
