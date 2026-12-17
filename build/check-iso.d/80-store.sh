@@ -199,8 +199,10 @@ PY
 			grep -q 'Show all apps' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q '_clear_filters' "${TMP_DIR}/store-valeos-store.py" &&
 			grep -q 'Search apps or descriptions' "${TMP_DIR}/store-valeos-store.py" &&
-			grep -q 'Search name, description, category or keywords' "${TMP_DIR}/store-valeos-store.py"; then
-			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters, the empty-state action, Esc reset and the description search hint"
+			grep -q 'Search name, description, category or keywords' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'empty_hint' "${TMP_DIR}/store-valeos-store.py" &&
+			grep -q 'Try a different word or clear the filters' "${TMP_DIR}/store-valeos-store.py"; then
+			pass "the App Store shows install progress, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters, the empty-state action and hint, Esc reset and the description search hint"
 		else
 			fail "the App Store is missing progress markers, the source filter, Popular, Update, the install queue, the last refresh time, app sizes, the right-click menu, Clear filters or the empty-state action"
 		fi
@@ -209,7 +211,8 @@ PY
 			grep -q 'context-item' "${TMP_DIR}/store-store.css" &&
 			grep -q 'clear-btn' "${TMP_DIR}/store-store.css" &&
 			grep -q '#9a9286' "${TMP_DIR}/store-store.css" &&
-			grep -q '#a39a8d' "${TMP_DIR}/store-store.css"; then
+			grep -q '#a39a8d' "${TMP_DIR}/store-store.css" &&
+			grep -q 'empty-hint' "${TMP_DIR}/store-store.css"; then
 			pass "the App Store stylesheet has the right-click menu, Clear filters and contrast styles"
 		else
 			fail "the App Store stylesheet is missing the right-click menu, Clear filters or contrast styles"

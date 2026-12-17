@@ -270,6 +270,12 @@ class StoreWindow(Gtk.ApplicationWindow):
         empty_box.set_halign(Gtk.Align.CENTER)
         self.empty_label = make_label("No apps match this search.", "empty-label", 0.5)
         empty_box.append(self.empty_label)
+        self.empty_hint = make_label(
+            "Try a different word or clear the filters.",
+            "empty-hint",
+            0.5,
+        )
+        empty_box.append(self.empty_hint)
         self.empty_button = Gtk.Button()
         self.empty_button.add_css_class("card-button")
         self.empty_button.set_halign(Gtk.Align.CENTER)
@@ -409,21 +415,27 @@ class StoreWindow(Gtk.ApplicationWindow):
         if visible:
             self.content_stack.set_visible_child_name("list")
         else:
+            show_hint = True
             if not query.strip() and self.selected_filter == "installed":
                 self.empty_label.set_label("Nothing installed yet.")
                 self.empty_button_label.set_label("Show all apps")
+                show_hint = False
             elif not query.strip() and self.selected_filter == "available":
                 self.empty_label.set_label("Every catalog app is installed.")
                 self.empty_button_label.set_label("Show all apps")
+                show_hint = False
             elif not query.strip() and self.selected_filter == "popular":
                 self.empty_label.set_label("No popular apps match this filter.")
                 self.empty_button_label.set_label("Show all apps")
+                show_hint = False
             elif not query.strip() and self.backend_filter != "all":
                 self.empty_label.set_label("No apps from this source.")
                 self.empty_button_label.set_label("Show all apps")
+                show_hint = False
             else:
                 self.empty_label.set_label("No apps match this search.")
                 self.empty_button_label.set_label("Clear search and filters")
+            self.empty_hint.set_visible(show_hint)
             self.content_stack.set_visible_child_name("empty")
         self._update_clear_button()
         self._update_side_counts()

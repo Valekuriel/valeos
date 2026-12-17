@@ -346,7 +346,13 @@ button.busy-btn {
 .empty-label {
   color: #b8b0a4;
   font-size: 11pt;
-  padding: 40px 40px 6px;
+  padding: 40px 40px 2px;
+}
+
+.empty-hint {
+  color: #9a9286;
+  font-size: 9pt;
+  padding: 0 40px 6px;
 }
 
 .statusbar {
