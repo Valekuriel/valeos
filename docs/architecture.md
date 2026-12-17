@@ -93,7 +93,7 @@ Inside the image:
 /usr/share/applications/valeos-store.desktop    App Store launcher
 /usr/share/applications/valeos-browser-setup.desktop  Choose Browser launcher
 /usr/share/icons/hicolor/scalable/apps/valeos-store.svg
-/usr/share/valeos/desktop/       the same launcher, for the desktop icon
+/usr/share/valeos/desktop/       Install ValeOS and App Store launchers for the desktop
 ```
 
 ## Live desktop and installer

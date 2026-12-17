@@ -1,6 +1,6 @@
 #!/bin/sh
-# Live session only: put the "Install ValeOS" launcher on the desktop and
-# mark it trusted, so one click starts the installer.
+# Live session only: put the "Install ValeOS" and "ValeOS App Store" launchers
+# on the desktop and mark them trusted, so one click starts them.
 #
 # Runs once per user, from valeos-first-login.service.
 set -eu
@@ -13,15 +13,16 @@ fi
 STAMP="${XDG_STATE_HOME:-$HOME/.local/state}/valeos/first-login.done"
 [ -e "$STAMP" ] && exit 0
 
-LAUNCHER_SOURCE="/usr/share/valeos/desktop/Install ValeOS.desktop"
-[ -f "$LAUNCHER_SOURCE" ] || exit 0
+LAUNCHER_DIR="/usr/share/valeos/desktop"
 
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2> /dev/null || echo "$HOME/Desktop")"
 mkdir -p "$DESKTOP_DIR"
-install -m 0755 "$LAUNCHER_SOURCE" "$DESKTOP_DIR/Install ValeOS.desktop"
-
-# GNOME asks before it runs an untrusted launcher. Mark this one trusted.
-gio set "$DESKTOP_DIR/Install ValeOS.desktop" metadata::trusted true 2> /dev/null || true
+for NAME in "Install ValeOS.desktop" "ValeOS App Store.desktop"; do
+	[ -f "$LAUNCHER_DIR/$NAME" ] || continue
+	install -m 0755 "$LAUNCHER_DIR/$NAME" "$DESKTOP_DIR/$NAME"
+	# GNOME asks before it runs an untrusted launcher. Mark these trusted.
+	gio set "$DESKTOP_DIR/$NAME" metadata::trusted true 2> /dev/null || true
+done
 
 mkdir -p "$(dirname "$STAMP")"
 : > "$STAMP"

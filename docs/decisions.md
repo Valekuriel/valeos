@@ -108,9 +108,11 @@ extension; that is a later piece.
 ## Desktop icons: Ding
 
 GNOME 46 shows no desktop icons without an extension. `desktop-icons-ng`
-(Ding) is installed and enabled, home and trash icons are off, and the
-installer launcher is placed on the desktop at first login and marked trusted
-with `gio set metadata::trusted true`.
+(Ding) is installed and enabled, home and trash icons are off. The installer
+and App Store launchers are placed on the live desktop at first login and
+marked trusted with `gio set metadata::trusted true`. The installed system has
+no installer launcher; its post-install hook puts the App Store launcher on
+the desktop for the new user and in `/etc/skel/Desktop` for later users.
 
 ## Wallpaper picker: generated XML and a poster watcher
 

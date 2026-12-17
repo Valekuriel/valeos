@@ -41,6 +41,20 @@ fi
 
 rm -f /usr/lib/valeos/install-now
 rm -f "/etc/skel/Desktop/Install ValeOS.desktop"
+
+# Put the App Store on the desktop of the installed system: new users get it
+# from /etc/skel, the user created by the installer gets it now.
+STORE_LAUNCHER="/usr/share/valeos/desktop/ValeOS App Store.desktop"
+if [ -f "$STORE_LAUNCHER" ]; then
+	mkdir -p /etc/skel/Desktop
+	install -m 0755 "$STORE_LAUNCHER" "/etc/skel/Desktop/ValeOS App Store.desktop"
+	for user_home in /home/*; do
+		[ -d "$user_home" ] || continue
+		mkdir -p "$user_home/Desktop"
+		install -m 0755 "$STORE_LAUNCHER" "$user_home/Desktop/ValeOS App Store.desktop"
+		chown -R "$(basename "$user_home")" "$user_home/Desktop"
+	done
+fi
 rm -f /etc/skel/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service
 for user_home in /home/* /root; do
 	rm -f "$user_home/.config/systemd/user/graphical-session.target.wants/valeos-first-login.service"

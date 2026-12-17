@@ -51,6 +51,37 @@ fi
 		fi
 	done
 
+	STORE_LAUNCHER="usr/share/valeos/desktop/ValeOS App Store.desktop"
+	if sq_exists "$STORE_LAUNCHER"; then
+		pass "/$STORE_LAUNCHER exists"
+		sq_cat "$STORE_LAUNCHER" > "${TMP_DIR}/store-launcher.desktop"
+		if grep -qiE '^(Hidden|NoDisplay)=true' "${TMP_DIR}/store-launcher.desktop"; then
+			fail "/$STORE_LAUNCHER is hidden"
+		else
+			pass "/$STORE_LAUNCHER is visible"
+		fi
+		if grep -qx 'Exec=/usr/bin/valeos-store' "${TMP_DIR}/store-launcher.desktop"; then
+			pass "/$STORE_LAUNCHER starts the App Store"
+		else
+			fail "/$STORE_LAUNCHER does not start /usr/bin/valeos-store"
+		fi
+	else
+		fail "/$STORE_LAUNCHER is missing from the image"
+	fi
+	if sq_exists usr/lib/valeos/first-login.sh &&
+		sq_cat usr/lib/valeos/first-login.sh | grep -qF 'ValeOS App Store.desktop'; then
+		pass "the live desktop places the App Store launcher on the desktop"
+	else
+		fail "the live desktop does not place the App Store launcher on the desktop"
+	fi
+	if sq_exists usr/lib/valeos/post-install.sh &&
+		sq_cat usr/lib/valeos/post-install.sh | grep -qF 'ValeOS App Store.desktop' &&
+		sq_cat usr/lib/valeos/post-install.sh | grep -qF '/etc/skel/Desktop/ValeOS App Store.desktop'; then
+		pass "the installed system puts the App Store launcher on the desktop"
+	else
+		fail "the installed system has no App Store desktop launcher"
+	fi
+
 	if sq_exists usr/share/applications/calamares.desktop; then
 		sq_cat usr/share/applications/calamares.desktop > "${TMP_DIR}/calamares.desktop" || true
 		if grep -qi '^Hidden=true' "${TMP_DIR}/calamares.desktop"; then
