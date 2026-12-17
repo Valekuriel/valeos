@@ -32,6 +32,17 @@ fi
 		fi
 	done
 
+	if sq_exists usr/share/icons/hicolor/icon-theme.cache; then
+		sq_cat usr/share/icons/hicolor/icon-theme.cache > "${TMP_DIR}/icon-theme.cache" || true
+		if [ -s "${TMP_DIR}/icon-theme.cache" ]; then
+			pass "the hicolor icon cache exists with the ValeOS icon"
+		else
+			fail "the hicolor icon cache is empty: the App Store icon falls back to a generic icon"
+		fi
+	else
+		fail "usr/share/icons/hicolor/icon-theme.cache is missing: the App Store icon falls back to a generic icon"
+	fi
+
 	for script in \
 		usr/lib/valeos/valeos-store.py \
 		usr/lib/valeos/valeos_store_lib.py \

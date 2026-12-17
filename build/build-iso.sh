@@ -453,6 +453,13 @@ stage_branding() {
 	chroot_run /bin/bash /tmp/valeos-branding/branding.chroot
 	rm -rf "${ROOTFS}/tmp/valeos-branding"
 
+	# The ValeOS icon is copied after the packages are installed. Refresh the
+	# hicolor cache so Ding, the dock and the app grid find valeos-store instead
+	# of falling back to a generic icon.
+	if [[ -f "${ROOTFS}/usr/share/icons/hicolor/index.theme" ]]; then
+		chroot_run gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+	fi
+
 	# The branding hook removes telemetry. It must never take Settings with
 	# it: gnome-control-center depends on whoopsie-preferences.
 	[[ -x "${ROOTFS}/usr/bin/gnome-control-center" ]] ||

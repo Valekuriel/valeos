@@ -112,7 +112,9 @@ GNOME 46 shows no desktop icons without an extension. `desktop-icons-ng`
 and App Store launchers are placed on the live desktop at first login and
 marked trusted with `gio set metadata::trusted true`. The installed system has
 no installer launcher; its post-install hook puts the App Store launcher on
-the desktop for the new user and in `/etc/skel/Desktop` for later users.
+the desktop for the new user and in `/etc/skel/Desktop` for later users. The
+build runs `gtk-update-icon-cache` after copying the ValeOS icon, because the
+cache from the package install does not know `valeos-store`.
 
 ## Wallpaper picker: generated XML and a poster watcher
 
