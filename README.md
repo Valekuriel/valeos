@@ -48,7 +48,9 @@ the release with the ISO and its sha256 attached.
   each user it offers Brave, Chrome, Zen, Helium, Firefox and more, installs the
   choice, makes it the default browser and saves the choice.
 - A live session that logs in by itself, with an **Install ValeOS** launcher on
-  the desktop and in the dock.
+  the desktop and in the dock. Changes live in RAM; the writable overlay uses up
+  to 80% of physical RAM, so Flatpak runtimes have room on a machine with
+  enough RAM.
 - The Calamares installer: automatic and manual partitioning, optional LUKS,
   locale, keyboard, user creation and GRUB for BIOS and UEFI.
 - A ValeOS wallpaper set in dark warm gray and amber: seven stills (including

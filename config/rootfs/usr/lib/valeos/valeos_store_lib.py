@@ -287,6 +287,14 @@ def install_command(app: dict, helper: str | None = None) -> list[str]:
 def explain_install_failure(lines: list[str], fallback: str) -> str:
     """Turn install output into a short, helpful message for the user."""
     text = "\n".join(lines).lower()
+    if "not enough free space for flatpak" in text:
+        for line in lines:
+            if "not enough free space for flatpak" in line.lower():
+                return line.split("valeos-store-helper:", 1)[-1].strip()
+        return (
+            "Not enough free space for Flatpak. The live session keeps changes "
+            "in RAM; install ValeOS to disk or use a machine with more RAM."
+        )
     if "not enough disk space" in text or "no space left on device" in text:
         return (
             "Not enough free disk space. In the live session changes are kept in "

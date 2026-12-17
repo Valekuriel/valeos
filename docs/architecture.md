@@ -13,7 +13,9 @@
 3. The menu boots `/live/vmlinuz` with `/live/initrd.img` and `boot=live`.
 4. live-boot mounts `/live/filesystem.squashfs` (zstd) as the root file system
    and live-config creates the live user `valeos`, named in
-   `/etc/live/config.conf` and in the boot parameters.
+   `/etc/live/config.conf` and in the boot parameters. The GRUB entries pass
+   `overlay-size=80%`, so the writable RAM overlay can use up to 80% of RAM
+   instead of the default 50%.
 5. GDM logs `valeos` in automatically and GNOME starts.
 
 The ISO is a hybrid image: it boots from a CD/DVD, from a USB drive in BIOS

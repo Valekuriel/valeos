@@ -171,7 +171,12 @@ class StoreWindow(Gtk.ApplicationWindow):
         spacer = Gtk.Box()
         spacer.set_vexpand(True)
         sidebar.append(spacer)
-        footer = make_label("Ubuntu packages + Flatpak", "side-footer")
+        footer = make_label(
+            "Ubuntu packages + Flatpak\nThe first Flatpak app also downloads a shared runtime.",
+            "side-footer",
+        )
+        footer.set_wrap(True)
+        footer.set_max_width_chars(24)
         footer.set_margin_start(14)
         footer.set_margin_end(14)
         footer.set_margin_bottom(14)

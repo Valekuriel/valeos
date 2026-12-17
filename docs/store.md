@@ -41,6 +41,16 @@ hint first: no network connection, or not enough free disk space (the live
 session keeps changes in RAM, so a large Flatpak runtime needs more RAM or an
 installed system).
 
+The live session writes to a RAM overlay. The GRUB menu entries pass
+`overlay-size=80%` to live-boot, so the overlay can grow to 80% of physical RAM
+instead of the default 50%. That gives a first Flatpak runtime room to fit on a
+machine with enough RAM. Before a Flatpak install, `valeos-store-helper` asks
+`flatpak remote-info` for the download and installed size of the app and its
+shared runtime, adds a margin, and compares that with the free space on
+`/var/lib/flatpak`. When space is short it stops before the download and names
+the size it needs, the free space and the live-session hint. On an installed
+system the same check reports disk space instead of RAM.
+
 ## Catalog format
 
 `catalog.json` has `schema: 1`, a list of `categories` (`id`, `name`) and a
