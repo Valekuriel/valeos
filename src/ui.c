@@ -49,7 +49,7 @@ LV_FONT_DECLARE(valeos_font_28)
 #define TITLE_H 42
 #define START_W 520
 #define TILE_W 224
-#define TILE_H 112
+#define TILE_H 96
 #define APP_GROUP_COUNT 2
 
 #include "cursor_map.h"
