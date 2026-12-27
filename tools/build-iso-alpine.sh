@@ -93,13 +93,13 @@ set timeout=5
 set default=0
 insmod all_video
 set gfxpayload=keep
-if [ "$grub_platform" = "efi" ]; then
+if [ "\$grub_platform" = "efi" ]; then
   set valeos_extra="nomodeset"
 else
   set valeos_extra=""
 fi
 menuentry "ValeOS $VERSION starten" {
-  linux /valeos/vmlinuz-lts $valeos_extra quiet loglevel=3 console=ttyS0,115200
+  linux /valeos/vmlinuz-lts \$valeos_extra quiet loglevel=3 console=ttyS0,115200
   initrd /valeos/initramfs.img
 }
 menuentry "ValeOS $VERSION - Sichere Grafik (nomodeset)" {

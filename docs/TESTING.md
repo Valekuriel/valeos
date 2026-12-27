@@ -1,6 +1,6 @@
 # ValeOS testen
 
-Stand: ValeOS 0.3.8, 27.12.2026. Getestet wurde headless in QEMU (BIOS und UEFI),
+Stand: ValeOS 0.3.9, 27.12.2026. Getestet wurde headless in QEMU (BIOS und UEFI),
 nicht in VirtualBox und nicht auf echter Hardware.
 
 ## ISO herunterladen und pruefen
