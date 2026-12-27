@@ -6,18 +6,25 @@ PLANID="${1:-}"; TOKEN="${2:-}"
 LOG=/run/valeos/install.log
 mkdir -p /run/valeos/backups /run/valeos
 : > "$LOG"
-log() { printf '%s\n' "$*" >> "$LOG"; }
-fail() { log "FEHLER: $*"; sync; echo "ERR|$* Bitte Protokoll pruefen: $LOG"; exit 0; }
+log() { printf '%s\n' "$*" | tee -a "$LOG" >/dev/null; }
+fail() {
+  log "FEHLER: $*"
+  sync
+  echo "ERR|$* Bitte Protokoll pruefen: $LOG"
+  exit 0
+}
 run() { log "+ $*"; "$@" >> "$LOG" 2>&1 || fail "Schritt fehlgeschlagen: $1"; }
 [[ "$PLANID" =~ ^[0-9a-f]{16}$ ]] || { echo "ERR|Ungueltiger Plan"; exit 0; }
 [ "$TOKEN" = "LOESCHEN" ] || { echo "ERR|Bestaetigung fehlt"; exit 0; }
 PFILE="/run/valeos/plan-$PLANID.env"
 [ -f "$PFILE" ] || { echo "ERR|Plan abgelaufen. Bitte neu waehlen."; exit 0; }
+# shellcheck disable=SC1090
 source "$PFILE"
 log "ValeOS $PLANID: $(date -u +%FT%TZ) auf $DISK, Partition $PARTDEV"
 command -v parted >/dev/null || fail "parted fehlt"
 command -v mkfs.ext4 >/dev/null || fail "mkfs.ext4 fehlt"
 command -v grub-install >/dev/null || fail "grub-install fehlt"
+# 1. revalidate the world
 SCAN=$(/usr/lib/valeos/valeos-scan.sh)
 NOW=$(printf '%s\n' "$SCAN" | awk -F'|' -v d="$DISK" -v p="$PARTDEV" '$1=="PART" && $12==d && $2==p {print; exit}')
 [ -n "$NOW" ] || fail "Die gewaehlte Partition existiert nicht mehr."
@@ -30,18 +37,20 @@ if [ "$BOOTMODE" = uefi ]; then
   sb=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | tr -d ' ')
   [ "${sb:-0}" = "1" ] && fail "Secure Boot ist aktiv. Bitte ausschalten."
 fi
-log "Pruefung bestanden: $n_dev $n_start..$n_end ($n_fs)"
+log "Neustart-Pruefung bestanden: $n_dev $n_start..$n_end ($n_fs)"
+# 2. backup partition table before any write
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 BDIR=/run/valeos/backups
 BASE="$BDIR/$DISKNAME-$TS"
+log "+ sfdisk --dump $DISK"
 sfdisk --dump "$DISK" > "$BASE.sfdisk" 2>>"$LOG" || fail "sfdisk-Sicherung fehlgeschlagen"
 SECTORS=$(blockdev --getsz "$DISK") || fail "Plattengroesse nicht lesbar"
-dd if="$DISK" of="$BASE-head.bin" bs=512 count=2048 status=none 2>>"$LOG" || fail "Sicherung fehlgeschlagen"
+run dd if="$DISK" of="$BASE-head.bin" bs=512 count=2048 status=none
 TAIL=$((SECTORS > 4096 ? SECTORS - 2048 : 0))
-[ "$TAIL" -gt 0 ] && { dd if="$DISK" of="$BASE-tail.bin" bs=512 skip="$TAIL" count=2048 status=none 2>>"$LOG" || fail "Sicherung fehlgeschlagen"; }
+[ "$TAIL" -gt 0 ] && run dd if="$DISK" of="$BASE-tail.bin" bs=512 skip="$TAIL" count=2048 status=none
 sc=$(sha256sum "$BASE.sfdisk" | awk '{print $1}')
 cat > "$BASE.meta" <<EOF
-volume=$DISK
+disk=$DISK
 model=$MODEL
 serial=$(cat /sys/block/$DISKNAME/device/serial 2>/dev/null || echo unknown)
 sectors=$SECTORS
@@ -51,8 +60,9 @@ plan=$PLANID
 sfdisk_sha256=$sc
 note=Partition table only. Files are NOT backed up.
 EOF
-sync
+run sync
 log "Partitionstabelle gesichert: $BASE.*"
+# persistent copy of backup on an existing ESP
 BK_PERSIST=""
 if [ "$HAS_ESP" = 1 ] && [ "$NEW_ESP" = 0 ]; then
   mkdir -p /run/valeos/esp-bk
@@ -62,17 +72,22 @@ if [ "$HAS_ESP" = 1 ] && [ "$NEW_ESP" = 0 ]; then
     sync; umount /run/valeos/esp-bk >>"$LOG" 2>&1 || true
   fi
 fi
+# 3. edit the partition table (libparted via parted)
 run parted -s "$DISK" unit s rm "$PARTNUM"
 if [ "$BOOTMODE" = uefi ] && [ "$NEW_ESP" = 1 ]; then
   if [ "$PTTYPE" = gpt ]; then
     run parted -s "$DISK" unit s mkpart "ValeOS EFI" fat32 "${ESP_START_NEW}s" "${ESP_END_NEW}s"
-    ESP_TMP=$(lsblk -J -b -o PATH,TYPE,START "$DISK" | jq -r --argjson s "$ESP_START_NEW" '.. | objects | select(.type?=="part" and ((.start|tonumber)==$s)) | .path' | head -1)
-    [ -n "$ESP_TMP" ] || fail "Neue ESP nicht gefunden"
-    PN=$(lsblk -n -o PARTN "$ESP_TMP" | tr -d ' ')
+    ESP_NUM=$(lsblk -J -b -o PATH,TYPE,START "$DISK" | jq -r --argjson s "$ESP_START_NEW" '.. | objects | select(.type?=="part" and ((.start|tonumber)==$s)) | .path' | head -1)
+    [ -n "$ESP_NUM" ] || fail "Neue ESP nicht gefunden"
+    PN=$(lsblk -n -o PARTN "$ESP_NUM" | tr -d ' ')
     run parted -s "$DISK" set "$PN" esp on
   else fail "UEFI mit MBR ist nicht erlaubt"; fi
 fi
-if [ "$PTTYPE" = gpt ]; then run parted -s "$DISK" unit s mkpart "ValeOS" ext4 "${ROOT_START}s" "${ROOT_END}s"; else run parted -s "$DISK" unit s mkpart primary ext4 "${ROOT_START}s" "${ROOT_END}s"; fi
+if [ "$PTTYPE" = gpt ]; then
+  run parted -s "$DISK" unit s mkpart "ValeOS" ext4 "${ROOT_START}s" "${ROOT_END}s"
+else
+  run parted -s "$DISK" unit s mkpart primary ext4 "${ROOT_START}s" "${ROOT_END}s"
+fi
 run partprobe "$DISK"
 sleep 2; mdev -s 2>/dev/null || true
 find_by_start() { lsblk -J -b -o PATH,TYPE,START "$DISK" | jq -r --argjson s "$1" '.. | objects | select(.type?=="part" and ((.start|tonumber)==$s)) | .path' | head -1; }
@@ -86,6 +101,7 @@ run mkfs.ext4 -F -L ValeOS "$ROOTDEV"
 run mkdir -p /mnt/valeos
 run mount "$ROOTDEV" /mnt/valeos
 ROOT_UUID=$(blkid -s UUID -o value "$ROOTDEV"); [ -n "$ROOT_UUID" ] || fail "Root-UUID nicht lesbar"
+# 4. install system files
 ROOTFS_TAR=/iso/valeos/rootfs.tar
 [ -f "$ROOTFS_TAR" ] || fail "rootfs.tar nicht gefunden. Live-ISO unvollstaendig?"
 run tar -xpf "$ROOTFS_TAR" -C /mnt/valeos
@@ -95,16 +111,17 @@ cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs n
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
 mkdir -p /mnt/valeos/etc/valeos
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
-{"version":"0.1.0","installed_utc":"$TS","disk":"$DISK","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE"}
+{"version":"0.1.0","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTSTYLE_PLACEHOLDER","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
 EOF
+sed -i "s|$ROOTSTYLE_PLACEHOLDER|$ROOTDEV|" /mnt/valeos/etc/valeos/install.json
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
 EOF
-ESP_UUID=""
 if [ "$HAS_ESP" = 1 ]; then
   ESP_UUID=$(blkid -s UUID -o value "$ESP_PATH" 2>/dev/null || true)
   [ -n "$ESP_UUID" ] && echo "UUID=$ESP_UUID  /boot/efi  vfat  umask=0077  0 2" >> /mnt/valeos/etc/fstab
 fi
+# 5. bootloader
 BOOT_OK=0; BOOT_NOTE=""
 if [ "$BOOTMODE" = uefi ]; then
   run mount -t vfat "$ESP_PATH" /mnt/valeos/boot/efi
@@ -123,17 +140,40 @@ if [ "$BOOTMODE" = uefi ]; then
     cp /mnt/valeos/boot/efi/EFI/ValeOS/grubx64.efi /mnt/valeos/boot/efi/EFI/BOOT/BOOTX64.EFI >>"$LOG" 2>&1 && BOOT_NOTE="$BOOT_NOTE, Fallback BOOTX64.EFI"
   fi
 else
-  if grub-install --target=i386-pc --boot-directory=/mnt/valeos/boot --recheck "$DISK" >>"$LOG" 2>&1; then BOOT_OK=1; BOOT_NOTE="GRUB BIOS im MBR von $DISK"; fi
+  if grub-install --target=i386-pc --boot-directory=/mnt/valeos/boot --recheck "$DISK" >>"$LOG" 2>&1; then
+    BOOT_OK=1; BOOT_NOTE="GRUB BIOS im MBR von $DISK"
+  fi
 fi
 [ "$BOOT_OK" = 1 ] || fail "Bootloader konnte nicht installiert werden. Die neue Partition existiert bereits; Protokoll: $LOG"
+# Windows entry + os-prober cross-check
 WIN_ENTRY=""
 os-prober >>"$LOG" 2>&1 || true
 if [ "$WINDOWS" = 1 ]; then
   if [ "$BOOTMODE" = uefi ] && [ -n "$ESP_UUID" ]; then
-    WIN_ENTRY="$(printf '\nmenuentry "Windows Boot Manager" {\n  insmod part_gpt\n  insmod fat\n  insmod chain\n  search --no-floppy --fs-uuid --set=root %s\n  chainloader /EFI/Microsoft/Boot/bootmgfw.efi\n}\n' "$ESP_UUID")"
+    WIN_ENTRY=$(cat <<EOF
+
+menuentry "Windows Boot Manager" {
+  insmod part_gpt
+  insmod fat
+  insmod chain
+  search --no-floppy --fs-uuid --set=root $ESP_UUID
+  chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+EOF
+)
     BOOT_NOTE="$BOOT_NOTE, Windows-Eintrag (bootmgfw.efi)"
   elif [ "$BOOTMODE" = bios ]; then
-    WIN_ENTRY="$(printf '\nmenuentry "Windows (BIOS)" {\n  insmod part_msdos\n  insmod ntfs\n  insmod chain\n  search --no-floppy --file --set=root /bootmgr\n  chainloader +1\n}\n')"
+    WIN_ENTRY=$(cat <<'EOF'
+
+menuentry "Windows (BIOS)" {
+  insmod part_msdos
+  insmod ntfs
+  insmod chain
+  search --no-floppy --file --set=root /bootmgr
+  chainloader +1
+}
+EOF
+)
     BOOT_NOTE="$BOOT_NOTE, Windows-Eintrag (bootmgr)"
   fi
 fi
