@@ -13,7 +13,7 @@ if ! printf '%s' "$raw" | jq -r --arg mode "$MODE" '
   | select((.size|tonumber) >= 8589934592)
   | select((.fstype // "") != "iso9660")
   | select((.name|startswith("loop"))|not)
-  | "DISK|\(.path)|\(((.model // "Laufwerk")|gsub("[|\\n\\r]";" ")))|\t\(.size)|\t\((.pttype // "")|gsub("[|\\n\\r]";" "))|\($mode)",
+  | "DISK|\(.path)|\(((.model // "Laufwerk")|gsub("[|\\n\\r]";" ")))| \(.size)| \((.pttype // "")|gsub("[|\\n\\r]";" "))|\($mode)",
     ((.children // [])[] | select(.type=="part") |
       "RAW|\(.path)|\(.name)|\(.size)|\((.fstype // "")|gsub("[|\\n\\r]";" "))|\((.parttype // "")|gsub("[|\\n\\r]";" "))|\(((.label // .partlabel // "")|tostring)|gsub("[|\\n\\r]";" "))|\(.uuid // "")|\((.mountpoint // "")|gsub("[|\\n\\r]";" "))|\(.kname // .name)")' > "$JQOUT" 2>/dev/null; then
   echo "NOTE|Laufwerke nicht lesbar"; exit 0
@@ -23,7 +23,7 @@ DISK=""
 if [ "${#lines[@]}" -eq 0 ]; then echo "NOTE|Keine Zielplatte mit mindestens 8 GiB gefunden."; exit 0; fi
 for line in "${lines[@]}"; do
   IFS='|' read -r kind a b c d e f g h i <<<"$line"
-  if [ "$kind" = "DISK" ]; then DISK="$a"; printf 'DISK|%s|%s|%s|%s|%s\n' "$a" "$b" "$c" "$d" "$e"; continue; fi
+  if [ "$kind" = "DISK" ]; then DISK="$a"; c="${c//[[:space:]]/}"; d="${d//[[:space:]]/}"; printf 'DISK|%s|%s|%s|%s|%s\n' "$a" "$b" "$c" "$d" "$e"; continue; fi
   dev="$a"; name="$b"; size="$c"; fs="${d,,}"; pt="${e,,}"; label="$f"; uuid="$g"; mnt="$h"; kname="$i"
   [ -n "$DISK" ] || continue
   start=$(cat "/sys/class/block/$kname/start" 2>/dev/null || echo 0)
