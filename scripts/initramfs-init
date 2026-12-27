@@ -5,7 +5,16 @@
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 /bin/busybox --install -s /bin 2>/dev/null || true
+mkdir -p /sbin
+ln -sf /bin/busybox /sbin/modprobe
+ln -sf /bin/busybox /sbin/insmod
 export PATH=/bin:/sbin
+# ext4 needs the crc32c crypto driver; the kernel cannot autoload it without /sbin/modprobe.
+KVER=$(uname -r)
+for n in crc32 crc32c crc32c_generic; do
+  f=$(find /lib/modules/$KVER -name "$n.ko*" 2>/dev/null | head -1)
+  [ -n "$f" ] && insmod "$f" 2>/dev/null || true
+done
 for m in virtio_pci virtio_blk virtio_scsi virtio_gpu sr_mod cdrom sd_mod libata ata_piix ata_generic ahci nvme usb_storage xhci_pci xhci_hcd ehci_pci ehci_hcd uhci_hcd ohci_hcd isofs loop squashfs overlay ext4 vfat; do
   modprobe "$m" 2>/dev/null || true
 done
@@ -14,7 +23,6 @@ CMDLINE=$(cat /proc/cmdline)
 ROOT_UUID=$(printf '%s\n' "$CMDLINE" | sed -n 's/.*valeos\.root=\([^ ]*\).*/\1/p')
 if [ -n "$ROOT_UUID" ]; then
   echo "valeos-init: installed root UUID=$ROOT_UUID"
-  KVER=$(uname -r)
   echo "valeos-init: modules $KVER: $(ls /lib/modules/$KVER/modules.dep* 2>&1 | tr '\n' ' ')"
   if ! grep -qw ext4 /proc/filesystems; then
     echo "valeos-init: ext4 not registered yet, loading explicitly"
