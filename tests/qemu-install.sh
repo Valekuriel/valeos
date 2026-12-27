@@ -70,13 +70,13 @@ python3 tests/qemu_actions.py click 136 238; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
 fail_if_same "$D/01-startmenu.png" "$D/02-disks.png" "install tile"
 
-# Drag the window by its title bar (+100, +40; clamped to y=110).
-python3 tests/qemu_actions.py drag 700 92 800 132; sleep 1
+# Drag the window by its title bar (+40, +20): new origin (104, 90).
+python3 tests/qemu_actions.py drag 700 92 740 112; sleep 1
 python3 tests/qemu_actions.py capture "$D/03-dragged.png"
 fail_if_same "$D/02-disks.png" "$D/03-dragged.png" "window drag"
 
 # Minimize at the moved position: window disappears, taskbar stays.
-python3 tests/qemu_actions.py click 215 131; sleep 2
+python3 tests/qemu_actions.py click 155 111; sleep 2
 python3 tests/qemu_actions.py capture "$D/04-minimized.png"
 fail_if_same "$D/03-dragged.png" "$D/04-minimized.png" "minimize button"
 
@@ -86,7 +86,7 @@ python3 tests/qemu_actions.py capture "$D/05-restored.png"
 fail_if_same "$D/04-minimized.png" "$D/05-restored.png" "taskbar restore"
 
 # Close and reopen the start menu with the Start button.
-python3 tests/qemu_actions.py click 187 131; sleep 2
+python3 tests/qemu_actions.py click 127 111; sleep 2
 python3 tests/qemu_actions.py capture "$D/06-closed.png"
 fail_if_same "$D/05-restored.png" "$D/06-closed.png" "close button"
 python3 tests/qemu_actions.py click 48 776; sleep 2
@@ -114,7 +114,7 @@ sleep 2
 if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; cat "$D/qemu-installed.out"; stop_vm; exit 1; fi
 sleep 8
 python3 tests/qemu_actions.py capture "$D/13-installed.png" || exit 1
-grep -q "valeos: root init starting" "$D/installed-serial.log" && echo "installed root init: OK"
+grep -q "valeos: root init running" "$D/installed-serial.log" && echo "installed root init: OK"
 stop_vm
 echo "E2E $MODE OK: screenshots in $D"
 exit 0

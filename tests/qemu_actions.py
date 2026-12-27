@@ -75,21 +75,24 @@ def qcode(ch):
     return ch.lower()
 
 def type_text(text):
-    # Key events go to the keyboard; no device binding is needed.
-    for ch in text:
-        shift = ch.isupper() or ch == "_"
-        code = qcode(ch)
-        events = []
-        if shift: events.append({"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "shift"}}})
-        events += [
-            {"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": code}}},
-            {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": code}}},
-        ]
-        if shift: events.append({"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "shift"}}})
-        q = QMP()
-        try: q.cmd("input-send-event", {"events": events})
-        finally: q.close()
-        time.sleep(0.18)
+    # Key events go to the keyboard; no device binding is needed. Reuse one
+    # QMP connection so QEMU does not time out on rapid reconnects.
+    q = QMP()
+    try:
+        for ch in text:
+            shift = ch.isupper() or ch == "_"
+            code = qcode(ch)
+            events = []
+            if shift: events.append({"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "shift"}}})
+            events += [
+                {"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": code}}},
+                {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": code}}},
+            ]
+            if shift: events.append({"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "shift"}}})
+            q.cmd("input-send-event", {"events": events})
+            time.sleep(0.22)
+    finally:
+        q.close()
     time.sleep(0.3)
 
 def capture(path):
@@ -109,7 +112,8 @@ def changed(a, b):
     ia = Image.open(a).convert("RGB"); ib = Image.open(b).convert("RGB")
     if ia.size != ib.size: return True
     d = ImageChops.difference(ia, ib).convert("L").point(lambda v: 255 if v > 8 else 0)
-    return sum(1 for v in d.getdata() if v) > 200
+    # Cursor-only movement changes about 220 pixels; require a real UI change.
+    return sum(1 for v in d.getdata() if v) > 800
 
 def type_confirm():
     # On-screen keyboard: 14 columns, 2 rows; center of key at column c, row r.
