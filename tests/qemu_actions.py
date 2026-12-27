@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Headless QEMU driver over the QMP unix socket. No window, no VNC."""
 import json, os, socket, sys, time
-from PIL import Image
+from PIL import Image, ImageChops
 
 SOCK = os.environ.get("VALEOS_QMP", "/tmp/valeos-qmp.sock")
 SCREEN = os.environ.get("VALEOS_SCREEN", "1280x800")
+DEVICE = os.environ.get("VALEOS_QMP_DEVICE", "vga0")
 W, H = [int(v) for v in SCREEN.split("x")]
 
 class QMP:
@@ -32,10 +33,9 @@ class QMP:
         except Exception: pass
 
 def send_events(events):
-    # No console/device argument: abs goes to the first ABS handler (usb-tablet),
-    # button events go to the active mouse handler (PS/2 or USB), which the UI reads as well.
+    # The tablet is bound to the vga0 console, so both abs and button events go to it.
     q = QMP()
-    try: q.cmd("input-send-event", {"events": events})
+    try: q.cmd("input-send-event", {"device": DEVICE, "events": events})
     finally: q.close()
 
 def click(x, y):
@@ -44,10 +44,9 @@ def click(x, y):
     send_events([
         {"type": "abs", "data": {"axis": "x", "value": sx}},
         {"type": "abs", "data": {"axis": "y", "value": sy}},
+        {"type": "btn", "data": {"down": True, "button": "left"}},
     ])
-    time.sleep(0.2)
-    send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
-    time.sleep(0.2)
+    time.sleep(0.25)
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
     time.sleep(0.35)
 
@@ -63,6 +62,12 @@ def capture(path):
     Image.open(ppm).save(path)
     try: os.unlink(ppm)
     except OSError: pass
+
+def changed(a, b):
+    ia = Image.open(a).convert("RGB"); ib = Image.open(b).convert("RGB")
+    if ia.size != ib.size: return True
+    d = ImageChops.difference(ia, ib).convert("L").point(lambda v: 255 if v > 8 else 0)
+    return sum(1 for v in d.getdata() if v) > 200
 
 def type_confirm():
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
@@ -92,4 +97,5 @@ if __name__ == "__main__":
     elif cmd == "capture": capture(sys.argv[2])
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))
+    elif cmd == "changed": sys.exit(0 if changed(sys.argv[2], sys.argv[3]) else 1)
     else: sys.exit(2)
