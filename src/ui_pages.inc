@@ -10,6 +10,120 @@ static Disk disks[16];
 static int ndisks = 0;
 static char scan_note[512] = "";
 
+/* Async install: the daemon keeps the socket open until the install script
+ * finishes. The UI reads it from an LVGL timer so the window stays responsive
+ * and shows progress while the long operation runs. */
+static int install_fd = -1;
+static char *install_reply = NULL;
+static size_t install_len = 0, install_cap = 0;
+static lv_timer_t *install_timer = NULL;
+static lv_obj_t *install_bar = NULL, *install_elapsed_lbl = NULL;
+static long install_start_ms = 0;
+static void install_poll_cb(lv_timer_t *t);
+
+static long ui_mono_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+static void install_async_cancel(void) {
+    if (install_timer) { lv_timer_del(install_timer); install_timer = NULL; }
+    if (install_fd >= 0) { close(install_fd); install_fd = -1; }
+    free(install_reply);
+    install_reply = NULL;
+    install_len = install_cap = 0;
+    install_bar = NULL;
+    install_elapsed_lbl = NULL;
+}
+
+static void install_async_start(void) {
+    install_reply = malloc(8192);
+    if (!install_reply) return;
+    install_cap = 8192;
+    install_len = 0;
+    install_reply[0] = 0;
+    install_start_ms = ui_mono_ms();
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    int ok = 0;
+    if (fd >= 0) {
+        struct sockaddr_un a;
+        memset(&a, 0, sizeof(a));
+        a.sun_family = AF_UNIX;
+        strncpy(a.sun_path, "/run/valeos.sock", sizeof(a.sun_path) - 1);
+        if (connect(fd, (struct sockaddr *)&a, sizeof(a)) == 0) {
+            char req[256];
+            snprintf(req, sizeof(req), "COMMIT %s LOESCHEN\n", plan_id);
+            (void)!write(fd, req, strlen(req));
+            int fl = fcntl(fd, F_GETFL, 0);
+            if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+            install_fd = fd;
+            ok = 1;
+        } else {
+            close(fd);
+        }
+    }
+    if (!ok) {
+        snprintf(install_reply, install_cap, "ERR|Installationsdienst nicht erreichbar. Bitte erneut versuchen.\n");
+        install_len = strlen(install_reply);
+    }
+    install_timer = lv_timer_create(install_poll_cb, 80, NULL);
+}
+
+static void install_finish(void) {
+    char *r = install_reply ? strdup(install_reply) : strdup("ERR|Keine Antwort vom Dienst.\n");
+    size_t n = strlen(r);
+    while (n && (r[n - 1] == '\n' || r[n - 1] == '\r')) r[--n] = 0;
+    if (!strncmp(r, "OK|", 3)) {
+        snprintf(result_ok, sizeof(result_ok), "1");
+        snprintf(result_msg, sizeof(result_msg), "%s", r + 3);
+    } else {
+        snprintf(result_ok, sizeof(result_ok), "0");
+        snprintf(result_msg, sizeof(result_msg), "%s", r + (strncmp(r, "ERR|", 4) == 0 ? 4 : 0));
+    }
+    int good = result_ok[0] == '1';
+    free(r);
+    install_async_cancel();
+    install_page = IPAGE_RESULT;
+    render_window(WIN_INSTALL);
+    toast_show(good ? "Installation abgeschlossen." : "Installation fehlgeschlagen. Siehe Meldung im Fenster.", good);
+}
+
+static void install_poll_cb(lv_timer_t *t) {
+    (void)t;
+    long elapsed = ui_mono_ms() - install_start_ms;
+    if (install_bar) {
+        int v = install_fd >= 0 ? (int)((elapsed / 60) % 71) + 15 : 100;
+        lv_bar_set_value(install_bar, v, LV_ANIM_OFF);
+    }
+    if (install_elapsed_lbl) {
+        char e[64];
+        snprintf(e, sizeof(e), "Läuft seit %ld s", elapsed / 1000);
+        lv_label_set_text(install_elapsed_lbl, e);
+    }
+    if (install_fd < 0) { install_finish(); return; }
+    int done = 0;
+    for (;;) {
+        if (install_len + 4096 + 1 > install_cap) {
+            size_t nc = install_cap * 2;
+            char *nb = realloc(install_reply, nc);
+            if (!nb) { done = 1; break; }
+            install_reply = nb;
+            install_cap = nc;
+        }
+        ssize_t n = read(install_fd, install_reply + install_len, install_cap - install_len - 1);
+        if (n > 0) {
+            install_len += (size_t)n;
+            install_reply[install_len] = 0;
+            continue;
+        }
+        if (n == 0) done = 1;
+        else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) done = 1;
+        break;
+    }
+    if (done) install_finish();
+}
+
 static void parse_scan(const char *data) {
     nparts = 0;
     ndisks = 0;
@@ -190,26 +304,37 @@ static void show_confirm_page(lv_obj_t *c) {
     lv_obj_update_layout(c);
 }
 
+static void install_poll_cb(lv_timer_t *t);
+static void install_async_start(void);
+
 static void show_installing_page(lv_obj_t *c) {
     make_label(c, "ValeOS wird installiert.", 24, 48, CW - 48, 0, C_TEXT, &valeos_font_28);
     make_label(c,
                "Sicherung der Partitionstabelle, Partition löschen, ValeOS anlegen, Startdateien schreiben.\n"
                "Dieser Schritt kann einige Minuten dauern. Nicht ausschalten.",
                24, 96, CW - 48, 100, C_MUTED, &valeos_font_16);
-    if (c) lv_refr_now(NULL);
-    char req[256];
-    snprintf(req, sizeof(req), "COMMIT %s LOESCHEN", plan_id);
-    char *r = ask(req);
-    if (!strncmp(r, "OK|", 3)) {
-        snprintf(result_ok, sizeof(result_ok), "1");
-        snprintf(result_msg, sizeof(result_msg), "%s", r + 3);
-    } else {
-        snprintf(result_ok, sizeof(result_ok), "0");
-        snprintf(result_msg, sizeof(result_msg), "%s", r + (strncmp(r, "ERR|", 4) == 0 ? 4 : 0));
+    install_bar = lv_bar_create(c);
+    lv_obj_set_pos(install_bar, 24, 168);
+    lv_obj_set_size(install_bar, CW - 72, 14);
+    lv_bar_set_range(install_bar, 0, 100);
+    lv_bar_set_value(install_bar, 15, LV_ANIM_OFF);
+    lv_obj_set_style_radius(install_bar, 0, 0);
+    lv_obj_set_style_bg_color(install_bar, lv_color_hex(C_PANEL), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(install_bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_color(install_bar, lv_color_hex(C_LINE), LV_PART_MAIN);
+    lv_obj_set_style_border_width(install_bar, 1, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(install_bar, lv_color_hex(C_AMBER), LV_PART_INDICATOR);
+    lv_obj_set_style_radius(install_bar, 0, LV_PART_INDICATOR);
+    install_elapsed_lbl = make_label(c, "Läuft seit 0 s", 24, 196, CW - 48, 0, C_MUTED, &valeos_font_16);
+    make_label(c, "Das Fenster bleibt bedienbar. Bei Fehler erscheint eine klare Meldung.",
+               24, 226, CW - 48, 0, C_MUTED, &valeos_font_14);
+    for (int i = 0; i < WIN_COUNT; i++) {
+        if (i != WIN_INSTALL && wins[i].exists && !wins[i].minimized) {
+            lv_obj_move_foreground(wins[i].win);
+        }
     }
-    free(r);
-    install_page = IPAGE_RESULT;
-    render_window(WIN_INSTALL);
+    lv_obj_move_foreground(wins[WIN_INSTALL].win);
+    install_async_start();
 }
 
 static void show_result_page(lv_obj_t *c) {
@@ -291,6 +416,7 @@ static void on_commit(lv_event_t *e) {
     if (!confirm_text) return;
     const char *tok = lv_textarea_get_text(confirm_text);
     if (strcmp(tok, "LOESCHEN")) return;
+    install_async_cancel();
     install_page = IPAGE_INSTALLING;
     render_window(WIN_INSTALL);
 }
@@ -335,3 +461,4 @@ static void render_store(lv_obj_t *c) {
                   "Die Flathub-Anbindung kommt nach diesem Oberflächen-Schritt.",
                24, 126, CW - 48, 80, C_MUTED, &valeos_font_16);
 }
+
