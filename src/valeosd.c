@@ -158,6 +158,12 @@ int main(int argc, char **argv) {
     if (bind(srv, (struct sockaddr *)&addr, sizeof(addr)) < 0) { perror("bind"); return 1; }
     chmod(SOCK_PATH, 0660);
     listen(srv, 8);
+    {
+        FILE *uf = fopen("/proc/uptime", "r");
+        double up = 0.0;
+        if (uf) { if (fscanf(uf, "%lf", &up) != 1) up = 0.0; fclose(uf); }
+        fprintf(stderr, "valeosd: ready up=%.2fs\n", up);
+    }
     for (;;) {
         int c = accept(srv, NULL, NULL);
         if (c < 0) { if (errno == EINTR) continue; perror("accept"); return 1; }

@@ -179,6 +179,25 @@ static void fb_fill(uint32_t rgb) {
     }
 }
 
+/* Performance counters: logged periodically to serial and read by the host bench. */
+static uint64_t perf_frames = 0, perf_flushes = 0, perf_pixels = 0;
+static struct timespec perf_start = {0, 0};
+
+static long perf_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)(ts.tv_sec - perf_start.tv_sec) * 1000L + (ts.tv_nsec - perf_start.tv_nsec) / 1000000L;
+}
+
+static long perf_rss_kb(void) {
+    FILE *f = fopen("/proc/self/statm", "r");
+    if (!f) return -1;
+    long size = 0, resident = 0;
+    int got = fscanf(f, "%ld %ld", &size, &resident);
+    fclose(f);
+    return got == 2 ? resident * (long)(sysconf(_SC_PAGESIZE) / 1024) : -1;
+}
+
 static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
     (void)drv;
     if (!fb_mem) { lv_disp_flush_ready(&disp_drv); return; }
@@ -187,6 +206,9 @@ static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *colo
     int x2 = area->x2 >= W ? W - 1 : area->x2;
     int y1 = area->y1 < 0 ? 0 : area->y1;
     int y2 = area->y2 >= H ? H - 1 : area->y2;
+    perf_flushes++;
+    if (x2 >= x1 && y2 >= y1)
+        perf_pixels += (uint64_t)(x2 - x1 + 1) * (uint64_t)(y2 - y1 + 1);
     for (int y = y1; y <= y2; y++) {
         uint8_t *dst = fb_mem + (size_t)y * finfo.line_length + (size_t)x1 * (vinfo.bits_per_pixel / 8);
         lv_color_t *src = color_p + (size_t)(y - area->y1) * w;
@@ -227,7 +249,21 @@ static int fb_open_dev(void) {
     return 0;
 }
 
+static void perf_log(const char *tag) {
+    char buf[128];
+    snprintf(buf, sizeof(buf), "valeos-shell: perf %s", tag);
+    fprintf(stderr, "%s loop_ms=%ld wakeups=%llu flushes=%llu pixels=%llu rss_kb=%ld\n",
+            buf, perf_now_ms(), (unsigned long long)perf_frames,
+            (unsigned long long)perf_flushes, (unsigned long long)perf_pixels, perf_rss_kb());
+}
+
+static void perf_log_cb(lv_timer_t *t) {
+    (void)t;
+    perf_log("t10s");
+}
+
 int main(int argc, char **argv) {
+    clock_gettime(CLOCK_MONOTONIC, &perf_start);
     if (fb_open_dev() != 0) return 1;
     if (argc > 1 && !strcmp(argv[1], "--fill-bg")) {
         fb_fill(C_BG);
@@ -263,12 +299,15 @@ int main(int argc, char **argv) {
     build_chrome();
     build_start_menu();
     lv_timer_create(clock_update_cb, 1000, NULL);
+    lv_timer_create(perf_log_cb, 10000, NULL);
     clock_update_cb(NULL);
     cursor_update();
     start_menu_set_open(1);
+    fprintf(stderr, "valeos-shell: ready setup_ms=%ld rss_kb=%ld\n", perf_now_ms(), perf_rss_kb());
 
     for (;;) {
         uint32_t idle = lv_timer_handler();
+        perf_frames++;
         usleep((idle > 10 ? 10 : idle) * 1000);
     }
     return 0;
