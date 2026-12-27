@@ -1,0 +1,42 @@
+#!/bin/busybox sh
+# ValeOS initramfs: live ISO or installed ext4 root, one image for both.
+/bin/busybox mkdir -p /proc /sys /dev /run /tmp /iso /newroot /root
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+/bin/busybox --install -s /bin 2>/dev/null || true
+export PATH=/bin:/sbin
+for m in virtio_pci virtio_blk virtio_scsi virtio_gpu sr_mod cdrom sd_mod ahci nvme usb_storage xhci_pci xhci_hcd ehci_pci ehci_hcd uhci_hcd ohci_hcd isofs loop squashfs overlay ext4 vfat; do modprobe "$m" 2>/dev/null || true; done
+sleep 1
+CMDLINE=$(cat /proc/cmdline)
+ROOT_UUID=$(printf '%s\n' "$CMDLINE" | sed -n 's/.*valeos\.root=\([^ ]*\).*/\1/p')
+if [ -n "$ROOT_UUID" ]; then
+  echo "valeos-init: installed root UUID=$ROOT_UUID"
+  DEV=""; i=0
+  while [ $i -lt 20 ] && [ -z "$DEV" ]; do DEV=$(findfs "UUID=$ROOT_UUID" 2>/dev/null || true); [ -n "$DEV" ] || { sleep 0.5; i=$((i+1)); }; done
+  [ -n "$DEV" ] || { echo "valeos-init: root not found"; exec /bin/sh; }
+  mount -t ext4 -o rw "$DEV" /newroot || { echo "valeos-init: root mount failed"; exec /bin/sh; }
+  mount --move /dev /newroot/dev
+  mount --move /proc /newroot/proc
+  mount --move /sys /newroot/sys
+  exec switch_root /newroot /sbin/init
+fi
+echo "valeos-init: live mode"
+ISO=""
+for d in /dev/sr0 /dev/sr1 /dev/sr2 /dev/sr3 /dev/vda /dev/vdb /dev/vdc /dev/sda /dev/sdb /dev/sdc /dev/nvme0n1; do
+  [ -b "$d" ] || continue
+  if mount -t iso9660 -o ro "$d" /iso 2>/dev/null; then if [ -f /iso/valeos/rootfs.squashfs ]; then ISO="$d"; break; fi; umount /iso 2>/dev/null || true; fi
+done
+if [ -z "$ISO" ]; then echo "valeos-init: live ISO not found"; exec /bin/sh; fi
+echo "valeos-init: ISO on $ISO"
+modprobe loop 2>/dev/null || true
+mount -t squashfs -o ro,loop /iso/valeos/rootfs.squashfs /root || { echo "valeos-init: squashfs mount failed"; exec /bin/sh; }
+mount -t tmpfs -o mode=0755 tmpfs /run
+mkdir -p /run/upper /run/work /newroot
+mount -t overlay overlay -o lowerdir=/root,upperdir=/run/upper,workdir=/run/work /newroot || { echo "valeos-init: overlay failed"; exec /bin/sh; }
+mkdir -p /newroot/iso
+mount --move /iso /newroot/iso
+mount --move /dev /newroot/dev
+mount --move /proc /newroot/proc
+mount --move /sys /newroot/sys
+exec switch_root /newroot /sbin/init
