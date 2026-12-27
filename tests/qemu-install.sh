@@ -42,6 +42,7 @@ wait_shell() {
   return 1
 }
 stop_vm() { kill $QPID 2>/dev/null || true; wait $QPID 2>/dev/null || true; }
+fail_if_same() { if cmp -s "$1" "$2"; then echo "CLICK NOT REGISTERED: $3"; exit 1; fi; }
 echo "== [$MODE] live boot =="
 start_vm live "$D/live-serial.log"
 sleep 2
@@ -50,12 +51,16 @@ sleep 8
 python3 tests/qemu_actions.py capture "$D/01-home.png" || exit 1
 python3 tests/qemu_actions.py click 262 241; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
+fail_if_same "$D/01-home.png" "$D/02-disks.png" "install tile"
 python3 tests/qemu_actions.py click 1150 193; sleep 3
 python3 tests/qemu_actions.py capture "$D/03-confirm.png"
+fail_if_same "$D/02-disks.png" "$D/03-confirm.png" "delete partition button"
 python3 tests/qemu_actions.py type_confirm; sleep 1
 python3 tests/qemu_actions.py capture "$D/04-typed.png"
+fail_if_same "$D/03-confirm.png" "$D/04-typed.png" "on-screen keyboard"
 python3 tests/qemu_actions.py click 212 446; sleep 6
 python3 tests/qemu_actions.py capture "$D/05-installing.png"
+fail_if_same "$D/04-typed.png" "$D/05-installing.png" "confirm install button"
 if ! python3 tests/qemu_actions.py wait_result "$D/06-result.png"; then echo "INSTALL FAILED OR TIMED OUT"; tail -80 "$D/live-serial.log"; stop_vm; exit 1; fi
 stop_vm; sleep 2
 echo "== [$MODE] installed boot without ISO =="
