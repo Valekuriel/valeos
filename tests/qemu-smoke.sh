@@ -17,7 +17,7 @@ if [ "$MODE" = uefi ]; then
 else
   FWARGS=()
 fi
-qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -vnc 127.0.0.1:1 -monitor unix:"$EVID/mon.sock",server,nowait -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
+qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
 QPID=$!
 echo "QEMU pid $QPID mode $MODE"
 ready=0
@@ -28,7 +28,9 @@ for i in $(seq 1 150); do
 done
 echo "ready=$ready"
 sleep 8
-if [ "$ready" = 1 ]; then vncdotool -s 127.0.0.1::5901 capture "$EVID/live-$MODE.png" >/dev/null 2>&1 || echo "screenshot failed"; fi
+if [ "$ready" = 1 ]; then
+  VALEOS_QMP="$EVID/qmp.sock" python3 tests/qemu_actions.py capture "$EVID/live-$MODE.png" 2>"$EVID/capture.err" || { echo "screenshot failed"; cat "$EVID/capture.err"; }
+fi
 tail -80 "$EVID/serial.log" 2>/dev/null || true
 tail -20 "$EVID/qemu.out" 2>/dev/null || true
 kill $QPID 2>/dev/null || true

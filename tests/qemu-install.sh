@@ -8,6 +8,7 @@ MODE="${1:-bios}"
 V=$(tr -d '\n' < VERSION)
 ISO="out/valeos-$V-amd64.iso"
 D="out/e2e-$MODE"
+export VALEOS_QMP="$D/qmp.sock"
 rm -rf "$D" && mkdir -p "$D"
 truncate -s 20G "$D/target.img"
 if [ "$MODE" = uefi ]; then
@@ -26,7 +27,8 @@ fi
 start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -vnc 127.0.0.1:1 -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  rm -f "$D/qmp.sock"
+  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {
@@ -44,7 +46,7 @@ start_vm live "$D/live-serial.log"
 sleep 2
 if ! wait_shell "$D/live-serial.log" 300; then echo "LIVE BOOT FAILED"; tail -80 "$D/live-serial.log"; cat "$D/qemu-live.out"; exit 1; fi
 sleep 8
-python3 tests/qemu_actions.py capture "$D/01-home.png"
+python3 tests/qemu_actions.py capture "$D/01-home.png" || exit 1
 python3 tests/qemu_actions.py click 262 241; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
 python3 tests/qemu_actions.py click 1150 193; sleep 3
@@ -60,7 +62,7 @@ start_vm installed "$D/installed-serial.log"
 sleep 2
 if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; cat "$D/qemu-installed.out"; stop_vm; exit 1; fi
 sleep 8
-python3 tests/qemu_actions.py capture "$D/07-installed.png"
+python3 tests/qemu_actions.py capture "$D/07-installed.png" || exit 1
 grep -q "valeos: root init starting" "$D/installed-serial.log" && echo "installed root init: OK"
 stop_vm
 echo "E2E $MODE OK: screenshots in $D"

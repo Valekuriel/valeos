@@ -22,8 +22,7 @@ jobs:
       - name: Install QEMU test tools
         run: |
           sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pip >/dev/null 2>&1
-          pip install --quiet vncdotool pillow >/dev/null 2>&1
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pil >/dev/null 2>&1
           echo "tools installed"
       - name: QEMU BIOS smoke test (headless)
         run: bash tests/qemu-smoke.sh bios
@@ -38,7 +37,7 @@ jobs:
         run: |
           echo "=== build.log tail ==="
           tail -30 out/build.log 2>/dev/null || true
-          for f in out/smoke-*/serial.log out/smoke-*/qemu.out out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
+          for f in out/smoke-*/serial.log out/smoke-*/qemu.out out/smoke-*/capture.err out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
             if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
           done
           for f in out/smoke-*/*.png out/e2e-*/*.png; do
