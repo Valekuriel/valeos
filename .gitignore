@@ -1,15 +1,7 @@
-# Build output
-build/work/
-build/out/
+out/
+build/
+.cache/
 *.iso
-*.iso.sha256
-*.squashfs
-*.packages.txt
-
-# Local caches
-cache/
+*.img
+*.qcow2
 *.log
-
-# Editor and OS files
-*.swp
-.DS_Store
