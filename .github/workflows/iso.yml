@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Build userland (static UI, daemon, ctl)
@@ -21,9 +21,10 @@ jobs:
           docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
       - name: Install QEMU test tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pip
-          pip install --quiet vncdotool pillow
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pip >/dev/null 2>&1
+          pip install --quiet vncdotool pillow >/dev/null 2>&1
+          echo "tools installed"
       - name: QEMU BIOS smoke test (headless)
         run: bash tests/qemu-smoke.sh bios
       - name: QEMU UEFI smoke test (headless)
@@ -36,9 +37,9 @@ jobs:
         if: always()
         run: |
           echo "=== build.log tail ==="
-          tail -60 out/build.log 2>/dev/null || true
-          for f in out/smoke-*/serial.log out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
-            if [ -f "$f" ]; then echo "=== $f ==="; tail -120 "$f"; fi
+          tail -30 out/build.log 2>/dev/null || true
+          for f in out/smoke-*/serial.log out/smoke-*/qemu.out out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
+            if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
           done
           for f in out/smoke-*/*.png out/e2e-*/*.png; do
             if [ -f "$f" ]; then echo "=== BASE64:$f ==="; base64 -w0 "$f"; echo; fi

@@ -26,7 +26,7 @@ fi
 start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -device usb-tablet -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -vnc 127.0.0.1:1 -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -vnc 127.0.0.1:1 -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {
@@ -41,7 +41,8 @@ wait_shell() {
 stop_vm() { kill $QPID 2>/dev/null || true; wait $QPID 2>/dev/null || true; }
 echo "== [$MODE] live boot =="
 start_vm live "$D/live-serial.log"
-if ! wait_shell "$D/live-serial.log" 300; then echo "LIVE BOOT FAILED"; tail -80 "$D/live-serial.log"; exit 1; fi
+sleep 2
+if ! wait_shell "$D/live-serial.log" 300; then echo "LIVE BOOT FAILED"; tail -80 "$D/live-serial.log"; cat "$D/qemu-live.out"; exit 1; fi
 sleep 8
 python3 tests/qemu_actions.py capture "$D/01-home.png"
 python3 tests/qemu_actions.py click 262 241; sleep 3
@@ -56,7 +57,8 @@ if ! python3 tests/qemu_actions.py wait_result "$D/06-result.png"; then echo "IN
 stop_vm; sleep 2
 echo "== [$MODE] installed boot without ISO =="
 start_vm installed "$D/installed-serial.log"
-if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; stop_vm; exit 1; fi
+sleep 2
+if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; cat "$D/qemu-installed.out"; stop_vm; exit 1; fi
 sleep 8
 python3 tests/qemu_actions.py capture "$D/07-installed.png"
 grep -q "valeos: root init starting" "$D/installed-serial.log" && echo "installed root init: OK"
