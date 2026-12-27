@@ -17,7 +17,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 #include "lvgl.h"
-#define VERSION "0.1.0"
+#define VERSION "0.2.5"
 #define C_BG 0x1c1b19
 #define C_PANEL 0x232120
 #define C_LINE 0x3a3732
@@ -103,13 +103,13 @@ static void show_home(void) {
     make_label(page, "Linux-Kernel, eigene Oberflaeche, sichere Installation.", 32, 132, 760, 0, C_MUTED, &lv_font_montserrat_16);
     make_btn(page, "ValeOS installieren\nPartition loeschen, Platz nutzen", 32, 186, 460, 110, 1, act_install, NULL);
     make_btn(page, "Laufwerke ansehen", 508, 186, 460, 110, 0, act_install, NULL);
-    make_btn(page, "App-Store\nFlathub · folgt als naechstes Stueck", 32, 312, 460, 110, 0, NULL, NULL);
+    make_btn(page, "App-Store\nFlathub | folgt als naechstes Stueck", 32, 312, 460, 110, 0, NULL, NULL);
     make_btn(page, "System", 508, 312, 460, 110, 0, act_system, NULL);
     make_label(page, "Hinweis: Secure Boot muss aus sein. Windows-Partitionen sind geschuetzt.", 32, 446, W - 64, 0, C_MUTED, &lv_font_montserrat_14);
     make_label(page, "Installation loescht die gewaehlte Partition und alle Daten darauf.", 32, 466, W - 64, 0, C_TEXT, &lv_font_montserrat_14);
     make_btn(page, "Neu starten", 32, H - 96, 220, 48, 0, act_reboot, NULL);
     make_btn(page, "Ausschalten", 268, H - 96, 220, 48, 0, act_poweroff, NULL);
-    footer("ValeOS " VERSION "  ·  keine Telemetrie  ·  kein Ubuntu-Desktop");
+    footer("ValeOS " VERSION "  |  keine Telemetrie  |  kein Ubuntu-Desktop");
 }
 static void show_system(void) {
     new_page("SYSTEM");
@@ -135,7 +135,7 @@ static void parse_scan(const char *data) {
         while (nf < 16) { f[nf++] = p; char *q = strchr(p, '|'); if (!q) break; *q = 0; p = q + 1; }
         if (!strcmp(f[0], "DISK") && nf >= 6 && ndisks < 16) {
             snprintf(disks[ndisks].path, sizeof(disks[ndisks].path), "%s", f[1]); snprintf(disks[ndisks].model, sizeof(disks[ndisks].model), "%s", f[2]); snprintf(disks[ndisks].size, sizeof(disks[ndisks].size), "%s", f[3]); snprintf(disks[ndisks].pttype, sizeof(disks[ndisks].pttype), "%s", f[4]);
-            snprintf(mode_text, sizeof(mode_text), "%s", !strcmp(f[5], "uefi") ? "LIVE · UEFI" : "LIVE · BIOS"); ndisks++;
+            snprintf(mode_text, sizeof(mode_text), "%s", !strcmp(f[5], "uefi") ? "LIVE | UEFI" : "LIVE | BIOS"); ndisks++;
         } else if (!strcmp(f[0], "PART") && nf >= 12 && nparts < 64) {
             Part *x = &parts[nparts++]; memset(x, 0, sizeof(*x));
             snprintf(x->ppath, sizeof(x->ppath), "%s", f[1]); snprintf(x->pname, sizeof(x->pname), "%s", f[2]); snprintf(x->psize, sizeof(x->psize), "%s", f[3]); snprintf(x->fstype, sizeof(x->fstype), "%s", f[4]); snprintf(x->plabel, sizeof(x->plabel), "%s", f[5]); snprintf(x->puuid, sizeof(x->puuid), "%s", f[6]); snprintf(x->pstart, sizeof(x->pstart), "%s", f[7]); snprintf(x->pend, sizeof(x->pend), "%s", f[8]); snprintf(x->pclass, sizeof(x->pclass), "%s", f[9]); snprintf(x->preason, sizeof(x->preason), "%s", f[10]); snprintf(x->disk, sizeof(x->disk), "%s", f[11]);
@@ -152,7 +152,7 @@ static void show_disks(void) {
         make_btn(page, "Zurueck", 32, H - 96, 220, 48, 0, to_home, NULL); footer("Nur lesend. Es wurde nichts geaendert."); free(r); return;
     }
     char sub[512], hs[64]; human_size(disks[0].size, hs, sizeof(hs));
-    snprintf(sub, sizeof(sub), "%s  ·  %s  ·  %s  ·  %s", disks[0].path, disks[0].model, hs, disks[0].pttype[0] ? disks[0].pttype : "keine Partitionstabelle");
+    snprintf(sub, sizeof(sub), "%s  |  %s  |  %s  |  %s", disks[0].path, disks[0].model, hs, disks[0].pttype[0] ? disks[0].pttype : "keine Partitionstabelle");
     make_label(page, "Partition waehlen", 32, 84, 600, 0, C_TEXT, &lv_font_montserrat_28);
     make_label(page, sub, 32, 124, W - 64, 0, C_MUTED, &lv_font_montserrat_14);
     int y = 164;
@@ -160,10 +160,10 @@ static void show_disks(void) {
         Part *p = &parts[i]; if (strcmp(p->disk, disks[0].path)) continue; int deletable = !strcmp(p->pclass, "confirm");
         lv_obj_t *row = lv_obj_create(page); lv_obj_set_pos(row, 32, y); lv_obj_set_size(row, W - 64, 58); set_style(row, C_PANEL, C_LINE, 1); lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         char line1[512], line2[512], sh[64]; human_size(p->psize, sh, sizeof(sh));
-        snprintf(line1, sizeof(line1), "%s  ·  %s  ·  %s", p->pname, sh, p->fstype[0] ? p->fstype : "unformatiert");
-        snprintf(line2, sizeof(line2), "%s  ·  %s", deletable ? "LOESCHBAR" : "GESCHUETZT", p->preason);
+        snprintf(line1, sizeof(line1), "%s  |  %s  |  %s", p->pname, sh, p->fstype[0] ? p->fstype : "unformatiert");
+        snprintf(line2, sizeof(line2), "%s  |  %s", deletable ? "LOESCHBAR" : "GESCHUETZT", p->preason);
         make_label(row, line1, 16, 8, 520, 0, C_TEXT, &lv_font_montserrat_16); make_label(row, line2, 16, 32, 520, 0, deletable ? C_AMBER : C_MUTED, &lv_font_montserrat_14);
-        if (deletable) make_btn(row, "LOESCHEN…", W - 64 - 180, 10, 164, 38, 1, on_part_click, (void *)(intptr_t)i); else make_label(row, "GESCHUETZT", W - 64 - 170, 20, 154, 0, C_MUTED, &lv_font_montserrat_14);
+        if (deletable) make_btn(row, "LOESCHEN", W - 64 - 180, 10, 164, 38, 1, on_part_click, (void *)(intptr_t)i); else make_label(row, "GESCHUETZT", W - 64 - 170, 20, 154, 0, C_MUTED, &lv_font_montserrat_14);
         y += 66;
     }
     if (y == 164) make_label(page, "Keine Partitionen auf diesem Laufwerk.", 32, y, W - 64, 0, C_MUTED, &lv_font_montserrat_16);
@@ -205,7 +205,7 @@ static void show_confirm(void) {
     make_btn(page, "Abbrechen", 408, 420, 180, 52, 0, to_disks, NULL);
     const char *keys[] = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","<-","CLR"};
     for (int i = 0; i < 28; i++) { int col = i % 14; int row = i / 14; make_btn(page, keys[i], 32 + col * 64, 494 + row * 46, 58, 40, 0, on_key, (void *)keys[i]); }
-    footer("Sicherung der Partitionstabelle wird vorher angelegt. Gelöschte Dateien sind nicht darin.");
+    footer("Sicherung der Partitionstabelle wird vorher angelegt. Geloeschte Dateien sind nicht darin.");
 }
 static void show_result(const char *ok, const char *msg) {
     int good = ok && ok[0] == '1'; new_page(good ? "FERTIG" : "FEHLER");
@@ -232,13 +232,14 @@ static void scan_evdev(void) {
     glob_t g; if (glob("/dev/input/event*", 0, NULL, &g) != 0) return;
     for (size_t i = 0; i < g.gl_pathc && nev < 16; i++) { int fd = open(g.gl_pathv[i], O_RDONLY | O_NONBLOCK); if (fd >= 0) { evfds[nev++] = fd; } }
     globfree(&g);
+    fprintf(stderr, "valeos-shell: evdev %d devices\n", nev);
 }
 static void read_evdev(void) {
     if (nev == 0) scan_evdev();
     for (int i = 0; i < nev; i++) { struct input_event ev; while (read(evfds[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
-        if (ev.type == EV_ABS) { if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X) pointer_x = (int)((long)ev.value * W / 32767); else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y) pointer_y = (int)((long)ev.value * H / 32767); }
+        if (ev.type == EV_ABS) { if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X) pointer_x = (int)((long)ev.value * W / 32767); else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y) pointer_y = (int)((long)ev.value * H / 32767); fprintf(stderr, "valeos-shell: abs %d=%d ptr=%d,%d\n", ev.code, ev.value, pointer_x, pointer_y); }
         else if (ev.type == EV_REL) { if (ev.code == REL_X) pointer_x += ev.value; else if (ev.code == REL_Y) pointer_y += ev.value; }
-        else if (ev.type == EV_KEY && (ev.code == BTN_LEFT || ev.code == BTN_TOUCH)) pointer_down = ev.value ? 1 : 0;
+        else if (ev.type == EV_KEY && (ev.code == BTN_LEFT || ev.code == BTN_TOUCH)) { pointer_down = ev.value ? 1 : 0; fprintf(stderr, "valeos-shell: btn %d down=%d ptr=%d,%d\n", ev.value, pointer_down, pointer_x, pointer_y); }
         else if (ev.type == EV_SYN) { if (pointer_x < 0) pointer_x = 0; if (pointer_x >= W) pointer_x = W - 1; if (pointer_y < 0) pointer_y = 0; if (pointer_y >= H) pointer_y = H - 1; }
     } }
 }

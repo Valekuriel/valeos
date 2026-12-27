@@ -20,6 +20,8 @@ done
 mdev -s 2>/dev/null || true
 i=0
 while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
+echo "valeos: inputs: $(cat /proc/bus/input/devices 2>/dev/null | tr '\n' ';' | cut -c1-1400)"
+echo "valeos: events: $(ls /dev/input 2>/dev/null | tr '\n' ' ')"
 ulimit -c 0
 /usr/sbin/valeosd &
 sleep 1
