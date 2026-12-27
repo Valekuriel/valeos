@@ -93,6 +93,63 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/07-start-again.png"
 fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 
+# Settings: open tile, switch to 12h clock, try warm theme, restore, close.
+python3 tests/qemu_actions.py click 376 338; sleep 2
+python3 tests/qemu_actions.py capture "$D/07b-settings.png"
+fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
+python3 tests/qemu_actions.py click 364 318; sleep 1
+python3 tests/qemu_actions.py capture "$D/07c-settings12.png"
+fail_if_same "$D/07b-settings.png" "$D/07c-settings12.png" "clock format 12h"
+python3 tests/qemu_actions.py click 176 318; sleep 1
+python3 tests/qemu_actions.py click 552 230; sleep 1
+python3 tests/qemu_actions.py capture "$D/07d-theme-warm.png"
+fail_if_same "$D/07c-settings12.png" "$D/07d-theme-warm.png" "background warm"
+python3 tests/qemu_actions.py click 176 230; sleep 1
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/07e-closed-settings.png"
+fail_if_same "$D/07d-theme-warm.png" "$D/07e-closed-settings.png" "settings close"
+
+# Desktop icon opens System; resize from the bottom-right grip; close.
+python3 tests/qemu_actions.py click 66 186; sleep 2
+python3 tests/qemu_actions.py capture "$D/07f-system.png"
+fail_if_same "$D/07e-closed-settings.png" "$D/07f-system.png" "desktop system icon"
+python3 tests/qemu_actions.py drag 1206 702 1126 662; sleep 1
+python3 tests/qemu_actions.py capture "$D/07g-resized.png"
+fail_if_same "$D/07f-system.png" "$D/07g-resized.png" "window resize"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+
+# Open System again and snap it to the right half with Super+Right.
+python3 tests/qemu_actions.py click 66 186; sleep 2
+python3 tests/qemu_actions.py combo meta_l right; sleep 2
+python3 tests/qemu_actions.py capture "$D/07h-snapped.png"
+fail_if_same "$D/07g-resized.png" "$D/07h-snapped.png" "window snap right"
+python3 tests/qemu_actions.py click 663 51; sleep 2
+
+# Right-click opens the context menu; Escape closes it.
+python3 tests/qemu_actions.py rightclick 600 300; sleep 1
+python3 tests/qemu_actions.py capture "$D/07i-context.png"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/07j-context-closed.png"
+fail_if_same "$D/07i-context.png" "$D/07j-context-closed.png" "context menu escape"
+
+# Super opens the start menu; arrow keys select the last tile (Sperren);
+# Enter locks, Enter again unlocks.
+python3 tests/qemu_actions.py key meta_l; sleep 1
+python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
+fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
+for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/07l-locked.png"
+fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/07m-unlocked.png"
+fail_if_same "$D/07l-locked.png" "$D/07m-unlocked.png" "unlock"
+
+# Reopen the start menu with the Start button, then open the installer.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/07n-start-again.png"
+fail_if_same "$D/07m-unlocked.png" "$D/07n-start-again.png" "start button after unlock"
+
 # Open installer again at default geometry and install.
 python3 tests/qemu_actions.py click 136 238; sleep 3
 python3 tests/qemu_actions.py capture "$D/08-disks.png"

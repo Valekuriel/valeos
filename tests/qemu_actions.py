@@ -95,6 +95,37 @@ def type_text(text):
         q.close()
     time.sleep(0.3)
 
+def key_event(qcode_name, down):
+    send_events([{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": qcode_name}}}], device=False)
+
+def press_key(qcode_name, hold=0.08):
+    key_event(qcode_name, True)
+    time.sleep(hold)
+    key_event(qcode_name, False)
+    time.sleep(0.25)
+
+def combo(mods, code):
+    # Hold modifiers, press the key, release in reverse order.
+    for m in mods:
+        key_event(m, True)
+        time.sleep(0.08)
+    key_event(code, True)
+    time.sleep(0.08)
+    key_event(code, False)
+    time.sleep(0.08)
+    for m in reversed(mods):
+        key_event(m, False)
+        time.sleep(0.08)
+    time.sleep(0.25)
+
+def right_click(x, y):
+    send_pos(x, y)
+    time.sleep(0.3)
+    send_events([{"type": "btn", "data": {"down": True, "button": "right"}}])
+    time.sleep(0.15)
+    send_events([{"type": "btn", "data": {"down": False, "button": "right"}}])
+    time.sleep(0.35)
+
 def capture(path):
     ppm = path + ".ppm"
     if os.path.exists(ppm): os.unlink(ppm)
@@ -148,6 +179,9 @@ if __name__ == "__main__":
     if cmd == "click": click(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "drag": drag(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]))
     elif cmd == "type": type_text(sys.argv[2])
+    elif cmd == "key": press_key(sys.argv[2])
+    elif cmd == "combo": combo(sys.argv[2].split(","), sys.argv[3])
+    elif cmd == "rightclick": right_click(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "capture": capture(sys.argv[2])
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))

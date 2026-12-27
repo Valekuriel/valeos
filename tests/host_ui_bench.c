@@ -125,7 +125,6 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout) {
     sample_phase();
     return r;
 }
-
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     return valeos_main(argc, argv);
