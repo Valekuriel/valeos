@@ -2,12 +2,13 @@
 
 ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware, einem kleinen Userland und einer eigenen Oberflaeche. Kein GNOME, kein KDE, kein X11, kein Wayland.
 
-- Version: `0.4.5`
+- Version: `0.4.6`
 - Alter Stand: Tag `legacy/0.0.37` (Ubuntu/GNOME/Calamares)
 - Ziel: Live-ISO fuer UEFI und BIOS, Installation auf eine geloeschte Partition, Schutz von Windows-Partitionen.
-- Oberflaeche 0.4.5: Desktop aus Windows-10-Leiste unten und Startmenue links, duenner Statusleiste oben, Fenstern mit drei Knoepfen oben links (Mix aus Windows 10 und Apple), flach in Dunkelgrau/Bernstein.
-  Neu: Startmenue mit Gruppen, Scrollen und eigenen Symbolen; Fenster verschieben, Groesse ziehen, andocken (Maus und Tastatur); Einstellungen (Hintergrund, Uhrzeit-Format, bewegter Hintergrund); Sperrbildschirm; Desktop-Symbole; Rechtsklick-Menue; Toasts; Tastaturbedienung mit Super, Tab, Pfeilen, Alt+Tab und Alt+F4.
-- Naechstes grosses Stueck nach dem ISO: App-Store auf Basis von Flathub. Vorbereitung siehe [docs/STORE.md](docs/STORE.md).
+- Oberflaeche 0.4.6: Desktop aus Windows-10-Leiste unten und Startmenue links, duenner Statusleiste oben, Fenstern mit drei Knoepfen oben links (Mix aus Windows 10 und Apple), flach in Dunkelgrau/Bernstein.
+  Aus 0.4.5: Startmenue mit Gruppen, Scrollen und eigenen Symbolen; Fenster verschieben, Groesse ziehen, andocken (Maus und Tastatur); Einstellungen (Hintergrund, Uhrzeit-Format, bewegter Hintergrund); Sperrbildschirm; Desktop-Symbole; Rechtsklick-Menue; Toasts; Tastaturbedienung mit Super, Tab, Pfeilen, Alt+Tab und Alt+F4.
+  Neu in 0.4.6: UEFI-E2E laeuft blockierend gruen (Test nutzt auch unter UEFI die VGA-Karte, deren Framebuffer QEMU aufnehmen kann; siehe docs/TESTING.md).
+- Naechstes grosses Stueck: Hintergrundbild-Auswahl und freie Akzentfarben, danach App-Store auf Basis von Flathub. Vorbereitung siehe [docs/STORE.md](docs/STORE.md).
 
 ## Dokumentation
 

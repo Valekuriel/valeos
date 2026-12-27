@@ -1,11 +1,11 @@
-# ValeOS testen (0.4.5)
+# ValeOS testen (0.4.6)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.4.5 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.4.6 starten".
 - Nach dem Start erscheint der Desktop: dünne Statusleiste oben, Leiste unten
   (Start, offene Programme, Netzstatus, Uhr), Startmenü links mit Gruppen,
   Suche, sieben Kacheln mit Symbolen und Neu starten/Ausschalten. Hinter dem
@@ -50,11 +50,19 @@ Windows-Installation startet der Test nicht.
 
 ## In einer VM starten (UEFI)
 
-- OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
-- GRUB-Eintrag "ValeOS 0.4.5 starten" wählen.
-- Stand 0.4.5: Kernel, Treiber und Shell starten unter UEFI, die sichtbare
-  Ausgabe unter OVMF/QEMU ist aber weiterhin nicht bestätigt (Screenshot
-  bleibt auf dem GRUB-Text stehen). Der UEFI-E2E-Lauf ist nicht blockierend.
+- OVMF/UEFI ohne Secure Boot, ISO als CD/DVD, virtuelle Grafikkarte `VGA`
+  (Standard-VGA; OVMF nutzt QemuVideoDxe/GOP, Linux den `bochs-drm`-Treiber).
+- GRUB-Eintrag "ValeOS 0.4.6 starten" wählen.
+- Stand 0.4.6: Die sichtbare Ausgabe unter OVMF/QEMU ist bestätigt; der
+  UEFI-E2E-Lauf ist jetzt blockierend und prüft denselben Ablauf wie BIOS
+  inklusive Screenshots, Installation und Start des installierten Systems.
+- Warum nicht `virtio-vga` im Test: Der Gast zeichnet dann über
+  `virtio-gpudrmfb`, aber QEMUs `screendump` (Version 8.2) liefert weiter die
+  alte GRUB-Oberfläche zurück. Der Test sah dadurch ein eingefrorenes Bild und
+  meldete jeden Klick als „nicht angekommen“, obwohl der Klick ankam. Mit der
+  VGA-Karte ist der Framebuffer linear und für `screendump` lesbar (wie im
+  BIOS-Lauf). Auf echter Hardware und mit-sichtbarem QEMU-Fenster ist der
+  virtio-gpu-Pfad davon nicht betroffen; getestet ist er hier nicht.
 - Wenn die Anzeige unter UEFI schwarz bleibt: Eintrag
   "Sichere Grafik (nomodeset)" versuchen.
 
@@ -67,7 +75,8 @@ Windows-Installation startet der Test nicht.
 - Host-Benchmark (`tests/bench_host.sh`): echte UI-Schleife gegen einen
   Fake-Framebuffer; misst Aufweckvorgänge, Flushes, Pixel und RSS. Läuft in
   der CI nach dem Userland-Build.
-- QEMU BIOS- und UEFI-Smoke: Live-ISO bootet bis zur Shell.
+- QEMU BIOS- und UEFI-Smoke: Live-ISO bootet bis zur Shell und liefert einen
+  Screenshot.
 - QEMU BIOS-E2E (blockierend): Startmenü, Tastatursuche, Einstellungen
   (12h-Uhr, Hintergrund-Ton), Desktop-Symbol, Größe ziehen, Super+Rechts
   andocken, Rechtsklick-Kontextmenü + Esc, Super-Startmenü, Pfeilauswahl,
@@ -75,14 +84,17 @@ Windows-Installation startet der Test nicht.
   Fenster ziehen, minimieren, wiederherstellen, schließen, Start-Knopf,
   Löschen mit Bestätigung, Installation, Erfolgsseite, Neustart ins
   installierte System ohne ISO.
-- QEMU UEFI-E2E: derselbe Ablauf mit GPT und ESP (nicht blockierend).
+- QEMU UEFI-E2E (blockierend seit 0.4.6): derselbe Ablauf mit OVMF, GPT und
+  ESP. Jeder Schritt prüft die Screenshots; der Klick auf die Install-Kachel
+  muss ankommen.
 - Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
-  bei Tag `v*`; für 0.4.5 ist kein Tag und kein Release vorgesehen.
+  bei Tag `v*`; für 0.4.6 ist kein Tag und kein Release vorgesehen.
 
 ## Was nicht geprüft ist
 
-- Sichtbare UEFI-Ausgabe unter OVMF/QEMU (offen).
 - Start von echtem Windows (nur Erkennung und Eintrag).
+- `virtio-vga`/`virtio-gpu` mit sichtbarem QEMU-Fenster (nur Screenshot-Aufnahme
+  unter QEMU 8.2 ist dort unzuverlässig; siehe oben).
 - VirtualBox headless (im Build-Umfeld nicht verfügbar).
 - Echte schwache 32-Bit-Hardware; Messungen laufen auf dem Host und in QEMU
   mit TCG (Werte in `docs/PERFORMANCE.md`).

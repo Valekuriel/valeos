@@ -31,9 +31,12 @@ start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
   rm -f "$D/qmp.sock"
-  local gfx="VGA"
-  [ "$MODE" = uefi ] && gfx="virtio-vga"
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga none -device $gfx,id=vga0 -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  # Use the plain VGA device in both firmware modes. OVMF drives it through
+  # QemuVideoDxe (GOP) and Linux through bochs-drm. QEMU's screendump can read
+  # that linear framebuffer. With virtio-vga the guest draws through
+  # virtio-gpu, but QEMU 8.2's screendump keeps returning the stale GRUB
+  # surface, so the test saw a frozen screen and reported lost clicks.
+  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga none -device VGA,id=vga0 -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {

@@ -37,8 +37,7 @@ jobs:
         run: bash tests/qemu-smoke.sh uefi
       - name: QEMU BIOS install and reboot test (headless)
         run: bash tests/qemu-install.sh bios
-      - name: QEMU UEFI install and reboot test (headless, non-blocking)
-        continue-on-error: true
+      - name: QEMU UEFI install and reboot test (headless)
         run: bash tests/qemu-install.sh uefi
       - name: Show test evidence in log
         if: always()
