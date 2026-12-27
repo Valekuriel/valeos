@@ -118,19 +118,39 @@ int main(void) {
     CHECK(ui_grid_move(0, 1, 0, 0) == -1);
 
     UiSettings st;
-    char sfmt[64];
+    char sfmt[160];
     ui_settings_default(&st);
-    CHECK(st.theme == 0 && st.anim == 0 && st.clock12 == 0);
-    CHECK(ui_settings_parse("theme=2\nanim=1\nclock12=1\n", &st) == 0);
-    CHECK(st.theme == 2 && st.anim == 1 && st.clock12 == 1);
+    CHECK(st.theme == 0 && st.pattern == 0 && st.anim == 0 && st.clock12 == 0);
+    CHECK(st.accent == UI_ACCENT_DEFAULT);
+    CHECK(ui_settings_parse("theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\n", &st) == 0);
+    CHECK(st.theme == 2 && st.pattern == 2 && st.anim == 1 && st.clock12 == 1);
+    CHECK(st.accent == 0x6f9fc8u);
     ui_settings_format(&st, sfmt, sizeof(sfmt));
-    CHECK(!strcmp(sfmt, "theme=2\nanim=1\nclock12=1\n"));
-    CHECK(ui_settings_parse("theme=9\nanim=7\nclock12=0\n", &st) == 0);
-    CHECK(st.theme == 0 && st.anim == 1 && st.clock12 == 0);
+    CHECK(!strcmp(sfmt, "theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\n"));
+    CHECK(ui_settings_parse("theme=9\npattern=8\nanim=7\nclock12=0\naccent=zzzzzz\n", &st) == 0);
+    CHECK(st.theme == 0 && st.pattern == 0 && st.anim == 1 && st.clock12 == 0);
+    CHECK(st.accent == UI_ACCENT_DEFAULT);
+    /* Old 0.4.5 settings file: new keys keep their defaults. */
+    CHECK(ui_settings_parse("theme=1\nanim=0\nclock12=1\n", &st) == 0);
+    CHECK(st.theme == 1 && st.pattern == 0 && st.clock12 == 1 && st.accent == UI_ACCENT_DEFAULT);
+    CHECK(ui_settings_parse("accent=D9A441\n", &st) == 0 && st.accent == 0xd9a441u);
+    CHECK(ui_settings_parse("accent=d9a44\n", &st) == 0 && st.accent == UI_ACCENT_DEFAULT);
     CHECK(ui_settings_parse(NULL, &st) == -1);
     UiSettings st2;
     ui_settings_parse("unknown=1\n", &st2);
-    CHECK(st2.theme == 0 && st2.anim == 0 && st2.clock12 == 0);
+    CHECK(st2.theme == 0 && st2.pattern == 0 && st2.anim == 0 && st2.clock12 == 0);
+    CHECK(st2.accent == UI_ACCENT_DEFAULT);
+    /* Accent helpers: lighter variant, brightness, readability floor. */
+    CHECK(ui_accent_light(0x000000) == 0x3f3f3fu);
+    CHECK(ui_accent_light(0xffffff) == 0xffffffu);
+    CHECK(ui_accent_light(UI_ACCENT_DEFAULT) == UI_ACCENT_LIGHT_DEFAULT);
+    CHECK(ui_accent_luma(0x000000) == 0 && ui_accent_luma(0xffffff) == 255);
+    CHECK(ui_accent_readable(0x000000) == UI_ACCENT_DEFAULT);
+    CHECK(ui_accent_readable(UI_ACCENT_DEFAULT) == UI_ACCENT_DEFAULT);
+    unsigned blue = ui_accent_readable(0x102040u);
+    CHECK(ui_accent_luma(blue) >= 105);
+    CHECK((blue & 0xff) >= 0x40 && ((blue >> 8) & 0xff) >= 0x20 && ((blue >> 16) & 0xff) >= 0x10);
+    CHECK(ui_accent_readable(0xffffff) == 0xffffffu);
 
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);

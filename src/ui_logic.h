@@ -41,12 +41,29 @@ void ui_resize_clamp(int *w, int *h, int x, int y, int screen_w, int screen_h,
 /* Move a grid selection (2 columns) with left/right/up/down. Returns -1 for none. */
 int ui_grid_move(int current, int dx, int dy, int count);
 
-/* Shell settings (background tone, ambient animation, 12h clock). */
+/* Shell settings (background tone, wallpaper pattern, ambient animation,
+ * 12h clock, accent colour). Pattern: 0 grid, 1 stripes, 2 blocks, 3 plain. */
 typedef struct {
     int theme;
+    int pattern;
     int anim;
     int clock12;
+    unsigned accent;
 } UiSettings;
+
+/* Default accent: amber #d9a441. */
+#define UI_ACCENT_DEFAULT 0xd9a441u
+#define UI_ACCENT_LIGHT_DEFAULT 0xe2ba70u
+
+/* Return a lighter variant of an RGB accent for hover/pressed states. */
+unsigned ui_accent_light(unsigned rgb);
+
+/* Perceived brightness of an RGB colour (0..255, integer weighted). */
+int ui_accent_luma(unsigned rgb);
+
+/* Make an RGB accent bright enough for dark text on top (keeps hue, mixes
+ * toward white when needed). Always returns a readable accent. */
+unsigned ui_accent_readable(unsigned rgb);
 
 void ui_settings_default(UiSettings *s);
 int ui_settings_parse(const char *text, UiSettings *s);

@@ -191,11 +191,57 @@ int ui_grid_move(int current, int dx, int dy, int count) {
     return current;
 }
 
+static int hex6_value(const char *s, unsigned *out) {
+    if (!s || !out) return -1;
+    unsigned v = 0;
+    for (int i = 0; i < 6; i++) {
+        int c = (unsigned char)s[i];
+        int d;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else return -1;
+        v = (v << 4) | (unsigned)d;
+    }
+    *out = v;
+    return 0;
+}
+
+unsigned ui_accent_light(unsigned rgb) {
+    rgb &= 0xffffffu;
+    unsigned r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
+    r = r + (255 - r) * 25 / 100;
+    g = g + (255 - g) * 25 / 100;
+    b = b + (255 - b) * 25 / 100;
+    return (r << 16) | (g << 8) | b;
+}
+
+int ui_accent_luma(unsigned rgb) {
+    rgb &= 0xffffffu;
+    unsigned r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
+    return (int)((299 * r + 587 * g + 114 * b) / 1000);
+}
+
+unsigned ui_accent_readable(unsigned rgb) {
+    rgb &= 0xffffffu;
+    if (rgb == 0) return UI_ACCENT_DEFAULT;
+    for (int i = 0; i < 12 && ui_accent_luma(rgb) < 105; i++) {
+        unsigned r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
+        r = r + (255 - r) * 22 / 100;
+        g = g + (255 - g) * 22 / 100;
+        b = b + (255 - b) * 22 / 100;
+        rgb = (r << 16) | (g << 8) | b;
+    }
+    return rgb;
+}
+
 void ui_settings_default(UiSettings *s) {
     if (!s) return;
     s->theme = 0;
+    s->pattern = 0;
     s->anim = 0;
     s->clock12 = 0;
+    s->accent = UI_ACCENT_DEFAULT;
 }
 
 int ui_settings_parse(const char *text, UiSettings *s) {
@@ -210,9 +256,13 @@ int ui_settings_parse(const char *text, UiSettings *s) {
         memcpy(line, p, len);
         line[len] = 0;
         int v = -1;
+        unsigned u = 0;
         if (sscanf(line, "theme=%d", &v) == 1 && v >= 0 && v <= 2) s->theme = v;
+        else if (sscanf(line, "pattern=%d", &v) == 1 && v >= 0 && v <= 3) s->pattern = v;
         else if (sscanf(line, "anim=%d", &v) == 1) s->anim = v ? 1 : 0;
         else if (sscanf(line, "clock12=%d", &v) == 1) s->clock12 = v ? 1 : 0;
+        else if (!strncmp(line, "accent=", 7) && strlen(line) == 13 &&
+                 hex6_value(line + 7, &u) == 0) s->accent = u;
         if (!eol) break;
         p = eol + 1;
     }
@@ -221,7 +271,8 @@ int ui_settings_parse(const char *text, UiSettings *s) {
 
 void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     if (!s || !out || out_size == 0) return;
-    snprintf(out, out_size, "theme=%d\nanim=%d\nclock12=%d\n",
-             s->theme < 0 ? 0 : (s->theme > 2 ? 2 : s->theme),
-             s->anim ? 1 : 0, s->clock12 ? 1 : 0);
+    int theme = s->theme < 0 ? 0 : (s->theme > 2 ? 2 : s->theme);
+    int pattern = s->pattern < 0 ? 0 : (s->pattern > 3 ? 3 : s->pattern);
+    snprintf(out, out_size, "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n",
+             theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu);
 }
