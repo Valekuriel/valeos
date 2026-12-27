@@ -9,7 +9,6 @@ V=$(tr -d '\n' < VERSION)
 ISO="out/valeos-$V-amd64.iso"
 D="out/e2e-$MODE"
 export VALEOS_QMP="$D/qmp.sock"
-export VALEOS_QMP_DEBUG=1
 rm -rf "$D" && mkdir -p "$D"
 truncate -s 20G "$D/target.img"
 if [ "$MODE" = uefi ]; then
@@ -49,6 +48,7 @@ sleep 2
 if ! wait_shell "$D/live-serial.log" 300; then echo "LIVE BOOT FAILED"; tail -80 "$D/live-serial.log"; cat "$D/qemu-live.out"; exit 1; fi
 sleep 8
 python3 tests/qemu_actions.py capture "$D/01-home.png" || exit 1
+sleep 1; python3 tests/qemu_actions.py capture "$D/01-home.png"
 python3 tests/qemu_actions.py click 262 241; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
 fail_if_same "$D/01-home.png" "$D/02-disks.png" "install tile"

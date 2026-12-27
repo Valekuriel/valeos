@@ -31,24 +31,11 @@ class QMP:
         try: self.s.close()
         except Exception: pass
 
-def find_tablet(q):
-    for parent in ("/machine/peripheral", "/machine/peripheral-anon"):
-        try: kids = q.cmd("qom-list", {"path": parent}) or []
-        except Exception: continue
-        for k in kids:
-            name = k.get("name", ""); typ = k.get("type", "")
-            if "tablet" in name.lower() or "tablet" in typ.lower():
-                return parent + "/" + name
-    return None
-
 def send_events(events):
+    # No console/device argument: abs goes to the first ABS handler (usb-tablet),
+    # button events go to the active mouse handler (PS/2 or USB), which the UI reads as well.
     q = QMP()
-    try:
-        dev = find_tablet(q)
-        args = {"events": events}
-        if dev: args["device"] = dev
-        if os.environ.get("VALEOS_QMP_DEBUG"): print("QMP input device:", dev, file=sys.stderr)
-        q.cmd("input-send-event", args)
+    try: q.cmd("input-send-event", {"events": events})
     finally: q.close()
 
 def click(x, y):
@@ -58,11 +45,11 @@ def click(x, y):
         {"type": "abs", "data": {"axis": "x", "value": sx}},
         {"type": "abs", "data": {"axis": "y", "value": sy}},
     ])
-    time.sleep(0.15)
+    time.sleep(0.2)
     send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
-    time.sleep(0.12)
+    time.sleep(0.2)
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
-    time.sleep(0.25)
+    time.sleep(0.35)
 
 def capture(path):
     ppm = path + ".ppm"
@@ -81,14 +68,14 @@ def type_confirm():
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
     for ch in "LOESCHEN":
         i = keys.index(ch); col = i % 14; row = i // 14
-        click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.25)
+        click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.3)
 
 def is_amber(path):
     im = Image.open(path).convert("RGB")
     r, g, b = im.getpixel((int(im.size[0] * 0.10), im.size[1] - 76))
     return r > 180 and 120 < g < 210 and b < 110
 
-def wait_result(path, timeout=600):
+def wait_result(path, timeout=420):
     t0 = time.time(); last = 0
     while time.time() - t0 < timeout:
         capture(path)
