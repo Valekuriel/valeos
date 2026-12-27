@@ -4,25 +4,24 @@
 #include <ctype.h>
 #include <stdio.h>
 
-/* Compare one UTF-8 character of text against one ASCII query character. */
-static const char *match_unit(const char *t, const char *q) {
-    unsigned char c = (unsigned char)*t;
+/* Fold one character of a UTF-8 string to a lowercase ASCII letter. German
+ * umlauts and sharp s fold to a/o/u/s; middle dot is skipped; *out is 0 when
+ * the character has no ASCII equivalent. Returns the next position. */
+static const char *fold_next(const char *s, char *out) {
+    unsigned char c = (unsigned char)*s;
+    if (c == 0) { *out = 0; return s; }
+    if (c == 0xC2 && (unsigned char)s[1] == 0xB7) { *out = 0; return s + 2; }
     if (c == 0xC3) {
-        switch ((unsigned char)t[1]) {
-            case 0xA4: case 0x84: if (*q == 'a' || *q == 'A') return t + 2; break; /* ä Ä */
-            case 0xB6: case 0x96: if (*q == 'o' || *q == 'O') return t + 2; break; /* ö Ö */
-            case 0xBC: case 0x9C: if (*q == 'u' || *q == 'U') return t + 2; break; /* ü Ü */
-            case 0x9F: if (*q == 's' || *q == 'S') return t + 2; break; /* ß */
-            default: break;
+        switch ((unsigned char)s[1]) {
+            case 0xA4: case 0x84: *out = 'a'; return s + 2; /* ä Ä */
+            case 0xB6: case 0x96: *out = 'o'; return s + 2; /* ö Ö */
+            case 0xBC: case 0x9C: *out = 'u'; return s + 2; /* ü Ü */
+            case 0x9F: *out = 's'; return s + 2;           /* ß */
+            default: *out = 0; return s + ((unsigned char)s[1] ? 2 : 1);
         }
-    } else if (tolower(c) == tolower((unsigned char)*q)) {
-        return t + 1;
     }
-    return NULL;
-}
-
-static int skip_query_dot(const char *q) {
-    return ((unsigned char)q[0] == 0xC2 && (unsigned char)q[1] == 0xB7) ? 2 : 0;
+    *out = (char)tolower(c);
+    return s + 1;
 }
 
 int ui_text_matches(const char *text, const char *query) {
@@ -33,15 +32,23 @@ int ui_text_matches(const char *text, const char *query) {
     for (const char *start = text; *start; start++) {
         const char *t = start;
         const char *q = query;
+        int failed = 0;
         while (*q) {
-            int dot = skip_query_dot(q);
-            if (dot) { q += dot; continue; }
-            const char *next = match_unit(t, q);
-            if (!next) break;
-            t = next;
-            q++;
+            char qc;
+            q = fold_next(q, &qc);
+            if (!qc) continue;
+            int found = 0;
+            while (*t) {
+                char tc;
+                t = fold_next(t, &tc);
+                if (!tc) continue;
+                if (tc != qc) { failed = 1; break; }
+                found = 1;
+                break;
+            }
+            if (failed || !found) break;
         }
-        if (*q == 0) return 1;
+        if (!failed && !*q) return 1;
     }
     return 0;
 }

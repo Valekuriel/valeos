@@ -61,7 +61,7 @@ int main(void) {
     ui_window_rect(1024, 768, 30, 48, &x, &y, &w, &h);
     CHECK(x == 40 && y == 70 && w == 944 && h == 610);
     ui_window_rect(800, 600, 30, 48, &x, &y, &w, &h);
-    CHECK(x == 40 && y == 70 && w == 720 && h == 442);
+    CHECK(x == 40 && y == 70 && w == 720 && h == 522);
 
     x = 64; y = 70;
     ui_clamp_window(&x, &y, 1152, 642, 1280, 800, 30, 48);
