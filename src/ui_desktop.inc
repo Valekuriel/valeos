@@ -137,8 +137,8 @@ static void create_window(int id) {
                                               LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_clear_flag(w->title, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(w->title, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(w->title, titlebar_event_cb,
-                        LV_EVENT_PRESSED | LV_EVENT_PRESSING, (void *)(intptr_t)id);
+    lv_obj_add_event_cb(w->title, titlebar_event_cb, LV_EVENT_PRESSED, (void *)(intptr_t)id);
+    lv_obj_add_event_cb(w->title, titlebar_event_cb, LV_EVENT_PRESSING, (void *)(intptr_t)id);
     make_title_button(w->title, id, 0, 12, C_RED, win_close_cb);
     make_title_button(w->title, id, 1, 40, C_AMBER, win_min_cb);
     make_title_button(w->title, id, 2, 68, C_GREEN, win_max_cb);
@@ -488,4 +488,3 @@ static void build_chrome(void) {
     task_clock_lbl = make_label(taskbar, "--:--", W - 84, 11, 76, 0, C_TEXT, &valeos_font_16);
     lv_obj_set_style_text_align(task_clock_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 }
-
