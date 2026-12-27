@@ -20,7 +20,7 @@ ar rcs build/liblvgl.a build/obj/*.o
 bash tools/gen-fonts.sh
 VERSION=$(tr -d '\n' < VERSION)
 gcc -O2 -Wall -Wextra -DLV_CONF_INCLUDE_SIMPLE -DVALEOS_VERSION=\"$VERSION\" -Ibuild/lvgl -Isrc \
-  src/ui.c build/fonts/valeos_font_*.c build/liblvgl.a -lm -static -o assets/valeos-shell
+  src/ui.c src/ui_logic.c build/fonts/valeos_font_*.c build/liblvgl.a -lm -static -o assets/valeos-shell
 gcc -O2 -Wall -Wextra -DVALEOS_VERSION=\"$VERSION\" src/valeosd.c -static -o assets/valeosd
 gcc -O2 -Wall -Wextra src/valeosctl.c -static -o assets/valeosctl
 file assets/valeos-shell assets/valeosd assets/valeosctl
