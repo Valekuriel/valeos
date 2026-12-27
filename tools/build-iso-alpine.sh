@@ -16,6 +16,7 @@ cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl
 cp /build/assets/valeos-shell /usr/bin/valeos-shell
 cp /build/scripts/valeos-*.sh /usr/lib/valeos/
+rm -f /sbin/init
 cp /build/scripts/root-init /sbin/init
 chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/lib/valeos/*.sh /sbin/init
 cat > /etc/valeos/os-release <<EOF

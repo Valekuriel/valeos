@@ -15,7 +15,18 @@ jobs:
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
       - name: Build ISO in Alpine container
-        run: docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh
+        run: |
+          set -o pipefail
+          mkdir -p out
+          docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out-build.log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: out-build.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Install QEMU test tools
         run: |
           sudo apt-get update -qq
