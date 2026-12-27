@@ -38,7 +38,11 @@ LV_FONT_DECLARE(valeos_font_28)
 #define C_LINE 0x3a3732
 #define C_TEXT 0xe9e2d6
 #define C_MUTED 0xa69d90
-#define C_AMBER 0xd9a441
+/* Accent colour is a runtime setting (default amber #d9a441). */
+static uint32_t accent_rgb = UI_ACCENT_DEFAULT;
+static uint32_t accent_hover_rgb = UI_ACCENT_LIGHT_DEFAULT;
+#define C_AMBER accent_rgb
+#define C_AMBER_LIGHT accent_hover_rgb
 #define C_DARK 0x141312
 #define C_RED 0xc4553d
 #define C_GREEN 0x8fa36a
@@ -163,8 +167,8 @@ static void style_button(lv_obj_t *o, uint32_t bg, uint32_t border, uint32_t hov
     set_style(o, bg, border, 1);
     lv_obj_set_style_bg_color(o, lv_color_hex(hover_bg), LV_STATE_HOVERED);
     lv_obj_set_style_border_color(o, lv_color_hex(C_AMBER), LV_STATE_HOVERED);
-    lv_obj_set_style_bg_color(o, lv_color_hex(0xe7b24f), LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(o, lv_color_hex(0xe7b24f), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(o, lv_color_hex(C_AMBER_LIGHT), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(o, lv_color_hex(C_AMBER_LIGHT), LV_STATE_PRESSED);
     lv_obj_set_style_border_color(o, lv_color_hex(C_TEXT), LV_STATE_FOCUSED);
     lv_obj_set_style_border_width(o, 2, LV_STATE_FOCUSED);
 }
@@ -190,7 +194,7 @@ static lv_obj_t *make_btn(lv_obj_t *parent, const char *txt, int x, int y, int w
     lv_obj_set_pos(b, x, y);
     lv_obj_set_size(b, w, h);
     style_button(b, primary ? C_AMBER : C_PANEL, primary ? C_AMBER : C_LINE,
-                 primary ? 0xe7b24f : C_HOVER);
+                 primary ? C_AMBER_LIGHT : C_HOVER);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, txt);
     lv_obj_set_style_text_color(l, lv_color_hex(primary ? C_DARK : C_TEXT), 0);
@@ -207,7 +211,7 @@ static lv_obj_t *make_tile(lv_obj_t *parent, const char *title, const char *subt
     lv_obj_set_pos(b, x, y);
     lv_obj_set_size(b, w, h);
     style_button(b, primary ? C_AMBER : C_BG, primary ? C_AMBER : C_LINE,
-                 primary ? 0xe7b24f : C_HOVER);
+                 primary ? C_AMBER_LIGHT : C_HOVER);
     lv_obj_t *t = lv_label_create(b);
     lv_label_set_text(t, title);
     lv_obj_set_style_text_color(t, lv_color_hex(primary ? C_DARK : C_TEXT), 0);
@@ -284,6 +288,8 @@ static void update_chrome(void);
 static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color);
 static void wallpaper_build(void);
 static void wallpaper_set(int theme);
+static void wallpaper_draw(void);
+static void accent_apply(unsigned rgb);
 static void settings_load(void);
 static void settings_apply(void);
 static void settings_save(void);
