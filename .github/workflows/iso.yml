@@ -19,18 +19,10 @@ jobs:
           set -o pipefail
           mkdir -p out
           docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
-      - name: Upload ISO artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: valeos-iso
-          path: out/*.iso
-          if-no-files-found: warn
-          retention-days: 7
       - name: Install QEMU test tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3-pip
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pip
           pip install --quiet vncdotool pillow
       - name: QEMU BIOS smoke test (headless)
         run: bash tests/qemu-smoke.sh bios
@@ -40,17 +32,17 @@ jobs:
         run: bash tests/qemu-install.sh bios
       - name: QEMU UEFI install and reboot test (headless)
         run: bash tests/qemu-install.sh uefi
-      - name: Upload test evidence
+      - name: Show test evidence in log
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: valeos-evidence
-          path: |
-            out/build.log
-            out/smoke-*
-            out/e2e-*
-          if-no-files-found: warn
-          retention-days: 7
+        run: |
+          echo "=== build.log tail ==="
+          tail -60 out/build.log 2>/dev/null || true
+          for f in out/smoke-*/serial.log out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
+            if [ -f "$f" ]; then echo "=== $f ==="; tail -120 "$f"; fi
+          done
+          for f in out/smoke-*/*.png out/e2e-*/*.png; do
+            if [ -f "$f" ]; then echo "=== BASE64:$f ==="; base64 -w0 "$f"; echo; fi
+          done
       - name: Publish private release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         env:
