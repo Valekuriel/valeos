@@ -221,15 +221,15 @@ static void desktop_icons_build(void) {
     static const char *labels[4] = { "Installieren", "System", "Einstellungen", "Sperren" };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *b = lv_btn_create(desktop);
-        lv_obj_set_pos(b, 20, TOP_H + 18 + i * 96);
-        lv_obj_set_size(b, 92, 84);
+        lv_obj_set_pos(b, 16, TOP_H + 18 + i * 92);
+        lv_obj_set_size(b, 116, 82);
         style_button(b, C_BG, C_BG, C_HOVER);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_opa(b, LV_OPA_TRANSP, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_HOVERED);
         lv_obj_set_style_border_opa(b, LV_OPA_COVER, LV_STATE_HOVERED);
-        make_app_icon(b, apps[i], 30, 8, 32, C_AMBER);
-        lv_obj_t *l = make_label(b, labels[i], 0, 52, 92, 0, C_TEXT, &valeos_font_14);
+        make_app_icon(b, apps[i], 42, 8, 32, C_AMBER);
+        lv_obj_t *l = make_label(b, labels[i], 0, 52, 116, 0, C_TEXT, &valeos_font_14);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_add_event_cb(b, desktop_icon_cb, LV_EVENT_CLICKED, (void *)(intptr_t)apps[i]);
     }
