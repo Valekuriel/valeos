@@ -1,0 +1,84 @@
+# ValeOS Performance-Messung (0.4.4 → 0.4.5)
+
+Stand: 28.12.2026. Alle Werte sind mit den eingebauten Zählern gemessen;
+keine Schätzung. QEMU läuft ohne Hardwarebeschleunigung (TCG) und ist
+deshalb langsamer als echte Hardware; wichtig ist der Vergleich vorher/nachher
+auf demselben Läufer.
+
+## Werkzeuge
+
+- **Host-Benchmark** (`tests/bench_host.sh`): startet die echte UI-Schleife
+  (`src/ui.c`) gegen einen 1280×800-Fake-Framebuffer. Misst über 2 s im
+  Leerlauf: Aufweckvorgänge (`usleep`/`poll`), Flushes, geflushte Pixel und
+  RSS (`VmRSS`). Startphase: erste 1,2 s.
+- **Gast-Protokoll** (Serial-Log): `root-init` schreibt `/proc/uptime` an
+  jeder Boot-Marke; `valeosd` schreibt `ready up=…`; die Shell schreibt
+  `ready setup_ms=… rss_kb=…` und alle 10 s
+  `perf t10s loop_ms=… wakeups=… flushes=… pixels=… rss_kb=…`.
+- **CI-Läufe**: 0.4.4 mit Instrumentierung = Lauf 32 (ID 52182696715),
+  0.4.5 = Lauf 33 (ID siehe unten).
+
+## Baseline 0.4.4 (Lauf 32, Commit 91f1bdd)
+
+BIOS-E2E, erster Boot (TCG, 1280×800):
+
+| Messpunkt | Wert |
+| --- | ---: |
+| `root init starting` (Kernel-Uptime) | 11,82 s |
+| Framebuffer bereit (`fb:`) | 42,11 s |
+| `valeosd: ready` | 42,80 s |
+| synchroner Scan fertig (`scan test`) | 44,84 s |
+| `starting shell` | 44,88 s |
+| Shell-Setup (`valeos-shell: ready`) | 104 ms |
+| Shell-RSS beim Ready | 1672 kB |
+| Shell-RSS nach 10 s | 6448 kB |
+| Shell-Aufweckvorgänge erste 10 s | 982 (≈ 98/s) |
+| Shell-Flushes/Pixel nach 10 s | 35 / 1.344.264 |
+
+Root-Init bis Shell-Start: **33,06 s**; davon nach Framebuffer 2,77 s
+(1,0 s fester Sleep + 2,0 s synchroner Scan + Shell-Start).
+
+Host-Benchmark 0.4.4 (2 s Leerlauf, 1280×800):
+
+| Messgröße | Wert |
+| --- | ---: |
+| Aufweckvorgänge | 200 (100/s) |
+| Flushes | 6 |
+| geflushte Pixel | 70.896 |
+| RSS | 7172 kB |
+| Startphase: Aufweckvorgänge / Flushes / Pixel | 320 / 15 / 1.130.344 |
+
+## Ergebnis 0.4.5 (Lauf 33)
+
+FINAL_TABLE_PLACEHOLDER
+
+## Was geändert wurde
+
+1. **Boot:** fester `sleep 1` nach dem Daemon-Start entfernt; stattdessen
+   kurzes Pollen auf `/run/valeos.sock` (max. 2 s in 50-ms-Schritten).
+   Der diagnostische Platten-Scan läuft im Hintergrund in eine Logdatei,
+   statt die Shell zu blockieren.
+2. **Leerlauf:** Die Shell schlief fest 10 ms pro Schleife (100 Aufweckungen
+   pro Sekunde). Jetzt wird auf die evdev-Filehandles mit `poll()` gewartet;
+   der LVGL-Eingabe-Timer läuft nur noch alle 500 ms und wird bei einem
+   Eingabeereignis sofort ausgelöst. Timeout im Leerlauf höchstens 100 ms.
+   Der Bildschirm wird weiterhin nur bei Änderungen geflusht (kein
+   Vollbild-Refresh im Leerlauf).
+3. **Flush:** Bei 32-bpp-XRGB8888-Framebuffer werden Zeilen per `memcpy`
+   kopiert statt pixelweise konvertiert. 16-bpp bleibt mit Umrechnung.
+4. **Speicher:** evdev wird nur einmal gescannt (kein wiederholtes `glob`
+   mit Logzeile pro Schleife), Puffer/Timer der asynchronen Installation
+   werden freigegeben, keine Busy-Loops. Die zusätzlichen Oberflächen-
+   elemente kosten nur wenig RSS.
+5. **Build:** Shell-Code und Unit-Tests mit `-O2 -Wall -Wextra -Werror`;
+   LVGL bleibt mit `-O2 -w` (Fremdcode).
+
+## Grenzen der Messung
+
+- QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
+  QEMU wird stark von `modprobe` und dem Kernel geprägt; die Optimierung
+  betrifft nur ValeOS-eigene Anteile nach dem Framebuffer.
+- Der Host-Benchmark nutzt keinen echten Framebuffer und keine echten
+  Eingabegeräte; er misst die UI-Schleife, Flush-Aufrufe und RSS.
+- RSS ist der Wert des Shell-Prozesses (`VmRSS`), nicht der gesamte
+  Systemspeicher.

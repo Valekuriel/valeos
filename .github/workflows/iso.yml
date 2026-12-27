@@ -19,6 +19,8 @@ jobs:
           ./out/test_ui_logic
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
+      - name: Host UI benchmark (idle wakeups, flushes, RSS)
+        run: bash tests/bench_host.sh
       - name: Build ISO in Alpine container
         run: |
           set -o pipefail
