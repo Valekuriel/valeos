@@ -1,5 +1,6 @@
 /* ---------- shell extras: settings, wallpaper, icons, lock, context, toast, keyboard ---------- */
-static lv_obj_t *wallpaper, *wall_dots[6], *wall_lines[12];
+static lv_obj_t *wallpaper, *wall_dots[6], *wall_deco[64];
+static int wall_deco_n = 0, wall_deco_kind[64];
 static lv_timer_t *anim_timer;
 static lv_obj_t *lock_overlay, *lock_clock_lbl, *lock_date_lbl;
 static lv_obj_t *toast_lbl;
@@ -10,6 +11,13 @@ static int anim_tick = 0;
 
 static const uint32_t theme_bg[3] = { 0x1c1b19, 0x15171a, 0x211c17 };
 static const uint32_t theme_line[3] = { 0x272522, 0x22262c, 0x30271e };
+static const uint32_t theme_block[3] = { 0x262320, 0x1d2127, 0x2c241c };
+static const uint32_t accent_palette[8] = {
+    0xd9a441, 0xc4553d, 0x8fa36a, 0x6f9fc8, 0xa58ac9, 0xd98a41, 0x59b3a6, 0xc9c2b6
+};
+static const char *const accent_names[8] = {
+    "Bernstein", "Rot", "Grün", "Blau", "Violett", "Orange", "Türkis", "Grau"
+};
 
 /* ---------- settings persistence ---------- */
 static const char *settings_path(int for_write) {
@@ -53,93 +61,7 @@ static void settings_save(void) {
     fclose(f);
 }
 
-/* ---------- wallpaper and animation preview ---------- */
-static void anim_timer_cb(lv_timer_t *t) {
-    (void)t;
-    if (!settings.anim) return;
-    anim_tick++;
-    int work_h = H - TOP_H - TASK_H;
-    if (work_h <= 0) return;
-    for (int i = 0; i < 6; i++) {
-        if (!wall_dots[i]) continue;
-        int x = lv_obj_get_x(wall_dots[i]);
-        int y = lv_obj_get_y(wall_dots[i]);
-        int dx = (i % 2) ? 1 : -1;
-        int dy = (i % 3 == 0) ? 1 : 0;
-        x += dx;
-        y += dy;
-        if (x < 0) x = W - 1;
-        if (x >= W) x = 0;
-        if (y < 0) y = work_h - 1;
-        if (y >= work_h) y = 0;
-        lv_obj_set_pos(wall_dots[i], x, y);
-    }
-}
-
-static void anim_set(int on) {
-    if (anim_timer) { lv_timer_del(anim_timer); anim_timer = NULL; }
-    for (int i = 0; i < 6; i++) {
-        if (!wall_dots[i]) continue;
-        if (on) lv_obj_clear_flag(wall_dots[i], LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(wall_dots[i], LV_OBJ_FLAG_HIDDEN);
-    }
-    if (on) anim_timer = lv_timer_create(anim_timer_cb, 140, NULL);
-}
-
-static void wallpaper_set(int theme) {
-    if (theme < 0 || theme > 2) theme = 0;
-    uint32_t bg = theme_bg[theme];
-    uint32_t line = theme_line[theme];
-    if (desktop) lv_obj_set_style_bg_color(desktop, lv_color_hex(bg), 0);
-    if (wallpaper) lv_obj_set_style_bg_color(wallpaper, lv_color_hex(bg), 0);
-    for (int i = 0; i < 12; i++) {
-        if (wall_lines[i]) lv_obj_set_style_bg_color(wall_lines[i], lv_color_hex(line), 0);
-    }
-}
-
-static void settings_apply(void) {
-    wallpaper_set(settings.theme);
-    anim_set(settings.anim);
-}
-
-static void wallpaper_build(void) {
-    wallpaper = lv_obj_create(desktop);
-    lv_obj_set_pos(wallpaper, 0, TOP_H);
-    lv_obj_set_size(wallpaper, W, H - TOP_H - TASK_H);
-    set_style(wallpaper, theme_bg[0], theme_bg[0], 0);
-    lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_CLICKABLE);
-    int work_h = H - TOP_H - TASK_H;
-    for (int i = 0; i < 7; i++) {
-        lv_obj_t *l = lv_obj_create(wallpaper);
-        lv_obj_set_pos(l, (i + 1) * W / 8, 0);
-        lv_obj_set_size(l, 1, work_h);
-        set_style(l, theme_line[0], theme_line[0], 0);
-        lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(l, LV_OBJ_FLAG_SCROLLABLE);
-        wall_lines[i] = l;
-    }
-    for (int i = 0; i < 5; i++) {
-        lv_obj_t *l = lv_obj_create(wallpaper);
-        lv_obj_set_pos(l, 0, (i + 1) * work_h / 6);
-        lv_obj_set_size(l, W, 1);
-        set_style(l, theme_line[0], theme_line[0], 0);
-        lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(l, LV_OBJ_FLAG_SCROLLABLE);
-        wall_lines[7 + i] = l;
-    }
-    for (int i = 0; i < 6; i++) {
-        lv_obj_t *d = lv_obj_create(wallpaper);
-        lv_obj_set_pos(d, 90 + i * (W - 180) / 6, 60 + (i * 97) % (work_h > 140 ? work_h - 100 : 40));
-        lv_obj_set_size(d, 4, 4);
-        set_style(d, C_AMBER, C_AMBER, 0);
-        lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_clear_flag(d, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN);
-        wall_dots[i] = d;
-    }
-}
-
+#include "ui_theme.inc"
 /* ---------- simple app icons drawn from flat rectangles ---------- */
 static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color) {
     lv_obj_t *o = lv_obj_create(parent);
@@ -203,6 +125,7 @@ static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uin
             icon_part(box, 5, 2, s - 10, 3, color);
             icon_part(box, 3, 11, s - 6, s - 14, color);
             break;
+        case APP_LOCK + 1:
         default:
             break;
     }
@@ -233,66 +156,6 @@ static void desktop_icons_build(void) {
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_add_event_cb(b, desktop_icon_cb, LV_EVENT_CLICKED, (void *)(intptr_t)apps[i]);
     }
-}
-
-/* ---------- settings page ---------- */
-static void settings_theme_cb(lv_event_t *e) {
-    settings.theme = (int)(intptr_t)lv_event_get_user_data(e);
-    settings_apply();
-    settings_save();
-    render_window(WIN_SETTINGS);
-    toast_show("Hintergrund gespeichert.", 1);
-}
-
-static void settings_clock_cb(lv_event_t *e) {
-    settings.clock12 = (int)(intptr_t)lv_event_get_user_data(e);
-    settings_save();
-    clock_update_cb(NULL);
-    render_window(WIN_SETTINGS);
-    toast_show(settings.clock12 ? "Uhrzeit: 12-Stunden-Format." : "Uhrzeit: 24-Stunden-Format.", 1);
-}
-
-static void settings_anim_cb(lv_event_t *e) {
-    settings.anim = (int)(intptr_t)lv_event_get_user_data(e);
-    settings_apply();
-    settings_save();
-    render_window(WIN_SETTINGS);
-    toast_show(settings.anim ? "Bewegter Hintergrund ist an." : "Bewegter Hintergrund ist aus.", 1);
-}
-
-static void settings_row_label(lv_obj_t *c, const char *txt, int y) {
-    make_label(c, txt, 24, y, CW - 48, 0, C_MUTED, &valeos_font_14);
-}
-
-static void settings_page(lv_obj_t *c) {
-    make_label(c, "Einstellungen", 24, 18, CW - 48, 0, C_TEXT, &valeos_font_28);
-    settings_row_label(c, "HINTERGRUND", 72);
-    make_btn(c, "Dunkelgrau", 24, 96, 176, 44, settings.theme == 0, settings_theme_cb, (void *)(intptr_t)0);
-    make_btn(c, "Anthrazit", 212, 96, 176, 44, settings.theme == 1, settings_theme_cb, (void *)(intptr_t)1);
-    make_btn(c, "Warm", 400, 96, 176, 44, settings.theme == 2, settings_theme_cb, (void *)(intptr_t)2);
-
-    settings_row_label(c, "UHRZEIT-FORMAT", 160);
-    make_btn(c, "24 Stunden", 24, 184, 176, 44, !settings.clock12, settings_clock_cb, (void *)(intptr_t)0);
-    make_btn(c, "12 Stunden", 212, 184, 176, 44, settings.clock12, settings_clock_cb, (void *)(intptr_t)1);
-
-    settings_row_label(c, "BEWEGTER HINTERGRUND (VORSCHAU FÜR ANIMIERTE HINTERGRÜNDE)", 248);
-    make_btn(c, "An", 24, 272, 120, 44, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
-    make_btn(c, "Aus", 156, 272, 120, 44, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
-    make_label(c, "Sechs langsame Punkte auf dem Desktop; aus bleibt der Desktop ruhig.",
-               292, 282, CW - 320, 0, C_MUTED, &valeos_font_14);
-
-    settings_row_label(c, "AKZENT", 344);
-    lv_obj_t *sw = lv_obj_create(c);
-    lv_obj_set_pos(sw, 24, 368);
-    lv_obj_set_size(sw, 28, 28);
-    set_style(sw, C_AMBER, C_AMBER, 0);
-    lv_obj_clear_flag(sw, LV_OBJ_FLAG_CLICKABLE);
-    make_label(c, "Bernstein  #d9a441  ·  fest im Stil, nicht austauschbar", 64, 372, CW - 88, 0, C_TEXT, &valeos_font_16);
-
-    make_label(c, "Änderungen gelten sofort und werden im System gespeichert.",
-               24, 424, CW - 48, 0, C_MUTED, &valeos_font_14);
-    make_label(c, "Hinweis: Ein Hintergrundbild und freie Farben folgen; die Animation ist als Vorschau vorbereitet.",
-               24, 450, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
 
 /* ---------- help page ---------- */
@@ -348,8 +211,9 @@ static void lock_build(void) {
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_t *h = make_label(lock_overlay, "Enter, Esc oder Klick auf Entsperren hebt die Sperre auf.", 0, H / 2 + 26, W, 0, C_MUTED, &valeos_font_14);
     lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
-    make_btn(lock_overlay, "Entsperren", W / 2 - 100, H / 2 + 84, 200, 48, 1, lock_unlock_cb, NULL);
+    lv_obj_t *b = make_btn(lock_overlay, "Entsperren", W / 2 - 100, H / 2 + 84, 200, 48, 1, lock_unlock_cb, NULL);
     lv_obj_add_flag(lock_overlay, LV_OBJ_FLAG_HIDDEN);
+    (void)b;
 }
 
 static void lock_update_clock(void) {
@@ -478,7 +342,8 @@ static void context_open(int x, int y) {
         lv_obj_set_pos(b, 4, 4 + i * 42);
         lv_obj_set_size(b, mw - 8, 38);
         style_button(b, C_PANEL, C_PANEL, C_HOVER);
-        make_label(b, labels[i], 12, 10, mw - 32, 0, C_TEXT, &valeos_font_16);
+        lv_obj_t *l = make_label(b, labels[i], 12, 10, mw - 32, 0, C_TEXT, &valeos_font_16);
+        (void)l;
         lv_obj_add_event_cb(b, ctx_item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)actions[i]);
     }
     context_is_open = 1;
@@ -581,6 +446,7 @@ static void window_min_active(void) {
     if (active_win < 0) return;
     AppWin *w = &wins[active_win];
     if (!w->exists) return;
+    int id = active_win;
     w->minimized = 1;
     lv_obj_add_flag(w->win, LV_OBJ_FLAG_HIDDEN);
     active_win = -1;
@@ -588,6 +454,7 @@ static void window_min_active(void) {
     preview_hide();
     update_chrome();
     update_focus_for_input();
+    (void)id;
 }
 
 static int shell_key_event(uint32_t code, int value) {
