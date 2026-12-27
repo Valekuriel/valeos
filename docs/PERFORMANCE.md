@@ -16,7 +16,7 @@ auf demselben Läufer.
   `ready setup_ms=… rss_kb=…` und alle 10 s
   `perf t10s loop_ms=… wakeups=… flushes=… pixels=… rss_kb=…`.
 - **CI-Läufe**: 0.4.4 mit Instrumentierung = Lauf 32 (ID 52182696715),
-  0.4.5 = Lauf 33 (ID siehe unten).
+  0.4.5 = Lauf 34 (ID 52187392752, Commit 93a1951).
 
 ## Baseline 0.4.4 (Lauf 32, Commit 91f1bdd)
 
@@ -48,9 +48,45 @@ Host-Benchmark 0.4.4 (2 s Leerlauf, 1280×800):
 | RSS | 7172 kB |
 | Startphase: Aufweckvorgänge / Flushes / Pixel | 320 / 15 / 1.130.344 |
 
-## Ergebnis 0.4.5 (Lauf 33)
+## Ergebnis 0.4.5 (Lauf 34, Commit 93a1951)
 
-FINAL_TABLE_PLACEHOLDER
+BIOS-E2E, erster Boot (TCG, 1280×800, gleicher Läufertyp):
+
+| Messpunkt | 0.4.4 | 0.4.5 | Änderung |
+| --- | ---: | ---: | ---: |
+| `root init starting` (Kernel-Uptime) | 11,82 s | 9,00 s | –2,82 s |
+| Framebuffer bereit (`fb:`) | 42,11 s | 30,63 s | –11,48 s |
+| `valeosd: ready` | 42,80 s | 31,13 s | –11,67 s |
+| `starting shell` | 44,88 s | 31,24 s | –13,64 s |
+| Root-Init bis Shell-Start | 33,06 s | 22,24 s | **–10,82 s (–33 %)** |
+| Framebuffer bis Shell-Start (ValeOS-Anteil) | 2,77 s | 0,61 s | **–2,16 s (–78 %)** |
+| Shell-Setup (`valeos-shell: ready setup_ms`) | 104 ms | 139 ms | +35 ms (mehr Oberfläche) |
+| Shell-RSS beim Ready | 1672 kB | 1668 kB | –4 kB |
+| Shell-RSS nach 10 s | 6448 kB | 6444 kB | –4 kB |
+| Shell-Aufweckvorgänge erste 10 s | 982 (≈ 98/s) | 103 (≈ 10/s) | **–895 (–91 %)** |
+| Shell-Flushes / Pixel nach 10 s | 35 / 1.344.264 | 35 / 1.350.024 | gleich (+5.760 Pixel) |
+
+Host-Benchmark 0.4.5 (2 s Leerlauf, 1280×800, Lauf 34):
+
+| Messgröße | 0.4.4 | 0.4.5 | Änderung |
+| --- | ---: | ---: | ---: |
+| Aufweckvorgänge im Leerlauf (2 s) | 200 (100/s) | 22 (11/s) | **–178 (–89 %)** |
+| Flushes im Leerlauf | 6 | 6 | 0 |
+| geflushte Pixel im Leerlauf | 70.896 | 72.176 | +1.280 (+1,8 %) |
+| RSS | 7172 kB | 7328 kB | +156 kB (+2,2 %) |
+| Startphase: Aufweckvorgänge / Flushes / Pixel | 320 / 15 / 1.130.344 | 37 / 15 / 1.132.264 | –283 Wakeups |
+
+Lauf 33 (nur andere Starttile-Höhe, gleiche Logik) lag bei 20 Wakeups
+und 7256 kB RSS im Leerlauf; die Werte schwanken also um ±2 Wakeups und
+±100 kB.
+
+**Kurz:** Der Leerlauf weckt die CPU rund 90 % seltener. Der ValeOS-Anteil
+am Boot nach dem Framebuffer sinkt von 2,77 s auf 0,61 s (fester Sleep und
+synchroner Scan entfernt). RSS bleibt trotz sieben Apps, Einstellungen,
+Sperrbildschirm, Kontextmenü und Desktop-Symbolen praktisch gleich
+(+156 kB, 2 %). Die Shell braucht beim Start 35 ms länger, weil sie mehr
+Objekte aufbaut; danach zeichnet sie nur bei Änderungen (6 Flushes in 2 s,
+davon 2 Uhr-/Status-Updates).
 
 ## Was geändert wurde
 
