@@ -9,6 +9,7 @@ V=$(tr -d '\n' < VERSION)
 ISO="out/valeos-$V-amd64.iso"
 D="out/e2e-$MODE"
 export VALEOS_QMP="$D/qmp.sock"
+export VALEOS_QMP_DEBUG=1
 rm -rf "$D" && mkdir -p "$D"
 truncate -s 20G "$D/target.img"
 if [ "$MODE" = uefi ]; then
@@ -28,7 +29,7 @@ start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
   rm -f "$D/qmp.sock"
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device usb-tablet,id=tablet0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {

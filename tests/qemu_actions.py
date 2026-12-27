@@ -31,9 +31,24 @@ class QMP:
         try: self.s.close()
         except Exception: pass
 
+def find_tablet(q):
+    for parent in ("/machine/peripheral", "/machine/peripheral-anon"):
+        try: kids = q.cmd("qom-list", {"path": parent}) or []
+        except Exception: continue
+        for k in kids:
+            name = k.get("name", ""); typ = k.get("type", "")
+            if "tablet" in name.lower() or "tablet" in typ.lower():
+                return parent + "/" + name
+    return None
+
 def send_events(events):
     q = QMP()
-    try: q.cmd("input-send-event", {"events": events})
+    try:
+        dev = find_tablet(q)
+        args = {"events": events}
+        if dev: args["device"] = dev
+        if os.environ.get("VALEOS_QMP_DEBUG"): print("QMP input device:", dev, file=sys.stderr)
+        q.cmd("input-send-event", args)
     finally: q.close()
 
 def click(x, y):
