@@ -32,25 +32,65 @@ class QMP:
         try: self.s.close()
         except Exception: pass
 
-def send_events(events):
-    # The tablet is bound to the vga0 console, so both abs and button events go to it.
+def send_events(events, device=True):
+    # The tablet is bound to the vga0 console, so abs and button events go to it.
     q = QMP()
-    try: q.cmd("input-send-event", {"device": DEVICE, "events": events})
+    args = {"events": events}
+    if device: args["device"] = DEVICE
+    try: q.cmd("input-send-event", args)
     finally: q.close()
 
-def click(x, y):
+def send_pos(x, y):
     sx = max(0, min(32767, int(round(float(x) * 32767 / W))))
     sy = max(0, min(32767, int(round(float(y) * 32767 / H))))
-    # Move first, wait until the guest has consumed the absolute position, then press and release.
     send_events([
         {"type": "abs", "data": {"axis": "x", "value": sx}},
         {"type": "abs", "data": {"axis": "y", "value": sy}},
     ])
+
+def click(x, y):
+    # Move first, wait until the guest has consumed the absolute position, then press and release.
+    send_pos(x, y)
     time.sleep(0.3)
     send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
     time.sleep(0.15)
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
     time.sleep(0.35)
+
+def drag(x1, y1, x2, y2, steps=10):
+    send_pos(x1, y1)
+    time.sleep(0.3)
+    send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
+    time.sleep(0.15)
+    for i in range(1, steps + 1):
+        send_pos(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
+        time.sleep(0.08)
+    time.sleep(0.1)
+    send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
+    time.sleep(0.35)
+
+QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "shift-minus"}
+def qcode(ch):
+    if ch in QCODES: return QCODES[ch]
+    return ch.lower()
+
+def type_text(text):
+    # Key events go to the keyboard; no device binding is needed.
+    for ch in text:
+        shift = ch.isupper() or ch == "_"
+        code = qcode(ch)
+        events = []
+        if shift: events.append({"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "shift"}}})
+        events += [
+            {"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": code}}},
+            {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": code}}},
+        ]
+        if shift: events.append({"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "shift"}}})
+        q = QMP()
+        try: q.cmd("input-send-event", {"events": events})
+        finally: q.close()
+        time.sleep(0.18)
+    time.sleep(0.3)
 
 def capture(path):
     ppm = path + ".ppm"
@@ -72,17 +112,20 @@ def changed(a, b):
     return sum(1 for v in d.getdata() if v) > 200
 
 def type_confirm():
+    # On-screen keyboard: 14 columns, 2 rows; center of key at column c, row r.
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
     for ch in "LOESCHEN":
         i = keys.index(ch); col = i % 14; row = i // 14
-        click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.2)
+        click(115 + col * 60, 547 + row * 44); time.sleep(0.2)
 
 def is_amber(path):
-    im = Image.open(path).convert("RGB"); w, h = im.size
-    for pt in ((40, h - 90), (300, h - 60), (int(w * 0.10), h - 90)):
-        r, g, b = im.getpixel(pt)
-        if r > 180 and 120 < g < 210 and b < 110:
-            return True
+    # Amber "Neu starten" button on the install result page (window bottom left).
+    im = Image.open(path).convert("RGB")
+    for y in range(628, 666, 6):
+        for x in range(96, 322, 10):
+            r, g, b = im.getpixel((x, y))
+            if r > 180 and 120 < g < 210 and b < 110:
+                return True
     return False
 
 def wait_result(path, timeout=420):
@@ -99,6 +142,8 @@ def wait_result(path, timeout=420):
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "click": click(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "drag": drag(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]))
+    elif cmd == "type": type_text(sys.argv[2])
     elif cmd == "capture": capture(sys.argv[2])
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))
