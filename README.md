@@ -2,7 +2,7 @@
 
 ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware, einem kleinen Userland und einer eigenen Oberflaeche. Kein GNOME, kein KDE, kein X11, kein Wayland.
 
-- Version: `0.0.38`
+- Version: `0.4.3`
 - Alter Stand: Tag `legacy/0.0.37` (Ubuntu/GNOME/Calamares)
 - Ziel: Live-ISO fuer UEFI und BIOS, Installation auf eine geloeschte Partition, Schutz von Windows-Partitionen.
 - Naechstes grosses Stueck nach dem ISO: App-Store auf Basis von Flathub. Vorbereitung siehe [docs/STORE.md](docs/STORE.md).

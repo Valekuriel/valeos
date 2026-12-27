@@ -1,12 +1,14 @@
-# ValeOS testen (0.4.2)
+# ValeOS testen (0.4.3)
 
 Stand: 27.12.2026. Getestet wurde headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter druecken: "ValeOS 0.4.2 starten".
-- Nach dem Start erscheint die Startseite (dunkel, warm, eckig).
+- 5 Sekunden warten oder Enter druecken: "ValeOS 0.4.3 starten".
+- Nach dem Start erscheint die Startseite (dunkel, warm, eckig). Die Kacheln
+  haben linksbündig Titel und Untertitel, die Fußzeile zeigt "ValeOS 0.4.3".
+- Der Mauszeiger ist als Pfeil sichtbar und folgt der Maus.
 - Kein Secure Boot. Kein Windows auf der Testplatte noetig.
 
 ## Ablauf in der Oberflaeche
@@ -25,8 +27,8 @@ Windows-Installation startet der Test nicht.
 ## In einer VM starten (UEFI)
 
 - OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
-- GRUB-Eintrag "ValeOS 0.4.2 starten" waehlen.
-- Stand 0.4.2: Der Kernel bootet unter UEFI, der Grafiktreiber ist aktiv und
+- GRUB-Eintrag "ValeOS 0.4.3 starten" waehlen.
+- Stand 0.4.3: Der Kernel bootet unter UEFI, der Grafiktreiber ist aktiv und
   Oberflaeche/Shell starten. Die sichtbare Ausgabe unter OVMF ist in QEMU
   jedoch noch nicht bestaetigt (Screenshot blieb auf dem GRUB-Text stehen).
   Der UEFI-Test in der CI ist deshalb nicht blockierend.
