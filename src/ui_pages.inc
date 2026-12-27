@@ -238,7 +238,7 @@ static void confirm_state_from_text(void) {
         lv_obj_clear_state(confirm_btn, LV_STATE_DISABLED);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_AMBER), 0);
         lv_obj_set_style_border_color(confirm_btn, lv_color_hex(C_AMBER), 0);
-        lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(0xe7b24f), LV_STATE_HOVERED);
+        lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_AMBER_LIGHT), LV_STATE_HOVERED);
         lv_label_set_text(confirm_hint, "Bestätigt. Der nächste Klick löscht die Partition endgültig.");
     } else {
         lv_obj_add_state(confirm_btn, LV_STATE_DISABLED);
