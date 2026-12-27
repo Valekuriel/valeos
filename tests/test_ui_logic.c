@@ -1,0 +1,90 @@
+/* Host-side tests for pure UI helpers (no LVGL). */
+#include <stdio.h>
+#include <string.h>
+#include "ui_logic.h"
+
+static int failures = 0;
+#define CHECK(cond) do { if (!(cond)) { \
+    printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
+
+int main(void) {
+    CHECK(ui_text_matches("ValeOS installieren", ""));
+    CHECK(ui_text_matches("ValeOS installieren", "vale"));
+    CHECK(ui_text_matches("ValeOS installieren", "INSTALL"));
+    CHECK(!ui_text_matches("ValeOS installieren", "xyz"));
+    CHECK(ui_text_matches("Partition löschen", "loeschen") == 0);
+    CHECK(ui_text_matches("Partition löschen", "löschen"));
+    CHECK(ui_text_matches("Partition löschen", "lösch"));
+    CHECK(ui_text_matches("Flathub · folgt", "flathub") == 1);
+    CHECK(ui_text_matches("Flathub · folgt", "folgt") == 1);
+    CHECK(ui_text_matches("Laufwerke prüfen", "prüf"));
+    CHECK(ui_text_matches("Straße", "strasse") == 0);
+    CHECK(ui_text_matches("Straße", "straße"));
+    CHECK(ui_text_matches("Straße", "stras"));
+    CHECK(!ui_text_matches(NULL, "a"));
+    CHECK(ui_text_matches("abc", NULL));
+
+    const char *names[4] = {"ValeOS installieren", "Laufwerke", "System", "App-Store"};
+    int out[4] = {-1, -1, -1, -1};
+    CHECK(ui_filter_apps(names, 4, "", out) == 4);
+    CHECK(out[0] == 0 && out[1] == 1 && out[2] == 2 && out[3] == 3);
+    CHECK(ui_filter_apps(names, 4, "sys", out) == 1);
+    CHECK(out[0] == 2);
+    CHECK(ui_filter_apps(names, 4, "store", out) == 1);
+    CHECK(out[0] == 3);
+    CHECK(ui_filter_apps(names, 4, "lauf", out) == 1);
+    CHECK(out[0] == 1);
+    CHECK(ui_filter_apps(names, 4, "s", out) == 3);
+    CHECK(out[0] == 0 && out[1] == 2 && out[2] == 3);
+    CHECK(ui_filter_apps(names, 4, "zzz", out) == 0);
+    CHECK(ui_filter_apps(NULL, 4, "x", out) == 0);
+
+    char buf[8];
+    CHECK(ui_fmt_clock(9, 5, buf, sizeof(buf)) == 0 && !strcmp(buf, "09:05"));
+    CHECK(ui_fmt_clock(23, 59, buf, sizeof(buf)) == 0 && !strcmp(buf, "23:59"));
+    CHECK(ui_fmt_clock(0, 0, buf, sizeof(buf)) == 0 && !strcmp(buf, "00:00"));
+    CHECK(ui_fmt_clock(24, 0, buf, sizeof(buf)) == -1);
+    CHECK(ui_fmt_clock(-1, 0, buf, sizeof(buf)) == -1);
+    CHECK(ui_fmt_clock(12, 60, buf, sizeof(buf)) == -1);
+    CHECK(ui_fmt_clock(12, 0, buf, 4) == -1);
+    CHECK(ui_fmt_clock(12, 0, NULL, 8) == -1);
+
+    CHECK(!strcmp(ui_weekday_short(0), "So"));
+    CHECK(!strcmp(ui_weekday_short(1), "Mo"));
+    CHECK(!strcmp(ui_weekday_short(6), "Sa"));
+    CHECK(!strcmp(ui_weekday_short(7), "??"));
+    CHECK(!strcmp(ui_weekday_short(-1), "??"));
+
+    int x, y, w, h;
+    ui_window_rect(1280, 800, 30, 48, &x, &y, &w, &h);
+    CHECK(x == 64 && y == 70 && w == 1152 && h == 642);
+    ui_window_rect(1024, 768, 30, 48, &x, &y, &w, &h);
+    CHECK(x == 40 && y == 70 && w == 944 && h == 610);
+    ui_window_rect(800, 600, 30, 48, &x, &y, &w, &h);
+    CHECK(x == 40 && y == 70 && w == 720 && h == 442);
+
+    x = 64; y = 70;
+    ui_clamp_window(&x, &y, 1152, 642, 1280, 800, 30, 48);
+    CHECK(x == 64 && y == 70);
+    x = 164; y = 110;
+    ui_clamp_window(&x, &y, 1152, 642, 1280, 800, 30, 48);
+    CHECK(x == 128 && y == 110);
+    x = -500; y = -500;
+    ui_clamp_window(&x, &y, 1152, 642, 1280, 800, 30, 48);
+    CHECK(x == 0 && y == 30);
+    x = 5000; y = 5000;
+    ui_clamp_window(&x, &y, 1152, 642, 1280, 800, 30, 48);
+    CHECK(x == 128 && y == 110);
+    x = 10; y = 20;
+    ui_clamp_window(&x, &y, 0, 642, 1280, 800, 30, 48);
+    CHECK(x == 10 && y == 20);
+    ui_clamp_window(NULL, &y, 1152, 642, 1280, 800, 30, 48);
+    CHECK(y == 20);
+
+    if (failures) {
+        printf("UI logic tests: %d failure(s)\n", failures);
+        return 1;
+    }
+    printf("UI logic tests: OK\n");
+    return 0;
+}
