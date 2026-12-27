@@ -1,0 +1,24 @@
+#!/bin/bash
+# Build the ValeOS userland binaries on the Ubuntu runner.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+mkdir -p build/obj assets
+LVGL_VER=8.3.11
+if [ ! -d build/lvgl ]; then
+  curl -fsSL "https://github.com/lvgl/lvgl/archive/refs/tags/v${LVGL_VER}.tar.gz" -o build/lvgl.tar.gz
+  tar -xzf build/lvgl.tar.gz -C build
+  mv "build/lvgl-${LVGL_VER}" build/lvgl
+fi
+find build/lvgl/src -name '*.c' > build/lvgl-srcs.txt
+echo "Compiling $(wc -l < build/lvgl-srcs.txt) LVGL source files"
+cat build/lvgl-srcs.txt | xargs -P"$(nproc)" -I{} bash -c '
+  f="$1"; o="build/obj/$(echo "$f" | tr "/" "_").o"
+  gcc -O2 -w -DLV_CONF_INCLUDE_SIMPLE -Ibuild/lvgl -Isrc -c "$f" -o "$o"
+' _ {}
+ar rcs build/liblvgl.a build/obj/*.o
+gcc -O2 -Wall -Wextra -DLV_CONF_INCLUDE_SIMPLE -Ibuild/lvgl -Isrc src/ui.c build/liblvgl.a -lm -static -o assets/valeos-shell
+gcc -O2 -Wall -Wextra src/valeosd.c -static -o assets/valeosd
+gcc -O2 -Wall -Wextra src/valeosctl.c -static -o assets/valeosctl
+file assets/valeos-shell assets/valeosd assets/valeosctl
+ls -lh assets

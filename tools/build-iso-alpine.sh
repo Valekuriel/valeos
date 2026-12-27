@@ -1,0 +1,105 @@
+#!/bin/sh
+# Runs as root inside alpine:3.22 on the CI runner (Docker).
+# Assembles the live/installed root filesystem and a hybrid BIOS+UEFI ISO.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+cd /build
+VERSION=$(cat VERSION | tr -d '\n')
+OUT=/build/out
+mkdir -p "$OUT"
+echo "== ValeOS ISO build $VERSION =="
+apk update >/dev/null
+apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz findutils grep sed gawk file >/dev/null
+echo "== packages installed =="
+mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /usr/share/valeos/store /var/lib/valeos/backups /usr/share/valeos/boot
+cp /build/assets/valeosd /usr/sbin/valeosd
+cp /build/assets/valeosctl /usr/bin/valeosctl
+cp /build/assets/valeos-shell /usr/bin/valeos-shell
+cp /build/scripts/valeos-*.sh /usr/lib/valeos/
+cp /build/scripts/root-init /sbin/init
+chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/lib/valeos/*.sh /sbin/init
+cat > /etc/valeos/os-release <<EOF
+NAME="ValeOS"
+VERSION="$VERSION"
+ID=valeos
+PRETTY_NAME="ValeOS $VERSION"
+EOF
+cp /etc/valeos/os-release /etc/os-release
+echo "$VERSION" > /etc/valeos/version
+cat > /usr/share/valeos/store/README <<'EOF'
+ValeOS App Store is planned as the next piece after the 0.1.x ISO.
+Backend: Flathub API v2 (https://flathub.org/api/v2), Flatpak + flathub remote.
+This release ships network drivers, DHCP client, TLS trust store and this placeholder.
+EOF
+cat > /usr/lib/valeos/valeos-network.sh <<'EOF'
+#!/bin/bash
+# Prepare network for the later store: wired DHCP, Wi-Fi via wpa_supplicant, DNS via resolv.conf.
+set -u
+IFACE="${1:-eth0}"; SSID="${2:-}"; PSK="${3:-}"
+mkdir -p /run/wpa_supplicant /etc
+ip link set "$IFACE" up
+if [ -n "$SSID" ] && [ -n "$PSK" ]; then
+  cat > /etc/wpa_supplicant.conf <<EOC
+network={
+  ssid="$SSID"
+  psk="$PSK"
+  key_mgmt=WPA-PSK
+}
+EOC
+  wpa_supplicant -B -i "$IFACE" -c /etc/wpa_supplicant.conf
+fi
+udhcpc -i "$IFACE" -q -n -t 8 -T 2 || true
+EOF
+chmod 0755 /usr/lib/valeos/valeos-network.sh
+KERNEL=$(find /boot -maxdepth 2 -type f -name 'vmlinuz*' | head -1)
+[ -n "$KERNEL" ] || { echo "no kernel image found"; exit 1; }
+cp "$KERNEL" "$OUT/vmlinuz-lts"
+echo "kernel: $KERNEL ($(du -h "$KERNEL" | cut -f1))"
+ls -d /lib/modules/* | head -5
+echo "== creating rootfs.tar =="
+tar -C / -cpf "$OUT/rootfs.tar" --exclude='./build' --exclude='./proc' --exclude='./sys' --exclude='./dev' --exclude='./run' --exclude='./tmp' --exclude='./mnt' --exclude='./media' --exclude='./iso' --exclude='./boot' --exclude='./var/cache/apk' --exclude='./root' --exclude='./out' --exclude='./assets' --exclude='./src' --exclude='./scripts' --exclude='./tests' --exclude='./tools' --exclude='./docs' --exclude='./.github' --exclude='./.git' .
+echo "rootfs.tar: $(du -h "$OUT/rootfs.tar" | cut -f1)"
+echo "== creating squashfs =="
+rm -rf /tmp/rootfs-src && mkdir -p /tmp/rootfs-src
+tar -xpf "$OUT/rootfs.tar" -C /tmp/rootfs-src
+mksquashfs /tmp/rootfs-src "$OUT/rootfs.squashfs" -comp gzip -noappend -no-progress >/dev/null
+echo "rootfs.squashfs: $(du -h "$OUT/rootfs.squashfs" | cut -f1)"
+echo "== creating initramfs =="
+rm -rf /tmp/initrd && mkdir -p /tmp/initrd/bin /tmp/initrd/lib /tmp/initrd/proc /tmp/initrd/sys /tmp/initrd/dev /tmp/initrd/run /tmp/initrd/iso /tmp/initrd/root
+if [ -x /bin/busybox.static ]; then
+  cp /bin/busybox.static /tmp/initrd/bin/busybox
+else
+  echo "busybox.static missing, using dynamic busybox + musl"
+  cp /bin/busybox /tmp/initrd/bin/busybox
+  cp /lib/ld-musl-x86_64.so.1 /tmp/initrd/lib/ 2>/dev/null || true
+  cp /lib/libc.musl-x86_64.so.1 /tmp/initrd/lib/ 2>/dev/null || true
+fi
+cp -a /lib/modules /tmp/initrd/lib/
+cp /build/scripts/initramfs-init /tmp/initrd/init
+chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox
+( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
+echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
+rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos
+cp "$OUT/vmlinuz-lts" "$OUT/initramfs.img" "$OUT/rootfs.squashfs" "$OUT/rootfs.tar" /tmp/isoroot/valeos/
+cat > /tmp/isoroot/boot/grub/grub.cfg <<EOF
+set timeout=5
+set default=0
+insmod all_video
+set gfxpayload=keep
+menuentry "ValeOS $VERSION starten" {
+  linux /valeos/vmlinuz-lts quiet loglevel=3 console=ttyS0,115200
+  initrd /valeos/initramfs.img
+}
+menuentry "ValeOS $VERSION - Sichere Grafik (nomodeset)" {
+  linux /valeos/vmlinuz-lts nomodeset quiet loglevel=3 console=ttyS0,115200
+  initrd /valeos/initramfs.img
+}
+menuentry "Von Festplatte starten" {
+  exit
+}
+EOF
+echo "== grub-mkrescue =="
+grub-mkrescue -o "$OUT/valeos-$VERSION-amd64.iso" /tmp/isoroot > /tmp/grub-mkrescue.log 2>&1 || { cat /tmp/grub-mkrescue.log; exit 1; }
+( cd "$OUT" && sha256sum "valeos-$VERSION-amd64.iso" > "valeos-$VERSION-amd64.iso.sha256" )
+echo "== done =="
+ls -lh "$OUT"/*.iso "$OUT"/*.sha256

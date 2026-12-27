@@ -1,0 +1,36 @@
+#!/bin/bash
+# QEMU headless smoke test: boot the live ISO, wait for the shell, capture an internal screenshot.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+VERSION=$(tr -d '\n' < VERSION)
+ISO="out/valeos-$VERSION-amd64.iso"
+EVID="out/smoke-$MODE"
+MODE="${1:-bios}"
+EVID="out/smoke-$MODE"
+rm -rf "$EVID" && mkdir -p "$EVID"
+qemu-img create -f qcow2 "$EVID/target.qcow2" 20G >/dev/null
+qemu-img create -f qcow2 "$EVID/backup.qcow2" 256M >/dev/null
+if [ "$MODE" = uefi ]; then
+  cp /usr/share/OVMF/OVMF_VARS_4M.fd "$EVID/OVMF_VARS.fd" 2>/dev/null || cp /usr/share/OVMF/OVMF_VARS.fd "$EVID/OVMF_VARS.fd"
+  FW=/usr/share/OVMF/OVMF_CODE_4M.fd; [ -f "$FW" ] || FW=/usr/share/OVMF/OVMF_CODE.fd
+  FWARGS=(-drive "if=pflash,format=raw,readonly=on,file=$FW" -drive "if=pflash,format=raw,file=$EVID/OVMF_VARS.fd")
+else
+  FWARGS=()
+fi
+qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -device usb-tablet -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -vnc 127.0.0.1:1 -monitor unix:"$EVID/mon.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
+QPID=$!
+echo "QEMU pid $QPID mode $MODE"
+ready=0
+for i in $(seq 1 180); do
+  if grep -q "valeos: starting shell" "$EVID/serial.log" 2>/dev/null; then ready=1; break; fi
+  if ! kill -0 $QPID 2>/dev/null; then break; fi
+  sleep 2
+done
+echo "ready=$ready"
+sleep 10
+if [ "$ready" = 1 ]; then vncdotool -s 127.0.0.1::1 capture "$EVID/live-$MODE.png" >/dev/null 2>&1 || echo "screenshot failed"; fi
+tail -60 "$EVID/serial.log" 2>/dev/null || true
+kill $QPID 2>/dev/null || true
+wait $QPID 2>/dev/null || true
+test -f "$EVID/live-$MODE.png" && echo "screenshot: $(ls -lh "$EVID/live-$MODE.png")"

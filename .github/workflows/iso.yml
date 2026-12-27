@@ -1,0 +1,49 @@
+name: ValeOS ISO
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build userland (static UI, daemon, ctl)
+        run: bash tools/build-userland.sh
+      - name: Build ISO in Alpine container
+        run: docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh
+      - name: Install QEMU test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3-pip
+          pip install --quiet vncdotool pillow
+      - name: QEMU BIOS smoke test (headless)
+        run: bash tests/qemu-smoke.sh bios
+      - name: QEMU UEFI smoke test (headless)
+        run: bash tests/qemu-smoke.sh uefi
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: valeos-iso
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valeos-smoke
+          path: out/smoke-*
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Publish private release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(tr -d '\n' < VERSION)
+          gh release create "$GITHUB_REF_NAME" "out/valeos-$V-amd64.iso" "out/valeos-$V-amd64.iso.sha256" docs/TESTING.md --title "ValeOS $V" --notes-file docs/RELEASE_NOTES.md --latest
