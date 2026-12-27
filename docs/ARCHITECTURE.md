@@ -1,0 +1,42 @@
+# ValeOS Architektur (Stand 0.1.x)
+
+## Ziel
+
+Schlankes eigenes Betriebssystem: Linux-Kernel mit Treibern und Firmware, kleines Userland, eigene Oberflaeche. Kein Ubuntu-Desktop, kein GNOME/KDE, kein X11, kein Wayland.
+
+## Schichten
+
+| Schicht | Umsetzung |
+|---|---|
+| Kernel | Linux-LTS aus Alpine `linux-lts`, x86_64, Module und `linux-firmware` im System. |
+| Userland | Alpine-Basis mit musl, BusyBox, Bash, util-linux, parted/libparted, e2fsprogs, dosfstools, GRUB 2, efibootmgr, os-prober, jq, ntfs-3g, wpa_supplicant, iw, ca-certificates. Kein systemd, kein GNOME, kein KDE. |
+| Oberflaeche | `valeos-shell`, eigener C-Code, LVGL 8.3.11, Framebuffer (`/dev/fb0`), evdev-Zeiger. Softwarezeichnung, keine GPU-Beschleunigung. |
+| Plattendienst | `valeosd`, root, Unix-Socket `/run/valeos.sock`. Whitelist: SCAN, PLAN, COMMIT, SHOWLOG, REBOOT, POWEROFF. `COMMIT` verlangt Token `LOESCHEN`. |
+| Plattenwerkzeuge | `parted` (libparted) fuer Tabellen, `sfdisk`/`dd` fuer Sicherung, `mkfs.ext4`, `mkfs.vfat`, `grub-install`. |
+| Start | GRUB 2: UEFI `EFI/ValeOS/grubx64.efi` + NVRAM, BIOS im MBR. Live und installiert nutzen dasselbe Initramfs mit Modusweiche. |
+| Live-System | Squashfs auf dem ISO, Overlayfs im RAM, ISO unter `/iso` lesbar. |
+| Installation | Rootfs-Tar von der ISO auf neue ext4-Partition, Kernel und Initramfs nach `/boot`. |
+| Version | `VERSION`, +1 je Stueck, Rollover `x.y.9 -> x.(y+1).0`. |
+
+## Abweichung vom freigegebenen Plan
+
+Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB RAM, keinen root-Zugang und 7,6 GiB freien Platz; ein kalter Buildroot-Build mit Kernel war dort nicht in der verfuegbaren Zeit zuverlaessig zu bauen. Deshalb erzeugt der CI-Build das Userland nicht mit Buildroot, sondern installiert die freigegebenen Bausteine als Alpine-Pakete in einen Rootfs und baut daraus das ISO. Kernel, Treiber, Firmware, Userland und Oberflaeche entsprechen dem Plan, der Buildweg nicht. Diese Abweichung ist offen und muss nach dem 20-Uhr-Termin entschieden werden.
+
+## Sicherheitsmodell
+
+- `valeos-scan.sh` klassifiziert nur lesend. ESP, MSR, Windows-System, Recovery, BitLocker, LDM, RAID, LVM, fremde Verschluesselung, Unbekanntes und zu kleine Partitionen sind `protect`.
+- Nur `confirm`-Partitionen sind loeschbar: Linux-Partitionen und Datenpartitionen ohne Windows-Systemdateien.
+- Windows-NTFS wird nur lesend eingebunden, um `Windows/System32`, `bootmgr`, `Windows/WinSxS` oder `Windows` zu erkennen. Schlaegt das Einbinden fehl, bleibt die Partition geschuetzt.
+- `valeos-plan.sh` prueft Secure Boot, Plattenformat, 512-Byte-Sektoren, BitLocker/LDM/RAID/LVM und erzeugt einen Plan mit Fingerabdruck. Es wird nichts geschrieben.
+- `valeos-install.sh` prueft Token, Plan, Geometrie, UUID, Schutzklasse und freie Einbindung erneut. Danach sichert es die Partitionstabelle, loescht, legt an, formatiert, kopiert, installiert GRUB und schreibt den Windows-Eintrag.
+- Vorhandene ESP wird nie formatiert. GRUB schreibt nur `EFI/ValeOS`; `EFI/Microsoft` und `EFI/BOOT` werden bei vorhandener ESP nicht angefasst. Nur bei neuer ESP ohne Windows entsteht ein Fallback `EFI/BOOT/BOOTX64.EFI`.
+- Windows-Eintrag: UEFI `chainloader /EFI/Microsoft/Boot/bootmgfw.efi`, BIOS `bootmgr`/`+1`. os-prober laeuft als Gegenprobe.
+- Sicherung: `sfdisk --dump`, erste und letzte 1 MiB roh, Metadaten mit Hashes. Ablage in `/run/valeos/backups`, auf `/var/lib/valeos/backups` und auf vorhandener ESP unter `EFI/ValeOS/backups`. Die Sicherung enthaelt keine Dateien.
+
+## Bekannte Grenzen
+
+- Kein Secure Boot (nicht signiert).
+- Kein Verkleinern von Windows, kein manueller Partitionierer, keine mehreren Luecken, kein RAID/LVM/LUKS.
+- Kein Wiederherstellen-Knopf in der Oberflaeche; Sicherung liegt fuer manuelle Wiederherstellung bereit.
+- Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
+- Store, Flatpak und Netzwerkdialog sind nicht gebaut; nur vorbereitet.
