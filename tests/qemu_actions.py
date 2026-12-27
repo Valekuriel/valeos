@@ -78,9 +78,12 @@ def type_confirm():
         click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.2)
 
 def is_amber(path):
-    im = Image.open(path).convert("RGB")
-    r, g, b = im.getpixel((int(im.size[0] * 0.10), im.size[1] - 76))
-    return r > 180 and 120 < g < 210 and b < 110
+    im = Image.open(path).convert("RGB"); w, h = im.size
+    for pt in ((40, h - 90), (300, h - 60), (int(w * 0.10), h - 90)):
+        r, g, b = im.getpixel(pt)
+        if r > 180 and 120 < g < 210 and b < 110:
+            return True
+    return False
 
 def wait_result(path, timeout=420):
     t0 = time.time(); last = 0
