@@ -15,12 +15,25 @@ if [ -d /sys/firmware/efi ]; then
 fi
 if [ -c /dev/ttyS0 ]; then exec >/dev/ttyS0 2>&1; fi
 echo "valeos: root init starting"
-for m in drm simpledrm bochs virtio_gpu vmwgfx efifb vesafb evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
+# Firmware framebuffers first (efifb/vesafb write directly to the scanout).
+# DRM drivers with fbdev shadow buffers (bochs, simpledrm, virtio_gpu) are only a fallback.
+for m in efifb vesafb evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
   modprobe "$m" 2>/dev/null || true
 done
 mdev -s 2>/dev/null || true
 i=0
-while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
+while [ ! -e /dev/fb0 ] && [ $i -lt 10 ]; do sleep 0.3; mdev -s 2>/dev/null || true; i=$((i+1)); done
+if [ ! -e /dev/fb0 ]; then
+  for m in drm simpledrm bochs virtio_gpu vmwgfx; do modprobe "$m" 2>/dev/null || true; done
+  mdev -s 2>/dev/null || true
+  i=0
+  while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
+fi
+echo "valeos: fb: $(cat /proc/fb 2>/dev/null | tr '\n' ';')"
+for f in /sys/class/graphics/fb*; do
+  [ -e "$f" ] || continue
+  echo "valeos: $f name=$(cat "$f/name" 2>/dev/null) drv=$(basename "$(readlink "$f/device/driver" 2>/dev/null)" 2>/dev/null)"
+done
 echo "valeos: inputs: $(cat /proc/bus/input/devices 2>/dev/null | tr '\n' ';' | cut -c1-1400)"
 echo "valeos: events: $(ls /dev/input 2>/dev/null | tr '\n' ' ')"
 echo "valeos: blocks: $(ls /dev/vd* /dev/sd* /dev/nvme* 2>/dev/null | tr '\n' ' ')"
