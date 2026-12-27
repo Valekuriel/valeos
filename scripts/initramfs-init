@@ -22,6 +22,7 @@ if [ -n "$ROOT_UUID" ]; then
   done
   [ -n "$DEV" ] || { echo "valeos-init: root not found"; exec /bin/sh; }
   mount -t ext4 -o rw "$DEV" /newroot || { echo "valeos-init: root mount failed"; exec /bin/sh; }
+  mkdir -p /newroot/dev /newroot/proc /newroot/sys
   mount --move /dev /newroot/dev
   mount --move /proc /newroot/proc
   mount --move /sys /newroot/sys
@@ -46,7 +47,7 @@ mount -t squashfs -o ro,loop /iso/valeos/rootfs.squashfs /root || { echo "valeos
 mount -t tmpfs -o mode=0755 tmpfs /run
 mkdir -p /run/upper /run/work /newroot
 mount -t overlay overlay -o lowerdir=/root,upperdir=/run/upper,workdir=/run/work /newroot || { echo "valeos-init: overlay failed"; exec /bin/sh; }
-mkdir -p /newroot/iso
+mkdir -p /newroot/iso /newroot/dev /newroot/proc /newroot/sys
 mount --move /iso /newroot/iso
 mount --move /dev /newroot/dev
 mount --move /proc /newroot/proc

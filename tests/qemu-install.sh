@@ -47,7 +47,7 @@ sleep 8
 python3 tests/qemu_actions.py capture "$D/01-home.png"
 python3 tests/qemu_actions.py click 262 241; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
-python3 tests/qemu_actions.py click 894 193; sleep 3
+python3 tests/qemu_actions.py click 1150 193; sleep 3
 python3 tests/qemu_actions.py capture "$D/03-confirm.png"
 python3 tests/qemu_actions.py type_confirm; sleep 1
 python3 tests/qemu_actions.py capture "$D/04-typed.png"

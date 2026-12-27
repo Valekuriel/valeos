@@ -3,7 +3,7 @@
 import sys, time
 from vncdotool import api
 from PIL import Image
-HOST = "127.0.0.1::1"
+HOST = "127.0.0.1::5901"
 def connect(): return api.connect(HOST)
 def click(x, y):
     c = connect(); c.mouseMove(int(x), int(y)); time.sleep(0.2); c.mousePress(1); time.sleep(0.12); c.mouseRelease(1); time.sleep(0.3); c.disconnect()

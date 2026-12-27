@@ -21,14 +21,14 @@ qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga std -usb -device 
 QPID=$!
 echo "QEMU pid $QPID mode $MODE"
 ready=0
-for i in $(seq 1 180); do
+for i in $(seq 1 150); do
   if grep -q "valeos: starting shell" "$EVID/serial.log" 2>/dev/null; then ready=1; break; fi
   if ! kill -0 $QPID 2>/dev/null; then break; fi
   sleep 2
 done
 echo "ready=$ready"
 sleep 8
-if [ "$ready" = 1 ]; then vncdotool -s 127.0.0.1::1 capture "$EVID/live-$MODE.png" >/dev/null 2>&1 || echo "screenshot failed"; fi
+if [ "$ready" = 1 ]; then vncdotool -s 127.0.0.1::5901 capture "$EVID/live-$MODE.png" >/dev/null 2>&1 || echo "screenshot failed"; fi
 tail -80 "$EVID/serial.log" 2>/dev/null || true
 tail -20 "$EVID/qemu.out" 2>/dev/null || true
 kill $QPID 2>/dev/null || true
