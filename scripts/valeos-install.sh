@@ -111,9 +111,8 @@ cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs n
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
 mkdir -p /mnt/valeos/etc/valeos
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
-{"version":"0.1.0","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTSTYLE_PLACEHOLDER","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
+{"version":"0.3.2","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
 EOF
-sed -i "s|$ROOTSTYLE_PLACEHOLDER|$ROOTDEV|" /mnt/valeos/etc/valeos/install.json
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
 EOF
