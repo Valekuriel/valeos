@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Build userland (static UI, daemon, ctl)
@@ -18,13 +18,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
-          docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out-build.log
-      - name: Upload build log
+          docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
+      - name: Upload ISO artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: out-build.log
+          name: valeos-iso
+          path: out/*.iso
           if-no-files-found: warn
           retention-days: 7
       - name: Install QEMU test tools
@@ -36,19 +36,19 @@ jobs:
         run: bash tests/qemu-smoke.sh bios
       - name: QEMU UEFI smoke test (headless)
         run: bash tests/qemu-smoke.sh uefi
-      - name: Upload ISO artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: valeos-iso
-          path: out/*.iso
-          if-no-files-found: error
-          retention-days: 7
+      - name: QEMU BIOS install and reboot test (headless)
+        run: bash tests/qemu-install.sh bios
+      - name: QEMU UEFI install and reboot test (headless)
+        run: bash tests/qemu-install.sh uefi
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: valeos-smoke
-          path: out/smoke-*
+          name: valeos-evidence
+          path: |
+            out/build.log
+            out/smoke-*
+            out/e2e-*
           if-no-files-found: warn
           retention-days: 7
       - name: Publish private release on tag
