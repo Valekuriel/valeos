@@ -7,14 +7,18 @@ MODE=bios; [ -d /sys/firmware/efi ] && MODE=uefi
 mkdir -p /run/valeos/scanmnt 2>/dev/null || true
 raw=$(lsblk -J -b -o NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,PARTTYPE,PARTLABEL,MOUNTPOINT,PTTYPE,MODEL,SERIAL 2>/dev/null) || { echo "NOTE|lsblk fehlgeschlagen"; exit 0; }
 if ! printf '%s' "$raw" | jq -e '.blockdevices' >/dev/null 2>&1; then echo "NOTE|Laufwerke nicht lesbar"; exit 0; fi
-mapfile -t lines < <(printf '%s' "$raw" | jq -r --arg mode "$MODE" '
+JQOUT=/run/valeos/scan.lines
+if ! printf '%s' "$raw" | jq -r --arg mode "$MODE" '
   .blockdevices[] | select(.type=="disk")
   | select((.size|tonumber) >= 8589934592)
   | select((.fstype // "") != "iso9660")
   | select((.name|startswith("loop"))|not)
   | "DISK|\(.path)|\(((.model // "Laufwerk")|gsub("[|\\n\\r]";" ")))| \(.size)| \((.pttype // "")|gsub("[|\\n\\r]";" "))|\($mode)",
     ((.children // [])[] | select(.type=="part") |
-      "RAW|\(.path)|\(.name)|\(.size)|\((.fstype // "")|gsub("[|\\n\\r]";" "))|\((.parttype // "")|gsub("[|\\n\\r]";" "))|\(((.label // .partlabel // "")|tostring)|gsub("[|\\n\\r]";" "))|\(.uuid // "")|\((.mountpoint // "")|gsub("[|\\n\\r]";" "))|\(.kname // .name)")')
+      "RAW|\(.path)|\(.name)|\(.size)|\((.fstype // "")|gsub("[|\\n\\r]";" "))|\((.parttype // "")|gsub("[|\\n\\r]";" "))|\(((.label // .partlabel // "")|tostring)|gsub("[|\\n\\r]";" "))|\(.uuid // "")|\((.mountpoint // "")|gsub("[|\\n\\r]";" "))|\(.kname // .name)")' > "$JQOUT" 2>/dev/null; then
+  echo "NOTE|Laufwerke nicht lesbar"; exit 0
+fi
+mapfile -t lines < "$JQOUT"
 DISK=""
 if [ "${#lines[@]}" -eq 0 ]; then echo "NOTE|Keine Zielplatte mit mindestens 8 GiB gefunden."; exit 0; fi
 for line in "${lines[@]}"; do
