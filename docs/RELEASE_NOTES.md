@@ -1,4 +1,4 @@
-# ValeOS 0.3.9 (Test-ISO)
+# ValeOS 0.4.0 (Test-ISO)
 
 Testbares ISO des neuen ValeOS: Alpine-3.22-Basis mit Linux-LTS, eigene
 LVGL-Oberflaeche ohne X11/Wayland, Partitionierer auf Basis von libparted im

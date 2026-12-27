@@ -111,7 +111,7 @@ cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs n
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
 mkdir -p /mnt/valeos/etc/valeos
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
-{"version":"0.3.8","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
+{"version":"0.4.0","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
 EOF
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
@@ -177,9 +177,9 @@ EOF
   fi
 fi
 mkdir -p /mnt/valeos/boot/grub
-# UEFI + QEMU stdvga: simpledrm/bochs fbdev stays invisible, nomodeset lets efifb write the GOP scanout directly.
+# UEFI + QEMU stdvga: simpledrm/bochs fbdev stays invisible, nomodeset + blocked simpledrm lets efifb write the GOP scanout directly.
 EXTRA_GFX=""
-[ "$BOOTMODE" = uefi ] && EXTRA_GFX="nomodeset"
+[ "$BOOTMODE" = uefi ] && EXTRA_GFX="nomodeset initcall_blacklist=simpledrm_platform_driver_init module_blacklist=simpledrm"
 cat > /mnt/valeos/boot/grub/grub.cfg <<EOF
 set timeout=5
 set default=0

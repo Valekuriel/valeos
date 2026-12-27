@@ -1,6 +1,6 @@
 # ValeOS testen
 
-Stand: ValeOS 0.3.9, 27.12.2026. Getestet wurde headless in QEMU (BIOS und UEFI),
+Stand: ValeOS 0.4.0, 27.12.2026. Getestet wurde headless in QEMU (BIOS und UEFI),
 nicht in VirtualBox und nicht auf echter Hardware.
 
 ## ISO herunterladen und pruefen
@@ -22,9 +22,8 @@ nicht in VirtualBox und nicht auf echter Hardware.
 
 ## In einer VM starten (UEFI)
 
-- OVMF/UEFI ohne Secure Boot, ISO als CD/DVD. Im UEFI-GRUB startet der erste
-  Eintrag automatisch mit `nomodeset`, weil der UEFI-Framebuffer von QEMU mit
-  simpledrm sonst schwarz bleibt.
+- OVMF/UEFI ohne Secure Boot, ISO als CD/DVD. Im UEFI-GRUB ist der Eintrag
+  "UEFI: direkter Framebuffer" vorausgewaehlt (nomodeset, simpledrm blockiert).
 
 ## Ablauf in der Oberflaeche
 
