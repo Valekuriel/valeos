@@ -14,7 +14,8 @@ if [ -d /sys/firmware/efi ]; then
   mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
 fi
 if [ -c /dev/ttyS0 ]; then exec >/dev/ttyS0 2>&1; fi
-echo "valeos: root init starting: $(cat /proc/cmdline)"
+uptime_s() { cut -d' ' -f1 /proc/uptime 2>/dev/null || echo '?'; }
+echo "valeos: root init starting: $(cat /proc/cmdline) t=$(uptime_s)"
 # Input, network and block drivers first.
 for m in evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
   modprobe "$m" 2>/dev/null || true
@@ -36,7 +37,7 @@ if [ ! -e /dev/fb0 ]; then
   i=0
   while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
 fi
-echo "valeos: fb: $(cat /proc/fb 2>/dev/null | tr '\n' ';')"
+echo "valeos: fb: $(cat /proc/fb 2>/dev/null | tr '\n' ';') t=$(uptime_s)"
 FB_REAL=""
 for f in /sys/class/graphics/fb*; do
   [ -e "$f" ] || continue
@@ -62,8 +63,8 @@ echo "valeos: blocks: $(ls /dev/vd* /dev/sd* /dev/nvme* 2>/dev/null | tr '\n' ' 
 ulimit -c 0
 /usr/sbin/valeosd &
 sleep 1
-echo "valeos: scan test: $(valeosctl SCAN 2>&1 | tr '\n' ';' | cut -c1-900)"
-echo "valeos: starting shell"
+echo "valeos: scan test: $(valeosctl SCAN 2>&1 | tr '\n' ';' | cut -c1-900) t=$(uptime_s)"
+echo "valeos: starting shell t=$(uptime_s)"
 /usr/bin/valeos-shell
 echo "valeos: shell exited, restarting in 2s"
 sleep 2
