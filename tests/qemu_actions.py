@@ -41,12 +41,14 @@ def send_events(events):
 def click(x, y):
     sx = max(0, min(32767, int(round(float(x) * 32767 / W))))
     sy = max(0, min(32767, int(round(float(y) * 32767 / H))))
+    # Move first, wait until the guest has consumed the absolute position, then press and release.
     send_events([
         {"type": "abs", "data": {"axis": "x", "value": sx}},
         {"type": "abs", "data": {"axis": "y", "value": sy}},
-        {"type": "btn", "data": {"down": True, "button": "left"}},
     ])
-    time.sleep(0.25)
+    time.sleep(0.3)
+    send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
+    time.sleep(0.15)
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
     time.sleep(0.35)
 
@@ -73,7 +75,7 @@ def type_confirm():
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
     for ch in "LOESCHEN":
         i = keys.index(ch); col = i % 14; row = i // 14
-        click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.3)
+        click(32 + col * 64 + 29, 494 + row * 46 + 20); time.sleep(0.2)
 
 def is_amber(path):
     im = Image.open(path).convert("RGB")
