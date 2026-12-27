@@ -110,8 +110,9 @@ cp /iso/valeos/vmlinuz-lts /mnt/valeos/boot/vmlinuz-lts || fail "Kernel nicht ko
 cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs nicht kopierbar"
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
 mkdir -p /mnt/valeos/etc/valeos
+INSTALLED_VERSION=$(cat /mnt/valeos/etc/valeos/version 2>/dev/null || echo unknown)
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
-{"version":"0.4.0","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
+{"version":"$INSTALLED_VERSION","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
 EOF
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
@@ -189,12 +190,12 @@ insmod ext2
 insmod fat
 menuentry "ValeOS" {
   search --no-floppy --fs-uuid --set=root $ROOT_UUID
-  linux /boot/vmlinuz-lts $EXTRA_GFX quiet loglevel=3 valeos.root=$ROOT_UUID console=ttyS0,115200
+  linux /boot/vmlinuz-lts $EXTRA_GFX quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200
   initrd /boot/initramfs.img
 }
 menuentry "ValeOS (Sichere Grafik)" {
   search --no-floppy --fs-uuid --set=root $ROOT_UUID
-  linux /boot/vmlinuz-lts nomodeset quiet loglevel=3 valeos.root=$ROOT_UUID console=ttyS0,115200
+  linux /boot/vmlinuz-lts nomodeset quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200
   initrd /boot/initramfs.img
 }
 $WIN_ENTRY

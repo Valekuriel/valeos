@@ -56,6 +56,9 @@ fi
 echo "valeos: inputs: $(cat /proc/bus/input/devices 2>/dev/null | tr '\n' ';' | cut -c1-1400)"
 echo "valeos: events: $(ls /dev/input 2>/dev/null | tr '\n' ' ')"
 echo "valeos: blocks: $(ls /dev/vd* /dev/sd* /dev/nvme* 2>/dev/null | tr '\n' ' ')"
+# Paint the UI background before the daemon starts so the boot screen does not
+# flash black or show console leftovers between bootloader and menu.
+/usr/bin/valeos-shell --fill-bg 2>/dev/null || true
 ulimit -c 0
 /usr/sbin/valeosd &
 sleep 1

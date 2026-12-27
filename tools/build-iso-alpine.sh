@@ -94,11 +94,11 @@ set default=0
 insmod all_video
 set gfxpayload=keep
 menuentry "ValeOS $VERSION starten" {
-  linux /valeos/vmlinuz-lts quiet loglevel=3 console=ttyS0,115200
+  linux /valeos/vmlinuz-lts quiet loglevel=3 vt.global_cursor_default=0 console=ttyS0,115200
   initrd /valeos/initramfs.img
 }
 menuentry "ValeOS $VERSION - Sichere Grafik (nomodeset)" {
-  linux /valeos/vmlinuz-lts nomodeset quiet loglevel=3 console=ttyS0,115200
+  linux /valeos/vmlinuz-lts nomodeset quiet loglevel=3 vt.global_cursor_default=0 console=ttyS0,115200
   initrd /valeos/initramfs.img
 }
 menuentry "Von Festplatte starten" {
