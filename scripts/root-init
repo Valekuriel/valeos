@@ -21,7 +21,11 @@ for m in evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi v
 done
 # Graphics: prefer a real DRM/KMS framebuffer (bochs, virtio_gpu, ...). The UEFI
 # simple-framebuffer (simpledrm) is only a shadow buffer and shows a frozen screen.
-for m in efifb vesafb drm bochs virtio_gpu vmwgfx; do modprobe "$m" 2>/dev/null || true; done
+if grep -qw nomodeset /proc/cmdline; then
+  for m in efifb vesafb; do modprobe "$m" 2>/dev/null || true; done
+else
+  for m in efifb vesafb drm bochs virtio_gpu vmwgfx; do modprobe "$m" 2>/dev/null || true; done
+fi
 mdev -s 2>/dev/null || true
 i=0
 while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
