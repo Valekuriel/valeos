@@ -29,7 +29,9 @@ start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
   rm -f "$D/qmp.sock"
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga none -device VGA,id=vga0 -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  local gfx="VGA"
+  [ "$MODE" = uefi ] && gfx="virtio-vga"
+  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga none -device $gfx,id=vga0 -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {

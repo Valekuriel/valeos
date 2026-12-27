@@ -18,9 +18,6 @@ for d in /lib/modules/*; do
   depmod -a "$kv" && echo "depmod ok: $kv ($(ls "$d"/modules.dep* 2>/dev/null | wc -l) index files)"
 done
 mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /etc/modprobe.d /usr/share/valeos/store /var/lib/valeos/backups /usr/share/valeos/boot
-# UEFI/QEMU: simpledrm only gives a shadow buffer. Prefer efifb/bochs.
-printf 'blacklist simpledrm\n' > /etc/modprobe.d/blacklist-simpledrm.conf
-printf 'blacklist simpledrm\n' >> /etc/modprobe.conf
 cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl
 cp /build/assets/valeos-shell /usr/bin/valeos-shell
@@ -93,19 +90,11 @@ rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos
 cp "$OUT/vmlinuz-lts" "$OUT/initramfs.img" "$OUT/rootfs.squashfs" "$OUT/rootfs.tar" /tmp/isoroot/valeos/
 cat > /tmp/isoroot/boot/grub/grub.cfg <<EOF
 set timeout=5
+set default=0
 insmod all_video
 set gfxpayload=keep
-if [ "\$grub_platform" = "efi" ]; then
-  set default=1
-else
-  set default=0
-fi
 menuentry "ValeOS $VERSION starten" {
   linux /valeos/vmlinuz-lts quiet loglevel=3 console=ttyS0,115200
-  initrd /valeos/initramfs.img
-}
-menuentry "ValeOS $VERSION (UEFI: direkter Framebuffer)" {
-  linux /valeos/vmlinuz-lts nomodeset initcall_blacklist=simpledrm_platform_driver_init module_blacklist=simpledrm quiet loglevel=3 console=ttyS0,115200
   initrd /valeos/initramfs.img
 }
 menuentry "ValeOS $VERSION - Sichere Grafik (nomodeset)" {
@@ -120,4 +109,4 @@ echo "== grub-mkrescue =="
 grub-mkrescue -o "$OUT/valeos-$VERSION-amd64.iso" /tmp/isoroot > /tmp/grub-mkrescue.log 2>&1 || { cat /tmp/grub-mkrescue.log; exit 1; }
 ( cd "$OUT" && sha256sum "valeos-$VERSION-amd64.iso" > "valeos-$VERSION-amd64.iso.sha256" )
 echo "== done =="
-ls -lh "$OUT"/*.iso "$OUT"/*.sha256
+ls -lh "$OUT"/*.iso "$OUT"/v*.sha256
