@@ -114,7 +114,7 @@ sleep 2
 if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; cat "$D/qemu-installed.out"; stop_vm; exit 1; fi
 sleep 8
 python3 tests/qemu_actions.py capture "$D/13-installed.png" || exit 1
-grep -q "valeos: root init running" "$D/installed-serial.log" && echo "installed root init: OK"
+grep -q "valeos: root init starting" "$D/installed-serial.log" && echo "installed root init: OK"
 stop_vm
 echo "E2E $MODE OK: screenshots in $D"
 exit 0
