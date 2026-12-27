@@ -39,7 +39,9 @@ static int W = 1024, H = 768;
 static lv_obj_t *page;
 static char mode_text[64] = "LIVE-SYSTEM";
 static lv_obj_t *confirm_text, *confirm_btn, *confirm_hint;
+static char plan_id[64] = "";
 char g_plan_msg[8192];
+static void on_part_click(lv_event_t *e);
 static void set_style(lv_obj_t *o, uint32_t bg, uint32_t border, int bw) {
     lv_obj_set_style_bg_color(o, lv_color_hex(bg), 0); lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(o, lv_color_hex(border), 0); lv_obj_set_style_border_width(o, bw, 0);
@@ -170,7 +172,7 @@ static void show_disks(void) {
 static void on_part_click(lv_event_t *e) {
     int idx = (int)(intptr_t)lv_event_get_user_data(e); if (idx < 0 || idx >= nparts) return; Part *p = &parts[idx]; char req[512]; snprintf(req, sizeof(req), "PLAN %s %s", p->disk, p->pname);
     char *r = ask(req);
-    if (!strncmp(r, "OK|", 3)) { char *cp = strdup(r), *s = NULL; char *id = strtok_r(cp + 3, "|\n", &s); if (id) snprintf(g_plan_msg + 0, 0, "%s", ""); if (id) { char tmp[64]; snprintf(tmp, sizeof(tmp), "%s", id); strncpy(g_plan_msg, tmp, 63); } free(cp); snprintf(g_plan_msg, sizeof(g_plan_msg), "%s", r); free(r); show_confirm(); }
+    if (!strncmp(r, "OK|", 3)) { char *cp = strdup(r), *s = NULL; char *id = strtok_r(cp + 3, "|\n", &s); if (id) snprintf(plan_id, sizeof(plan_id), "%s", id); else plan_id[0] = 0; free(cp); char *nl = strchr(r, '\n'); snprintf(g_plan_msg, sizeof(g_plan_msg), "%s", nl ? nl + 1 : r); free(r); show_confirm(); }
     else { show_result("0", r + (strncmp(r, "ERR|", 4) == 0 ? 4 : 0)); free(r); }
 }
 static void on_key(lv_event_t *e) {
@@ -182,7 +184,7 @@ static void on_key(lv_event_t *e) {
 }
 static void on_commit(lv_event_t *e) {
     (void)e; const char *tok = lv_textarea_get_text(confirm_text); if (strcmp(tok, "LOESCHEN")) return;
-    char req[256]; snprintf(req, sizeof(req), "COMMIT %s %s", g_plan_msg, tok);
+    char req[256]; snprintf(req, sizeof(req), "COMMIT %s %s", plan_id, tok);
     new_page("INSTALLATION");
     make_label(page, "ValeOS wird installiert.", 32, 100, W - 64, 0, C_TEXT, &lv_font_montserrat_28);
     make_label(page, "Sicherung der Partitionstabelle, Partition loeschen, ValeOS anlegen, Startdateien schreiben.\nDieser Schritt kann einige Minuten dauern. Nicht ausschalten.", 32, 148, W - 64, 100, C_MUTED, &lv_font_montserrat_16);
