@@ -3,6 +3,8 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* Fold one character of a UTF-8 string to a lowercase ASCII letter. German
  * umlauts and sharp s fold to a/o/u/s; middle dot is skipped; *out is 0 when
@@ -106,4 +108,120 @@ void ui_window_rect(int screen_w, int screen_h, int top_bar, int task_bar_height
     if (y) *y = wy;
     if (w) *w = ww;
     if (h) *h = wh;
+}
+
+int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size) {
+    if (!out || out_size == 0) return -1;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) { out[0] = 0; return -1; }
+    int n;
+    if (!use12h) {
+        n = snprintf(out, out_size, "%02d:%02d", hour, minute);
+    } else {
+        const char *suffix = hour < 12 ? "AM" : "PM";
+        int h12 = hour % 12;
+        if (h12 == 0) h12 = 12;
+        n = snprintf(out, out_size, "%d:%02d %s", h12, minute, suffix);
+    }
+    return (n > 0 && (size_t)n < out_size) ? 0 : -1;
+}
+
+void ui_snap_rect(int edge, int screen_w, int screen_h, int top_bar, int task_bar_height,
+                  int *x, int *y, int *w, int *h) {
+    int work_h = screen_h - top_bar - task_bar_height;
+    int half = screen_w / 2;
+    if (work_h < 1) work_h = 1;
+    if (half < 1) half = 1;
+    int nx = 0, ny = top_bar, nw = half, nh = work_h;
+    switch (edge) {
+        case UI_SNAP_LEFT:
+            break;
+        case UI_SNAP_RIGHT:
+            nx = screen_w - half;
+            break;
+        case UI_SNAP_MAX:
+            nw = screen_w;
+            break;
+        default:
+            return;
+    }
+    if (x) *x = nx;
+    if (y) *y = ny;
+    if (w) *w = nw;
+    if (h) *h = nh;
+}
+
+void ui_resize_clamp(int *w, int *h, int x, int y, int screen_w, int screen_h,
+                     int top_bar, int task_bar_height) {
+    if (!w || !h) return;
+    const int min_w = 420, min_h = 260;
+    int max_w = screen_w - x;
+    int max_h = screen_h - task_bar_height - y;
+    if (max_w < min_w) max_w = min_w;
+    if (max_h < min_h) max_h = min_h;
+    if (*w < min_w) *w = min_w;
+    if (*h < min_h) *h = min_h;
+    if (*w > max_w) *w = max_w;
+    if (*h > max_h) *h = max_h;
+    (void)top_bar;
+}
+
+int ui_grid_move(int current, int dx, int dy, int count) {
+    if (count <= 0) return -1;
+    int cols = 2;
+    if (current < 0 || current >= count) return 0;
+    int col = current % cols;
+    int row = current / cols;
+    int rows = (count + cols - 1) / cols;
+    if (dx) {
+        col += dx;
+        if (col < 0) col = cols - 1;
+        if (col >= cols) col = 0;
+        int idx = row * cols + col;
+        if (idx >= count) idx = count - 1;
+        return idx;
+    }
+    if (dy) {
+        row += dy;
+        if (row < 0) row = rows - 1;
+        if (row >= rows) row = 0;
+        int idx = row * cols + col;
+        if (idx >= count) idx = count - 1;
+        return idx;
+    }
+    return current;
+}
+
+void ui_settings_default(UiSettings *s) {
+    if (!s) return;
+    s->theme = 0;
+    s->anim = 0;
+    s->clock12 = 0;
+}
+
+int ui_settings_parse(const char *text, UiSettings *s) {
+    if (!text || !s) return -1;
+    ui_settings_default(s);
+    const char *p = text;
+    while (*p) {
+        const char *eol = strchr(p, '\n');
+        size_t len = eol ? (size_t)(eol - p) : strlen(p);
+        char line[64];
+        if (len >= sizeof(line)) len = sizeof(line) - 1;
+        memcpy(line, p, len);
+        line[len] = 0;
+        int v = -1;
+        if (sscanf(line, "theme=%d", &v) == 1 && v >= 0 && v <= 2) s->theme = v;
+        else if (sscanf(line, "anim=%d", &v) == 1) s->anim = v ? 1 : 0;
+        else if (sscanf(line, "clock12=%d", &v) == 1) s->clock12 = v ? 1 : 0;
+        if (!eol) break;
+        p = eol + 1;
+    }
+    return 0;
+}
+
+void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
+    if (!s || !out || out_size == 0) return;
+    snprintf(out, out_size, "theme=%d\nanim=%d\nclock12=%d\n",
+             s->theme < 0 ? 0 : (s->theme > 2 ? 2 : s->theme),
+             s->anim ? 1 : 0, s->clock12 ? 1 : 0);
 }

@@ -39,7 +39,7 @@ int main(void) {
     CHECK(ui_filter_apps(names, 4, "zzz", out) == 0);
     CHECK(ui_filter_apps(NULL, 4, "x", out) == 0);
 
-    char buf[8];
+    char buf[32];
     CHECK(ui_fmt_clock(9, 5, buf, sizeof(buf)) == 0 && !strcmp(buf, "09:05"));
     CHECK(ui_fmt_clock(23, 59, buf, sizeof(buf)) == 0 && !strcmp(buf, "23:59"));
     CHECK(ui_fmt_clock(0, 0, buf, sizeof(buf)) == 0 && !strcmp(buf, "00:00"));
@@ -80,6 +80,57 @@ int main(void) {
     CHECK(x == 10 && y == 20);
     ui_clamp_window(NULL, &y, 1152, 642, 1280, 800, 30, 48);
     CHECK(y == 20);
+
+    CHECK(ui_fmt_clock_mode(9, 5, 0, buf, sizeof(buf)) == 0 && !strcmp(buf, "09:05"));
+    CHECK(ui_fmt_clock_mode(0, 0, 1, buf, sizeof(buf)) == 0 && !strcmp(buf, "12:00 AM"));
+    CHECK(ui_fmt_clock_mode(9, 5, 1, buf, sizeof(buf)) == 0 && !strcmp(buf, "9:05 AM"));
+    CHECK(ui_fmt_clock_mode(12, 30, 1, buf, sizeof(buf)) == 0 && !strcmp(buf, "12:30 PM"));
+    CHECK(ui_fmt_clock_mode(21, 5, 1, buf, sizeof(buf)) == 0 && !strcmp(buf, "9:05 PM"));
+    CHECK(ui_fmt_clock_mode(24, 0, 1, buf, sizeof(buf)) == -1);
+
+    int sx, sy, sw, sh;
+    ui_snap_rect(UI_SNAP_LEFT, 1280, 800, 30, 48, &sx, &sy, &sw, &sh);
+    CHECK(sx == 0 && sy == 30 && sw == 640 && sh == 722);
+    ui_snap_rect(UI_SNAP_RIGHT, 1280, 800, 30, 48, &sx, &sy, &sw, &sh);
+    CHECK(sx == 640 && sy == 30 && sw == 640 && sh == 722);
+    ui_snap_rect(UI_SNAP_MAX, 1280, 800, 30, 48, &sx, &sy, &sw, &sh);
+    CHECK(sx == 0 && sy == 30 && sw == 1280 && sh == 722);
+    ui_snap_rect(UI_SNAP_NONE, 1280, 800, 30, 48, &sx, &sy, &sw, &sh);
+    CHECK(sw == 1280 && sh == 722);
+
+    int rw = 100, rh = 100;
+    ui_resize_clamp(&rw, &rh, 100, 100, 1280, 800, 30, 48);
+    CHECK(rw == 420 && rh == 260);
+    rw = 5000; rh = 5000;
+    ui_resize_clamp(&rw, &rh, 100, 100, 1280, 800, 30, 48);
+    CHECK(rw == 1180 && rh == 652);
+    rw = 600; rh = 400;
+    ui_resize_clamp(&rw, &rh, 200, 120, 1280, 800, 30, 48);
+    CHECK(rw == 600 && rh == 400);
+
+    CHECK(ui_grid_move(-1, 1, 0, 5) == 0);
+    CHECK(ui_grid_move(0, 1, 0, 5) == 1);
+    CHECK(ui_grid_move(1, 1, 0, 5) == 0);
+    CHECK(ui_grid_move(0, 0, 1, 5) == 2);
+    CHECK(ui_grid_move(4, 0, 1, 5) == 0);
+    CHECK(ui_grid_move(0, 0, -1, 5) == 4);
+    CHECK(ui_grid_move(0, 0, 0, 5) == 0);
+    CHECK(ui_grid_move(0, 1, 0, 0) == -1);
+
+    UiSettings st;
+    char sfmt[64];
+    ui_settings_default(&st);
+    CHECK(st.theme == 0 && st.anim == 0 && st.clock12 == 0);
+    CHECK(ui_settings_parse("theme=2\nanim=1\nclock12=1\n", &st) == 0);
+    CHECK(st.theme == 2 && st.anim == 1 && st.clock12 == 1);
+    ui_settings_format(&st, sfmt, sizeof(sfmt));
+    CHECK(!strcmp(sfmt, "theme=2\nanim=1\nclock12=1\n"));
+    CHECK(ui_settings_parse("theme=9\nanim=7\nclock12=0\n", &st) == 0);
+    CHECK(st.theme == 0 && st.anim == 1 && st.clock12 == 0);
+    CHECK(ui_settings_parse(NULL, &st) == -1);
+    UiSettings st2;
+    ui_settings_parse("unknown=1\n", &st2);
+    CHECK(st2.theme == 0 && st2.anim == 0 && st2.clock12 == 0);
 
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);

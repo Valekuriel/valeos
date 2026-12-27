@@ -24,4 +24,32 @@ void ui_clamp_window(int *x, int *y, int w, int h, int screen_w, int screen_h,
 void ui_window_rect(int screen_w, int screen_h, int top_bar, int task_bar_height,
                     int *x, int *y, int *w, int *h);
 
+/* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
+int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
+
+/* Window snap edges. */
+enum { UI_SNAP_NONE = 0, UI_SNAP_LEFT = 1, UI_SNAP_RIGHT = 2, UI_SNAP_MAX = 3 };
+
+/* Snap a window rect to the left half, right half or full work area. */
+void ui_snap_rect(int edge, int screen_w, int screen_h, int top_bar, int task_bar_height,
+                  int *x, int *y, int *w, int *h);
+
+/* Clamp a new window size while resizing from the bottom-right corner. */
+void ui_resize_clamp(int *w, int *h, int x, int y, int screen_w, int screen_h,
+                     int top_bar, int task_bar_height);
+
+/* Move a grid selection (2 columns) with left/right/up/down. Returns -1 for none. */
+int ui_grid_move(int current, int dx, int dy, int count);
+
+/* Shell settings (background tone, ambient animation, 12h clock). */
+typedef struct {
+    int theme;
+    int anim;
+    int clock12;
+} UiSettings;
+
+void ui_settings_default(UiSettings *s);
+int ui_settings_parse(const char *text, UiSettings *s);
+void ui_settings_format(const UiSettings *s, char *out, size_t out_size);
+
 #endif
