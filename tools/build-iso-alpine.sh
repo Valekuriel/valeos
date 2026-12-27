@@ -9,8 +9,14 @@ OUT=/build/out
 mkdir -p "$OUT"
 echo "== ValeOS ISO build $VERSION =="
 apk update >/dev/null
-apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz findutils grep sed gawk file >/dev/null
+apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz findutils grep sed gawk file kmod >/dev/null
 echo "== packages installed =="
+# Generate module dependency indexes for the kernel we ship (depmod from kmod).
+for d in /lib/modules/*; do
+  [ -d "$d" ] || continue
+  kv=$(basename "$d")
+  depmod -a "$kv" && echo "depmod ok: $kv ($(ls "$d"/modules.dep* 2>/dev/null | wc -l) index files)"
+done
 mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /usr/share/valeos/store /var/lib/valeos/backups /usr/share/valeos/boot
 cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl

@@ -14,14 +14,30 @@ CMDLINE=$(cat /proc/cmdline)
 ROOT_UUID=$(printf '%s\n' "$CMDLINE" | sed -n 's/.*valeos\.root=\([^ ]*\).*/\1/p')
 if [ -n "$ROOT_UUID" ]; then
   echo "valeos-init: installed root UUID=$ROOT_UUID"
+  KVER=$(uname -r)
+  echo "valeos-init: modules $KVER: $(ls /lib/modules/$KVER/modules.dep* 2>&1 | tr '\n' ' ')"
+  if ! grep -qw ext4 /proc/filesystems; then
+    echo "valeos-init: ext4 not registered yet, loading explicitly"
+    modprobe ext4 2>&1 | sed 's/^/valeos-init: modprobe: /'
+    if ! grep -qw ext4 /proc/filesystems; then
+      for n in crc16 mbcache jbd2 ext4; do
+        f=$(find /lib/modules/$KVER -name "$n.ko*" 2>/dev/null | head -1)
+        [ -n "$f" ] && insmod "$f" 2>&1 | sed "s/^/valeos-init: insmod $n: /"
+      done
+    fi
+  fi
+  if grep -qw ext4 /proc/filesystems; then echo "valeos-init: ext4 ready"; else echo "valeos-init: WARN ext4 missing"; fi
   DEV=""
   i=0
-  while [ $i -lt 20 ] && [ -z "$DEV" ]; do
+  while [ $i -lt 20 ]; do
     DEV=$(findfs "UUID=$ROOT_UUID" 2>/dev/null || true)
-    [ -n "$DEV" ] || { sleep 0.5; i=$((i+1)); }
+    if [ -n "$DEV" ] && [ -b "$DEV" ]; then break; fi
+    mdev -s 2>/dev/null || true
+    DEV=""; sleep 0.5; i=$((i+1))
   done
+  echo "valeos-init: root device=${DEV:-none} dev=$(ls /dev | tr '\n' ' ')"
   [ -n "$DEV" ] || { echo "valeos-init: root not found"; exec /bin/sh; }
-  mount -t ext4 -o rw "$DEV" /newroot || { echo "valeos-init: root mount failed"; exec /bin/sh; }
+  mount -t ext4 -o rw "$DEV" /newroot || { echo "valeos-init: root mount failed"; dmesg | tail -15; exec /bin/sh; }
   mkdir -p /newroot/dev /newroot/proc /newroot/sys
   mount --move /dev /newroot/dev
   mount --move /proc /newroot/proc
