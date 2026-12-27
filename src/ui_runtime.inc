@@ -1,0 +1,275 @@
+/* ---------- hover, keyboard, pointer ---------- */
+static void hover_reset(void) {
+    if (hover_obj) {
+        lv_obj_clear_state(hover_obj, LV_STATE_HOVERED);
+        hover_obj = NULL;
+    }
+}
+
+static void hover_update(void) {
+    lv_point_t p = { (lv_coord_t)pointer_x, (lv_coord_t)pointer_y };
+    lv_obj_t *hit = NULL;
+    if (start_open && start_menu && !lv_obj_has_flag(start_menu, LV_OBJ_FLAG_HIDDEN)) {
+        hit = lv_indev_search_obj(start_menu, &p);
+    }
+    if (!hit) hit = lv_indev_search_obj(lv_layer_top(), &p);
+    if (!hit) hit = lv_indev_search_obj(desktop, &p);
+    if (hit == desktop) hit = NULL;
+    if (hit != hover_obj) {
+        if (hover_obj) lv_obj_clear_state(hover_obj, LV_STATE_HOVERED);
+        hover_obj = hit;
+        if (hover_obj) lv_obj_add_state(hover_obj, LV_STATE_HOVERED);
+    }
+}
+
+static char key_to_char(uint32_t code, int shift) {
+    static const char *row1 = "qwertyuiop";
+    static const char *row2 = "asdfghjkl";
+    static const char *row3 = "zxcvbnm";
+    static const char *num = "1234567890";
+    static const char *num_shift = "!@#$%^&*()";
+    char c = 0;
+    if (code >= KEY_Q && code <= KEY_P) c = row1[code - KEY_Q];
+    else if (code >= KEY_A && code <= KEY_L) c = row2[code - KEY_A];
+    else if (code >= KEY_Z && code <= KEY_M) c = row3[code - KEY_Z];
+    else if (code >= KEY_1 && code <= KEY_0) c = shift ? num_shift[code - KEY_1] : num[code - KEY_1];
+    else if (code == KEY_SPACE) c = ' ';
+    else if (code == KEY_MINUS) c = shift ? '_' : '-';
+    else if (code == KEY_DOT) c = '.';
+    if (c && shift) c = (char)toupper((unsigned char)c);
+    return c;
+}
+
+static void keyboard_apply_text(void) {
+    if (!kb_focus) return;
+    if (kb_focus == search_ta) start_update_filter();
+    else if (kb_focus == confirm_text) confirm_state_from_text();
+}
+
+static void keyboard_key(uint32_t code, int shift) {
+    if (code == KEY_LEFTSHIFT || code == KEY_RIGHTSHIFT) {
+        shift_down = shift ? 1 : 0;
+        return;
+    }
+    if (!kb_focus) return;
+    if (code == KEY_BACKSPACE) {
+        const char *cur = lv_textarea_get_text(kb_focus);
+        char buf[128];
+        snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
+        size_t n = strlen(buf);
+        if (n) buf[n - 1] = 0;
+        lv_textarea_set_text(kb_focus, buf);
+        keyboard_apply_text();
+        return;
+    }
+    if (code == KEY_ENTER || code == KEY_KPENTER) {
+        if (kb_focus == search_ta) start_activate_first();
+        return;
+    }
+    if (code == KEY_ESC) {
+        if (kb_focus == search_ta && start_open) start_menu_set_open(0);
+        return;
+    }
+    char c = key_to_char(code, shift);
+    if (!c) return;
+    const char *cur = lv_textarea_get_text(kb_focus);
+    char buf[128];
+    snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
+    if (strlen(buf) < 31) {
+        size_t n = strlen(buf);
+        buf[n] = c;
+        buf[n + 1] = 0;
+        lv_textarea_set_text(kb_focus, buf);
+        keyboard_apply_text();
+    }
+}
+
+static int evfds[16];
+static int nev = 0;
+static void scan_evdev(void) {
+    glob_t g;
+    if (glob("/dev/input/event*", 0, NULL, &g) != 0) return;
+    for (size_t i = 0; i < g.gl_pathc && nev < 16; i++) {
+        int fd = open(g.gl_pathv[i], O_RDONLY | O_NONBLOCK);
+        if (fd >= 0) evfds[nev++] = fd;
+    }
+    globfree(&g);
+    fprintf(stderr, "valeos-shell: evdev %d devices\n", nev);
+}
+
+static void cursor_init(void) {
+    cursor_obj = lv_img_create(lv_layer_sys());
+    lv_img_set_src(cursor_obj, &cursor_img);
+    lv_obj_clear_flag(cursor_obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(cursor_obj, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+static void cursor_update(void) {
+    if (!cursor_obj) return;
+    int cx = pointer_x;
+    int cy = pointer_y;
+    if (cx > W - CURSOR_W) cx = W - CURSOR_W;
+    if (cy > H - CURSOR_H) cy = H - CURSOR_H;
+    if (cx < 0) cx = 0;
+    if (cy < 0) cy = 0;
+    if (cx != cursor_x || cy != cursor_y) {
+        lv_obj_set_pos(cursor_obj, cx, cy);
+        cursor_x = cx;
+        cursor_y = cy;
+    }
+}
+
+static void read_evdev(void) {
+    if (nev == 0) scan_evdev();
+    for (int i = 0; i < nev; i++) {
+        struct input_event ev;
+        while (read(evfds[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+            if (ev.type == EV_ABS) {
+                if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X)
+                    pointer_x = (int)((long)ev.value * W / 32767);
+                else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y)
+                    pointer_y = (int)((long)ev.value * H / 32767);
+            } else if (ev.type == EV_REL) {
+                if (ev.code == REL_X) pointer_x += ev.value;
+                else if (ev.code == REL_Y) pointer_y += ev.value;
+            } else if (ev.type == EV_KEY) {
+                if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) {
+                    pointer_down = ev.value ? 1 : 0;
+                } else if (ev.code < BTN_MISC && (ev.value == 1 || ev.value == 2)) {
+                    if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
+                        shift_down = ev.value ? 1 : 0;
+                    else if (ev.value == 1)
+                        keyboard_key(ev.code, shift_down);
+                } else if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
+                    shift_down = ev.value ? 1 : 0;
+                }
+            } else if (ev.type == EV_SYN) {
+                if (pointer_x < 0) pointer_x = 0;
+                if (pointer_x >= W) pointer_x = W - 1;
+                if (pointer_y < 0) pointer_y = 0;
+                if (pointer_y >= H) pointer_y = H - 1;
+            }
+        }
+    }
+    cursor_update();
+    if (!pointer_down) hover_update();
+}
+
+static void pointer_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
+    (void)drv;
+    read_evdev();
+    data->point.x = pointer_x;
+    data->point.y = pointer_y;
+    data->state = pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* ---------- display ---------- */
+static void fb_fill(uint32_t rgb) {
+    if (!fb_mem) return;
+    for (int y = 0; y < H; y++) {
+        uint8_t *row = fb_mem + (size_t)y * finfo.line_length;
+        if (vinfo.bits_per_pixel == 16) {
+            uint16_t r = (rgb >> 19) & 0x1f, g = (rgb >> 10) & 0x3f, b = (rgb >> 3) & 0x1f;
+            uint16_t px = (uint16_t)((r << 11) | (g << 5) | b);
+            for (int x = 0; x < W; x++) ((uint16_t *)row)[x] = px;
+        } else {
+            uint32_t px = rgb & 0xffffff;
+            for (int x = 0; x < W; x++) ((uint32_t *)row)[x] = px;
+        }
+    }
+}
+
+static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
+    (void)drv;
+    if (!fb_mem) { lv_disp_flush_ready(&disp_drv); return; }
+    int w = area->x2 - area->x1 + 1;
+    int x1 = area->x1 < 0 ? 0 : area->x1;
+    int x2 = area->x2 >= W ? W - 1 : area->x2;
+    int y1 = area->y1 < 0 ? 0 : area->y1;
+    int y2 = area->y2 >= H ? H - 1 : area->y2;
+    for (int y = y1; y <= y2; y++) {
+        uint8_t *dst = fb_mem + (size_t)y * finfo.line_length + (size_t)x1 * (vinfo.bits_per_pixel / 8);
+        lv_color_t *src = color_p + (size_t)(y - area->y1) * w;
+        for (int x = x1; x <= x2; x++) {
+            uint32_t c = lv_color_to32(src[x - area->x1]);
+            if (vinfo.bits_per_pixel == 16) {
+                uint16_t r = (c >> 19) & 0x1f, g = (c >> 10) & 0x3f, b = (c >> 3) & 0x1f;
+                ((uint16_t *)dst)[x - x1] = (uint16_t)((r << 11) | (g << 5) | b);
+            } else {
+                ((uint32_t *)dst)[x - x1] = c & 0xffffff;
+            }
+        }
+    }
+    lv_disp_flush_ready(&disp_drv);
+}
+
+static int fb_open_dev(void) {
+    fb_fd = open("/dev/fb0", O_RDWR);
+    if (fb_fd < 0) {
+        fprintf(stderr, "valeos-shell: /dev/fb0 fehlt: %s\n", strerror(errno));
+        return -1;
+    }
+    if (ioctl(fb_fd, FBIOGET_VSCREENINFO, &vinfo) < 0 ||
+        ioctl(fb_fd, FBIOGET_FSCREENINFO, &finfo) < 0) {
+        perror("fb ioctl");
+        return -1;
+    }
+    W = (int)vinfo.xres;
+    H = (int)vinfo.yres;
+    if (W < 1 || H < 1) { W = 1024; H = 768; }
+    fb_size = (size_t)finfo.line_length * (size_t)vinfo.yres;
+    fb_mem = mmap(NULL, fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, fb_fd, 0);
+    if (fb_mem == MAP_FAILED) {
+        fb_mem = NULL;
+        perror("mmap fb");
+        return -1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (fb_open_dev() != 0) return 1;
+    if (argc > 1 && !strcmp(argv[1], "--fill-bg")) {
+        fb_fill(C_BG);
+        munmap(fb_mem, fb_size);
+        close(fb_fd);
+        return 0;
+    }
+    fprintf(stderr, "valeos-shell: fb %dx%d %dbpp\n", W, H, vinfo.bits_per_pixel);
+    if (access("/etc/valeos/install.json", F_OK) == 0) snprintf(mode_text, sizeof(mode_text), "INSTALLIERT");
+    pointer_x = W / 2;
+    pointer_y = H / 2;
+    lv_init();
+    lv_disp_draw_buf_init(&draw_buf, draw_buf_data, NULL, sizeof(draw_buf_data) / sizeof(lv_color_t));
+    lv_disp_drv_init(&disp_drv);
+    disp_drv.hor_res = (lv_coord_t)W;
+    disp_drv.ver_res = (lv_coord_t)H;
+    disp_drv.flush_cb = flush_cb;
+    disp_drv.draw_buf = &draw_buf;
+    lv_disp_drv_register(&disp_drv);
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type = LV_INDEV_TYPE_POINTER;
+    indev_drv.read_cb = pointer_read_cb;
+    lv_indev_drv_register(&indev_drv);
+    scan_evdev();
+
+    desktop = lv_scr_act();
+    set_style(desktop, C_BG, C_BG, 0);
+    lv_obj_clear_flag(desktop, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(desktop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(desktop, desktop_click_cb, LV_EVENT_CLICKED, NULL);
+
+    cursor_init();
+    build_chrome();
+    build_start_menu();
+    lv_timer_create(clock_update_cb, 1000, NULL);
+    clock_update_cb(NULL);
+    cursor_update();
+    start_menu_set_open(1);
+
+    for (;;) {
+        uint32_t idle = lv_timer_handler();
+        usleep((idle > 10 ? 10 : idle) * 1000);
+    }
+    return 0;
+}
