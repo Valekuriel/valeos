@@ -1,0 +1,93 @@
+/* valeosd - root service. Owns every disk-changing operation. */
+#define _GNU_SOURCE
+#include <ctype.h>
+#include <errno.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#define SOCK_PATH "/run/valeos.sock"
+#define SCRIPT_DIR "/usr/lib/valeos"
+static void reply(int fd, const char *fmt, ...) {
+    char buf[4096]; va_list ap; va_start(ap, fmt);
+    int n = vsnprintf(buf, sizeof(buf), fmt, ap); va_end(ap);
+    if (n > 0) { if (n > (int)sizeof(buf)-1) n = sizeof(buf)-1; (void)!write(fd, buf, (size_t)n); }
+}
+static int run_script(const char *script, const char *a1, const char *a2, char **out, size_t *outlen) {
+    char cmd[1024];
+    if (a1 && a2) snprintf(cmd, sizeof(cmd), "%s/%s '%s' '%s' 2>&1", SCRIPT_DIR, script, a1, a2);
+    else if (a1) snprintf(cmd, sizeof(cmd), "%s/%s '%s' 2>&1", SCRIPT_DIR, script, a1);
+    else snprintf(cmd, sizeof(cmd), "%s/%s 2>&1", SCRIPT_DIR, script);
+    FILE *p = popen(cmd, "r"); if (!p) return -1;
+    size_t cap = 8192, len = 0, r; char *buf = malloc(cap); if (!buf) { pclose(p); return -1; }
+    while ((r = fread(buf + len, 1, cap - len - 1, p)) > 0) {
+        len += r;
+        if (cap - len < 4096) { if (cap > 4*1024*1024) break; cap *= 2; char *nb = realloc(buf, cap); if (!nb) break; buf = nb; }
+    }
+    buf[len] = 0; int st = pclose(p); *out = buf; *outlen = len;
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+static int safe_disk(const char *s) {
+    if (strncmp(s, "/dev/", 5) || strlen(s) > 80 || strstr(s, "..")) return 0;
+    for (const char *p = s + 5; *p; p++) if (!(isalnum((unsigned char)*p) || *p == '/' || *p == '_' || *p == '-' || *p == '.')) return 0;
+    return 1;
+}
+static int safe_part(const char *s) {
+    size_t n = strlen(s); if (n < 3 || n > 40 || s[0] == '/') return 0;
+    for (const char *p = s; *p; p++) if (!(isalnum((unsigned char)*p) || *p == '!' || *p == 'p')) return 0;
+    return 1;
+}
+static int safe_plan(const char *s) {
+    size_t n = strlen(s); if (n != 16) return 0;
+    for (const char *p = s; *p; p++) if (!isxdigit((unsigned char)*p)) return 0;
+    return 1;
+}
+static void handle(int fd, char *req) {
+    char *nl = strpbrk(req, "\r\n"); if (nl) *nl = 0;
+    if (!strcmp(req, "VERSION")) { reply(fd, "OK|ValeOS|valeosd\n"); return; }
+    if (!strcmp(req, "SCAN")) {
+        char *out = NULL; size_t len = 0; run_script("valeos-scan.sh", NULL, NULL, &out, &len);
+        if (out) { (void)!write(fd, out, len); free(out); } else reply(fd, "NOTE|Scan fehlgeschlagen\nEND\n");
+        return;
+    }
+    if (!strncmp(req, "PLAN ", 5)) {
+        char disk[128] = {0}, part[64] = {0};
+        if (sscanf(req + 5, "%127s %63s", disk, part) != 2 || !safe_disk(disk) || !safe_part(part)) { reply(fd, "ERR|Ungueltige Platte oder Partition\n"); return; }
+        char *out = NULL; size_t len = 0; run_script("valeos-plan.sh", disk, part, &out, &len);
+        if (out) { (void)!write(fd, out, len); free(out); } else reply(fd, "ERR|Plan fehlgeschlagen\n");
+        return;
+    }
+    if (!strncmp(req, "COMMIT ", 7)) {
+        char plan[64] = {0}, token[64] = {0};
+        if (sscanf(req + 7, "%63s %63s", plan, token) != 2 || !safe_plan(plan)) { reply(fd, "ERR|Ungueltiger Auftrag\n"); return; }
+        if (strcmp(token, "LOESCHEN")) { reply(fd, "ERR|Bestaetigung fehlt. Bitte LOESCHEN eingeben.\n"); return; }
+        char *out = NULL; size_t len = 0; run_script("valeos-install.sh", plan, token, &out, &len);
+        if (out) { (void)!write(fd, out, len); free(out); } else reply(fd, "ERR|Installation konnte nicht gestartet werden\n");
+        return;
+    }
+    if (!strcmp(req, "SHOWLOG")) {
+        FILE *f = fopen("/run/valeos/install.log", "r"); if (!f) { reply(fd, "ERR|Kein Protokoll\n"); return; }
+        char line[1024], last[1024] = "Keine Ausgabe";
+        while (fgets(line, sizeof(line), f)) { size_t n = strlen(line); while (n && (line[n-1]=='\n' || line[n-1]=='\r')) line[--n]=0; if (n) snprintf(last, sizeof(last), "%s", line); }
+        fclose(f); reply(fd, "OK|%s\n", last); return;
+    }
+    if (!strcmp(req, "REBOOT")) { reply(fd, "OK|Neustart\n"); sync(); sleep(1); execl("/sbin/reboot", "reboot", "-f", NULL); _exit(0); }
+    if (!strcmp(req, "POWEROFF")) { reply(fd, "OK|Ausschalten\n"); sync(); sleep(1); execl("/sbin/poweroff", "poweroff", "-f", NULL); _exit(0); }
+    reply(fd, "ERR|Unbekannter Befehl\n");
+}
+int main(void) {
+    signal(SIGPIPE, SIG_IGN); mkdir("/run/valeos", 0700);
+    int srv = socket(AF_UNIX, SOCK_STREAM, 0); if (srv < 0) { perror("socket"); return 1; }
+    struct sockaddr_un addr; memset(&addr, 0, sizeof(addr)); addr.sun_family = AF_UNIX; strncpy(addr.sun_path, SOCK_PATH, sizeof(addr.sun_path)-1);
+    unlink(SOCK_PATH);
+    if (bind(srv, (struct sockaddr *)&addr, sizeof(addr)) < 0) { perror("bind"); return 1; }
+    chmod(SOCK_PATH, 0660); listen(srv, 8);
+    for (;;) { int c = accept(srv, NULL, NULL); if (c < 0) { if (errno == EINTR) continue; perror("accept"); return 1; } char req[4096]; ssize_t n = read(c, req, sizeof(req)-1); if (n > 0) { req[n] = 0; handle(c, req); } close(c); }
+}
