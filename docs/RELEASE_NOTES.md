@@ -1,20 +1,23 @@
-# ValeOS 0.4.0 (Test-ISO)
+# ValeOS 0.4.2 (Test-ISO)
 
-Testbares ISO des neuen ValeOS: Alpine-3.22-Basis mit Linux-LTS, eigene
-LVGL-Oberflaeche ohne X11/Wayland, Partitionierer auf Basis von libparted im
-root-Dienst `valeosd`, Schutzklassen, Sicherung der Partitionstabelle,
-Loeschbestaetigung mit `LOESCHEN`, Installation auf eine geloeschte Partition
-und GRUB fuer UEFI und BIOS.
+Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
+dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
+fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
+`LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
 
-Enthalten: `valeos-<version>-amd64.iso` (BIOS+UEFI, hybrid), `.sha256`,
-`TESTING.md` (kurze Testanleitung).
+Enthalten: `valeos-0.4.2-amd64.iso` (BIOS+UEFI, hybrid), `.sha256`,
+`docs/TESTING.md` (kurze Testanleitung).
 
 Automatisch geprueft in QEMU (headless): Live-Boot in BIOS und UEFI bis zur
-Oberflaeche, BIOS- und UEFI-Installation mit Loeschen und Bestaetigung, Start
-des installierten Systems ohne ISO.
+Shell, BIOS-Installation mit Loeschen und Bestaetigung, Erfolgsseite und
+Start des installierten Systems ohne ISO.
 
-Bekannte Grenzen: kein Secure Boot, Windows-Booten nicht mit echtem Windows
-getestet, VirtualBox headless in der Build-Umgebung nicht testbar (kein
-`/dev/vboxdrv`), Store/Flatpak nur vorbereitet. Abweichung vom urspruenglichen
-Plan: Build mit Alpine-3.22-Paketen und `linux-lts` statt Buildroot
-(siehe docs/ARCHITECTURE.md).
+Bekannte Einschraenkungen:
+
+- UEFI: Kernel, Treiber und Shell starten, die sichtbare Anzeige unter
+  OVMF/QEMU ist aber noch nicht bestaetigt (Screenshot bleibt auf dem
+  GRUB-Text stehen). Der UEFI-E2E-Lauf ist deshalb nicht blockierend.
+- Ein echter Start von Windows ist nicht getestet (nur Erkennung/Eintrag).
+- Secure Boot ist aus; VirtualBox headless war im Build-Umfeld nicht testbar.
+
+Bitte zuerst im BIOS-Modus mit leerer Testplatte ausprobieren.
