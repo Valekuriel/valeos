@@ -6,7 +6,9 @@
 #define LV_MEM_SIZE (256U * 1024U)
 #define LV_DISP_DEF_REFR_PERIOD 16
 #define LV_INDEV_DEF_READ_PERIOD 10
-#define LV_TICK_CUSTOM 0
+#define LV_TICK_CUSTOM 1
+#define LV_TICK_CUSTOM_INCLUDE <time.h>
+#define LV_TICK_CUSTOM_SYS_TIME_EXPR ((uint32_t)(({ struct timespec _vt; clock_gettime(CLOCK_MONOTONIC, &_vt); (uint32_t)(_vt.tv_sec * 1000u + _vt.tv_nsec / 1000000u); })))
 #define LV_DPI_DEF 130
 #define LV_USE_LOG 0
 #define LV_USE_ASSERT_NULL 0
@@ -24,6 +26,7 @@
 #define LV_USE_LINE 1
 #define LV_USE_BAR 1
 #define LV_USE_CONT 1
+#define LV_USE_MSGBOX 0
 #define LV_USE_THEME_DEFAULT 1
 #define LV_THEME_DEFAULT_DARK 1
 #define LV_THEME_DEFAULT_GROW 0
