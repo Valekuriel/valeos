@@ -17,7 +17,9 @@ if [ "$MODE" = uefi ]; then
 else
   FWARGS=()
 fi
-qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -vga none -device VGA,id=vga0 -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
+DISP=(-vga none -device VGA,id=vga0)
+if [ "$MODE" = uefi ]; then DISP=(-vga none -device bochs-display,id=vga0); fi
+qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
 QPID=$!
 echo "QEMU pid $QPID mode $MODE"
 ready=0
