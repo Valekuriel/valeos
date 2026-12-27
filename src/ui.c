@@ -7,6 +7,7 @@
 #include <glob.h>
 #include <linux/fb.h>
 #include <linux/input.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,7 @@ LV_FONT_DECLARE(valeos_font_28)
 #define START_W 520
 #define TILE_W 224
 #define TILE_H 112
+#define APP_GROUP_COUNT 2
 
 #include "cursor_map.h"
 #define CURSOR_W 12
@@ -94,25 +96,43 @@ static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
 
 /* ---------- app registry ---------- */
-enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_STORE, APP_COUNT };
+enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
 static const char *const app_names[APP_COUNT] = {
-    "ValeOS installieren", "Laufwerke", "System", "App-Store"
+    "Installieren", "Laufwerke", "System", "Einstellungen",
+    "App-Store", "Hilfe", "Sperren"
 };
 static const char *const app_subs[APP_COUNT] = {
-    "Partition löschen, Platz nutzen",
+    "Partition löschen, ValeOS installieren",
     "Platten und Partitionen prüfen",
     "Version, Kernel und Speicher",
-    "Flathub · folgt als nächstes Stück"
+    "Hintergrund, Uhrzeit, Animation",
+    "Flathub · folgt als nächstes Stück",
+    "Tastatur, Maus und Shortcuts",
+    "Sperrt die Oberfläche"
 };
+static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 1, 1, 1 };
+static const char *const group_names[APP_GROUP_COUNT] = { "System & Geräte", "Weitere Programme" };
 static lv_obj_t *start_tiles[APP_COUNT];
+static lv_obj_t *start_group_lbl[APP_GROUP_COUNT];
+static lv_obj_t *start_scroll, *start_tail;
+static int start_sel = -1;
+static int start_visible[APP_COUNT];
+static int start_visible_n = 0;
+
+/* Shell extras (ui_shell.inc). */
+static lv_obj_t *win_preview, *toast_obj, *ctx_backdrop, *ctx_menu;
+static lv_obj_t *key_focus;
+static int context_is_open = 0;
+static UiSettings settings;
 
 /* ---------- windows ---------- */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_COUNT };
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_COUNT };
 typedef struct {
     int exists, minimized, maximized;
-    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl;
+    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *grip;
     int x, y, w, h;
     int sx, sy, sw, sh;
+    int rx0, ry0, rw0, rh0;
 } AppWin;
 static AppWin wins[WIN_COUNT];
 static int active_win = -1;
@@ -145,6 +165,8 @@ static void style_button(lv_obj_t *o, uint32_t bg, uint32_t border, uint32_t hov
     lv_obj_set_style_border_color(o, lv_color_hex(C_AMBER), LV_STATE_HOVERED);
     lv_obj_set_style_bg_color(o, lv_color_hex(0xe7b24f), LV_STATE_PRESSED);
     lv_obj_set_style_border_color(o, lv_color_hex(0xe7b24f), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(o, lv_color_hex(C_TEXT), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(o, 2, LV_STATE_FOCUSED);
 }
 
 static lv_obj_t *make_label(lv_obj_t *parent, const char *txt, int x, int y, int w, int h,
@@ -258,6 +280,38 @@ static void taskbar_btn_cb(lv_event_t *e);
 static void update_focus_for_input(void);
 static void update_chrome(void);
 
+/* Shell extras and usability helpers. */
+static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color);
+static void wallpaper_build(void);
+static void wallpaper_set(int theme);
+static void settings_load(void);
+static void settings_apply(void);
+static void settings_save(void);
+static void settings_page(lv_obj_t *c);
+static void help_page(lv_obj_t *c);
+static void lock_show(void);
+static void lock_hide(void);
+static void lock_update_clock(void);
+static int lock_is_active(void);
+static void context_open(int x, int y);
+static void context_close(void);
+static void desktop_icons_build(void);
+static void toast_show(const char *msg, int ok);
+static void anim_set(int on);
+static int shell_key_event(uint32_t code, int value);
+static void focus_set(lv_obj_t *o);
+static void focus_clear(void);
+static void focus_next(int dir);
+static void start_tile_select(int dx, int dy);
+static void start_select_index(int idx);
+static int start_selected_app(void);
+static void window_snap(int id, int edge);
+static void preview_update(void);
+static void preview_hide(void);
+static void win_title_for(int id, char *out, size_t n);
+static void install_async_cancel(void);
+
 #include "ui_pages.inc"
 #include "ui_desktop.inc"
+#include "ui_shell.inc"
 #include "ui_runtime.inc"
