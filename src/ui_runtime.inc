@@ -20,6 +20,7 @@ static void hover_update(void) {
         hover_obj = hit;
         if (hover_obj) lv_obj_add_state(hover_obj, LV_STATE_HOVERED);
     }
+    preview_update();
 }
 
 static char key_to_char(uint32_t code, int shift) {
@@ -86,7 +87,11 @@ static void keyboard_key(uint32_t code, int shift) {
 
 static int evfds[16];
 static int nev = 0;
+static int ev_scanned = 0;
+static lv_timer_t *indev_read_timer;
 static void scan_evdev(void) {
+    if (ev_scanned) return;
+    ev_scanned = 1;
     glob_t g;
     if (glob("/dev/input/event*", 0, NULL, &g) != 0) return;
     for (size_t i = 0; i < g.gl_pathc && nev < 16; i++) {
@@ -132,16 +137,20 @@ static void read_evdev(void) {
             } else if (ev.type == EV_REL) {
                 if (ev.code == REL_X) pointer_x += ev.value;
                 else if (ev.code == REL_Y) pointer_y += ev.value;
+                else if (ev.code == REL_WHEEL && start_open && start_scroll) {
+                    lv_obj_scroll_by(start_scroll, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
+                }
             } else if (ev.type == EV_KEY) {
                 if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) {
                     pointer_down = ev.value ? 1 : 0;
-                } else if (ev.code < BTN_MISC && (ev.value == 1 || ev.value == 2)) {
-                    if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
-                        shift_down = ev.value ? 1 : 0;
-                    else if (ev.value == 1)
-                        keyboard_key(ev.code, shift_down);
+                } else if (ev.code == BTN_RIGHT) {
+                    if (ev.value == 1) context_open(pointer_x, pointer_y);
                 } else if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
                     shift_down = ev.value ? 1 : 0;
+                } else if (shell_key_event(ev.code, ev.value)) {
+                    /* Handled as shortcut, focus move or overlay key. */
+                } else if (ev.code < BTN_MISC && (ev.value == 1 || ev.value == 2)) {
+                    keyboard_key(ev.code, shift_down);
                 }
             } else if (ev.type == EV_SYN) {
                 if (pointer_x < 0) pointer_x = 0;
@@ -209,16 +218,27 @@ static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *colo
     perf_flushes++;
     if (x2 >= x1 && y2 >= y1)
         perf_pixels += (uint64_t)(x2 - x1 + 1) * (uint64_t)(y2 - y1 + 1);
-    for (int y = y1; y <= y2; y++) {
-        uint8_t *dst = fb_mem + (size_t)y * finfo.line_length + (size_t)x1 * (vinfo.bits_per_pixel / 8);
-        lv_color_t *src = color_p + (size_t)(y - area->y1) * w;
-        for (int x = x1; x <= x2; x++) {
-            uint32_t c = lv_color_to32(src[x - area->x1]);
-            if (vinfo.bits_per_pixel == 16) {
-                uint16_t r = (c >> 19) & 0x1f, g = (c >> 10) & 0x3f, b = (c >> 3) & 0x1f;
-                ((uint16_t *)dst)[x - x1] = (uint16_t)((r << 11) | (g << 5) | b);
-            } else {
-                ((uint32_t *)dst)[x - x1] = c & 0xffffff;
+    if (vinfo.bits_per_pixel == 32 && vinfo.red.offset == 16 && vinfo.green.offset == 8 &&
+        vinfo.blue.offset == 0) {
+        /* Fast path: LVGL's 32-bit colour layout matches XRGB8888, copy whole rows. */
+        size_t row_bytes = (size_t)(x2 - x1 + 1) * 4;
+        for (int y = y1; y <= y2; y++) {
+            uint8_t *dst = fb_mem + (size_t)y * finfo.line_length + (size_t)x1 * 4;
+            lv_color_t *src = color_p + (size_t)(y - area->y1) * w + (size_t)(x1 - area->x1);
+            memcpy(dst, src, row_bytes);
+        }
+    } else {
+        for (int y = y1; y <= y2; y++) {
+            uint8_t *dst = fb_mem + (size_t)y * finfo.line_length + (size_t)x1 * (vinfo.bits_per_pixel / 8);
+            lv_color_t *src = color_p + (size_t)(y - area->y1) * w;
+            for (int x = x1; x <= x2; x++) {
+                uint32_t c = lv_color_to32(src[x - area->x1]);
+                if (vinfo.bits_per_pixel == 16) {
+                    uint16_t r = (c >> 19) & 0x1f, g = (c >> 10) & 0x3f, b = (c >> 3) & 0x1f;
+                    ((uint16_t *)dst)[x - x1] = (uint16_t)((r << 11) | (g << 5) | b);
+                } else {
+                    ((uint32_t *)dst)[x - x1] = c & 0xffffff;
+                }
             }
         }
     }
@@ -286,7 +306,13 @@ int main(int argc, char **argv) {
     lv_indev_drv_init(&indev_drv);
     indev_drv.type = LV_INDEV_TYPE_POINTER;
     indev_drv.read_cb = pointer_read_cb;
-    lv_indev_drv_register(&indev_drv);
+    lv_indev_t *indev = lv_indev_drv_register(&indev_drv);
+    if (indev) {
+        /* Read input when poll() reports an event or at least twice a second.
+         * This avoids the default 100 Hz input polling wakeup in idle. */
+        indev_read_timer = indev->driver->read_timer;
+        if (indev_read_timer) lv_timer_set_period(indev_read_timer, 500);
+    }
     scan_evdev();
 
     desktop = lv_scr_act();
@@ -295,9 +321,13 @@ int main(int argc, char **argv) {
     lv_obj_add_flag(desktop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(desktop, desktop_click_cb, LV_EVENT_CLICKED, NULL);
 
+    settings_load();
     cursor_init();
+    wallpaper_build();
+    desktop_icons_build();
     build_chrome();
     build_start_menu();
+    settings_apply();
     lv_timer_create(clock_update_cb, 1000, NULL);
     lv_timer_create(perf_log_cb, 10000, NULL);
     clock_update_cb(NULL);
@@ -308,7 +338,17 @@ int main(int argc, char **argv) {
     for (;;) {
         uint32_t idle = lv_timer_handler();
         perf_frames++;
-        usleep((idle > 10 ? 10 : idle) * 1000);
+        int timeout = idle == LV_NO_TIMER_READY ? 100 : (int)idle;
+        if (timeout > 100) timeout = 100;
+        if (timeout < 1) timeout = 1;
+        struct pollfd pfds[16];
+        for (int i = 0; i < nev; i++) {
+            pfds[i].fd = evfds[i];
+            pfds[i].events = POLLIN;
+            pfds[i].revents = 0;
+        }
+        int pr = poll(pfds, (nfds_t)nev, timeout);
+        if (pr > 0 && indev_read_timer) lv_timer_ready(indev_read_timer);
     }
     return 0;
 }

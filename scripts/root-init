@@ -62,8 +62,13 @@ echo "valeos: blocks: $(ls /dev/vd* /dev/sd* /dev/nvme* 2>/dev/null | tr '\n' ' 
 /usr/bin/valeos-shell --fill-bg 2>/dev/null || true
 ulimit -c 0
 /usr/sbin/valeosd &
-sleep 1
-echo "valeos: scan test: $(valeosctl SCAN 2>&1 | tr '\n' ';' | cut -c1-900) t=$(uptime_s)"
+# Wait briefly for the socket instead of a fixed one-second sleep.
+i=0
+while [ ! -S /run/valeos.sock ] && [ $i -lt 40 ]; do sleep 0.05; i=$((i+1)); done
+echo "valeos: daemon ready t=$(uptime_s) after=$i"
+# Disk scan is only diagnostic at boot; run it in the background so the
+# desktop appears without waiting for lsblk/parted.
+( valeosctl SCAN >/run/valeos/boot-scan.log 2>&1 & )
 echo "valeos: starting shell t=$(uptime_s)"
 /usr/bin/valeos-shell
 echo "valeos: shell exited, restarting in 2s"
