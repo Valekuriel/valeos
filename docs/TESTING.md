@@ -69,17 +69,31 @@ Windows-Installation startet der Test nicht.
 - Stand 0.4.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Installation und Start des installierten
   Systems.
-- Warum nicht `VGA` oder `virtio-vga` unter UEFI: Der Gast bootet und zeichnet
-  in beiden Fällen (Seriell-Log zeigt `fb 1280x800 32bpp`, `bochs-drmdrmfb`
-  bzw. `virtio-gpudrmfb`), aber QEMUs `screendump` (Version 8.2) liefert unter
-  OVMF weiter das alte GRUB-Bild („Booting 'ValeOS … starten'“) zurück. Der
-  Test sah dadurch ein eingefrorenes Bild und meldete jeden Klick als „nicht
-  angekommen“. Mit `bochs-display` gibt es keine alte VGA-Oberfläche mehr;
-  `screendump` liest den aktuellen linearen Framebuffer. Auf echter Hardware
-  und mit sichtbarem QEMU-Fenster sind diese Pfade davon nicht betroffen;
-  getestet ist das hier nicht.
+- Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
+  kam an der richtigen Position an, aber die Anzeige blieb auf dem GRUB-Bild
+  stehen. Unter UEFI übernimmt `fbcon` die Konsole erst beim ersten Text auf
+  tty0 (`fbcon: Deferring console take-over`). Mit `quiet` und
+  `console=ttyS0` kam kein solcher Text, also band `fbcon` nie an
+  `bochs-drmdrmfb`; ohne `fb_set_par` blieb der Framebuffer ohne Modeset
+  (BO nicht im Scanout), und OVMF/QEMU zeigten weiter den alten VRAM-Inhalt.
+  Unter BIOS band `fbcon` sofort (Textkonsole), deshalb lief nur der
+  BIOS-Lauf. QEMUs `screendump` war nicht schuld, ebenso wenig die
+  VGA-Variante oder `simpledrm` allein.
+- Fix: `fbcon=nodefer` in allen Kernel-Zeilen (Live-ISO, installiertes System,
+  BIOS und UEFI); dazu `initcall_blacklist=simpledrm_platform_driver_init`,
+  damit der Firmware-Schatten-Framebuffer gar nicht erst entsteht. BIOS und
+  UEFI nehmen denselben DRM-Pfad (`bochs-drm`). Die frühere UEFI-Sonderregel
+  mit `nomodeset`/`efifb` ist entfernt.
+- Zusätzlich repariert: Die UEFI-Installation legte die ESP als GPT-Partition
+  „ValeOS EFI“ an; `parted -s` trennt Argumente an Leerzeichen und brach mit
+  „invalid token: EFI“ ab. Die Partition heißt jetzt `ValeOS-EFI`. Das fiel
+  erst auf, nachdem die Anzeige ging und der Klick auf „Löschen & Installieren“
+  wirklich ankam.
+- Die Protokollausgabe des Installers steht bei Fehlern zusätzlich auf
+  `ttyS0` (`valeos-install: FEHLER: ...` plus die letzten Log-Zeilen).
 - Wenn die Anzeige unter UEFI schwarz bleibt: Eintrag
-  "Sichere Grafik (nomodeset)" versuchen.
+  "Sichere Grafik (nomodeset)" versuchen; der Fallback in `root-init` lädt
+  dann `bochs-drm`, und `fbcon=nodefer` bindet ihn ebenfalls.
 
 ## Automatische Tests (GitHub Actions)
 
@@ -104,15 +118,18 @@ Windows-Installation startet der Test nicht.
   Installation, Erfolgsseite, Neustart ins installierte System ohne ISO.
 - QEMU UEFI-E2E (blockierend): derselbe Ablauf mit OVMF, GPT, ESP und
   `bochs-display`. Jeder Schritt prüft die Screenshots; der Klick auf die
-  Install-Kachel muss ankommen.
+  Install-Kachel muss ankommen. UEFI legt eine neue ESP an und installiert
+  GRUB nach `/EFI/ValeOS` (mit NVRAM-Eintrag und `BOOTX64.EFI`-Fallback),
+  danach startet das installierte System ohne ISO.
 - Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
   bei Tag `v*`; für 0.4.7 ist kein Tag und kein Release vorgesehen.
 
 ## Was nicht geprüft ist
 
 - Start von echtem Windows (nur Erkennung und Eintrag).
-- `virtio-vga`/`virtio-gpu` und `VGA` unter OVMF mit sichtbarem QEMU-Fenster
-  (nur Screenshot-Aufnahme unter QEMU 8.2 ist dort unzuverlässig; siehe oben).
+- `virtio-vga`/`virtio-gpu` und Standard-`VGA` unter OVMF (der UEFI-Lauf nutzt
+  `bochs-display`, der BIOS-Lauf Standard-`VGA`); mit sichtbarem QEMU-Fenster
+  ist nur `bochs-display`/`VGA` headless getestet.
 - Eigene Akzentfarben außerhalb des RGB-Schritts um 16 (z. B. sehr dunkle
   Ausgangswerte) nur über Unit-Tests, nicht im E2E-Lauf.
 - VirtualBox headless (im Build-Umfeld nicht verfügbar).

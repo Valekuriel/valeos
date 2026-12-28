@@ -11,15 +11,23 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 Änderungen gegenüber 0.4.5:
 
 - **UEFI-E2E repariert und blockierend:** Der Test scheiterte mit
-  „CLICK NOT REGISTERED: install tile“, weil QEMUs `screendump` (8.2) unter
-  OVMF immer das alte GRUB-Bild zurücklieferte, obwohl der Gast die
-  Oberfläche zeichnete (Seriell-Log: `fb 1280x800 32bpp`, `bochs-drmdrmfb`,
-  laufende Flushes). Erste Annahme war `virtio-vga`; der Wechsel auf
-  Standard-VGA allein brachte unter UEFI nichts. Der UEFI-Lauf nutzt jetzt
-  `-device bochs-display` (lineare Framebuffer-Grafikkarte ohne alte
-  VGA-Oberfläche, OVMF/QemuVideoDxe, Linux `bochs-drm`), der BIOS-Lauf bleibt
-  bei Standard-VGA. Der UEFI-E2E-Schritt hat kein `continue-on-error` mehr
-  und muss grün sein. 0.4.6 war der unvollständige erste Versuch dazu.
+  „CLICK NOT REGISTERED: install tile“. Die Klicks kamen an der richtigen
+  Position an, aber die UEFI-Anzeige blieb auf dem GRUB-Bild stehen: `fbcon`
+  verschiebt seinen Takeover bis zum ersten Text auf tty0
+  (`fbcon: Deferring console take-over`); mit `quiet` und
+  `console=ttyS0` kam keiner, also band `fbcon` nie an `bochs-drmdrmfb`, kein
+  Modeset, Framebuffer blieb unsichtbar. BIOS hatte eine Textkonsole und
+  funktionierte. Fix: `fbcon=nodefer` in allen Boot-Eintraegen plus
+  `initcall_blacklist=simpledrm_platform_driver_init`; BIOS und UEFI nutzen
+  denselben `bochs-drm`-Pfad, die falsche UEFI-`nomodeset`/`efifb`-Regel ist
+  entfernt. QEMUs `screendump`, die VGA-Variante und `simpledrm` allein waren
+  nicht die Ursache (0.4.6 war der unvollständige erste Versuch).
+- **UEFI-Installation repariert:** Die neue ESP hieß „ValeOS EFI“; `parted -s`
+  trennt an Leerzeichen und brach mit „invalid token: EFI“ ab. Jetzt
+  `ValeOS-EFI`. Der UEFI-E2E laeuft damit bis zum installierten System
+  (GRUB in `/EFI/ValeOS`, NVRAM-Eintrag, `BOOTX64.EFI`-Fallback).
+- **Installer-Diagnose:** Bei einem Fehler stehen die letzten Zeilen des
+  Installationsprotokolls zusaetzlich auf `ttyS0`.
 - **Hintergrundbild-Auswahl:** Vier flache Muster aus Rechtecken in drei
   dunklen Tönen: Raster (Standard), Streifen, Blöcke, Ruhig. Kein Verlauf,
   keine Fotos, kein Glitzer. Die Hintergrund-Töne Dunkelgrau
@@ -41,9 +49,9 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 
 Bekannte Einschränkungen (offen):
 
-- `VGA` und `virtio-vga` unter OVMF mit sichtbarem QEMU-Fenster sind nicht
-  getestet; die Screenshot-Aufnahme unter QEMU 8.2 ist auf diesen Pfaden
-  unzuverlässig.
+- `VGA` und `virtio-vga` unter OVMF sowie ein sichtbares QEMU-Fenster sind
+  nicht getestet; UEFI ist headless mit `bochs-display` getestet, BIOS mit
+  Standard-`VGA`.
 - Eigene Akzentfarben werden im E2E nur über einen RGB-Schritt geprüft;
   extreme Werte decken Unit-Tests ab.
 - Animierte Hintergründe: Vorschau mit sechs Punkten; ein volles

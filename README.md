@@ -7,8 +7,8 @@ ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware,
 - Ziel: Live-ISO fuer UEFI und BIOS, Installation auf eine geloeschte Partition, Schutz von Windows-Partitionen.
 - Oberflaeche 0.4.7: Desktop aus Windows-10-Leiste unten und Startmenue links, duenner Statusleiste oben, Fenstern mit drei Knoepfen oben links (Mix aus Windows 10 und Apple), flach in Dunkelgrau/Bernstein.
   Aus 0.4.5: Startmenue mit Gruppen, Scrollen und eigenen Symbolen; Fenster verschieben, Groesse ziehen, andocken (Maus und Tastatur); Einstellungen (Hintergrund, Uhrzeit-Format, bewegter Hintergrund); Sperrbildschirm; Desktop-Symbole; Rechtsklick-Menue; Toasts; Tastaturbedienung mit Super, Tab, Pfeilen, Alt+Tab und Alt+F4.
-  Neu in 0.4.6: UEFI-E2E blockierend (kein `continue-on-error` mehr).
-  Neu in 0.4.7: Hintergrundbild-Auswahl (Raster, Streifen, Bloecke, Ruhig; flache Rechtecke, kein Verlauf, keine Fotos) und Akzentfarbe aus 8 Palettenfarben plus eigener RGB-Farbe (Bernstein `#d9a441` bleibt Standard, zu dunkle Farben werden lesbar aufgehellt). Beides gilt sofort und wird in `settings.conf` gespeichert. UEFI-E2E laeuft mit `bochs-display` (siehe docs/TESTING.md).
+  Neu in 0.4.6/0.4.7: UEFI-E2E blockierend und gruen. Ursache der eingefrorenen UEFI-Anzeige war der verzoegerte fbcon-Takeover (ohne Text auf tty0 band fbcon nie an bochs-drmdrmfb, also kein Modeset); Fix ist `fbcon=nodefer` in allen Boot-Eintraegen. 0.4.7 brachte ausserdem die UEFI-Installation mit GPT/ESP zum Laufen (Partitionsname ohne Leerzeichen).
+  Neu in 0.4.7: Hintergrundbild-Auswahl (Raster, Streifen, Bloecke, Ruhig; flache Rechtecke, kein Verlauf, keine Fotos) und Akzentfarbe aus 8 Palettenfarben plus eigener RGB-Farbe (Bernstein `#d9a441` bleibt Standard, zu dunkle Farben werden lesbar aufgehellt). Beides gilt sofort und wird in `settings.conf` gespeichert.
 - Naechstes grosses Stueck: App-Store auf Basis von Flathub. Vorbereitung siehe [docs/STORE.md](docs/STORE.md).
 
 ## Dokumentation
