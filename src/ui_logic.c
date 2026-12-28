@@ -526,3 +526,244 @@ int ui_lockout_fail(UiLockout *l, long now_ms) {
     }
     return 0;
 }
+
+/* ---------- window manager ---------- */
+static int wm_valid(int id) { return id >= 0 && id < UI_WIN_MAX; }
+
+static void mru_remove(UiWinMan *m, int id) {
+    int k = 0;
+    for (int i = 0; i < m->nmru; i++) {
+        if (m->mru[i] != id) m->mru[k++] = m->mru[i];
+    }
+    m->nmru = k;
+}
+
+static void mru_touch(UiWinMan *m, int id) {
+    if (!wm_valid(id)) return;
+    mru_remove(m, id);
+    int n = m->nmru;
+    if (n >= UI_WIN_MAX) n = UI_WIN_MAX - 1;
+    for (int i = n; i > 0; i--) m->mru[i] = m->mru[i - 1];
+    m->mru[0] = id;
+    m->nmru = n + 1;
+}
+
+static void z_remove(UiWinMan *m, int id) {
+    int k = 0;
+    for (int i = 0; i < m->nz; i++) {
+        if (m->z[i] != id) m->z[k++] = m->z[i];
+    }
+    m->nz = k;
+}
+
+static void z_top(UiWinMan *m, int id) {
+    z_remove(m, id);
+    if (m->nz < UI_WIN_MAX) m->z[m->nz++] = id;
+}
+
+static int top_non_min(const UiWinMan *m, int skip) {
+    for (int k = m->nz - 1; k >= 0; k--) {
+        int id = m->z[k];
+        if (id == skip || !wm_valid(id)) continue;
+        if (m->w[id].exists && !m->w[id].minimized) return id;
+    }
+    return -1;
+}
+
+static void set_active(UiWinMan *m, int id) {
+    m->active = id;
+    if (id >= 0) mru_touch(m, id);
+}
+
+void ui_wm_init(UiWinMan *m) {
+    if (!m) return;
+    memset(m, 0, sizeof(*m));
+    m->active = -1;
+}
+
+int ui_wm_open(UiWinMan *m, int id, UiRect r) {
+    if (!m || !wm_valid(id) || r.w <= 0 || r.h <= 0) return -1;
+    UiWinState *w = &m->w[id];
+    if (w->exists) { ui_wm_focus(m, id); return 0; }
+    memset(w, 0, sizeof(*w));
+    w->exists = 1;
+    w->cur = r;
+    w->restore = r;
+    z_top(m, id);
+    set_active(m, id);
+    return 0;
+}
+
+void ui_wm_close(UiWinMan *m, int id) {
+    if (!m || !wm_valid(id)) return;
+    if (!m->w[id].exists) return;
+    int was_active = m->active == id;
+    z_remove(m, id);
+    mru_remove(m, id);
+    memset(&m->w[id], 0, sizeof(m->w[id]));
+    if (was_active) set_active(m, top_non_min(m, -1));
+}
+
+void ui_wm_focus(UiWinMan *m, int id) {
+    if (!m || !wm_valid(id) || !m->w[id].exists) return;
+    m->w[id].minimized = 0;
+    z_top(m, id);
+    set_active(m, id);
+}
+
+void ui_wm_minimize(UiWinMan *m, int id) {
+    if (!m || !wm_valid(id) || !m->w[id].exists) return;
+    m->w[id].minimized = 1;
+    if (m->active == id) set_active(m, top_non_min(m, id));
+}
+
+void ui_wm_minimize_all(UiWinMan *m) {
+    if (!m) return;
+    for (int id = 0; id < UI_WIN_MAX; id++) {
+        if (m->w[id].exists) m->w[id].minimized = 1;
+    }
+    m->active = -1;
+}
+
+void ui_wm_task_click(UiWinMan *m, int id) {
+    if (!m || !wm_valid(id) || !m->w[id].exists) return;
+    if (m->w[id].minimized) ui_wm_focus(m, id);
+    else if (m->active == id) ui_wm_minimize(m, id);
+    else ui_wm_focus(m, id);
+}
+
+void ui_wm_snap(UiWinMan *m, int id, int edge, int screen_w, int screen_h,
+                int top_bar, int task_bar_height) {
+    if (!m || !wm_valid(id) || !m->w[id].exists) return;
+    UiWinState *w = &m->w[id];
+    int special = w->maximized || w->snap != 0;
+    if (edge == UI_SNAP_NONE) {
+        if (!special) return;
+        UiRect r = w->restore;
+        ui_clamp_window(&r.x, &r.y, r.w, r.h, screen_w, screen_h, top_bar, task_bar_height);
+        w->cur = r;
+        w->maximized = 0;
+        w->snap = 0;
+        return;
+    }
+    if (edge != UI_SNAP_MAX && edge != UI_SNAP_LEFT && edge != UI_SNAP_RIGHT) return;
+    if (!special) w->restore = w->cur;
+    UiRect nr = w->cur;
+    ui_snap_rect(edge, screen_w, screen_h, top_bar, task_bar_height, &nr.x, &nr.y, &nr.w, &nr.h);
+    w->cur = nr;
+    w->maximized = edge == UI_SNAP_MAX ? 1 : 0;
+    w->snap = edge == UI_SNAP_LEFT || edge == UI_SNAP_RIGHT ? edge : 0;
+}
+
+void ui_wm_move(UiWinMan *m, int id, int dx, int dy, int screen_w, int screen_h,
+                int top_bar, int task_bar_height) {
+    if (!m || !wm_valid(id) || !m->w[id].exists) return;
+    UiWinState *w = &m->w[id];
+    if (w->maximized || w->snap != 0) return;
+    w->cur.x += dx;
+    w->cur.y += dy;
+    ui_clamp_window(&w->cur.x, &w->cur.y, w->cur.w, w->cur.h, screen_w, screen_h, top_bar, task_bar_height);
+}
+
+void ui_wm_resize(UiWinMan *m, int id, int edges, int dx, int dy, int screen_w, int screen_h,
+                  int top_bar, int task_bar_height) {
+    if (!m || !wm_valid(id) || !m->w[id].exists || edges == 0) return;
+    UiWinState *w = &m->w[id];
+    if (w->maximized || w->snap != 0) return;
+    const int min_w = 420, min_h = 260;
+    UiRect r = w->cur;
+    if (edges & UI_RESIZE_RIGHT) {
+        int nw = r.w + dx;
+        if (nw < min_w) nw = min_w;
+        int max_w = screen_w - r.x;
+        if (max_w < min_w) max_w = min_w;
+        if (nw > max_w) nw = max_w;
+        r.w = nw;
+    }
+    if (edges & UI_RESIZE_LEFT) {
+        int right = r.x + r.w;
+        int nx = r.x + dx;
+        int nw = right - nx;
+        if (nw < min_w) { nw = min_w; nx = right - min_w; }
+        if (nx < 0) { nx = 0; nw = right; }
+        r.x = nx;
+        r.w = nw;
+    }
+    if (edges & UI_RESIZE_BOTTOM) {
+        int nh = r.h + dy;
+        if (nh < min_h) nh = min_h;
+        int max_h = screen_h - task_bar_height - r.y;
+        if (max_h < min_h) max_h = min_h;
+        if (nh > max_h) nh = max_h;
+        r.h = nh;
+    }
+    if (edges & UI_RESIZE_TOP) {
+        int bottom = r.y + r.h;
+        int ny = r.y + dy;
+        int nh = bottom - ny;
+        if (nh < min_h) { nh = min_h; ny = bottom - min_h; }
+        if (ny < top_bar) { ny = top_bar; nh = bottom - top_bar; }
+        r.y = ny;
+        r.h = nh;
+    }
+    w->cur = r;
+}
+
+int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar) {
+    if (pointer_x <= 6) return UI_SNAP_LEFT;
+    if (pointer_x >= screen_w - 7) return UI_SNAP_RIGHT;
+    if (pointer_y <= top_bar + 2) return UI_SNAP_MAX;
+    return UI_SNAP_NONE;
+}
+
+void ui_alt_tab_begin(const UiWinMan *m, UiAltTab *at) {
+    if (!at) return;
+    at->open = 0;
+    at->idx = 0;
+    if (!m || m->nmru <= 0) return;
+    at->open = 1;
+    int found = -1;
+    for (int i = 0; i < m->nmru; i++) {
+        if (m->mru[i] == m->active) { found = i; break; }
+    }
+    /* The first Tab selects the previous window (the one that was active
+     * before); with no active window (all minimized) it picks the most recent. */
+    at->idx = found >= 0 ? (found + 1) % m->nmru : 0;
+}
+
+void ui_alt_tab_next(const UiWinMan *m, UiAltTab *at, int dir) {
+    if (!m || !at || !at->open || m->nmru <= 0) return;
+    int n = m->nmru;
+    int step = dir < 0 ? -1 : 1;
+    at->idx = (at->idx + step + n) % n;
+}
+
+int ui_alt_tab_selected(const UiWinMan *m, const UiAltTab *at) {
+    if (!m || !at || !at->open || at->idx < 0 || at->idx >= m->nmru) return -1;
+    int id = m->mru[at->idx];
+    return (wm_valid(id) && m->w[id].exists) ? id : -1;
+}
+
+int ui_alt_tab_commit(UiWinMan *m, UiAltTab *at) {
+    int id = ui_alt_tab_selected(m, at);
+    if (at) { at->open = 0; at->idx = 0; }
+    if (m && id >= 0) ui_wm_focus(m, id);
+    return id;
+}
+
+void ui_alt_tab_cancel(UiAltTab *at) {
+    if (!at) return;
+    at->open = 0;
+    at->idx = 0;
+}
+
+/* ---------- start menu search ---------- */
+int ui_filter_items(const UiSearchItem *items, int count, const char *query, int *out_indices) {
+    int n = 0;
+    if (!items || !out_indices) return 0;
+    for (int i = 0; i < count; i++) {
+        if (ui_text_matches(items[i].name, query) || ui_text_matches(items[i].keywords, query))
+            out_indices[n++] = i;
+    }
+    return n;
+}
