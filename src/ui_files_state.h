@@ -1,0 +1,139 @@
+/* Files app state (0.1.0-beta.3): one context per Files window.
+ * The Files app can be open in two windows at the same time (WIN_FILES and
+ * WIN_FILES2). All per-window values (path, listing, selection, viewer,
+ * dialog, clipboard, drag) live in FilesWin; the two windows use flw[0] and
+ * flw[1]. The UI code in ui_files.inc and ui_files_view.inc refers to the
+ * names below; the macros map them to the context F, which the callbacks set
+ * from the window that raised the event. Pure rules (paths, sort, selection,
+ * drag decision) stay in ui_logic_files.c and are unit-tested. */
+#ifndef VALEOS_UI_FILES_STATE_H
+#define VALEOS_UI_FILES_STATE_H
+
+#include "ui_logic.h"
+
+#define FL_SIDE_W 176
+#define FL_ROW_H 30
+#define FL_LIST_Y 122
+#define FL_SIDE_Y 92
+#define FL_BAR_H 40
+#define FL_CLIP_MAX 16
+#define FL_SIDE_MAX 12
+#define FL_DRIVES_MAX 8
+#define FL_DRAG_THRESH 12
+#define FL_VIEW_MAX 8192
+#define FL_FILE_READ_MAX (8u * 1024u * 1024u)
+/* Marker stored as user data on each Files window content object; the
+ * callback helper walks up from the event target until it finds it. */
+#define FL_CTX_MAGIC 0xF11E50
+
+typedef struct {
+    /* listing and navigation */
+    char path[512];
+    char back[24][512];
+    int nback;
+    char fwd[24][512];
+    int nfwd;
+    UiFileEntry entries[UI_FILE_MAX];
+    int count;
+    UiSelection sel;
+    int sort_key;
+    int sort_desc;
+    char search[64];
+    int recursive;
+    char err[160];
+    char status[160];
+    int status_kind;
+    /* clipboard (copy / cut / paste) */
+    char clip[FL_CLIP_MAX][700];
+    int clip_n;
+    int clip_cut;
+    /* sidebar and crumbs */
+    char side_paths[FL_SIDE_MAX][240];
+    int side_paths_n;
+    char crumb_paths[16][512];
+    /* widgets of the current page of this window */
+    lv_obj_t *list, *ta_path, *ta_search, *input_ta, *dialog;
+    int dialog_mode; /* 0 none, 1 new folder, 2 rename, 3 delete, 4 empty trash */
+    char pending[UI_FILE_NAME];
+    int kb_which; /* 0 none, 1 path field, 2 search field, 3 dialog input */
+    /* viewer */
+    int view; /* 0 list, 1 text, 2 image, 3 message */
+    char view_name[UI_FILE_NAME];
+    char view_msg[512];
+    lv_obj_t *img_obj;
+    lv_img_dsc_t img_dsc;
+    lv_color_t *img_buf;
+    UiImage img;
+    int img_valid;
+    char *text;
+    int text_trunc;
+    size_t text_bytes;
+    /* input state */
+    int ctx_row;
+    long click_ms;
+    int click_row;
+    /* drag and drop */
+    int drag_row;
+    int drag_active;
+    int drag_dot;
+    int drag_x, drag_y;
+} FilesWin;
+
+static FilesWin flw[2];
+static FilesWin *F; /* context used by the code below; never NULL after init */
+static char fl_drives[FL_DRIVES_MAX][200];
+static int fl_drives_n;
+
+#define fl_path (F->path)
+#define fl_back (F->back)
+#define fl_nback (F->nback)
+#define fl_fwd (F->fwd)
+#define fl_nfwd (F->nfwd)
+#define fl_entries (F->entries)
+#define fl_count (F->count)
+#define fl_sel (F->sel)
+#define fl_sort_key (F->sort_key)
+#define fl_sort_desc (F->sort_desc)
+#define fl_search (F->search)
+#define fl_recursive (F->recursive)
+#define fl_err (F->err)
+#define fl_status (F->status)
+#define fl_status_kind (F->status_kind)
+#define fl_clip (F->clip)
+#define fl_clip_n (F->clip_n)
+#define fl_clip_cut (F->clip_cut)
+#define fl_side_paths (F->side_paths)
+#define fl_side_paths_n (F->side_paths_n)
+#define fl_list (F->list)
+#define fl_ta_path (F->ta_path)
+#define fl_ta_search (F->ta_search)
+#define fl_input_ta (F->input_ta)
+#define fl_dialog (F->dialog)
+#define fl_dialog_mode (F->dialog_mode)
+#define fl_pending (F->pending)
+#define fl_kb_which (F->kb_which)
+#define fl_view (F->view)
+#define fl_view_name (F->view_name)
+#define fl_view_msg (F->view_msg)
+#define fl_img_obj (F->img_obj)
+#define fl_img_dsc (F->img_dsc)
+#define fl_img_buf (F->img_buf)
+#define fl_img (F->img)
+#define fl_img_valid (F->img_valid)
+#define fl_text (F->text)
+#define fl_text_trunc (F->text_trunc)
+#define fl_text_bytes (F->text_bytes)
+#define fl_ctx_row (F->ctx_row)
+#define fl_click_ms (F->click_ms)
+#define fl_click_row (F->click_row)
+#define fl_drag_row (F->drag_row)
+#define fl_drag_active (F->drag_active)
+#define fl_drag_dot (F->drag_dot)
+#define fl_drag_x (F->drag_x)
+#define fl_drag_y (F->drag_y)
+
+/* Window ids of the two Files windows; defined in ui.c (enum). */
+static int files_ctx_of_window(int id);
+static int files_win_of_ctx(int k);
+
+#endif
