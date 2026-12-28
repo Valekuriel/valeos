@@ -250,7 +250,8 @@ static void help_page(lv_obj_t *c) {
                "  Super + L                     Bildschirm sperren\n"
                "  Alt + Tab halten und Tab      Übersicht aller Fenster;  loslassen wechselt, Esc bricht ab\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
-               "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n\n"
+               "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n"
+               "  Strg + Z                      In Dateien: letztes Verschieben oder Kopieren rückgängig machen\n\n"
                "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
                "  Enter bestätigt; Esc und Klick auf den Hintergrund heben die Sperre nicht auf.",
                24, 68, CW - 48, CH - 92, C_TEXT, &valeos_font_14);
@@ -531,6 +532,9 @@ static int shell_key_event(uint32_t code, int value) {
             if (code == KEY_RIGHT) { files_nav_fwd(); return 1; }
         }
         return 0;
+    }
+    if (ctrl_down && code == KEY_Z) {
+        if (files_undo_key()) return 1;
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
     if (code == KEY_ESC) {

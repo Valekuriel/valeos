@@ -196,7 +196,8 @@ enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_
 /* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
-    CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_NEW, CTX_FILE_REFRESH
+    CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_NEW, CTX_FILE_REFRESH,
+    CTX_FILE_UNDO
 };
 typedef struct {
     lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
@@ -414,6 +415,7 @@ static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_
 static void files_enter_window(int id);
 static void files_nav_back(void);
 static void files_nav_fwd(void);
+static int files_undo_key(void);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
