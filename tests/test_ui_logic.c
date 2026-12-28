@@ -152,6 +152,108 @@ int main(void) {
     CHECK((blue & 0xff) >= 0x40 && ((blue >> 8) & 0xff) >= 0x20 && ((blue >> 16) & 0xff) >= 0x10);
     CHECK(ui_accent_readable(0xffffff) == 0xffffffu);
 
+    /* ---------- login password ---------- */
+    CHECK(!ui_password_valid(NULL));
+    CHECK(!ui_password_valid(""));
+    CHECK(!ui_password_valid("abc"));            /* too short */
+    CHECK(ui_password_valid("abcd"));
+    CHECK(ui_password_valid("nacht"));
+    CHECK(!ui_password_valid("mit leer"));       /* space not allowed */
+    CHECK(!ui_password_valid("abc\tdef"));
+    CHECK(!ui_password_valid("wei\xc3\x9f"));    /* no umlauts / non-ASCII */
+    CHECK(ui_password_valid("0123456789012345678901234567890123456789012345678901234567890123"));   /* 64 */
+    CHECK(!ui_password_valid("01234567890123456789012345678901234567890123456789012345678901234")); /* 65 */
+    CHECK(ui_password_valid("Abc!-#."));
+
+    char mask[8];
+    ui_password_mask("nacht", mask, sizeof(mask));
+    CHECK(!strcmp(mask, "*****"));
+    ui_password_mask("", mask, sizeof(mask));
+    CHECK(!strcmp(mask, ""));
+    ui_password_mask("0123456789", mask, sizeof(mask));
+    CHECK(!strcmp(mask, "*******"));
+    ui_password_mask("abc", NULL, 8);
+    ui_password_mask("abc", mask, 0);
+
+    CHECK(ui_password_salt_valid("5a1f6c2b9d4e7a30"));
+    CHECK(!ui_password_salt_valid("5A1F6C2B9D4E7A30"));
+    CHECK(!ui_password_salt_valid("5a1f6c2b9d4e7a3"));
+    CHECK(!ui_password_salt_valid("zzzzzzzzzzzzzzzz"));
+    CHECK(!ui_password_salt_valid(NULL));
+
+    char ph[70];
+    CHECK(ui_password_hash("valeos", "5a1f6c2b9d4e7a30", ph, sizeof(ph)) == 0);
+    CHECK(!strcmp(ph, "ff5d89fc25b278bcf2e6ec3b3bb24cf79dd372cb4ccec353ccb38ce86005f9c7"));
+    CHECK(ui_password_hash("valeos", "5a1f6c2b9d4e7a31", ph, sizeof(ph)) == 0);
+    CHECK(strcmp(ph, "ff5d89fc25b278bcf2e6ec3b3bb24cf79dd372cb4ccec353ccb38ce86005f9c7") != 0);
+    CHECK(ui_password_hash("valeos", "bad", ph, sizeof(ph)) == -1);
+    CHECK(ui_password_hash("valeos", "5a1f6c2b9d4e7a30", ph, 64) == -1);
+    CHECK(ui_password_hash(NULL, "5a1f6c2b9d4e7a30", ph, sizeof(ph)) == -1);
+
+    char rec[160];
+    CHECK(ui_password_make_record("valeos", "5a1f6c2b9d4e7a30", rec, sizeof(rec)) == 0);
+    CHECK(!strcmp(rec, "valeos-pw-v1 5a1f6c2b9d4e7a30 ff5d89fc25b278bcf2e6ec3b3bb24cf79dd372cb4ccec353ccb38ce86005f9c7\n"));
+    CHECK(ui_password_make_record("abc", "5a1f6c2b9d4e7a30", rec, sizeof(rec)) == -1);
+    CHECK(ui_password_make_record("valeos", "bad", rec, sizeof(rec)) == -1);
+    CHECK(ui_password_make_record("valeos", "5a1f6c2b9d4e7a30", rec, 20) == -1);
+
+    UiPasswordRecord pr;
+    CHECK(ui_password_make_record("nacht", "0123456789abcdef", rec, sizeof(rec)) == 0);
+    CHECK(ui_password_parse(rec, &pr) == 0);
+    CHECK(!strcmp(pr.salt, "0123456789abcdef"));
+    CHECK(!strcmp(pr.hash, "ddc3e8fe28f06a7852d2a694a4f81be4c063b6e5e1a05e88a4616e0397582f6e"));
+    CHECK(ui_password_parse("", &pr) == -1);
+    CHECK(ui_password_parse("valeos-pw-v1 0123456789abcdef", &pr) == -1);
+    CHECK(ui_password_parse("valeos-pw-v1 0123456789abcdef xyz", &pr) == -1);
+    CHECK(ui_password_parse("valeos-pw-v2 0123456789abcdef ddc3e8fe28f06a7852d2a694a4f81be4c063b6e5e1a05e88a4616e0397582f6e", &pr) == -1);
+    CHECK(ui_password_parse("valeos-pw-v1 0123456789ABCDEF ddc3e8fe28f06a7852d2a694a4f81be4c063b6e5e1a05e88a4616e0397582f6e", &pr) == -1);
+    CHECK(ui_password_parse(NULL, &pr) == -1);
+
+    CHECK(ui_password_check("nacht", rec) == 1);
+    CHECK(ui_password_check("Nacht", rec) == 0);
+    CHECK(ui_password_check("falsch", rec) == 0);
+    CHECK(ui_password_check("", rec) == 0);
+    CHECK(ui_password_check("nacht", "") == -1);
+    CHECK(ui_password_check("nacht", "kaputt") == -1);
+    CHECK(ui_password_check(NULL, rec) == -1);
+    /* A different salt with the same password must not verify. */
+    CHECK(ui_password_make_record("nacht", "fedcba9876543210", rec, sizeof(rec)) == 0);
+    CHECK(ui_password_check("nacht", rec) == 1);
+    rec[22] = '0'; /* change the salt but keep the old hash */
+    if (rec[22] == '0') rec[22] = '1';
+    CHECK(ui_password_check("nacht", rec) == 0);
+
+    /* Lockout: 3 wrong tries lock for 15 s, then the counter starts fresh. */
+    UiLockout lo;
+    ui_lockout_reset(&lo);
+    CHECK(lo.fails == 0 && lo.locked_until_ms == 0);
+    CHECK(ui_lockout_tries_left(&lo, 1000) == 3);
+    CHECK(!ui_lockout_is_locked(&lo, 1000));
+    CHECK(ui_lockout_ms_left(&lo, 1000) == 0);
+    CHECK(ui_lockout_fail(&lo, 1000) == 0);
+    CHECK(ui_lockout_tries_left(&lo, 1000) == 2);
+    CHECK(ui_lockout_fail(&lo, 2000) == 0);
+    CHECK(ui_lockout_tries_left(&lo, 2000) == 1);
+    CHECK(ui_lockout_fail(&lo, 3000) == UI_LOCKOUT_MS);
+    CHECK(lo.locked_until_ms == 3000 + UI_LOCKOUT_MS);
+    CHECK(ui_lockout_is_locked(&lo, 3000));
+    CHECK(ui_lockout_tries_left(&lo, 3000) == 0);
+    CHECK(ui_lockout_ms_left(&lo, 3000) == UI_LOCKOUT_MS);
+    CHECK(ui_lockout_ms_left(&lo, 3000 + UI_LOCKOUT_MS - 1) == 1);
+    CHECK(ui_lockout_is_locked(&lo, 3000 + UI_LOCKOUT_MS - 1));
+    CHECK(ui_lockout_ms_left(&lo, 3000 + UI_LOCKOUT_MS) == 0);
+    CHECK(!ui_lockout_is_locked(&lo, 3000 + UI_LOCKOUT_MS));
+    CHECK(ui_lockout_tries_left(&lo, 3000 + UI_LOCKOUT_MS) == 3);
+    /* A fail during the lockout changes nothing and reports the rest. */
+    CHECK(ui_lockout_fail(&lo, 4000) == 3000 + UI_LOCKOUT_MS - 4000);
+    CHECK(lo.locked_until_ms == 3000 + UI_LOCKOUT_MS);
+    CHECK(ui_lockout_fail(&lo, 3000 + UI_LOCKOUT_MS) == 0);
+    CHECK(ui_lockout_tries_left(&lo, 3000 + UI_LOCKOUT_MS) == 2);
+    ui_lockout_reset(&lo);
+    CHECK(ui_lockout_tries_left(&lo, 0) == 3 && !ui_lockout_is_locked(&lo, 0));
+    CHECK(ui_lockout_fail(NULL, 0) == 0 && ui_lockout_tries_left(NULL, 0) == 0);
+    CHECK(ui_lockout_ms_left(NULL, 0) == 0 && !ui_lockout_is_locked(NULL, 0));
+
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
         return 1;
