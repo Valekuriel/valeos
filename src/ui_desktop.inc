@@ -131,6 +131,9 @@ static void window_begin_drag(int id, int px) {
     ui_clamp_window(&r->x, &r->y, r->w, r->h, W, H, TOP_H, TASK_H);
     wm_apply_rect(id);
     render_window(id);
+    /* A drag-restore is not a title-bar click: the next press starts a fresh
+     * single click, so a double click after a drag does not toggle back. */
+    wins[id].last_press_ms = 0;
 }
 
 static void titlebar_event_cb(lv_event_t *e) {
@@ -153,12 +156,15 @@ static void titlebar_event_cb(lv_event_t *e) {
         w->drag_suppress = 0;
     } else if (code == LV_EVENT_PRESSING) {
         if (w->drag_suppress) return;
-        if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         lv_indev_t *indev = lv_indev_get_act();
         if (!indev) return;
         lv_point_t v;
         lv_indev_get_vect(indev, &v);
         if (v.x == 0 && v.y == 0) return;
+        /* Only real pointer movement turns a docked/maximized title-bar
+         * press into a drag; a press without movement stays a click, so the
+         * double click to restore keeps working. */
+        if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         ui_wm_move(&wm, id, v.x, v.y, W, H, TOP_H, TASK_H);
         lv_obj_set_pos(w->win, (lv_coord_t)wm.w[id].cur.x, (lv_coord_t)wm.w[id].cur.y);
     } else if (code == LV_EVENT_RELEASED) {
