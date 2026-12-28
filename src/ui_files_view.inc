@@ -736,7 +736,8 @@ static int files_view_key(uint32_t code) {
         else if (code == KEY_END) lv_obj_scroll_to_y(fl_text_box, (lv_coord_t)32000, LV_ANIM_OFF);
         else return 0;
         if (dy) lv_obj_scroll_by(fl_text_box, 0, (lv_coord_t)dy, LV_ANIM_OFF);
-        fprintf(stderr, "valeos: files view scroll y=%d\n", (int)lv_obj_get_scroll_y(fl_text_box));
+        { int sy = (int)lv_obj_get_scroll_y(fl_text_box); if (sy < 0) sy = -sy;
+          fprintf(stderr, "valeos: files view scroll y=%d\n", sy); }
         fflush(stderr);
         return 1;
     }
@@ -757,7 +758,8 @@ static int files_view_wheel(int dir) {
     fl_use_ctx(files_ctx_of_window(id));
     if (fl_view != 1 || !fl_text_box) return 0;
     lv_obj_scroll_by(fl_text_box, 0, dir > 0 ? 56 : -56, LV_ANIM_OFF);
-    fprintf(stderr, "valeos: files view scroll y=%d\n", (int)lv_obj_get_scroll_y(fl_text_box));
+    { int sy = (int)lv_obj_get_scroll_y(fl_text_box); if (sy < 0) sy = -sy;
+      fprintf(stderr, "valeos: files view scroll y=%d\n", sy); }
     fflush(stderr);
     return 1;
 }
