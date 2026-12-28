@@ -150,11 +150,19 @@ def changed(a, b):
     return sum(1 for v in d.getdata() if v) > 800
 
 def type_confirm():
-    # On-screen keyboard: 14 columns, 2 rows; center of key at column c, row r.
+    # On-screen keyboard: 14 columns, 2 rows at y=408/452 (h=38); center of key at column c, row r.
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
     for ch in "LOESCHEN":
         i = keys.index(ch); col = i % 14; row = i // 14
-        click(115 + col * 60, 547 + row * 44); time.sleep(0.2)
+        click(115 + col * 60, 427 + row * 44); time.sleep(0.2)
+
+def region_changed(a, b, x0, y0, x1, y1, min_px):
+    # Count differing pixels inside a region; exit code 0 when more than min_px differ.
+    ia = Image.open(a).convert("RGB").crop((x0, y0, x1, y1))
+    ib = Image.open(b).convert("RGB").crop((x0, y0, x1, y1))
+    if ia.size != ib.size: return True
+    d = ImageChops.difference(ia, ib).convert("L").point(lambda v: 255 if v > 8 else 0)
+    return sum(1 for v in d.getdata() if v) > min_px
 
 def is_amber(path):
     # Amber "Neu starten" button on the install result page (window bottom left).
@@ -189,4 +197,5 @@ if __name__ == "__main__":
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))
     elif cmd == "changed": sys.exit(0 if changed(sys.argv[2], sys.argv[3]) else 1)
+    elif cmd == "region_changed": sys.exit(0 if region_changed(sys.argv[2], sys.argv[3], *[int(v) for v in sys.argv[4:9]]) else 1)
     else: sys.exit(2)
