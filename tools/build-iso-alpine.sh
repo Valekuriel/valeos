@@ -64,7 +64,7 @@ udhcpc -i "$IFACE" -q -n -t 8 -T 2 || true
 EOF
 chmod 0755 /usr/lib/valeos/valeos-network.sh
 # 0.5.2: sample home folder for the Files app (documents, project subfolder,
-# a binary file and two small images: PPM and BMP are generated here).
+# a binary file and three small images: PPM, BMP and PNG are generated here).
 mkdir -p /home/valeos/Dokumente/Projekte /home/valeos/Bilder /home/valeos/Downloads
 cat > /home/valeos/Dokumente/Willkommen.txt <<'EOF'
 Willkommen bei ValeOS!
@@ -74,7 +74,7 @@ sich in der Dateien-App mit einem Doppelklick öffnen.
 
 Die Dateien-App kann:
   - Ordner und Dateien anzeigen, sortieren und durchsuchen
-  - Textdateien und Bilder (PPM, BMP) ansehen
+  - Textdateien und Bilder (PPM, BMP, PNG) ansehen
   - Ordner anlegen, Einträge umbenennen, kopieren und löschen
   - Gelöschtes im Papierkorb sammeln
 
@@ -101,6 +101,12 @@ awk 'BEGIN{printf "P6\n64 40\n255\n"; for(y=0;y<40;y++) for(x=0;x<64;x++) printf
 # pixels via awk with values below 128. 24x14, 24 bpp, bottom-up.
 printf '\102\115\046\004\000\000\000\000\000\000\066\000\000\000\050\000\000\000\030\000\000\000\016\000\000\000\001\000\030\000\000\000\000\000\360\003\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > /home/valeos/Bilder/Muster.bmp
 awk 'BEGIN{w=24;h=14; for(y=h-1;y>=0;y--) for(x=0;x<w;x++) printf "%c%c%c", 110-x*3, 60+y*4, 40+x*3 }' >> /home/valeos/Bilder/Muster.bmp
+# PNG sample: 24x14 blocks, 8-bit RGB, stored as octal escapes (same reason
+# as the BMP header); 97 bytes, generated on the host.
+printf '\211\120\116\107\015\012\032\012\000\000\000\015\111\110\104\122\000\000\000\030\000\000\000\016\010\002\000\000\000\272\232\113' > /home/valeos/Bilder/Muster.png
+printf '\051\000\000\000\050\111\104\101\124\170\332\143\070\121\241\201\206\154\002\026\240\041\142\324\060\214\032\104\330\040\362\264' >> /home/valeos/Bilder/Muster.png
+printf '\141\252\031\065\210\010\203\106\023\044\101\065\000\122\055\261\060\014\034\267\023\000\000\000\000\111\105\116\104\256\102\140' >> /home/valeos/Bilder/Muster.png
+printf '\202' >> /home/valeos/Bilder/Muster.png
 echo "home samples: $(ls -l /home/valeos/Dokumente /home/valeos/Bilder | wc -l) entries"
 KERNEL=$(find /boot -maxdepth 2 -type f -name 'vmlinuz*' | head -1)
 [ -n "$KERNEL" ] || { echo "no kernel image found"; exit 1; }

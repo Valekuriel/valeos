@@ -1,5 +1,5 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.1): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.2): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
@@ -133,7 +133,8 @@ python3 tests/qemu_actions.py click 952 139; sleep 1
 for i in 1 2 3 4 5 6; do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
 sleep 1
 python3 tests/qemu_actions.py capture "$D/f27-search-cleared.png"
-# Images: Bilder folder, BMP and PPM open in the image viewer.
+# Images: Bilder folder, rows are Muster.bmp (0), Muster.png (1), Verlauf.ppm (2);
+# BMP, PNG and PPM all open in the image viewer.
 python3 tests/qemu_actions.py click 148 301; sleep 2
 python3 tests/qemu_actions.py capture "$D/f28-bilder.png"
 python3 tests/qemu_actions.py dblclick 300 248; sleep 2
@@ -142,6 +143,11 @@ fail_if_same "$D/f28-bilder.png" "$D/f29-bmp.png" "BMP opens in the image viewer
 grep -qF 'valeos: files open name="Muster.bmp" view=2' "$D/live-serial.log" || { echo "BMP VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
+python3 tests/qemu_actions.py capture "$D/f29b-png.png"
+fail_if_same "$D/f28-bilder.png" "$D/f29b-png.png" "PNG opens in the image viewer"
+grep -qF 'valeos: files open name="Muster.png" view=2' "$D/live-serial.log" || { echo "PNG VIEW NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 120 139; sleep 2
+python3 tests/qemu_actions.py dblclick 300 308; sleep 2
 python3 tests/qemu_actions.py capture "$D/f30-ppm.png"
 grep -qF 'valeos: files open name="Verlauf.ppm" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
