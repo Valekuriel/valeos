@@ -1,5 +1,5 @@
-/* Files app (0.5.2) logic: sorting, path handling, search, selection,
- * trash names, text clipping and image decoding (PPM/BMP). Pure C, no LVGL
+/* Files app logic: sorting, path handling, search, selection, trash names,
+ * text clipping and image decoding (PPM/BMP/PNG). Pure C, no LVGL
  * or OS UI dependencies; compiled together with ui_logic.c. */
 #include "ui_logic.h"
 
@@ -471,6 +471,347 @@ static int decode_bmp(const unsigned char *data, size_t n, UiImage *out) {
     return 0;
 }
 
+/* ---------- PNG (own DEFLATE decoder, no zlib) ----------
+ * Supports 8-bit grey, RGB, palette, grey+alpha and RGBA without interlacing.
+ * Chunk CRCs and the zlib check value are not verified; all lengths, Huffman
+ * codes and distances are bounds-checked. */
+#define UI_PNG_MAX_RAW (24u * 1024u * 1024u)
+
+typedef struct {
+    const unsigned char *in;
+    size_t len, pos;
+    unsigned int bitbuf;
+    int bitcnt;
+} PngBits;
+
+static int pb_bits(PngBits *b, int need) {
+    while (b->bitcnt < need) {
+        if (b->pos >= b->len) return -1;
+        b->bitbuf |= (unsigned int)b->in[b->pos++] << b->bitcnt;
+        b->bitcnt += 8;
+    }
+    int v = (int)(b->bitbuf & ((1u << need) - 1u));
+    b->bitbuf >>= need;
+    b->bitcnt -= need;
+    return v;
+}
+
+typedef struct {
+    short count[16];
+    short sym[288];
+} PngHuff;
+
+static int ph_build(PngHuff *h, const unsigned char *lens, int n) {
+    memset(h->count, 0, sizeof(h->count));
+    for (int i = 0; i < n; i++) {
+        if (lens[i] > 15) return -1;
+        h->count[lens[i]]++;
+    }
+    int left = 1;
+    for (int l = 1; l <= 15; l++) {
+        left <<= 1;
+        left -= h->count[l];
+        if (left < 0) return -1;
+    }
+    short offs[16];
+    offs[1] = 0;
+    for (int l = 1; l < 15; l++) offs[l + 1] = (short)(offs[l] + h->count[l]);
+    for (int i = 0; i < n; i++)
+        if (lens[i]) h->sym[offs[lens[i]]++] = (short)i;
+    return 0;
+}
+
+static int ph_decode(PngBits *b, const PngHuff *h) {
+    int code = 0, first = 0, index = 0;
+    for (int len = 1; len <= 15; len++) {
+        int bit = pb_bits(b, 1);
+        if (bit < 0) return -1;
+        code |= bit;
+        int count = h->count[len];
+        if (code - count < first) return h->sym[index + (code - first)];
+        index += count;
+        first = (first + count) << 1;
+        code <<= 1;
+    }
+    return -1;
+}
+
+/* Read the dynamic Huffman tables of one block (code lengths with repeats). */
+static int ph_dynamic(PngBits *b, PngHuff *lh, PngHuff *dh) {
+    static const unsigned char order[19] = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
+    int hlit = pb_bits(b, 5), hdist = pb_bits(b, 5), hclen = pb_bits(b, 4);
+    if (hlit < 0 || hdist < 0 || hclen < 0) return -1;
+    hlit += 257;
+    hdist += 1;
+    hclen += 4;
+    if (hlit > 286 || hdist > 30) return -1;
+    unsigned char cl[19];
+    memset(cl, 0, sizeof(cl));
+    for (int i = 0; i < hclen; i++) {
+        int v = pb_bits(b, 3);
+        if (v < 0) return -1;
+        cl[order[i]] = (unsigned char)v;
+    }
+    PngHuff ch;
+    if (ph_build(&ch, cl, 19) != 0) return -1;
+    unsigned char lens[286 + 30];
+    int n = 0, total = hlit + hdist;
+    while (n < total) {
+        int s = ph_decode(b, &ch);
+        if (s < 0) return -1;
+        if (s < 16) {
+            lens[n++] = (unsigned char)s;
+            continue;
+        }
+        int rep, val = 0;
+        if (s == 16) {
+            if (n == 0) return -1;
+            val = lens[n - 1];
+            rep = pb_bits(b, 2);
+            if (rep < 0) return -1;
+            rep += 3;
+        } else if (s == 17) {
+            rep = pb_bits(b, 3);
+            if (rep < 0) return -1;
+            rep += 3;
+        } else {
+            rep = pb_bits(b, 7);
+            if (rep < 0) return -1;
+            rep += 11;
+        }
+        if (n + rep > total) return -1;
+        while (rep-- > 0) lens[n++] = (unsigned char)val;
+    }
+    if (ph_build(lh, lens, hlit) != 0) return -1;
+    if (ph_build(dh, lens + hlit, hdist) != 0) return -1;
+    return 0;
+}
+
+static int ph_block(PngBits *b, const PngHuff *lh, const PngHuff *dh,
+                    unsigned char *out, size_t cap, size_t *o) {
+    static const unsigned short lbase[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27,
+                                              31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
+    static const unsigned char lext[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                            2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+    static const unsigned short dbase[30] = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129,
+                                              193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097,
+                                              6145, 8193, 12289, 16385, 24577 };
+    static const unsigned char dext[30] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6,
+                                            6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+    for (;;) {
+        int sym = ph_decode(b, lh);
+        if (sym < 0) return -1;
+        if (sym < 256) {
+            if (*o >= cap) return -1;
+            out[(*o)++] = (unsigned char)sym;
+            continue;
+        }
+        if (sym == 256) return 0;
+        sym -= 257;
+        if (sym >= 29) return -1;
+        int e = pb_bits(b, lext[sym]);
+        if (e < 0) return -1;
+        size_t len = (size_t)lbase[sym] + (size_t)e;
+        int ds = ph_decode(b, dh);
+        if (ds < 0 || ds >= 30) return -1;
+        int de = pb_bits(b, dext[ds]);
+        if (de < 0) return -1;
+        size_t dist = (size_t)dbase[ds] + (size_t)de;
+        if (dist > *o || len > cap - *o) return -1;
+        for (size_t i = 0; i < len; i++) {
+            out[*o] = out[*o - dist];
+            (*o)++;
+        }
+    }
+}
+
+static int png_inflate(const unsigned char *in, size_t n, unsigned char *out, size_t cap, size_t *out_len) {
+    PngBits b = { in, n, 0, 0, 0 };
+    size_t o = 0;
+    int final = 0;
+    do {
+        final = pb_bits(&b, 1);
+        int type = pb_bits(&b, 2);
+        if (final < 0 || type < 0) return -1;
+        if (type == 0) {
+            b.bitbuf = 0;
+            b.bitcnt = 0;
+            if (b.pos + 4 > b.len) return -1;
+            unsigned len = (unsigned)b.in[b.pos] | ((unsigned)b.in[b.pos + 1] << 8);
+            unsigned nlen = (unsigned)b.in[b.pos + 2] | ((unsigned)b.in[b.pos + 3] << 8);
+            b.pos += 4;
+            if ((len ^ 0xffffu) != nlen) return -1;
+            if (len > b.len - b.pos || len > cap - o) return -1;
+            memcpy(out + o, b.in + b.pos, len);
+            b.pos += len;
+            o += len;
+        } else if (type == 1 || type == 2) {
+            PngHuff lh, dh;
+            if (type == 1) {
+                unsigned char ll[288], dl[32];
+                for (int i = 0; i < 144; i++) ll[i] = 8;
+                for (int i = 144; i < 256; i++) ll[i] = 9;
+                for (int i = 256; i < 280; i++) ll[i] = 7;
+                for (int i = 280; i < 288; i++) ll[i] = 8;
+                for (int i = 0; i < 32; i++) dl[i] = 5;
+                if (ph_build(&lh, ll, 288) != 0 || ph_build(&dh, dl, 32) != 0) return -1;
+            } else if (ph_dynamic(&b, &lh, &dh) != 0) {
+                return -1;
+            }
+            if (ph_block(&b, &lh, &dh, out, cap, &o) != 0) return -1;
+        } else {
+            return -1;
+        }
+    } while (!final);
+    *out_len = o;
+    return 0;
+}
+
+/* zlib stream wrapper around DEFLATE: header check, no preset dictionary. */
+static int png_zlib_inflate(const unsigned char *in, size_t n, unsigned char *out, size_t cap, size_t *out_len) {
+    if (n < 6) return -1;
+    unsigned cmf = in[0], flg = in[1];
+    if ((cmf & 0x0f) != 8 || (cmf >> 4) > 7) return -1;
+    if (((cmf << 8) | flg) % 31 != 0) return -1;
+    if (flg & 0x20) return -1;
+    return png_inflate(in + 2, n - 2, out, cap, out_len);
+}
+
+static unsigned long be32(const unsigned char *p) {
+    return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | (unsigned long)p[3];
+}
+
+static int png_paeth(int a, int b, int c) {
+    int p = a + b - c, pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
+    if (pa <= pb && pa <= pc) return a;
+    if (pb <= pc) return b;
+    return c;
+}
+
+static int decode_png(const unsigned char *data, size_t n, UiImage *out) {
+    static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
+    if (n < 33 || memcmp(data, sig, 8) != 0) return -1;
+    long w = 0, h = 0;
+    int ctype = 0, have_ihdr = 0, have_plte = 0, have_iend = 0;
+    size_t idat_total = 0, pos = 8;
+    unsigned char plte[768];
+    while (pos + 12 <= n) {
+        unsigned long clen = be32(data + pos);
+        if (clen > n - pos - 12) return -1;
+        const unsigned char *type = data + pos + 4;
+        const unsigned char *cd = data + pos + 8;
+        if (!memcmp(type, "IHDR", 4)) {
+            if (have_ihdr || clen != 13) return -1;
+            w = (long)be32(cd);
+            h = (long)be32(cd + 4);
+            ctype = cd[9];
+            if (cd[8] != 8 || cd[10] != 0 || cd[11] != 0 || cd[12] != 0) return -1;
+            if (w < 1 || h < 1 || w > UI_IMG_MAX_SIDE || h > UI_IMG_MAX_SIDE) return -1;
+            if ((long long)w * h > UI_IMG_MAX_PIXELS) return -1;
+            if (ctype != 0 && ctype != 2 && ctype != 3 && ctype != 4 && ctype != 6) return -1;
+            have_ihdr = 1;
+        } else if (!memcmp(type, "PLTE", 4)) {
+            if (!have_ihdr || clen == 0 || clen > 768 || (clen % 3) != 0) return -1;
+            memcpy(plte, cd, clen);
+            have_plte = (int)clen / 3;
+        } else if (!memcmp(type, "IDAT", 4)) {
+            if (!have_ihdr) return -1;
+            if (clen > UI_PNG_MAX_RAW - idat_total) return -1;
+            idat_total += clen;
+        } else if (!memcmp(type, "IEND", 4)) {
+            have_iend = 1;
+            break;
+        }
+        pos += 12 + clen;
+    }
+    if (!have_ihdr || !have_iend || idat_total == 0) return -1;
+    if (ctype == 3 && !have_plte) return -1;
+    int ch = ctype == 0 ? 1 : (ctype == 2 ? 3 : (ctype == 3 ? 1 : (ctype == 4 ? 2 : 4)));
+    size_t row = (size_t)w * (size_t)ch;
+    if ((size_t)h > UI_PNG_MAX_RAW / (row + 1)) return -1;
+    size_t raw_cap = (row + 1) * (size_t)h;
+    unsigned char *z = malloc(idat_total);
+    unsigned char *raw = malloc(raw_cap);
+    unsigned char *rgb = malloc((size_t)w * (size_t)h * 3);
+    if (!z || !raw || !rgb) {
+        free(z);
+        free(raw);
+        free(rgb);
+        return -1;
+    }
+    size_t zi = 0, got = 0;
+    pos = 8;
+    while (pos + 12 <= n) {
+        unsigned long clen = be32(data + pos);
+        if (clen > n - pos - 12) break;
+        if (!memcmp(data + pos + 4, "IDAT", 4)) {
+            memcpy(z + zi, data + pos + 8, clen);
+            zi += clen;
+        } else if (!memcmp(data + pos + 4, "IEND", 4)) {
+            break;
+        }
+        pos += 12 + clen;
+    }
+    if (zi != idat_total || png_zlib_inflate(z, zi, raw, raw_cap, &got) != 0 || got != raw_cap) {
+        free(z);
+        free(raw);
+        free(rgb);
+        return -1;
+    }
+    free(z);
+    /* Undo the per-row filters (None, Sub, Up, Average, Paeth). */
+    for (long y = 0; y < h; y++) {
+        unsigned char *r = raw + (size_t)y * (row + 1);
+        unsigned char *cur = r + 1;
+        const unsigned char *prev = y > 0 ? raw + (size_t)(y - 1) * (row + 1) + 1 : NULL;
+        int f = r[0];
+        if (f > 4) {
+            free(raw);
+            free(rgb);
+            return -1;
+        }
+        for (size_t i = 0; i < row; i++) {
+            int a = i >= (size_t)ch ? cur[i - (size_t)ch] : 0;
+            int b = prev ? prev[i] : 0;
+            int c = (prev && i >= (size_t)ch) ? prev[i - (size_t)ch] : 0;
+            int v = cur[i];
+            if (f == 1) v += a;
+            else if (f == 2) v += b;
+            else if (f == 3) v += (a + b) / 2;
+            else if (f == 4) v += png_paeth(a, b, c);
+            cur[i] = (unsigned char)(v & 0xff);
+        }
+    }
+    for (size_t i = 0; i < (size_t)w * (size_t)h; i++) {
+        unsigned char *d = rgb + i * 3;
+        const unsigned char *s = raw + (i / (size_t)w) * (row + 1) + 1 + (i % (size_t)w) * (size_t)ch;
+        if (ctype == 2 || ctype == 6) {
+            d[0] = s[0];
+            d[1] = s[1];
+            d[2] = s[2];
+        } else if (ctype == 0 || ctype == 4) {
+            d[0] = s[0];
+            d[1] = s[0];
+            d[2] = s[0];
+        } else {
+            unsigned idx = s[0];
+            if ((int)idx >= have_plte) {
+                free(raw);
+                free(rgb);
+                return -1;
+            }
+            d[0] = plte[idx * 3];
+            d[1] = plte[idx * 3 + 1];
+            d[2] = plte[idx * 3 + 2];
+        }
+    }
+    free(raw);
+    out->w = (int)w;
+    out->h = (int)h;
+    out->rgb = rgb;
+    return 0;
+}
+
 int ui_image_decode(const unsigned char *data, size_t n, UiImage *out) {
     if (!out) return -1;
     out->w = 0;
@@ -478,6 +819,7 @@ int ui_image_decode(const unsigned char *data, size_t n, UiImage *out) {
     out->rgb = NULL;
     if (!data || n < 2) return -1;
     if (data[0] == 'P' && data[1] == '6') return decode_ppm(data, n, out);
+    if (n >= 8 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') return decode_png(data, n, out);
     if (data[0] == 'B' && data[1] == 'M') return decode_bmp(data, n, out);
     return -1;
 }
