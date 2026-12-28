@@ -14,6 +14,12 @@ static void files_free_image(void) {
     fl_img_buf = NULL;
     ui_image_free(&fl_img);
     fl_img_valid = 0;
+    ui_image_free(&fl_img_src);
+    fl_img_src_valid = 0;
+    fl_img_zoom = 100;
+    fl_img_rot = 0;
+    fl_view_idx = -1;
+    fl_text_box = NULL;
     free(fl_text);
     fl_text = NULL;
     fl_text_trunc = 0;
@@ -171,6 +177,27 @@ static int fl_remove_tree(const char *path, int depth) {
     return unlink(path);
 }
 
+/* Used space of a file or folder in bytes (0.1.0-beta.8): files count with
+ * their size, folders are summed up recursively. Errors count as 0. */
+static long long fl_path_bytes(const char *path, int depth) {
+    struct stat st;
+    if (lstat(path, &st) != 0) return 0;
+    if (!S_ISDIR(st.st_mode)) return S_ISREG(st.st_mode) ? (long long)st.st_size : 0;
+    if (depth > 16) return 0;
+    DIR *d = opendir(path);
+    if (!d) return 0;
+    long long sum = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+        char sub[700];
+        if (snprintf(sub, sizeof(sub), "%s/%s", path, de->d_name) >= (int)sizeof(sub)) continue;
+        sum += fl_path_bytes(sub, depth + 1);
+    }
+    closedir(d);
+    return sum;
+}
+
 /* Names currently in the trash, for picking a free trash name. */
 static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
     int nt = 0;
@@ -238,6 +265,16 @@ static void fl_trash_meta_fill(int n) {
                 fl_trash_orig[0][0] ? fl_trash_orig[0] : "-", fl_trash_when[0][0] ? fl_trash_when[0] : "-");
         fflush(stderr);
     }
+    /* Trash size (0.1.0-beta.8): number of entries and used space. */
+    long long total = 0;
+    for (int i = 0; i < n; i++) {
+        char p[700];
+        if (ui_path_join(files_trash(), fl_entries[i].name, p, sizeof(p)) == 0)
+            total += fl_path_bytes(p, 0);
+    }
+    fl_trash_bytes = total;
+    fprintf(stderr, "valeos: files trash size n=%d bytes=%lld\n", n, total);
+    fflush(stderr);
 }
 
 static void fl_trash_meta_add(const char *name, const char *orig) {
@@ -275,6 +312,63 @@ static void fl_trash_meta_remove(const char *name) {
 }
 
 /* ---------- viewer ---------- */
+static const int fl_zoom_steps[8] = { 25, 50, 75, 100, 150, 200, 300, 400 };
+
+/* Render the zoomed and rotated source image for the viewer (0.1.0-beta.8).
+ * The result fits into the viewer box so large zooms never leave the screen. */
+static void fl_image_build(void) {
+    ui_image_free(&fl_img);
+    fl_img_valid = 0;
+    if (fl_img_src_valid && ui_image_render(&fl_img_src, fl_img_rot, fl_img_zoom, CW - 40, CH - 110, &fl_img) == 0)
+        fl_img_valid = 1;
+    fprintf(stderr, "valeos: files image zoom=%d rot=%d w=%d h=%d\n", fl_img_zoom, fl_img_rot, fl_img.w, fl_img.h);
+    fflush(stderr);
+}
+
+static int fl_image_ext(const char *name) {
+    return fl_ext_is(name, ".ppm") || fl_ext_is(name, ".bmp") || fl_ext_is(name, ".png");
+}
+
+static void fl_zoom_step(int dir) {
+    if (fl_view != 2 || !fl_img_src_valid) return;
+    int idx = 3;
+    for (int i = 0; i < 8; i++) {
+        if (fl_zoom_steps[i] == fl_img_zoom) idx = i;
+    }
+    idx += dir;
+    if (idx < 0) idx = 0;
+    if (idx > 7) idx = 7;
+    if (fl_zoom_steps[idx] == fl_img_zoom) return;
+    fl_img_zoom = fl_zoom_steps[idx];
+    fl_image_build();
+    fl_redraw();
+}
+
+static void fl_rotate(void) {
+    if (fl_view != 2 || !fl_img_src_valid) return;
+    fl_img_rot = (fl_img_rot + 90) % 360;
+    fl_image_build();
+    fl_redraw();
+}
+
+/* Open the next image file in the current folder, wrapping around at the end
+ * of the list. Folders and other files are skipped. */
+static void fl_next_image(void) {
+    if (fl_view != 2 || fl_count < 1) return;
+    int start = fl_view_idx >= 0 && fl_view_idx < fl_count ? fl_view_idx : 0;
+    for (int k = 1; k <= fl_count; k++) {
+        int i = (start + k) % fl_count;
+        if (fl_entries[i].is_dir || !fl_image_ext(fl_entries[i].name)) continue;
+        files_open_row(i);
+        return;
+    }
+}
+
+static void fl_zoom_in_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_zoom_step(1); }
+static void fl_zoom_out_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_zoom_step(-1); }
+static void fl_rot_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_rotate(); }
+static void fl_next_img_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_next_image(); }
+
 static void files_open_row(int idx) {
     if (idx < 0 || idx >= fl_count) return;
     char path[700];
@@ -315,8 +409,7 @@ static void files_open_row(int idx) {
         fl_redraw();
         return;
     }
-    if (fl_ext_is(fl_view_name, ".ppm") || fl_ext_is(fl_view_name, ".bmp") ||
-        fl_ext_is(fl_view_name, ".png")) {
+    if (fl_image_ext(fl_view_name)) {
         /* Image extensions win over the text heuristic: pixel data can look
          * like printable bytes and must not open in the text viewer. */
         UiImage img;
