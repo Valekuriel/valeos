@@ -213,6 +213,7 @@ static void settings_revert(void) {
     wallpaper_draw();
     settings_dirty = 0;
     reset_armed = 0;
+    settings_status[0] = 0;
     settings_apply();
 }
 
@@ -630,17 +631,18 @@ static void tab_screen(lv_obj_t *c) {
 
 static void tab_account(lv_obj_t *c) {
     set_row_label(c, "BENUTZERNAME", "USER NAME", 96);
-    set_user_ta = settings_text_field(c, 24, 114, 360, UI_USER_MAX, 0, settings.user, L("Benutzername", "User name"));
+    set_user_ta = settings_text_field(c, 24, 114, 280, UI_USER_MAX, 0, settings.user, L("Benutzername", "User name"));
     make_label(c, L("Wird bei der Anmeldung und in Benachrichtigungen angezeigt.",
                     "Shown at sign-in and in notifications."),
-               400, 126, CW - 430, 0, C_MUTED, &valeos_font_14);
+               326, 126, CW - 350, 0, C_MUTED, &valeos_font_14);
     set_row_label(c, "PASSWORT ÄNDERN", "CHANGE PASSWORD", 194);
-    make_label(c, L("Aktuelles Passwort", "Current password"), 24, 214, 320, 0, C_TEXT, &valeos_font_14);
-    make_label(c, L("Neues Passwort", "New password"), 372, 214, 320, 0, C_TEXT, &valeos_font_14);
-    make_label(c, L("Neues Passwort wiederholen", "Repeat new password"), 720, 214, 320, 0, C_TEXT, &valeos_font_14);
-    set_pw_old = settings_text_field(c, 24, 232, 320, UI_PW_MAX, 1, "", L("Aktuelles Passwort", "Current password"));
-    set_pw_new = settings_text_field(c, 372, 232, 320, UI_PW_MAX, 1, "", L("Neues Passwort", "New password"));
-    set_pw_rep = settings_text_field(c, 720, 232, 320, UI_PW_MAX, 1, "", L("Wiederholen", "Repeat"));
+    /* Three fields of 280 px fit a 944 px wide window (1024 px screen). */
+    make_label(c, L("Aktuelles Passwort", "Current password"), 24, 214, 280, 0, C_TEXT, &valeos_font_14);
+    make_label(c, L("Neues Passwort", "New password"), 326, 214, 280, 0, C_TEXT, &valeos_font_14);
+    make_label(c, L("Neues Passwort wiederholen", "Repeat new password"), 628, 214, 280, 0, C_TEXT, &valeos_font_14);
+    set_pw_old = settings_text_field(c, 24, 232, 280, UI_PW_MAX, 1, "", L("Aktuelles Passwort", "Current password"));
+    set_pw_new = settings_text_field(c, 326, 232, 280, UI_PW_MAX, 1, "", L("Neues Passwort", "New password"));
+    set_pw_rep = settings_text_field(c, 628, 232, 280, UI_PW_MAX, 1, "", L("Wiederholen", "Repeat"));
     make_btn(c, L("Passwort ändern", "Change password"), 24, 288, 220, 44, 1, settings_pw_cb, NULL);
     make_label(c, L("4 bis 64 Zeichen, ohne Leerzeichen.", "4 to 64 characters, no spaces."),
                260, 302, 400, 0, C_MUTED, &valeos_font_14);
@@ -668,8 +670,10 @@ static void settings_page(lv_obj_t *c) {
     static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard" };
     static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults" };
     make_label(c, L("Einstellungen", "Settings"), 24, 8, 260, 0, C_TEXT, &valeos_font_24);
+    /* Six tabs of 142 px with 148 px step end at 906 px: they fit a 944 px wide
+     * window (1024 px screen). */
     for (int i = 0; i < ST_COUNT; i++) {
-        lv_obj_t *b = make_btn(c, L(tab_de[i], tab_en[i]), 24 + i * 156, 44, 150, 32, 0, settings_tab_cb, (void *)(intptr_t)i);
+        lv_obj_t *b = make_btn(c, L(tab_de[i], tab_en[i]), 24 + i * 148, 44, 142, 32, 0, settings_tab_cb, (void *)(intptr_t)i);
         if (settings_tab == i) {
             lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), 0);
             lv_obj_set_style_border_width(b, 2, 0);

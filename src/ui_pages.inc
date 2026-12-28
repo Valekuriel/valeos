@@ -540,8 +540,15 @@ static void render_store(lv_obj_t *c) {
 
 
 /* ---------- network status (display only) ---------- */
+static void net_refresh_cb(lv_event_t *e) {
+    (void)e;
+    render_window(WIN_NET);
+}
+
 static void render_network(lv_obj_t *c) {
-    make_label(c, "Netzwerk", 24, 22, CW - 48, 0, C_TEXT, &valeos_font_28);
+    make_label(c, "Netzwerk", 24, 22, CW - 260, 0, C_TEXT, &valeos_font_28);
+    /* Refresh reads the network interfaces again (0.1.0-beta.7). */
+    make_btn(c, "Aktualisieren", CW - 180, 16, 156, 36, 0, net_refresh_cb, NULL);
     char buf[2048];
     int n = 0, count = 0, up = 0;
     glob_t g;
@@ -572,15 +579,20 @@ static void render_network(lv_obj_t *c) {
                 fclose(f);
             }
             if (!strcmp(st, "up")) up = 1;
-            n += snprintf(buf + n, sizeof(buf) - n, "%-10s  %-10s  MAC %s\n", name, st, mac);
+            n += snprintf(buf + n, sizeof(buf) - n, "%-12s  %-10s  MAC %s\n", name, st, mac);
             count++;
         }
         globfree(&g);
     }
     if (count == 0) snprintf(buf, sizeof(buf), "Keine Netzwerkanschlüsse gefunden.\n");
-    make_label(c, up ? "Status: verbunden (mindestens ein Anschluss ist aktiv)"
-                     : "Status: getrennt (kein Anschluss ist aktiv)",
-               24, 78, CW - 48, 0, up ? C_GREEN : C_MUTED, &valeos_font_16);
+    /* Same source as the taskbar indicator: the window and the status line
+     * never disagree about the connection state. */
+    char net[32];
+    int up_now = read_network_status(net, sizeof(net));
+    (void)up;
+    make_label(c, up_now ? "Status: verbunden (mindestens ein Anschluss ist aktiv)"
+                         : "Status: getrennt (kein Anschluss ist aktiv)",
+               24, 78, CW - 48, 0, up_now ? C_GREEN : C_MUTED, &valeos_font_16);
     make_label(c, buf, 24, 124, CW - 48, CH - 190, C_TEXT, &valeos_font_16);
     make_label(c, "Nur Anzeige: Anschluss, Zustand und Hardware-Adresse. WLAN, IP-Adressen und DNS folgen mit dem App-Store-Schritt.",
                24, CH - 44, CW - 48, 0, C_MUTED, &valeos_font_14);
