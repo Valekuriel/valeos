@@ -323,6 +323,7 @@ int main(int argc, char **argv) {
     lv_obj_add_event_cb(desktop, desktop_click_cb, LV_EVENT_CLICKED, NULL);
 
     settings_load();
+    ui_wm_init(&wm);
 #ifdef VALEOS_BENCH_ANIM
     /* Host benchmark only: force the ambient dots on to measure their cost. */
     settings.anim = 1;
@@ -345,10 +346,16 @@ int main(int argc, char **argv) {
     fprintf(stderr, "valeos-shell: ready setup_ms=%ld rss_kb=%ld\n", perf_now_ms(), perf_rss_kb());
 
     for (;;) {
+#ifdef VALEOS_BENCH
+        bench_hook();
+#endif
         uint32_t idle = lv_timer_handler();
         perf_frames++;
-        int timeout = idle == LV_NO_TIMER_READY ? 100 : (int)idle;
-        if (timeout > 100) timeout = 100;
+        int timeout = idle == LV_NO_TIMER_READY ? 150 : (int)idle;
+        if (timeout > 150) timeout = 150;
+#ifdef VALEOS_BENCH
+        if (timeout > bench_poll_cap) timeout = bench_poll_cap;
+#endif
         if (timeout < 1) timeout = 1;
         struct pollfd pfds[16];
         for (int i = 0; i < nev; i++) {
