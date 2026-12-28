@@ -1,13 +1,67 @@
-# ValeOS 0.5.1 (Entwurf, nicht veröffentlicht)
+# ValeOS 0.5.2 (Entwurf, nicht veröffentlicht)
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.5.1`,
+Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.5.2`,
 kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
-Version 0.5.1. Alle Funktionen aus 0.5.0 bleiben.
+Version 0.5.2. Alle Funktionen aus 0.5.1 bleiben.
+
+## Neu in 0.5.2: Dateien-App
+
+- **Eigenes Fenster „Dateien“** im Startmenü (Kachel und Suchtreffer
+  `dateien`) und auf dem Desktop (fünftes Symbol).
+- **Seitenleiste links:** Startordner (`/home/<Benutzer>`), Dokumente,
+  Bilder, Downloads, Papierkorb und Laufwerke (eingehängte Geräte unter
+  `/media` und `/run/media`). Fehlende Standardordner werden beim ersten
+  Öffnen angelegt.
+- **Liste rechts:** dichte Zeilen mit Symbol, Name, Größe,
+  Änderungsdatum; Klick auf die Spaltenköpfe sortiert (Name, Größe,
+  Datum; zweiter Klick kehrt die Reihenfolge um), Ordner stehen oben.
+- **Navigation:** Doppelklick öffnet Ordner und Dateien, Zurück/Vor/Start
+  per Knopf und Alt+Pfeil links/rechts, Start per Alt+Pos1, editierbare
+  Adressleiste für den direkten Pfad (Enter), Pfad-Krümel oben.
+- **Suche** im aktuellen Ordner über das Suchfeld, Groß-/Kleinschreibung
+  und Umlaute egal (`bucher` findet `Bücher`); Schalter „Unterordner“
+  nimmt Unterordner mit auf, Treffer zeigen ihren relativen Pfad.
+- **Ansehen:** Textdateien im internen Viewer (scrollbar, bei mehr als
+  8 KiB nur der Anfang mit Hinweis „Nur der Anfang der Datei wird
+  angezeigt“), Bilder als PPM (P6) und unkomprimiertes BMP (24/32 Bit)
+  eingepasst mit Pixelangabe, PNG mit klarer Meldung; unbekannte Typen
+  nennen den Dateinamen. Binärdaten werden nicht als Text geöffnet.
+- **Verwalten:** Neuer Ordner, Umbenennen, Kopieren, Ausschneiden,
+  Einfügen (auch Ordner mit Inhalt), Löschen mit Bestätigung in den
+  Papierkorb (`/home/<Benutzer>/.papierkorb`, doppelte Namen werden zu
+  `Name (2).ext`), Papierkorb leeren mit Nachfrage, endgültiges Löschen
+  im Papierkorb mit Nachfrage. Mehrfachauswahl mit Strg (einzeln
+  umschalten) und Umschalt (Bereich), Rechtsklick-Kontextmenü in der
+  Liste (Öffnen, Umbenennen, Kopieren, Ausschneiden, Einfügen, Löschen;
+  auf freier Fläche Aktualisieren, Neuer Ordner, Einfügen).
+- **Meldungen:** Jede Aktion meldet Erfolg oder Fehler auf Deutsch als
+  Statuszeile und als Benachrichtigung (0.5.1), z. B. „Ordner angelegt“,
+  „In den Papierkorb verschoben“, „Keine Berechtigung.“, „Datei oder
+  Ordner ist nicht mehr da.“, „Der Ordner ist nicht leer.“
+- **Sicherheit:** Systemordner wie `/etc`, `/bin`, `/usr`, `/boot`, `/`
+  sind nur lesbar; Schreibaktionen werden mit „Geschützter Ordner“
+  abgelehnt. `/proc`, `/sys`, `/dev` und `/run` (außer `/run/media`) sind
+  gesperrt. Erlaubt zum Schreiben sind nur Startordner, `/tmp`,
+  `/var/tmp`, `/root`, `/srv`, `/mnt`, `/media` und `/run/media`.
+  Pfade werden normalisiert (`..` wird aufgelöst) und Namen mit `/`,
+  `..` oder Steuerzeichen abgelehnt.
+- **Logik getrennt:** Sortierung, Größen-/Datumsformat, Suche/Filter,
+  Pfad-Auflösung, Schreib-/Leseregel, Auswahl, Papierkorb-Namen,
+  Texterkennung/-kürzung und Bild-Dekodierung (PPM/BMP) liegen in
+  `src/ui_logic_files.c` (Schnittstelle in `src/ui_logic.h`) und sind
+  unit-getestet; das Zeichnen in `src/ui_files.inc` und
+  `src/ui_files_view.inc`.
+- **Tests:** BIOS- und UEFI-E2E öffnen die App, gehen durch Ordner,
+  öffnen Text-, BMP- und PPM-Dateien, legen einen Ordner an, benennen um,
+  kopieren/einfügen, löschen in den Papierkorb, leeren ihn, suchen mit und
+  ohne Unterordner und schließen das Fenster; jeder Schritt mit
+  Screenshot. Host-Benchmark unverändert im Rahmen der Schwankung.
+- Version 0.5.2. Alle Funktionen aus 0.5.1 bleiben.
 
 ## Neu in 0.5.1: Benachrichtigungen und Einstellungen, die wirken
 
@@ -95,7 +149,7 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
   begrenzt; ein Wiederherstellungs-Rechteck, das nicht mehr passt, wird
   beim Wiederherstellen geklemmt.
 - **Andocken:** Ziehen an den linken oder rechten Bildschirmrand dockt das
-  Fenster auf die halbe Breite an, an den oberen Rand maximiert es. Die
+  Fenster auf die halbe Breite, an den oberen Rand maximiert es. Die
   Andockzonen sind 6 Pixel breit (oben 2 Pixel unter der Statusleiste).
 - **Alt+Tab:** Übersicht aller offenen Fenster; Alt halten und Tab schaltet
   durch (Shift+Tab rückwärts), Loslassen wechselt. Kurzes Alt+Tab wechselt
@@ -110,7 +164,7 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
   Kachel „Netzwerk“ (Statusfenster, liest `/sys/class/net`).
 - **Fokus:** Die Fenster- und Fokuslogik liegt als reine Ganzzahl-Logik in
   `UiWinMan` (`ui_logic.c`): Z-Reihenfolge, MRU, genau ein aktives Fenster,
-  Minimieren/Wiederherstellen, Andocken, Größen- und Positionsgrenzen.
+  Minimieren/Wiederherstellen, Andocken, Größen- und Positionsgrenzen,
   Alt+Tab-Auswahl. `ui.c` hält nur noch LVGL-Handles. Nach dem Entsperren
   bleibt der Fokus erhalten, eine offene Alt+Tab-Übersicht wird beim
   Sperren geschlossen.
@@ -145,13 +199,12 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 - **Abschaltbar:** Einstellungen → „Bewegter Hintergrund“ An/Aus (Standard:
   Aus). Die Wahl wird in `settings.conf` gespeichert.
 - **Sparsam:** Der Zeittakt (200 ms) existiert nur, solange die Animation
-  an ist und der Bildschirm nicht gesperrt ist; sobald gesperrt oder
-  angemeldet wird, wird er gelöscht und beim Entsperren nur bei „An“ neu
-  angelegt. Aus (Standard) bleibt der Leerlauf bei den 22 Aufweckungen pro
-  2 s aus 0.4.5; an kostet er 13 Aufweckungen pro 2 s (6,5/s) für sechs
-  kleine Rechtecke. Host-Benchmark: aus 22 Wakeups / 6 Flushes / 72.176
-  Pixel, an 35 / 66 / 89.006 Pixel (jeweils 2 s Leerlauf,
-  `docs/PERFORMANCE.md`).
+  an ist und der Bildschirm nicht gesperrt ist. Beim Sperren/Anmelden wird
+  er gelöscht, beim Entsperren nur bei „An“ neu angelegt. Aus (Standard)
+  bleibt der Leerlauf bei den 22 Aufweckungen pro 2 s aus 0.4.5; an kostet
+  er 13 Aufweckungen pro 2 s (6,5/s) für sechs kleine Rechtecke.
+  Host-Benchmark: aus 22 Wakeups / 6 Flushes / 72.176 Pixel, an 35 / 66 /
+  89.006 Pixel (jeweils 2 s Leerlauf, `docs/PERFORMANCE.md`).
 - **Tests:** Unit-Tests für die Punktbewegung (Startlage, Grenzen in 3000
   Schritten, Reflexion statt Sprung, winzige Fläche, leere Listen). E2E in
   BIOS und UEFI: Animation einschalten, Einstellungen schließen, zwei
@@ -191,6 +244,16 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 
 Bekannte Einschränkungen (offen):
 
+- Dateien-App: PNG-Bilder werden nicht angezeigt (nur PPM und
+  unkomprimiertes BMP; PNG zeigt einen Hinweis).
+- Dateien-App: Drag and Drop zwischen Fenstern ist nicht eingebaut;
+  Verschieben geht über Ausschneiden und Einfügen.
+- Dateien-App: Der Papierkorb hat keinen eigenen Wiederherstellen-Knopf;
+  Einträge lassen sich im Papierkorb öffnen, umbenennen, kopieren oder
+  endgültig löschen.
+- Dateien-App: Die Ansicht ist eine dichte Liste; eine Kachel-/Symbol-
+  ansicht gibt es nicht. Laufwerke werden nur angezeigt, nicht
+  eingehängt oder ausgehängt.
 - Eine Andock-Vorschau beim Ziehen (halbtransparentes Zielrechteck) gibt es
   nicht; das Fenster dockt beim Loslassen an. Eine Tastaturvorschau fehlt.
 - Ziehen mit gedrückter Maustaste über den Bildschirmrand hinaus wird über
