@@ -237,11 +237,45 @@ unsigned ui_accent_readable(unsigned rgb) {
 
 void ui_settings_default(UiSettings *s) {
     if (!s) return;
+    memset(s, 0, sizeof(*s));
     s->theme = 0;
     s->pattern = 0;
     s->anim = 0;
     s->clock12 = 0;
     s->accent = UI_ACCENT_DEFAULT;
+    s->taskbar_top = 0;
+    s->show_seconds = 0;
+    s->sound = 1;
+    s->volume = 60;
+    s->timeout_min = 0;
+    s->lang = 0;
+    snprintf(s->user, sizeof(s->user), "valeos");
+}
+
+int ui_user_valid(const char *name) {
+    if (!name || !name[0]) return 0;
+    size_t n = 0;
+    for (const char *p = name; *p; p++, n++) {
+        unsigned char c = (unsigned char)*p;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              c == '.' || c == '-' || c == '_')) return 0;
+    }
+    return n >= 1 && n <= UI_USER_MAX;
+}
+
+/* Copy at most UI_USER_MAX characters; stop at the first character that is
+ * not a letter, digit, dot, dash or underscore. */
+static void copy_user(char *dst, size_t n, const char *src) {
+    size_t i = 0;
+    if (!dst || n == 0) return;
+    for (; src && src[i] && i < n - 1 && i < UI_USER_MAX; i++) {
+        unsigned char c = (unsigned char)src[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              c == '.' || c == '-' || c == '_')) break;
+        dst[i] = (char)c;
+    }
+    dst[i] = 0;
+    if (i == 0) snprintf(dst, n, "valeos");
 }
 
 int ui_settings_parse(const char *text, UiSettings *s) {
@@ -251,7 +285,7 @@ int ui_settings_parse(const char *text, UiSettings *s) {
     while (*p) {
         const char *eol = strchr(p, '\n');
         size_t len = eol ? (size_t)(eol - p) : strlen(p);
-        char line[64];
+        char line[96];
         if (len >= sizeof(line)) len = sizeof(line) - 1;
         memcpy(line, p, len);
         line[len] = 0;
@@ -263,6 +297,14 @@ int ui_settings_parse(const char *text, UiSettings *s) {
         else if (sscanf(line, "clock12=%d", &v) == 1) s->clock12 = v ? 1 : 0;
         else if (!strncmp(line, "accent=", 7) && strlen(line) == 13 &&
                  hex6_value(line + 7, &u) == 0) s->accent = u;
+        else if (sscanf(line, "taskbar_top=%d", &v) == 1) s->taskbar_top = v ? 1 : 0;
+        else if (sscanf(line, "show_seconds=%d", &v) == 1) s->show_seconds = v ? 1 : 0;
+        else if (sscanf(line, "sound=%d", &v) == 1) s->sound = v ? 1 : 0;
+        else if (sscanf(line, "volume=%d", &v) == 1 && v >= 0 && v <= 100) s->volume = v;
+        else if (sscanf(line, "timeout_min=%d", &v) == 1 && (v == 0 || v == 1 || v == 5 || v == 15))
+            s->timeout_min = v;
+        else if (sscanf(line, "lang=%d", &v) == 1) s->lang = v ? 1 : 0;
+        else if (!strncmp(line, "user=", 5)) copy_user(s->user, sizeof(s->user), line + 5);
         if (!eol) break;
         p = eol + 1;
     }
@@ -273,8 +315,161 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     if (!s || !out || out_size == 0) return;
     int theme = s->theme < 0 ? 0 : (s->theme > 2 ? 2 : s->theme);
     int pattern = s->pattern < 0 ? 0 : (s->pattern > 3 ? 3 : s->pattern);
-    snprintf(out, out_size, "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n",
-             theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu);
+    int vol = s->volume < 0 ? 0 : (s->volume > 100 ? 100 : s->volume);
+    int tmo = (s->timeout_min == 1 || s->timeout_min == 5 || s->timeout_min == 15) ? s->timeout_min : 0;
+    char user[UI_USER_MAX + 1];
+    copy_user(user, sizeof(user), s->user);
+    snprintf(out, out_size,
+             "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n"
+             "taskbar_top=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
+             "timeout_min=%d\nlang=%d\nuser=%s\n",
+             theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu,
+             s->taskbar_top ? 1 : 0, s->show_seconds ? 1 : 0, s->sound ? 1 : 0, vol,
+             tmo, s->lang ? 1 : 0, user);
+}
+
+int ui_fmt_clock_ex(int hour, int minute, int second, int use12h, int with_seconds,
+                    char *out, size_t out_size) {
+    if (!out || out_size == 0) return -1;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+        out[0] = 0;
+        return -1;
+    }
+    int n;
+    if (!use12h) {
+        n = with_seconds ? snprintf(out, out_size, "%02d:%02d:%02d", hour, minute, second)
+                         : snprintf(out, out_size, "%02d:%02d", hour, minute);
+    } else {
+        const char *suffix = hour < 12 ? "AM" : "PM";
+        int h12 = hour % 12;
+        if (h12 == 0) h12 = 12;
+        n = with_seconds ? snprintf(out, out_size, "%d:%02d:%02d %s", h12, minute, second, suffix)
+                         : snprintf(out, out_size, "%d:%02d %s", h12, minute, suffix);
+    }
+    return (n > 0 && (size_t)n < out_size) ? 0 : -1;
+}
+
+const char *ui_weekday_short_lang(int weekday, int lang) {
+    static const char *de[] = { "So", "Mo", "Di", "Mi", "Do", "Fr", "Sa" };
+    static const char *en[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    if (weekday < 0 || weekday > 6) return "??";
+    return lang ? en[weekday] : de[weekday];
+}
+
+int ui_fmt_date(int weekday, int day, int month, int year, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return -1;
+    if (weekday < 0 || weekday > 6 || day < 1 || day > 31 || month < 1 || month > 12) {
+        out[0] = 0;
+        return -1;
+    }
+    int n = snprintf(out, out_size, "%s, %02d.%02d.%04d", ui_weekday_short_lang(weekday, lang),
+                     day, month, year);
+    return (n > 0 && (size_t)n < out_size) ? 0 : -1;
+}
+
+void ui_work_area(int screen_h, int taskbar_top, int top_bar, int task_bar_height,
+                  int *work_y, int *work_h) {
+    int h = screen_h - top_bar - task_bar_height;
+    if (h < 0) h = 0;
+    if (work_y) *work_y = top_bar + (taskbar_top ? task_bar_height : 0);
+    if (work_h) *work_h = h;
+}
+
+int ui_idle_expired(long last_activity_ms, long now_ms, int timeout_min) {
+    if (timeout_min <= 0) return 0;
+    if (now_ms < last_activity_ms) return 0;
+    return (now_ms - last_activity_ms) >= (long)timeout_min * 60000L;
+}
+
+int ui_net_transition(int was_up, int is_up) {
+    if (was_up < 0) return 0;              /* first sample: nothing to report */
+    if (was_up == is_up) return 0;
+    return is_up ? 1 : -1;
+}
+
+int ui_update_notice(const char *old_version, const char *new_version, char *out, size_t out_size) {
+    if (out && out_size) out[0] = 0;
+    if (!old_version || !new_version || !old_version[0] || !new_version[0]) return 0;
+    if (!strcmp(old_version, new_version)) return 0;
+    if (out && out_size)
+        snprintf(out, out_size, "ValeOS %s ist aktiv (vorher %s).", new_version, old_version);
+    return 1;
+}
+
+/* ---------- notifications ---------- */
+void ui_notify_init(UiNotifyCenter *c) {
+    if (!c) return;
+    memset(c, 0, sizeof(*c));
+}
+
+static void notice_copy(char *dst, size_t n, const char *src) {
+    if (!dst || n == 0) return;
+    if (!src) src = "";
+    snprintf(dst, n, "%s", src);
+}
+
+int ui_notify_push(UiNotifyCenter *c, const char *app, const char *title, const char *body,
+                   int kind, int hhmm) {
+    if (!c) return 0;
+    int last = c->count;
+    if (last >= UI_NOTIFY_MAX) last = UI_NOTIFY_MAX - 1;
+    else c->count++;
+    for (int i = last; i > 0; i--) c->n[i] = c->n[i - 1];
+    UiNotice *e = &c->n[0];
+    memset(e, 0, sizeof(*e));
+    e->used = 1;
+    e->unread = 1;
+    e->kind = kind < 0 ? 0 : (kind > 2 ? 2 : kind);
+    e->hhmm = hhmm;
+    notice_copy(e->app, sizeof(e->app), app);
+    notice_copy(e->title, sizeof(e->title), title);
+    notice_copy(e->body, sizeof(e->body), body);
+    return c->dnd ? 0 : 1;
+}
+
+int ui_notify_dismiss(UiNotifyCenter *c, int idx) {
+    if (!c || idx < 0 || idx >= c->count) return -1;
+    for (int i = idx; i < c->count - 1; i++) c->n[i] = c->n[i + 1];
+    c->count--;
+    memset(&c->n[c->count], 0, sizeof(c->n[0]));
+    return c->count;
+}
+
+void ui_notify_clear(UiNotifyCenter *c) {
+    if (!c) return;
+    int dnd = c->dnd;
+    memset(c, 0, sizeof(*c));
+    c->dnd = dnd;
+}
+
+void ui_notify_mark_read(UiNotifyCenter *c, int idx) {
+    if (!c || idx < 0 || idx >= c->count) return;
+    c->n[idx].unread = 0;
+}
+
+int ui_notify_unread(const UiNotifyCenter *c) {
+    if (!c) return 0;
+    int n = 0;
+    for (int i = 0; i < c->count; i++) if (c->n[i].unread) n++;
+    return n;
+}
+
+void ui_notify_set_dnd(UiNotifyCenter *c, int on) {
+    if (c) c->dnd = on ? 1 : 0;
+}
+
+/* ---------- password change ---------- */
+int ui_password_change_check(const char *conf_text, const char *old_pw, const char *new_pw,
+                             const char *repeat) {
+    if (!conf_text) return UI_PWCHANGE_NO_RECORD;
+    if (!old_pw || !old_pw[0]) return UI_PWCHANGE_OLD_WRONG;
+    int chk = ui_password_check(old_pw, conf_text);
+    if (chk < 0) return UI_PWCHANGE_NO_RECORD;
+    if (chk == 0) return UI_PWCHANGE_OLD_WRONG;
+    if (!new_pw || !repeat || strcmp(new_pw, repeat) != 0) return UI_PWCHANGE_MISMATCH;
+    if (!ui_password_valid(new_pw)) return UI_PWCHANGE_INVALID;
+    if (!strcmp(old_pw, new_pw)) return UI_PWCHANGE_SAME;
+    return UI_PWCHANGE_OK;
 }
 
 /* ---------- ambient background dots ---------- */
