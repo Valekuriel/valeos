@@ -4,61 +4,59 @@
  * unit-tested; this file only reads directories, draws the window and routes
  * clicks into the pure state. The viewer and the file actions are in
  * ui_files_view.inc. */
-#define FL_SIDE_W 176
-#define FL_ROW_H 30
-#define FL_LIST_Y 122
-#define FL_SIDE_Y 92
-#define FL_BAR_H 40
-
-static char fl_path[512];
-static char fl_back[24][512];
-static int fl_nback;
-static char fl_fwd[24][512];
-static int fl_nfwd;
-static UiFileEntry fl_entries[UI_FILE_MAX];
-static int fl_count;
-static UiSelection fl_sel;
-static int fl_sort_key = UI_SORT_NAME;
-static int fl_sort_desc;
-static char fl_search[64];
-static int fl_recursive;
-static char fl_err[160];
-static char fl_status[160];
-static int fl_status_kind;
-#define FL_CLIP_MAX 16
-static char fl_clip[FL_CLIP_MAX][700];
-static int fl_clip_n;
-static int fl_clip_cut;
-static char fl_drives[8][200];
-static int fl_drives_n;
-static char fl_side_paths[12][240];
-static int fl_side_paths_n;
-static lv_obj_t *fl_list, *fl_ta_path, *fl_ta_search, *fl_input_ta, *fl_dialog;
-static int fl_dialog_mode; /* 0 none, 1 new folder, 2 rename, 3 delete, 4 empty trash */
-static char fl_pending[UI_FILE_NAME];
-static int fl_kb_which; /* 0 none, 1 path field, 2 search field, 3 dialog input */
-static int fl_view;     /* 0 list, 1 text, 2 image, 3 message */
-static char fl_view_name[UI_FILE_NAME];
-static char fl_view_msg[512];
-static lv_obj_t *fl_img_obj;
-static lv_img_dsc_t fl_img_dsc;
-static lv_color_t *fl_img_buf;
-static int fl_ctx_row = -1;
-static long fl_click_ms;
-static int fl_click_row = -1;
+#include "ui_files_state.h"
 
 /* Viewer and actions (ui_files_view.inc). */
 static void files_free_image(void);
 static void files_view_page(lv_obj_t *c);
+static void files_page(lv_obj_t *c, int ctx);
+static void files_enter_window(int id);
+static void files_reset_window(int id);
+static int files_key_esc(void);
+static int files_active_window(void);
+static void files_reload_window(int id);
 static void files_open_row(int idx);
 static void files_dialog_build(lv_obj_t *c);
 static int files_right_click(int px, int py);
-static void files_ctx_action(int action);
+static void files_ctx_use_window(int wid);
+static void files_ctx_action(int action, int wid);
 static void files_path_enter(void);
 static void files_dialog_ok(void);
 static void files_dialog_cancel(void);
-static void files_reset(void);
 static void files_actions_bar(lv_obj_t *c);
+static void files_search_typed(lv_obj_t *ta);
+static void fl_row_pressed_cb(lv_event_t *e);
+static void fl_row_pressing_cb(lv_event_t *e);
+static void fl_row_released_cb(lv_event_t *e);
+static void fl_row_presslost_cb(lv_event_t *e);
+
+/* ---------- two-window contexts (0.1.0-beta.3) ---------- */
+static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
+static int files_win_of_ctx(int k) { return k == 1 ? WIN_FILES2 : (k == 0 ? WIN_FILES : -1); }
+static void fl_use_ctx(int k) { if (k >= 0 && k < 2) F = &flw[k]; }
+
+/* Set F from the Files window that raised the event: the content object of
+ * each Files window carries FL_CTX_MAGIC + context index as user data. */
+static void fl_event_use(lv_event_t *e) {
+    if (!e) return;
+    lv_obj_t *o = lv_event_get_current_target(e);
+    while (o) {
+        intptr_t v = (intptr_t)lv_obj_get_user_data(o);
+        if (v >= FL_CTX_MAGIC && v < FL_CTX_MAGIC + 2) { F = &flw[v - FL_CTX_MAGIC]; return; }
+        o = lv_obj_get_parent(o);
+    }
+}
+
+static int files_active_window(void) {
+    if ((wm.active == WIN_FILES || wm.active == WIN_FILES2) && wm.w[wm.active].exists &&
+        !wm.w[wm.active].minimized) return wm.active;
+    return -1;
+}
+
+static void files_ctx_use_window(int wid) {
+    int k = files_ctx_of_window(wid);
+    if (k >= 0) F = &flw[k];
+}
 
 /* Bounded string copy (never truncates in the middle of a multi-byte check by
  * the compiler; -Werror=format-truncation stays quiet). */
@@ -196,13 +194,31 @@ static void files_load(void) {
 }
 
 static void fl_redraw_async(void *p) {
-    (void)p;
-    if (wm.w[WIN_FILES].exists && wins[WIN_FILES].content) render_window(WIN_FILES);
+    int k = (int)(intptr_t)p - 1;
+    int id = files_win_of_ctx(k);
+    if (id < 0) return;
+    if (wm.w[id].exists && wins[id].content) {
+        FilesWin *save = F;
+        F = &flw[k];
+        render_window(id);
+        F = save;
+    }
 }
 
 /* Rebuild the window on the next timer pass (never delete a widget from inside
  * its own event callback). */
-static void fl_redraw(void) { lv_async_call(fl_redraw_async, NULL); }
+static void fl_redraw(void) { lv_async_call(fl_redraw_async, (void *)(intptr_t)((int)(F - flw) + 1)); }
+
+/* Reload the listing of another Files window (used after a drop). */
+static void files_reload_window(int id) {
+    int k = files_ctx_of_window(id);
+    if (k < 0) return;
+    FilesWin *save = F;
+    F = &flw[k];
+    files_load();
+    fl_redraw();
+    F = save;
+}
 
 static void files_reload(void) {
     files_load();
@@ -232,7 +248,7 @@ static void files_go(const char *path, int push) {
         return;
     }
     if (push && fl_path[0] && strcmp(fl_path, norm) != 0) {
-        if (fl_nback < 24) snprintf(fl_back[fl_nback++], 512, "%s", fl_path);
+        if (fl_nback < 24) fl_copy(fl_back[fl_nback++], 512, fl_path);
         fl_nfwd = 0;
     }
     snprintf(fl_path, sizeof(fl_path), "%s", norm);
@@ -249,7 +265,7 @@ static void files_go(const char *path, int push) {
 
 static void files_nav_back(void) {
     if (fl_nback <= 0) { fl_say("Kein Verlauf", "Es gibt keinen vorherigen Ordner.", 0); fl_redraw(); return; }
-    if (fl_nfwd < 24) snprintf(fl_fwd[fl_nfwd++], 512, "%s", fl_path);
+    if (fl_nfwd < 24) fl_copy(fl_fwd[fl_nfwd++], 512, fl_path);
     char p[512];
     snprintf(p, sizeof(p), "%s", fl_back[--fl_nback]);
     fl_search[0] = 0;
@@ -257,14 +273,14 @@ static void files_nav_back(void) {
     fl_dialog_mode = 0;
     fl_kb_which = 0;
     files_free_image();
-    snprintf(fl_path, sizeof(fl_path), "%s", p);
+    fl_copy(fl_path, sizeof(fl_path), p);
     files_load();
     fl_redraw();
 }
 
 static void files_nav_fwd(void) {
     if (fl_nfwd <= 0) { fl_say("Kein Verlauf", "Es gibt keinen nächsten Ordner.", 0); fl_redraw(); return; }
-    if (fl_nback < 24) snprintf(fl_back[fl_nback++], 512, "%s", fl_path);
+    if (fl_nback < 24) fl_copy(fl_back[fl_nback++], 512, fl_path);
     char p[512];
     snprintf(p, sizeof(p), "%s", fl_fwd[--fl_nfwd]);
     fl_search[0] = 0;
