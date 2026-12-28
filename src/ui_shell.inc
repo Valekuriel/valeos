@@ -294,7 +294,20 @@ static void ctx_run(int action, int wid) {
     } else if (action == CTX_WIN_MIN) window_minimize(wid);
     else if (action == CTX_WIN_RESTORE) focus_window(wid);
     else if (action == CTX_WIN_CLOSE) close_window(wid);
-    else if (action >= CTX_FILE_BASE && wid >= 0) files_ctx_action(action, wid);
+    /* Settings, network and start search menus (0.1.0-beta.8). */
+    else if (action == CTX_SET_APPLY) settings_apply_cb(NULL);
+    else if (action == CTX_SET_REVERT) settings_back_cb(NULL);
+    else if (action == CTX_SET_CLOSE || action == CTX_NET_CLOSE) close_window(wid);
+    else if (action == CTX_NET_REFRESH) render_window(WIN_NET);
+    else if (action == CTX_SEARCH_OPEN) {
+        if (start_sel >= 0 && start_sel < start_visible_n) start_activate_item(start_visible[start_sel]);
+        else start_activate_first();
+    } else if (action == CTX_SEARCH_CLEAR) {
+        if (search_ta) lv_textarea_set_text(search_ta, "");
+        start_update_filter();
+        if (start_open) kb_focus = search_ta;
+    }
+    else if (action >= CTX_FILE_BASE && action <= CTX_FILE_EMPTY + 1 && wid >= 0) files_ctx_action(action, wid);
 }
 
 static void ctx_item_cb(lv_event_t *e) {
@@ -367,10 +380,12 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
 
     int mw = 248, mh = 8 + n * 42;
     int mx = x, my = y;
-    if (mx + mw > W - 8) mx = W - mw - 8;
-    if (mx < 8) mx = 8;
-    if (my + mh > TASK_Y - 8) my = TASK_Y - mh - 8;
-    if (my < WORK_TOP + 4) my = WORK_TOP + 4;
+    /* Keep the menu fully on screen also in narrow windows (0.1.0-beta.8). */
+    ui_ctx_place(x, y, mw, mh, W, TASK_Y, WORK_TOP, &mx, &my);
+    if (n > CTX_MAX_ITEMS) n = CTX_MAX_ITEMS;
+    fprintf(stderr, "valeos: ctx popup n=%d x=%d y=%d w=%d h=%d right=%d bottom=%d\n",
+            n, mx, my, mw, mh, mx + mw, my + mh);
+    fflush(stderr);
     ctx_menu = lv_obj_create(ctx_backdrop);
     lv_obj_set_pos(ctx_menu, mx, my);
     lv_obj_set_size(ctx_menu, mw, mh);
