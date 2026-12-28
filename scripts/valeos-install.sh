@@ -2,7 +2,7 @@
 # Destructive step. Runs only after confirmation LOESCHEN and a valid plan.
 set -u
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-PLANID="${1:-}"; TOKEN="${2:-}"
+PLANID="${1:-}"; TOKEN="${2:-}"; PWFILE="${3:-}"
 LOG=/run/valeos/install.log
 mkdir -p /run/valeos/backups /run/valeos
 : > "$LOG"
@@ -19,6 +19,15 @@ run() { log "+ $*"; "$@" >> "$LOG" 2>&1 || fail "Schritt fehlgeschlagen: $1"; }
 [ "$TOKEN" = "LOESCHEN" ] || { echo "ERR|Bestaetigung fehlt"; exit 0; }
 PFILE="/run/valeos/plan-$PLANID.env"
 [ -f "$PFILE" ] || { echo "ERR|Plan abgelaufen. Bitte neu waehlen."; exit 0; }
+# Login password for the installed system: read from the root-only handoff
+# file and remove it at once. It is never logged and only stored as a hash.
+PW=""
+if [ -n "$PWFILE" ] && [ -f "$PWFILE" ]; then
+  PW="$(cat "$PWFILE")"
+  rm -f "$PWFILE"
+fi
+[ "${#PW}" -ge 4 ] && [ "${#PW}" -le 64 ] || fail "Anmeldepasswort fehlt oder ist zu kurz (4 bis 64 Zeichen)."
+case "$PW" in *[!\ -~]*) fail "Anmeldepasswort enthaelt ungueltige Zeichen." ;; esac
 # shellcheck disable=SC1090
 source "$PFILE"
 log "ValeOS $PLANID: $(date -u +%FT%TZ) auf $DISK, Partition $PARTDEV"
@@ -115,6 +124,15 @@ INSTALLED_VERSION=$(cat /mnt/valeos/etc/valeos/version 2>/dev/null || echo unkno
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
 {"version":"$INSTALLED_VERSION","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}
 EOF
+# Login password: same source as the installer prompt (no extra secret). Only a
+# salted iterated SHA-256 hash is written; the live default is overwritten.
+if ! printf '%s' "$PW" | /usr/bin/valeos-passwd hash > /mnt/valeos/etc/valeos/login.conf 2>>"$LOG"; then
+  PW=""; rm -f /mnt/valeos/etc/valeos/login.conf
+  fail "Anmeldepasswort konnte nicht gespeichert werden."
+fi
+chmod 0600 /mnt/valeos/etc/valeos/login.conf
+PW=""
+log "Anmeldepasswort als Hash gespeichert: /etc/valeos/login.conf"
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
 EOF
