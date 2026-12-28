@@ -1,5 +1,5 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.4): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.5): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
@@ -114,6 +114,17 @@ python3 tests/qemu_actions.py capture "$D/f20-delete-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/f21-deleted.png"
 fail_if_same "$D/f20-delete-confirm.png" "$D/f21-deleted.png" "confirmed delete removes the folder from the list"
+# Undo delete-to-trash (0.1.0-beta.5): Ctrl+Z brings Berichte back from the
+# trash. It is then deleted again so the trash step below has something to
+# empty.
+python3 tests/qemu_actions.py combo ctrl z; sleep 3
+python3 tests/qemu_actions.py capture "$D/u08-undo-trash.png"
+fail_if_same "$D/f21-deleted.png" "$D/u08-undo-trash.png" "Ctrl+Z brings the folder back from the trash"
+grep -qF 'valeos: files undo kind=trash n=1 ok=1 failed=0' "$D/live-serial.log" || { echo "UNDO TRASH NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py capture "$D/f21b-deleted-again.png"
 # Sidebar: Papierkorb shows Berichte; empty it with confirmation.
 python3 tests/qemu_actions.py click 148 373; sleep 2
 python3 tests/qemu_actions.py capture "$D/f22-trash.png"
@@ -216,6 +227,22 @@ python3 tests/qemu_actions.py click 372 692; sleep 1
 python3 tests/qemu_actions.py click 600 692; sleep 2
 python3 tests/qemu_actions.py capture "$D/u06-selection-kept.png"
 grep -qF 'valeos: files sel restored count=1' "$D/live-serial.log" || { echo "SELECTION NOT KEPT ON RELOAD"; exit 1; }
+# Ctrl+Shift+click adds a range (0.1.0-beta.5). Window 2 is brought to the
+# front with a click on its title bar; its home list has Bilder (row 0),
+# Dokumente (row 1), Downloads (row 2). Plain click on Downloads, Ctrl+click
+# on Bilder, then Ctrl+Shift+click on Dokumente keeps the selection and adds
+# rows 0..1: all three rows are selected, the anchor stays on Bilder.
+python3 tests/qemu_actions.py click 900 215; sleep 1
+python3 tests/qemu_actions.py click 800 426; sleep 1
+grep -qF 'valeos: files sel count=1 anchor=2' "$D/live-serial.log" || { echo "WINDOW 2 SELECT NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown ctrl; sleep 0.2
+python3 tests/qemu_actions.py click 800 366; sleep 0.6
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py click 800 396; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.2
+python3 tests/qemu_actions.py keyup ctrl; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/u07-ctrl-shift-add.png"
+grep -qF 'valeos: files sel count=3 anchor=0' "$D/live-serial.log" || { echo "CTRL+SHIFT RANGE ADD NOT LOGGED"; exit 1; }
 # Close window 2 (its close button at 480+16, 200+15), then window 1: back to
 # the plain desktop.
 python3 tests/qemu_actions.py click 500 215; sleep 2
