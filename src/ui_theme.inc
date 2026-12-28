@@ -1,4 +1,4 @@
-/* ---------- theme: wallpaper patterns, accent colour, settings page ---------- */
+/* ---------- theme: wallpaper patterns, accent colour, settings pages ---------- */
 /* ---------- wallpaper and ambient dots ----------
  * Six flat squares drift slowly over the work area and bounce off its edges
  * (ui_anim_step in ui_logic.c). The timer only exists while the animation is
@@ -120,7 +120,7 @@ static void wallpaper_draw(void) {
 
 static void wallpaper_build(void) {
     wallpaper = lv_obj_create(desktop);
-    lv_obj_set_pos(wallpaper, 0, TOP_H);
+    lv_obj_set_pos(wallpaper, 0, WORK_TOP);
     lv_obj_set_size(wallpaper, W, H - TOP_H - TASK_H);
     set_style(wallpaper, theme_bg[0], theme_bg[0], 0);
     lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_SCROLLABLE);
@@ -128,12 +128,22 @@ static void wallpaper_build(void) {
     wallpaper_draw();
 }
 
+/* Apply every look setting to the live desktop (no file access). */
 static void settings_apply(void) {
-    wallpaper_set(settings.theme);
-    anim_set(settings.anim);
+    if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
+    if (settings.pattern < 0 || settings.pattern > 3) settings.pattern = 0;
+    if (settings.lang < 0 || settings.lang > 1) settings.lang = 0;
+    if (settings.volume < 0) settings.volume = 0;
+    if (settings.volume > 100) settings.volume = 100;
+    if (settings.timeout_min != 0 && settings.timeout_min != 1 && settings.timeout_min != 5 &&
+        settings.timeout_min != 15) settings.timeout_min = 0;
     accent_apply(settings.accent);
+    wallpaper_set(settings.theme);
+    anim_set(settings.anim && !lock_is_active());
+    chrome_layout_apply();
+    clock_update_cb(NULL);
+    if (lock_overlay) lock_update_clock();
 }
-
 
 /* ---------- accent colour ---------- */
 static int color_eq(uint32_t a, uint32_t b) { return (a & 0xffffffu) == (b & 0xffffffu); }
@@ -175,25 +185,110 @@ static void accent_apply(unsigned rgb) {
     remap_tree(desktop, old_a, old_l, rgb, accent_hover_rgb);
 }
 
+/* ---------- settings pages ----------
+ * Six pages share one window. Every change is a live preview of the `settings`
+ * struct; "Uebernehmen" copies it to `saved_settings` and writes the file,
+ * "Zurueck" (or closing the window) restores `saved_settings`. */
+enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_COUNT };
+static lv_obj_t *set_user_ta, *set_pw_old, *set_pw_new, *set_pw_rep, *set_pw_msg;
+
+static void settings_note(const char *de, const char *en) {
+    snprintf(settings_status, sizeof(settings_status), "%s", L(de, en));
+}
+
+/* A preview change is live at once but not written until "Uebernehmen". */
+static void settings_preview_done(void) {
+    settings_dirty = 1;
+    settings_note("Vorschau – noch nicht übernommen.", "Preview – not applied yet.");
+    settings_apply();
+    render_window(WIN_SETTINGS);
+    update_chrome();
+}
+
+/* Restore the saved settings (close without apply, or the "Zurueck" button). */
+static void settings_revert(void) {
+    saved_settings.theme = saved_settings.theme < 0 || saved_settings.theme > 2 ? 0 : saved_settings.theme;
+    settings = saved_settings;
+    accent_apply(settings.accent);
+    wallpaper_draw();
+    settings_dirty = 0;
+    reset_armed = 0;
+    settings_apply();
+}
+
+static void settings_tab_cb(lv_event_t *e) {
+    settings_tab = (int)(intptr_t)lv_event_get_user_data(e);
+    if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
+    reset_armed = 0;
+    settings_status[0] = 0;
+    hover_reset();
+    render_window(WIN_SETTINGS);
+}
+
+static void settings_theme_cb(lv_event_t *e) {
+    settings.theme = (int)(intptr_t)lv_event_get_user_data(e);
+    if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
+    settings_preview_done();
+}
+
 static void settings_pattern_cb(lv_event_t *e) {
     settings.pattern = (int)(intptr_t)lv_event_get_user_data(e);
     if (settings.pattern < 0 || settings.pattern > 3) settings.pattern = 0;
-    hover_reset();
     wallpaper_draw();
-    settings_save();
-    render_window(WIN_SETTINGS);
-    toast_show("Hintergrundbild gespeichert.", 1);
+    settings_preview_done();
+}
+
+static void settings_anim_cb(lv_event_t *e) {
+    settings.anim = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_taskbar_cb(lv_event_t *e) {
+    settings.taskbar_top = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_clock_cb(lv_event_t *e) {
+    settings.clock12 = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_seconds_cb(lv_event_t *e) {
+    settings.show_seconds = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_sound_cb(lv_event_t *e) {
+    settings.sound = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_volume_cb(lv_event_t *e) {
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    if (code == 1000) settings.volume += 10;
+    else if (code == -1000) settings.volume -= 10;
+    else settings.volume = code;
+    if (settings.volume < 0) settings.volume = 0;
+    if (settings.volume > 100) settings.volume = 100;
+    settings_preview_done();
+}
+
+static void settings_timeout_cb(lv_event_t *e) {
+    int v = (int)(intptr_t)lv_event_get_user_data(e);
+    settings.timeout_min = (v == 1 || v == 5 || v == 15) ? v : 0;
+    settings_preview_done();
+}
+
+static void settings_lang_cb(lv_event_t *e) {
+    settings.lang = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
 }
 
 static void settings_accent_cb(lv_event_t *e) {
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx > 7) return;
     accent_apply(accent_palette[idx]);
-    settings_save();
-    render_window(WIN_SETTINGS);
-    char msg[80];
-    snprintf(msg, sizeof(msg), "Akzentfarbe: %s.", accent_names[idx]);
-    toast_show(msg, 1);
+    settings_preview_done();
 }
 
 static void settings_accent_step_cb(lv_event_t *e) {
@@ -208,38 +303,205 @@ static void settings_accent_step_cb(lv_event_t *e) {
     else if (ch == 1) g = (unsigned)v;
     else b = (unsigned)v;
     accent_apply((r << 16) | (g << 8) | b);
-    settings_save();
-    render_window(WIN_SETTINGS);
-    toast_show("Eigene Akzentfarbe gesetzt.", 1);
+    settings_preview_done();
 }
 
-/* ---------- settings page ---------- */
-static void settings_theme_cb(lv_event_t *e) {
-    settings.theme = (int)(intptr_t)lv_event_get_user_data(e);
+static void settings_apply_cb(lv_event_t *e) {
+    (void)e;
+    if (settings_tab == ST_ACCOUNT && set_user_ta) {
+        const char *u = lv_textarea_get_text(set_user_ta);
+        if (!ui_user_valid(u)) {
+            settings_note("Benutzername: 1 bis 20 Zeichen, nur Buchstaben, Ziffern, Punkt, Strich, Unterstrich.",
+                          "User name: 1 to 20 characters: letters, digits, dot, dash, underscore.");
+            render_window(WIN_SETTINGS);
+            return;
+        }
+        snprintf(settings.user, sizeof(settings.user), "%s", u);
+    }
+    accent_apply(settings.accent);
+    saved_settings = settings;
+    settings_dirty = 0;
+    reset_armed = 0;
+    if (settings_save() != 0) {
+        settings_note("Dateizugriff fehlgeschlagen: Einstellungen nicht gespeichert.",
+                      "File access error: settings were not saved.");
+        notify_push(L("Dateizugriff", "File access"), L("Einstellungen nicht gespeichert", "Settings not saved"),
+                    "/etc/valeos/settings.conf ist nicht schreibbar.", 2);
+    } else {
+        settings_note("Übernommen und gespeichert.", "Applied and saved.");
+        notify_push(L("Einstellungen", "Settings"), L("Einstellungen übernommen", "Settings applied"),
+                    L("Die Änderungen sind gespeichert und gelten auch nach einem Neustart.",
+                      "The changes are saved and stay after a restart."), 1);
+    }
     settings_apply();
-    settings_save();
     render_window(WIN_SETTINGS);
-    toast_show("Hintergrund-Ton gespeichert.", 1);
 }
 
-static void settings_clock_cb(lv_event_t *e) {
-    settings.clock12 = (int)(intptr_t)lv_event_get_user_data(e);
-    settings_save();
-    clock_update_cb(NULL);
-    render_window(WIN_SETTINGS);
-    toast_show(settings.clock12 ? "Uhrzeit: 12-Stunden-Format." : "Uhrzeit: 24-Stunden-Format.", 1);
-}
-
-static void settings_anim_cb(lv_event_t *e) {
-    settings.anim = (int)(intptr_t)lv_event_get_user_data(e);
+static void settings_back_cb(lv_event_t *e) {
+    (void)e;
+    settings = saved_settings;
+    accent_apply(settings.accent);
+    wallpaper_draw();
+    settings_dirty = 0;
+    reset_armed = 0;
+    settings_note("Vorschau verworfen. Die gespeicherten Einstellungen gelten.",
+                  "Preview discarded. The saved settings are active.");
     settings_apply();
-    settings_save();
     render_window(WIN_SETTINGS);
-    toast_show(settings.anim ? "Bewegter Hintergrund ist an." : "Bewegter Hintergrund ist aus.", 1);
 }
 
-static void settings_row_label(lv_obj_t *c, const char *txt, int y) {
-    make_label(c, txt, 24, y, CW - 48, 0, C_MUTED, &valeos_font_14);
+static void settings_reset_cb(lv_event_t *e) {
+    (void)e;
+    if (!reset_armed) {
+        reset_armed = 1;
+        render_window(WIN_SETTINGS);
+        return;
+    }
+    UiSettings d;
+    ui_settings_default(&d);
+    settings = d;
+    saved_settings = d;
+    accent_apply(settings.accent);
+    wallpaper_draw();
+    settings_dirty = 0;
+    reset_armed = 0;
+    settings_note("Standard wiederhergestellt und gespeichert. Das Anmelde-Passwort bleibt.",
+                  "Defaults restored and saved. The login password stays.");
+    settings_apply();
+    if (settings_save() != 0) {
+        notify_push(L("Dateizugriff", "File access"), L("Einstellungen nicht gespeichert", "Settings not saved"),
+                    "/etc/valeos/settings.conf ist nicht schreibbar.", 2);
+    } else {
+        notify_push(L("Einstellungen", "Settings"), L("Standard wiederhergestellt", "Defaults restored"),
+                    L("Alle Einstellungen sind zurückgesetzt. Das Anmelde-Passwort bleibt.",
+                      "All settings are reset. The login password stays."), 1);
+    }
+    render_window(WIN_SETTINGS);
+}
+
+static void settings_reset_cancel_cb(lv_event_t *e) {
+    (void)e;
+    reset_armed = 0;
+    render_window(WIN_SETTINGS);
+}
+
+static void set_ta_cb(lv_event_t *e) {
+    lv_obj_t *ta = (lv_obj_t *)lv_event_get_user_data(e);
+    if (!ta) return;
+    focus_clear();
+    kb_focus = ta;
+    lv_obj_add_state(ta, LV_STATE_FOCUSED);
+}
+
+static lv_obj_t *settings_text_field(lv_obj_t *c, int x, int y, int w, int maxlen, int password,
+                                     const char *text, const char *placeholder) {
+    lv_obj_t *ta = lv_textarea_create(c);
+    lv_obj_set_pos(ta, x, y);
+    lv_obj_set_size(ta, w, 42);
+    set_style(ta, C_BG, C_LINE, 1);
+    lv_obj_set_style_pad_left(ta, 12, 0);
+    lv_obj_set_style_pad_top(ta, 9, 0);
+    lv_obj_set_style_text_color(ta, lv_color_hex(C_TEXT), 0);
+    lv_obj_set_style_text_font(ta, &valeos_font_16, 0);
+    lv_obj_set_style_text_color(ta, lv_color_hex(C_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_style_border_color(ta, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(ta, 2, LV_STATE_FOCUSED);
+    lv_textarea_set_one_line(ta, true);
+    lv_textarea_set_max_length(ta, maxlen);
+    lv_textarea_set_password_mode(ta, password ? true : false);
+    lv_textarea_set_placeholder_text(ta, placeholder);
+    lv_textarea_set_text(ta, text ? text : "");
+    lv_obj_add_event_cb(ta, set_ta_cb, LV_EVENT_CLICKED, ta);
+    return ta;
+}
+
+/* Change the login password: checks the old one, writes a fresh salted hash. */
+static void settings_pw_cb(lv_event_t *e) {
+    (void)e;
+    if (!set_pw_old || !set_pw_new || !set_pw_rep || !set_pw_msg) return;
+    char conf[256];
+    int have = 0;
+    FILE *f = fopen("/etc/valeos/login.conf", "r");
+    if (f) {
+        size_t k = fread(conf, 1, sizeof(conf) - 1, f);
+        conf[k] = 0;
+        fclose(f);
+        have = 1;
+    }
+    const char *o = lv_textarea_get_text(set_pw_old);
+    const char *n = lv_textarea_get_text(set_pw_new);
+    const char *r = lv_textarea_get_text(set_pw_rep);
+    int res = ui_password_change_check(have ? conf : NULL, o, n, r);
+    const char *msg = "";
+    int ok = 0;
+    switch (res) {
+        case UI_PWCHANGE_OK: ok = 1; break;
+        case UI_PWCHANGE_OLD_WRONG: msg = L("Das aktuelle Passwort ist falsch.", "The current password is wrong."); break;
+        case UI_PWCHANGE_INVALID: msg = L("Neues Passwort: 4 bis 64 Zeichen ohne Leerzeichen.",
+                                          "New password: 4 to 64 characters without spaces."); break;
+        case UI_PWCHANGE_MISMATCH: msg = L("Die neuen Passwörter stimmen nicht überein.",
+                                           "The new passwords do not match."); break;
+        case UI_PWCHANGE_NO_RECORD: msg = L("Kein gültiges Passwort gespeichert.", "No valid password record."); break;
+        case UI_PWCHANGE_SAME: msg = L("Das neue Passwort ist gleich dem alten.", "The new password equals the old one."); break;
+        default: break;
+    }
+    if (ok) {
+        unsigned char raw[8];
+        FILE *ur = fopen("/dev/urandom", "rb");
+        if (!ur || fread(raw, 1, sizeof(raw), ur) != sizeof(raw)) {
+            if (ur) fclose(ur);
+            msg = L("Kein Zufall für den neuen Schlüssel verfügbar.", "No randomness for the new key.");
+            ok = 0;
+        } else {
+            fclose(ur);
+            static const char hexd[] = "0123456789abcdef";
+            char salt[24], rec[200];
+            for (int i = 0; i < 8; i++) {
+                salt[i * 2] = hexd[raw[i] >> 4];
+                salt[i * 2 + 1] = hexd[raw[i] & 15];
+            }
+            salt[16] = 0;
+            if (ui_password_make_record(n, salt, rec, sizeof(rec)) != 0) {
+                msg = L("Passwort konnte nicht berechnet werden.", "Could not hash the password.");
+                ok = 0;
+            } else {
+                FILE *w = fopen("/etc/valeos/login.conf", "w");
+                if (!w) {
+                    msg = L("Dateizugriff fehlgeschlagen: login.conf nicht schreibbar.",
+                            "File access error: login.conf is not writable.");
+                    ok = 0;
+                } else {
+                    fputs(rec, w);
+                    if (fclose(w) != 0) {
+                        msg = L("Dateizugriff fehlgeschlagen: login.conf nicht schreibbar.",
+                                "File access error: login.conf is not writable.");
+                        ok = 0;
+                    }
+                }
+            }
+        }
+    }
+    if (ok) msg = L("Passwort geändert. Es gilt ab der nächsten Anmeldung.", "Password changed. It is valid from the next sign-in.");
+    lv_label_set_text(set_pw_msg, msg);
+    lv_obj_set_style_text_color(set_pw_msg, lv_color_hex(ok ? C_GREEN : C_RED), 0);
+    if (ok) {
+        lv_textarea_set_text(set_pw_old, "");
+        lv_textarea_set_text(set_pw_new, "");
+        lv_textarea_set_text(set_pw_rep, "");
+        update_focus_for_input();
+        fprintf(stderr, "valeos: password changed\n");
+        fflush(stderr);
+        notify_push(L("Konto", "Account"), L("Passwort geändert", "Password changed"),
+                    L("Das neue Passwort gilt ab der nächsten Anmeldung.", "The new password is valid from the next sign-in."), 1);
+    } else {
+        fprintf(stderr, "valeos: password change rejected code=%d\n", res);
+        fflush(stderr);
+    }
+}
+
+/* ---------- page builders ---------- */
+static void set_row_label(lv_obj_t *c, const char *de, const char *en, int y) {
+    make_label(c, L(de, en), 24, y, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
 
 static void settings_swatch(lv_obj_t *c, int idx, int x, int y) {
@@ -268,57 +530,173 @@ static void settings_channel(lv_obj_t *c, int ch, int x, int y) {
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 }
 
-static void settings_page(lv_obj_t *c) {
-    make_label(c, "Einstellungen", 24, 16, CW - 48, 0, C_TEXT, &valeos_font_28);
-    settings_row_label(c, "HINTERGRUND-TON", 60);
-    make_btn(c, "Dunkelgrau", 24, 80, 176, 40, settings.theme == 0, settings_theme_cb, (void *)(intptr_t)0);
-    make_btn(c, "Anthrazit", 212, 80, 176, 40, settings.theme == 1, settings_theme_cb, (void *)(intptr_t)1);
-    make_btn(c, "Warm", 400, 80, 176, 40, settings.theme == 2, settings_theme_cb, (void *)(intptr_t)2);
+static void tab_look(lv_obj_t *c) {
+    set_row_label(c, "HINTERGRUND-TON", "BACKGROUND TONE", 96);
+    make_btn(c, L("Dunkelgrau", "Dark grey"), 24, 114, 176, 40, settings.theme == 0, settings_theme_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Anthrazit", "Anthracite"), 212, 114, 176, 40, settings.theme == 1, settings_theme_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Warm", "Warm"), 400, 114, 176, 40, settings.theme == 2, settings_theme_cb, (void *)(intptr_t)2);
 
-    settings_row_label(c, "HINTERGRUNDBILD", 136);
-    make_btn(c, "Raster", 24, 156, 176, 40, settings.pattern == 0, settings_pattern_cb, (void *)(intptr_t)0);
-    make_btn(c, "Streifen", 212, 156, 176, 40, settings.pattern == 1, settings_pattern_cb, (void *)(intptr_t)1);
-    make_btn(c, "Blöcke", 400, 156, 176, 40, settings.pattern == 2, settings_pattern_cb, (void *)(intptr_t)2);
-    make_btn(c, "Ruhig", 588, 156, 176, 40, settings.pattern == 3, settings_pattern_cb, (void *)(intptr_t)3);
-    make_label(c, "Flache Muster aus Rechtecken, kein Verlauf, keine Fotos.", 780, 168, 350, 0, C_MUTED, &valeos_font_14);
+    set_row_label(c, "HINTERGRUNDBILD", "WALLPAPER", 158);
+    make_btn(c, L("Raster", "Grid"), 24, 176, 176, 40, settings.pattern == 0, settings_pattern_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Streifen", "Stripes"), 212, 176, 176, 40, settings.pattern == 1, settings_pattern_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Blöcke", "Blocks"), 400, 176, 176, 40, settings.pattern == 2, settings_pattern_cb, (void *)(intptr_t)2);
+    make_btn(c, L("Ruhig", "Plain"), 588, 176, 176, 40, settings.pattern == 3, settings_pattern_cb, (void *)(intptr_t)3);
 
-    settings_row_label(c, "UHRZEIT-FORMAT", 212);
-    make_btn(c, "24 Stunden", 24, 232, 176, 40, !settings.clock12, settings_clock_cb, (void *)(intptr_t)0);
-    make_btn(c, "12 Stunden", 212, 232, 176, 40, settings.clock12, settings_clock_cb, (void *)(intptr_t)1);
+    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 218);
+    make_btn(c, L("An", "On"), 24, 236, 120, 40, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 156, 236, 120, 40, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
 
-    settings_row_label(c, "BEWEGTER HINTERGRUND", 288);
-    make_btn(c, "An", 24, 308, 120, 40, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
-    make_btn(c, "Aus", 156, 308, 120, 40, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
-    make_label(c, "Sechs langsame Punkte, die an den Rändern abprallen; aus bleibt der Desktop ruhig und die CPU schläft.",
-               292, 320, CW - 330, 0, C_MUTED, &valeos_font_14);
+    set_row_label(c, "TASKLEISTE", "TASKBAR", 278);
+    make_btn(c, L("Unten", "Bottom"), 24, 296, 176, 40, !settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Oben", "Top"), 212, 296, 176, 40, settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)1);
 
     int active_swatch = -1;
     for (int i = 0; i < 8; i++) {
         if (color_eq(settings.accent, accent_palette[i])) active_swatch = i;
     }
-    settings_row_label(c, "AKZENT", 364);
-    for (int i = 0; i < 8; i++) settings_swatch(c, i, 24 + i * 44, 384);
+    set_row_label(c, "AKZENT", "ACCENT", 338);
+    for (int i = 0; i < 8; i++) settings_swatch(c, i, 24 + i * 44, 356);
     char act[128];
-    if (active_swatch >= 0) snprintf(act, sizeof(act), "Aktiv: %s  #%06x", accent_names[active_swatch], settings.accent);
-    else snprintf(act, sizeof(act), "Aktiv: Eigene Farbe  #%06x", settings.accent);
-    make_label(c, act, 396, 394, 420, 0, C_TEXT, &valeos_font_16);
+    if (active_swatch >= 0) snprintf(act, sizeof(act), "%s: %s  #%06x", L("Aktiv", "Active"), L(accent_names[active_swatch], accent_names[active_swatch]), settings.accent);
+    else snprintf(act, sizeof(act), "%s: #%06x", L("Eigene Farbe", "Custom colour"), settings.accent);
+    make_label(c, act, 396, 364, 420, 0, C_TEXT, &valeos_font_16);
 
-    make_label(c, "Eigene Farbe", 24, 442, 130, 0, C_TEXT, &valeos_font_14);
-    settings_channel(c, 0, 160, 432);
-    settings_channel(c, 1, 320, 432);
-    settings_channel(c, 2, 480, 432);
+    make_label(c, L("Eigene Farbe", "Custom colour"), 24, 404, 130, 0, C_TEXT, &valeos_font_14);
+    settings_channel(c, 0, 160, 398);
+    settings_channel(c, 1, 320, 398);
+    settings_channel(c, 2, 480, 398);
     lv_obj_t *pv = lv_obj_create(c);
-    lv_obj_set_pos(pv, 630, 432);
+    lv_obj_set_pos(pv, 630, 398);
     lv_obj_set_size(pv, 32, 32);
     set_style(pv, C_AMBER, C_LINE, 1);
     lv_obj_clear_flag(pv, LV_OBJ_FLAG_CLICKABLE);
     char hex[32];
     snprintf(hex, sizeof(hex), "#%06x", settings.accent);
-    make_label(c, hex, 674, 440, 160, 0, C_TEXT, &valeos_font_16);
-
-    make_label(c, "Alles gilt sofort und wird unter /etc/valeos/settings.conf gespeichert (sonst /run).",
-               24, 490, CW - 48, 0, C_MUTED, &valeos_font_14);
-    make_label(c, "Bernstein #d9a441 ist Standard. Eigene Farben werden fuer dunkle Schrift hell genug gehalten.",
-               24, 514, CW - 48, 0, C_MUTED, &valeos_font_14);
+    make_label(c, hex, 674, 406, 160, 0, C_TEXT, &valeos_font_16);
 }
 
+static void tab_clock(lv_obj_t *c) {
+    set_row_label(c, "UHRZEIT-FORMAT", "TIME FORMAT", 96);
+    make_btn(c, L("24 Stunden", "24 hours"), 24, 114, 176, 40, !settings.clock12, settings_clock_cb, (void *)(intptr_t)0);
+    make_btn(c, L("12 Stunden", "12 hours"), 212, 114, 176, 40, settings.clock12, settings_clock_cb, (void *)(intptr_t)1);
+    set_row_label(c, "SEKUNDEN ANZEIGEN", "SHOW SECONDS", 158);
+    make_btn(c, L("An", "On"), 24, 176, 120, 40, settings.show_seconds, settings_seconds_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 156, 176, 120, 40, !settings.show_seconds, settings_seconds_cb, (void *)(intptr_t)0);
+    make_label(c, L("Die Uhr in der Taskleiste, die obere Leiste und der Sperrbildschirm folgen diesem Format.\n"
+                    "Der Sperrbildschirm zeigt Uhr und Datum mit denselben Einstellungen.",
+                    "The taskbar clock, the top bar and the lock screen follow this format.\n"
+                    "The lock screen shows the time and date with the same settings."),
+               24, 238, CW - 48, 0, C_MUTED, &valeos_font_14);
+}
+
+static void tab_sound(lv_obj_t *c) {
+    set_row_label(c, "BENACHRICHTIGUNGSTON", "NOTIFICATION TONE", 96);
+    make_btn(c, L("An", "On"), 24, 114, 120, 40, settings.sound, settings_sound_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 156, 114, 120, 40, !settings.sound, settings_sound_cb, (void *)(intptr_t)0);
+    set_row_label(c, "LAUTSTÄRKE", "VOLUME", 158);
+    make_btn(c, "-", 24, 176, 44, 40, 0, settings_volume_cb, (void *)(intptr_t)(-1000));
+    char vol[16];
+    snprintf(vol, sizeof(vol), "%d", settings.volume);
+    lv_obj_t *vl = make_label(c, vol, 76, 186, 66, 0, C_TEXT, &valeos_font_16);
+    lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_CENTER, 0);
+    make_btn(c, "+", 150, 176, 44, 40, 0, settings_volume_cb, (void *)(intptr_t)1000);
+    make_btn(c, L("Leise", "Low"), 24, 236, 120, 40, settings.volume == 25, settings_volume_cb, (void *)(intptr_t)25);
+    make_btn(c, L("Mittel", "Medium"), 156, 236, 120, 40, settings.volume == 60, settings_volume_cb, (void *)(intptr_t)60);
+    make_btn(c, L("Laut", "High"), 288, 236, 120, 40, settings.volume == 100, settings_volume_cb, (void *)(intptr_t)100);
+    make_label(c, L("Kurzer Signalton bei neuen Benachrichtigungen (nicht bei „Nicht stören“).\n"
+                    "Lautstärke 0 ist stumm. Bei aus bleibt die Oberfläche still.",
+                    "Short tone for new notifications (not with “Do not disturb”).\n"
+                    "Volume 0 is silent. When off, the desktop stays quiet."),
+               24, 296, CW - 48, 0, C_MUTED, &valeos_font_14);
+}
+
+static void tab_screen(lv_obj_t *c) {
+    set_row_label(c, "SPERRE NACH INAKTIVITÄT", "LOCK AFTER IDLE TIME", 96);
+    make_btn(c, L("Aus", "Off"), 24, 114, 120, 40, settings.timeout_min == 0, settings_timeout_cb, (void *)(intptr_t)0);
+    make_btn(c, L("1 Minute", "1 minute"), 156, 114, 140, 40, settings.timeout_min == 1, settings_timeout_cb, (void *)(intptr_t)1);
+    make_btn(c, L("5 Minuten", "5 minutes"), 308, 114, 140, 40, settings.timeout_min == 5, settings_timeout_cb, (void *)(intptr_t)5);
+    make_btn(c, L("15 Minuten", "15 minutes"), 460, 114, 140, 40, settings.timeout_min == 15, settings_timeout_cb, (void *)(intptr_t)15);
+    set_row_label(c, "SPRACHE", "LANGUAGE", 158);
+    make_btn(c, "Deutsch", 24, 176, 120, 40, settings.lang == 0, settings_lang_cb, (void *)(intptr_t)0);
+    make_btn(c, "English", 156, 176, 120, 40, settings.lang == 1, settings_lang_cb, (void *)(intptr_t)1);
+    make_label(c, L("Sprache: Leisten, Datum, Anmeldung, Benachrichtigungen und diese Einstellungsseiten.\n"
+                    "Die Texte der Programme (Hilfe, Installer, System) bleiben vorerst deutsch.\n"
+                    "Sperre: ohne Eingabe von Maus und Tastatur für diese Zeit.",
+                    "Language: bars, date, sign-in, notifications and these settings pages.\n"
+                    "Application texts (Help, installer, System) stay German for now.\n"
+                    "Lock: no mouse or keyboard input for this time."),
+               24, 238, CW - 48, 0, C_MUTED, &valeos_font_14);
+}
+
+static void tab_account(lv_obj_t *c) {
+    set_row_label(c, "BENUTZERNAME", "USER NAME", 96);
+    set_user_ta = settings_text_field(c, 24, 114, 360, UI_USER_MAX, 0, settings.user, L("Benutzername", "User name"));
+    make_label(c, L("Wird bei der Anmeldung und in Benachrichtigungen angezeigt.",
+                    "Shown at sign-in and in notifications."),
+               400, 126, CW - 430, 0, C_MUTED, &valeos_font_14);
+    set_row_label(c, "PASSWORT ÄNDERN", "CHANGE PASSWORD", 194);
+    make_label(c, L("Aktuelles Passwort", "Current password"), 24, 214, 320, 0, C_TEXT, &valeos_font_14);
+    make_label(c, L("Neues Passwort", "New password"), 372, 214, 320, 0, C_TEXT, &valeos_font_14);
+    make_label(c, L("Neues Passwort wiederholen", "Repeat new password"), 720, 214, 320, 0, C_TEXT, &valeos_font_14);
+    set_pw_old = settings_text_field(c, 24, 232, 320, UI_PW_MAX, 1, "", L("Aktuelles Passwort", "Current password"));
+    set_pw_new = settings_text_field(c, 372, 232, 320, UI_PW_MAX, 1, "", L("Neues Passwort", "New password"));
+    set_pw_rep = settings_text_field(c, 720, 232, 320, UI_PW_MAX, 1, "", L("Wiederholen", "Repeat"));
+    make_btn(c, L("Passwort ändern", "Change password"), 24, 288, 220, 44, 1, settings_pw_cb, NULL);
+    make_label(c, L("4 bis 64 Zeichen, ohne Leerzeichen.", "4 to 64 characters, no spaces."),
+               260, 302, 400, 0, C_MUTED, &valeos_font_14);
+    set_pw_msg = make_label(c, "", 24, 344, CW - 48, 44, C_MUTED, &valeos_font_16);
+}
+
+static void tab_default(lv_obj_t *c) {
+    make_label(c, L("Auf Standard zurücksetzen", "Reset to defaults"), 24, 100, CW - 48, 0, C_TEXT, &valeos_font_20);
+    make_label(c, L("Setzt Darstellung, Taskleiste, Uhr, Ton, Bildschirm, Sprache und Benutzername auf die Werte\n"
+                    "der frischen Installation zurück. Das Anmelde-Passwort und die Benachrichtigungen bleiben.",
+                    "Resets look, taskbar, clock, sound, screen, language and user name to the values of a fresh\n"
+                    "installation. The login password and the notifications stay."),
+               24, 138, CW - 48, 0, C_MUTED, &valeos_font_14);
+    if (!reset_armed) {
+        make_btn(c, L("Auf Standard zurücksetzen", "Reset to defaults"), 24, 220, 340, 46, 0, settings_reset_cb, NULL);
+    } else {
+        make_btn(c, L("Wirklich zurücksetzen?", "Really reset?"), 24, 220, 340, 46, 1, settings_reset_cb, NULL);
+        make_btn(c, L("Abbrechen", "Cancel"), 380, 220, 150, 46, 0, settings_reset_cancel_cb, NULL);
+    }
+}
+
+static void settings_page(lv_obj_t *c) {
+    set_user_ta = set_pw_old = set_pw_new = set_pw_rep = set_pw_msg = NULL;
+    if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
+    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard" };
+    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults" };
+    make_label(c, L("Einstellungen", "Settings"), 24, 8, 260, 0, C_TEXT, &valeos_font_24);
+    for (int i = 0; i < ST_COUNT; i++) {
+        lv_obj_t *b = make_btn(c, L(tab_de[i], tab_en[i]), 24 + i * 156, 44, 150, 32, 0, settings_tab_cb, (void *)(intptr_t)i);
+        if (settings_tab == i) {
+            lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), 0);
+            lv_obj_set_style_border_width(b, 2, 0);
+        }
+    }
+    lv_obj_t *sep = lv_obj_create(c);
+    lv_obj_set_pos(sep, 0, 86);
+    lv_obj_set_size(sep, CW, 1);
+    set_style(sep, C_LINE, C_LINE, 0);
+    lv_obj_clear_flag(sep, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(sep, LV_OBJ_FLAG_SCROLLABLE);
+    switch (settings_tab) {
+        case ST_LOOK: tab_look(c); break;
+        case ST_CLOCK: tab_clock(c); break;
+        case ST_SOUND: tab_sound(c); break;
+        case ST_SCREEN: tab_screen(c); break;
+        case ST_ACCOUNT: tab_account(c); break;
+        default: tab_default(c); break;
+    }
+    int fy = CH - 140;
+    lv_obj_t *fsep = lv_obj_create(c);
+    lv_obj_set_pos(fsep, 0, fy - 12);
+    lv_obj_set_size(fsep, CW, 1);
+    set_style(fsep, C_LINE, C_LINE, 0);
+    lv_obj_clear_flag(fsep, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(fsep, LV_OBJ_FLAG_SCROLLABLE);
+    make_label(c, settings_status, 24, fy + 14, CW - 440, 0, settings_dirty ? C_AMBER : C_MUTED, &valeos_font_14);
+    make_btn(c, L("Übernehmen", "Apply"), CW - 392, fy, 180, 44, 1, settings_apply_cb, NULL);
+    make_btn(c, L("Zurück", "Back"), CW - 200, fy, 176, 44, 0, settings_back_cb, NULL);
+}
