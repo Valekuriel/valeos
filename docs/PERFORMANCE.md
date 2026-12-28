@@ -273,6 +273,28 @@ liegen in der Schwankung, der RSS im Leerlauf bei 7,4–7,6 MB. Das zweite
 Dateien-Fenster und Drag and Drop kosten im Leerlauf nichts und veraendern
 keine Phase messbar.
 
+## 0.1.0-beta.4 (Lauf 70, Commit 7e62fb4)
+
+Neu: Rueckgaengig fuer Verschieben und Kopieren, Auswahl-Erhalt beim
+Neuladen und kleine Korrekturen in der Dateien-App. Kein neuer Timer, keine
+Aenderung am Leerlauf. Host-Benchmark aus Lauf 70:
+
+| Phase | Lauf 68 (0.1.0-beta.3) | Lauf 70 (0.1.0-beta.4) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 16 Aufweckungen, 6 Flushes, 74 736 Pixel, 7472 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7296 kB |
+| Leerlauf, 3 Fenster, Animation aus | 17 Aufweckungen, 6 Flushes, 74 736 Pixel, 7556 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7380 kB |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 37 Schritte | 39 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 32 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 37 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 72 Flushes, 93 249 Pixel |
+| Ziehen, 1 s, Animation an | 49 Aufweckungen, 83 Flushes, 37 Schritte | 45 Aufweckungen, 77 Flushes, 35 Schritte |
+
+Leerlauf mit 1 Fenster: Flushes und Pixel sind identisch mit Lauf 68, die
+Aufweckungen liegen in der bekannten Schwankung (16–19), der RSS bei
+7,3–7,4 MB. Bei 3 Fenstern mit Animation schwankt die Anzahl der
+Animationsbilder (91 566 zu 93 249 Pixel, 66 zu 72 Flushes) wie in
+frueheren Laeufen; das ist die Animationsphase, nicht die Dateien-App.
+Keine Phase ist gegenueber 0.1.0-beta.3 messbar schlechter.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
