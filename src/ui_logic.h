@@ -442,4 +442,23 @@ int ui_image_decode(const unsigned char *data, size_t n, UiImage *out);
  * upscales (small images are copied unchanged). Returns 0, out->rgb = malloc. */
 int ui_image_fit(const UiImage *src, int max_w, int max_h, UiImage *out);
 
+/* ---------- 0.1.0-beta.8 helpers ---------- */
+
+/* Trash size line for the trash view: "Papierkorb leer" for no entries, else
+ * "N Eintrag/Eintraege · X belegt" with the used space from ui_files_size.
+ * Returns 0, or -1 when out is missing or empty. */
+int ui_trash_size_text(int count, long long bytes, char *out, size_t n);
+
+/* Place a context menu of size w x h at (x, y) so it stays fully on screen:
+ * at least 8 px from the left/right edge, 8 px above task_y and 4 px below
+ * work_top. Writes the clamped position to out_x/out_y. */
+void ui_ctx_place(int x, int y, int w, int h, int screen_w, int task_y, int work_top,
+                  int *out_x, int *out_y);
+
+/* Render a decoded image for the viewer: rotate (rot degrees clockwise, one of
+ * 0/90/180/270), zoom (percent, 10..800; small images get bigger too) and fit
+ * into max_w x max_h with nearest-neighbour sampling. Returns 0 and fills out
+ * (rgb = malloc), or -1 for invalid input or too many pixels. */
+int ui_image_render(const UiImage *src, int rot, int zoom_pct, int max_w, int max_h, UiImage *out);
+
 #endif

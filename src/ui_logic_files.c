@@ -1028,3 +1028,86 @@ int ui_dnd_plan(const char *src_dir, const char *dst_dir, int copy, char *out_di
     if (!strcmp(s, d)) return 0;
     return copy ? 2 : 1;
 }
+
+/* ---------- 0.1.0-beta.8 helpers ---------- */
+
+int ui_trash_size_text(int count, long long bytes, char *out, size_t n) {
+    if (!out || n == 0) return -1;
+    out[0] = 0;
+    if (count <= 0) {
+        snprintf(out, n, "Papierkorb leer");
+        return 0;
+    }
+    if (bytes < 0) bytes = 0;
+    char sz[32];
+    ui_files_size(bytes, sz, sizeof(sz));
+    snprintf(out, n, "%d %s · %s belegt", count, count == 1 ? "Eintrag" : "Einträge", sz);
+    return 0;
+}
+
+void ui_ctx_place(int x, int y, int w, int h, int screen_w, int task_y, int work_top,
+                  int *out_x, int *out_y) {
+    int mx = x, my = y;
+    if (mx + w > screen_w - 8) mx = screen_w - w - 8;
+    if (mx < 8) mx = 8;
+    if (my + h > task_y - 8) my = task_y - h - 8;
+    if (my < work_top + 4) my = work_top + 4;
+    if (out_x) *out_x = mx;
+    if (out_y) *out_y = my;
+}
+
+int ui_image_render(const UiImage *src, int rot, int zoom_pct, int max_w, int max_h, UiImage *out) {
+    if (out) {
+        out->w = 0;
+        out->h = 0;
+        out->rgb = NULL;
+    }
+    if (!src || !src->rgb || src->w < 1 || src->h < 1 || !out || max_w < 1 || max_h < 1) return -1;
+    rot %= 360;
+    if (rot < 0) rot += 360;
+    if (rot != 0 && rot != 90 && rot != 180 && rot != 270) rot = (rot / 90) * 90;
+    if (zoom_pct < 10) zoom_pct = 10;
+    if (zoom_pct > 800) zoom_pct = 800;
+    int rw = (rot == 90 || rot == 270) ? src->h : src->w;
+    int rh = (rot == 90 || rot == 270) ? src->w : src->h;
+    long long zw = (long long)rw * zoom_pct / 100;
+    long long zh = (long long)rh * zoom_pct / 100;
+    if (zw < 1) zw = 1;
+    if (zh < 1) zh = 1;
+    int w = (int)zw, h = (int)zh;
+    if (w > max_w || h > max_h) {
+        if ((long long)w * max_h > (long long)h * max_w) {
+            w = max_w;
+            h = (int)((long long)h * max_w / zw);
+        } else {
+            h = max_h;
+            w = (int)((long long)w * max_h / zh);
+        }
+        if (w < 1) w = 1;
+        if (h < 1) h = 1;
+    }
+    if ((long long)w * h > 16000000LL) return -1;
+    unsigned char *rgb = malloc((size_t)w * (size_t)h * 3);
+    if (!rgb) return -1;
+    for (int y = 0; y < h; y++) {
+        int ry = (int)((long long)y * rh / h);
+        for (int x = 0; x < w; x++) {
+            int rx = (int)((long long)x * rw / w);
+            int sx, sy;
+            if (rot == 90) { sx = ry; sy = src->h - 1 - rx; }
+            else if (rot == 180) { sx = src->w - 1 - rx; sy = src->h - 1 - ry; }
+            else if (rot == 270) { sx = src->w - 1 - ry; sy = rx; }
+            else { sx = rx; sy = ry; }
+            if (sx < 0) sx = 0;
+            if (sx >= src->w) sx = src->w - 1;
+            if (sy < 0) sy = 0;
+            if (sy >= src->h) sy = src->h - 1;
+            memcpy(rgb + ((size_t)y * (size_t)w + (size_t)x) * 3,
+                   src->rgb + ((size_t)sy * (size_t)src->w + (size_t)sx) * 3, 3);
+        }
+    }
+    out->w = w;
+    out->h = h;
+    out->rgb = rgb;
+    return 0;
+}
