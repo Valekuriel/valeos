@@ -385,11 +385,11 @@ static void show_installing_page(lv_obj_t *c) {
     make_label(c, "Das Fenster bleibt bedienbar. Bei Fehler erscheint eine klare Meldung.",
                24, 226, CW - 48, 0, C_MUTED, &valeos_font_14);
     for (int i = 0; i < WIN_COUNT; i++) {
-        if (i != WIN_INSTALL && wins[i].exists && !wins[i].minimized) {
+        if (i != WIN_INSTALL && wm.w[i].exists && !wm.w[i].minimized && wins[i].win) {
             lv_obj_move_foreground(wins[i].win);
         }
     }
-    lv_obj_move_foreground(wins[WIN_INSTALL].win);
+    if (wins[WIN_INSTALL].win) lv_obj_move_foreground(wins[WIN_INSTALL].win);
     install_async_start();
 }
 
@@ -520,3 +520,49 @@ static void render_store(lv_obj_t *c) {
                24, 126, CW - 48, 80, C_MUTED, &valeos_font_16);
 }
 
+/* ---------- network status (display only) ---------- */
+static void render_network(lv_obj_t *c) {
+    make_label(c, "Netzwerk", 24, 22, CW - 48, 0, C_TEXT, &valeos_font_28);
+    char buf[2048];
+    int n = 0, count = 0, up = 0;
+    glob_t g;
+    if (glob("/sys/class/net/*", 0, NULL, &g) == 0) {
+        for (size_t i = 0; i < g.gl_pathc && n < (int)sizeof(buf) - 200; i++) {
+            const char *name = strrchr(g.gl_pathv[i], '/');
+            if (!name) continue;
+            name++;
+            if (!strcmp(name, "lo")) continue;
+            char st[32] = "unbekannt", mac[64] = "-";
+            char path[320];
+            snprintf(path, sizeof(path), "/sys/class/net/%s/operstate", name);
+            FILE *f = fopen(path, "r");
+            if (f) {
+                if (fgets(st, sizeof(st), f)) {
+                    size_t l = strlen(st);
+                    while (l && (st[l - 1] == '\n' || st[l - 1] == '\r')) st[--l] = 0;
+                }
+                fclose(f);
+            }
+            snprintf(path, sizeof(path), "/sys/class/net/%s/address", name);
+            f = fopen(path, "r");
+            if (f) {
+                if (fgets(mac, sizeof(mac), f)) {
+                    size_t l = strlen(mac);
+                    while (l && (mac[l - 1] == '\n' || mac[l - 1] == '\r')) mac[--l] = 0;
+                }
+                fclose(f);
+            }
+            if (!strcmp(st, "up")) up = 1;
+            n += snprintf(buf + n, sizeof(buf) - n, "%-10s  %-10s  MAC %s\n", name, st, mac);
+            count++;
+        }
+        globfree(&g);
+    }
+    if (count == 0) snprintf(buf, sizeof(buf), "Keine Netzwerkanschlüsse gefunden.\n");
+    make_label(c, up ? "Status: verbunden (mindestens ein Anschluss ist aktiv)"
+                     : "Status: getrennt (kein Anschluss ist aktiv)",
+               24, 78, CW - 48, 0, up ? C_GREEN : C_MUTED, &valeos_font_16);
+    make_label(c, buf, 24, 124, CW - 48, CH - 190, C_TEXT, &valeos_font_16);
+    make_label(c, "Nur Anzeige: Anschluss, Zustand und Hardware-Adresse. WLAN, IP-Adressen und DNS folgen mit dem App-Store-Schritt.",
+               24, CH - 44, CW - 48, 0, C_MUTED, &valeos_font_14);
+}
