@@ -407,6 +407,21 @@ int ui_move_into_self(const char *src_dir, const char *dst_dir);
  * taken is the list of names already present in the trash. Truncates to fit. */
 void ui_trash_name(const char *name, const char *const *taken, int ntaken, char *out, size_t n);
 
+/* Trash metadata (0.1.0-beta.7): one record per line, "name<TAB>original path<TAB>deleted at".
+ * ui_trash_meta_format writes one line without a trailing newline; tabs and line
+ * breaks in the fields become spaces so the record stays one line. Returns 0, or
+ * -1 when the buffer is too small or an argument is missing. ui_trash_meta_split
+ * reads one line back: the name, the original path and the deletion time (epoch
+ * seconds, 0 when missing). Missing fields stay empty. Returns 0 on a valid record
+ * with a name, -1 when the name is missing. */
+int ui_trash_meta_format(const char *name, const char *orig, long when, char *out, size_t n);
+int ui_trash_meta_split(const char *line, char *name, size_t nn, char *orig, size_t no, long *when);
+
+/* Permanently deleting needs a clear question (0.1.0-beta.7). Returns the title
+ * and the message for an entry deleted for good: one named entry, or count
+ * entries in the trash or in a folder. Both texts say that this cannot be undone. */
+void ui_trash_perm_text(const char *name, int count, char *title, size_t tn, char *msg, size_t mn);
+
 /* 1 when data looks like text: no NUL byte in the first 512 bytes and at most
  * 30 % of those bytes are non-printable (allowed: tab, LF, CR, >= 0x20 except 0x7f). */
 int ui_files_is_text(const unsigned char *data, size_t n);

@@ -172,6 +172,12 @@ static int start_visible_n = 0;
 static lv_obj_t *win_preview, *ctx_backdrop, *ctx_menu;
 static lv_obj_t *key_focus;
 static int context_is_open = 0;
+/* Keyboard state of the open context menu (0.1.0-beta.7): the actions of the
+ * items, the highlighted item and the item count. */
+#define CTX_MAX_ITEMS 16
+static int ctx_actions[CTX_MAX_ITEMS];
+static int ctx_n = 0;
+static int ctx_sel = -1;
 static UiSettings settings;
 static UiAltTab alt_tab = { 0, 0 };
 /* Last user input (monotonic ms) and last network state (-1 = not sampled yet). */
@@ -197,7 +203,7 @@ enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
     CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_NEW, CTX_FILE_REFRESH,
-    CTX_FILE_UNDO
+    CTX_FILE_UNDO, CTX_FILE_EMPTY
 };
 typedef struct {
     lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
@@ -384,6 +390,8 @@ static int lock_is_active(void);
 static void context_open(int x, int y);
 static void context_close(void);
 static void context_popup(int x, int y, const int *actions, const char **labels, int n);
+static void ctx_run(int action, int wid);
+static int ctx_key(uint32_t code);
 static void desktop_icons_build(void);
 static void toast_show(const char *msg, int ok);
 static void notify_push(const char *app, const char *title, const char *body, int kind);
