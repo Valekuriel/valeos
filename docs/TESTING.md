@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.4)
+# ValeOS testen (0.1.0-beta.5)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.4 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.5 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.4 starten" wählen.
-- Stand 0.1.0-beta.4: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.1.0-beta.5 starten" wählen.
+- Stand 0.1.0-beta.5: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -256,7 +256,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   `valeos: files dnd from="Bilder" to="..." n=1 copy=0|1 moved=1 failed=0`,
   Screenshots `d00-two-windows.png` bis `d04-one-window.png`; danach beide
   Fenster schließen.
-- Rückgängig, Auswahl (0.1.0-beta.4): Strg+Z nimmt die Kopie zurück
+- Rückgängig, Auswahl (0.1.0-beta.5): Strg+Z nimmt die Kopie zurück
   (`valeos: files undo kind=copy n=1 ok=1 failed=0`), ein zweites Strg+Z
   das Verschieben (`valeos: files undo kind=move n=1 ok=1 failed=0`);
   Klick wählt eine Zeile (`valeos: files sel count=1 anchor=0`),
@@ -264,6 +264,15 @@ Der E2E-Lauf prüft auf dem Live-System:
   Zeile um (`count=1 anchor=1`); Kopieren+Einfügen in denselben Ordner
   scheitert, lädt aber neu und die Auswahl bleibt
   (`valeos: files sel restored count=1`). Screenshots `u01`–`u06`.
+- Rückgängig Papierkorb, Strg+Umschalt (0.1.0-beta.5): Nach dem Löschen
+  von `Berichte` in den Papierkorb holt Strg+Z den Ordner zurück
+  (`valeos: files undo kind=trash n=1 ok=1 failed=0`, Screenshot
+  `u08-undo-trash.png`), danach wird er erneut gelöscht und der Papierkorb
+  wie oben mit Rückfrage geleert. In Fenster 2 (Startordner): Klick auf
+  `Downloads` (`valeos: files sel count=1 anchor=2`), Strg+Klick auf
+  `Bilder`, Strg+Umschalt+Klick auf `Dokumente` ergänzt den Bereich
+  (`valeos: files sel count=3 anchor=0`, Screenshot
+  `u07-ctrl-shift-add.png`).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
