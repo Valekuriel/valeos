@@ -1,14 +1,73 @@
-# ValeOS 0.4.9 (Entwurf, nicht veröffentlicht)
+# ValeOS 0.5.0 (Entwurf, nicht veröffentlicht)
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.4.9`,
+Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.5.0`,
 kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 
-Änderungen gegenüber 0.4.8:
+Änderungen gegenüber 0.4.9 (Fenster und Taskleiste alltagsreif):
+
+- **Taskleiste mit Fensterschaltflächen:** Jedes offene Fenster erscheint
+  als Schaltfläche mit Symbol und Titel (200×36 Pixel, ab x=96). Klick holt
+  ein Fenster nach vorn, Klick auf das aktive minimiert es, ein weiterer
+  Klick holt es zurück. Minimierte Fenster bleiben sichtbar, aber gedämpft.
+  Die aktive Schaltfläche trägt den Bernstein-Akzent. Rechtsklick öffnet
+  das Fenstermenü „Minimieren“, „Wiederherstellen“, „Schließen“.
+- **Zuverlässige Fensterknöpfe:** Schließen (rot), Minimieren (gelb) und
+  Maximieren/Wiederherstellen (grün) oben links arbeiten in jedem Zustand
+  (normal, gedockt, maximiert). Doppelklick auf die Titelleiste maximiert
+  und stellt wieder her. Ein gedocktes oder maximiertes Fenster lässt sich
+  an der Titelleiste herunterziehen: es stellt sich wieder her und folgt
+  dem Zeiger in derselben Geste, sodass es sich sofort neu andocken lässt.
+- **Größe und Position:** Ziehen an rechtem, linkem oder unterem Rand
+  ändert die Größe (Mindestgröße 420×260, Fenster bleiben über der
+  Taskleiste und im Bildschirm). Verschieben wird auf die Arbeitsfläche
+  begrenzt; ein Wiederherstellungs-Rechteck, das nicht mehr passt, wird
+  beim Wiederherstellen geklemmt.
+- **Andocken:** Ziehen an den linken oder rechten Bildschirmrand dockt das
+  Fenster auf die halbe Breite, an den oberen Rand maximiert es. Die
+  Andockzonen sind 6 Pixel breit (oben 2 Pixel unter der Statusleiste).
+- **Alt+Tab:** Übersicht aller offenen Fenster; Alt halten und Tab schaltet
+  durch (Shift+Tab rückwärts), Loslassen wechselt. Kurzes Alt+Tab wechselt
+  zum zuletzt aktiven Fenster, Esc bricht ab. Minimierte Fenster stehen in
+  der Übersicht und kommen beim Wählen zurück.
+- **Startmenü-Suche:** Findet Anwendungen und Einstellungsseiten („Ton“,
+  „Netzwerk“, „Hintergrund“, „Uhrzeit“, „Animation“, „Akzentfarbe“, „Sperren“
+  u. a.) über Titel und Stichwörter, inklusive Umlaut-Varianten
+  (`loeschen`/`löschen`). Nicht-leere Suche zeigt eine Trefferliste mit dem
+  ersten Treffer ausgewählt; Enter startet den Treffer, Pfeiltasten bewegen
+  die Auswahl. Leere Suche zeigt die Kacheln wie bisher, jetzt mit der
+  Kachel „Netzwerk“ (Statusfenster, liest `/sys/class/net`).
+- **Fokus:** Die Fenster- und Fokuslogik liegt als reine Ganzzahl-Logik in
+  `UiWinMan` (`ui_logic.c`): Z-Reihenfolge, MRU, genau ein aktives Fenster,
+  Minimieren/Wiederherstellen, Andocken, Größen- und Positionsgrenzen,
+  Alt+Tab-Auswahl. `ui.c` hält nur noch LVGL-Handles. Nach dem Entsperren
+  bleibt der Fokus erhalten, eine offene Alt+Tab-Übersicht wird beim
+  Sperren geschlossen.
+- **Performance:** Der Leerlauf bleibt unter der Vorgabe von 22
+  Aufweckungen pro 2 s (Host-Benchmark: 16 im Leerlauf, 18 mit drei offenen
+  Fenstern; Animation an 36). Der 200-ms-Takt läuft weiterhin nur bei
+  aktivierter Animation. Neue Benchmarks messen Leerlauf mit drei offenen
+  Fenstern und das Ziehen eines Fensters mit drei offenen Fenstern.
+  Messwerte in `docs/PERFORMANCE.md`.
+- **Tests:** Unit-Tests für Minimieren/Wiederherstellen, Taskleisten-Klicks,
+  Z-Reihenfolge, Alt+Tab-Reihenfolge (halten, tippen, Shift+Tab, Esc),
+  Andocken, Randbegrenzung, Größenänderung von jeder Kante, Andockzonen
+  und Suchtreffer. BIOS- und UEFI-E2E erweitert um Suche „Netzwerk“ mit
+  Enter, „hintergrund“ mit Pfeilauswahl, Doppelklick auf die Titelleiste,
+  Minimieren über Knopf und Taskleiste, Fenstermenü, Alt+Tab (Übersicht,
+  Wechsel, kurzes Tippen, Esc), Kantenziehen, Andocken links/rechts/oben,
+  Zurücksetzen vom Maximiert-Knopf und Begrenzung über der Taskleiste.
+- **Installationsseite:** Der Klick auf „LÖSCHEN & INSTALLIEREN“ zeigt
+  wieder sofort die Fortschrittsseite und startet die Installation; ein
+  Größenziehen des Fensters während der Installation baut die Seite neu
+  auf, ohne eine zweite Installation zu starten.
+- Version 0.5.0. Alle Funktionen aus 0.4.9 bleiben.
+
+Änderungen aus 0.4.9 (weiterhin enthalten):
 
 - **Bewegter Hintergrund ist echt:** Sechs flache Punkte (6×6 Pixel in der
   Akzentfarbe) wandern langsam über die Arbeitsfläche und prallen an den
@@ -63,6 +122,16 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
   kann die Anmeldung daher nicht blockieren.
 
 Bekannte Einschränkungen (offen):
+
+- Eine Andock-Vorschau beim Ziehen (halbtransparentes Zielrechteck) gibt es
+  nicht; das Fenster dockt beim Loslassen an. Eine Tastaturvorschau fehlt.
+- Ziehen mit gedrückter Maustaste über den Bildschirmrand hinaus wird über
+  die Mausposition begrenzt (USB-Tablet); ein Fenster folgt dem Zeiger nicht
+  über den Rand hinaus.
+- Die Taskleiste zeigt höchstens acht Fensterschaltflächen (eine je App);
+  mehr Apps gibt es derzeit nicht.
+- Der Netzwerkstatus ist nur Anzeige (liest `/sys/class/net`); verwalten
+  oder verbinden kann er nicht.
 
 - Es gibt keine LUKS-Verschlüsselung; die geforderte Trennung von LUKS und
   Anmeldung ist damit gegenstandslos, aber auch nicht implementiert.

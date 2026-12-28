@@ -1,18 +1,19 @@
-# ValeOS testen (0.4.9)
+# ValeOS testen (0.5.0)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.4.9 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.5.0 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
   den Hintergrund heben die Sperre nicht auf.
 - Danach erscheint der Desktop: dünne Statusleiste oben, Leiste unten
-  (Start, offene Programme, Netzstatus, Uhr), Startmenü links mit Gruppen,
-  Suche, sieben Kacheln mit Symbolen und Neu starten/Ausschalten. Hinter dem
+  (Start, Fensterschaltflächen, Netzstatus, Uhr), Startmenü links mit Gruppen,
+  Suche, acht Kacheln mit Symbolen (jetzt mit „Netzwerk“) und Neu
+  starten/Ausschalten. Hinter dem
   Menü: dunkelgrauer Hintergrund mit flachem Raster, Desktop-Symbole links.
 - Der Mauszeiger ist als Pfeil sichtbar und folgt der Maus.
 
@@ -20,16 +21,37 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 1. Startmenü: Kacheln sind in „System & Geräte“ und „Weitere Programme“
    gruppiert. Der Bereich scrollt (Mausrad, Ziehen, Pfeiltasten/Tab).
-2. Suche: ins Suchfeld klicken und tippen (z. B. `sys`); die Kacheln filtern
-   sich, das × leert die Suche. Enter öffnet die ausgewählte bzw. erste Kachel.
+2. Suche: ins Suchfeld klicken und tippen. Die Suche findet Anwendungen
+   und Einstellungsseiten über Titel und Stichwörter (z. B. `netzwerk`,
+   `ton`, `hintergrund`, `sperren`, `loeschen`). Nicht-leere Suche zeigt eine
+   Trefferliste, der erste Treffer ist ausgewählt; Pfeiltasten bewegen die
+   Auswahl, Enter startet den Treffer (bei Einstellungsseiten öffnet sich
+   Einstellungen mit Toast, z. B. „Einstellungen: Ton“). Leere Suche zeigt
+   die Kacheln; das × leert die Suche.
 3. Kachel „Installieren“ öffnet das Fenster „Installation“; das Startmenü
-   schließt sich. „System“, „Einstellungen“, „Hilfe“ und „App-Store“ öffnen
-   eigene Fenster. „Sperren“ zeigt den Sperrbildschirm.
-4. Fenster: Titelleiste ziehen verschiebt. An den linken/rechten Rand ziehen
-   dockt halbseitig an, an den oberen Rand maximiert. Ecke unten rechts zieht
-   die Größe. Drei Knöpfe oben links: schließen (rot), minimieren (gelb),
-   maximieren (grün). Aufgabenleiste: Klick wechselt/minimiert/holt zurück;
-   Überfahren zeigt eine Vorschau mit Titel und Zustand.
+   schließt sich. „System“, „Einstellungen“, „Netzwerk“, „Hilfe“ und
+   „App-Store“ öffnen eigene Fenster. „Sperren“ zeigt den Sperrbildschirm.
+   Das Netzwerkfenster zeigt nur den Status der Anschlüsse aus
+   `/sys/class/net` (keine Verwaltung).
+4. Fenster: Titelleiste ziehen verschiebt (bleibt über der Taskleiste und im
+   Bildschirm). An den linken/rechten Rand ziehen dockt halbseitig an, an
+   den oberen Rand maximiert. Ziehen an linkem, rechtem oder unterem Rand
+   ändert die Größe (Mindestgröße 420×260); die Ecke unten rechts zieht
+   ebenfalls. Drei Knöpfe oben links: schließen (rot), minimieren (gelb),
+   maximieren/wiederherstellen (grün); Doppelklick auf die Titelleiste
+   maximiert und stellt wieder her. Ziehen an der Titelleiste eines
+   gedockten oder maximierten Fensters stellt es zuerst wieder her und
+   verschiebt es dann in derselben Geste (Neu-Docken inklusive). Taskleiste: jede offene App hat eine
+   Schaltfläche mit Symbol und Titel. Klick holt ein Fenster nach vorn,
+   Klick auf die aktive Schaltfläche minimiert es, ein weiterer Klick holt
+   es zurück; minimierte Schaltflächen sind gedämpft, die aktive trägt den
+   Bernstein-Akzent. Rechtsklick auf eine Schaltfläche öffnet „Minimieren“,
+   „Wiederherstellen“, „Schließen“. Überfahren zeigt eine Vorschau mit Titel
+   und Zustand.
+   Alt+Tab: Alt halten, Tab schaltet durch die Übersicht aller offenen
+   Fenster (Shift+Tab rückwärts), Loslassen wechselt; kurzes Alt+Tab wechselt
+   zum zuletzt aktiven Fenster; Esc bricht ab. Immer genau ein Fenster ist
+   aktiv, die Tastatur geht an das aktive Fenster.
 5. Einstellungen:
    - Hintergrund-Ton: Dunkelgrau (`#232120`/`#1c1b19`), Anthrazit, Warm.
    - Hintergrundbild: Raster, Streifen, Blöcke, Ruhig. Flache Muster aus
@@ -50,10 +72,13 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 6. Desktop-Symbole: Installieren, System, Einstellungen, Sperren.
 7. Rechtsklick auf den Desktop öffnet das Kontextmenü; Esc oder Klick daneben
    schließt es.
-8. Tastatur: Super öffnet/schließt das Startmenü. Pfeiltasten wählen Kacheln,
-   Enter öffnet. Tab/Shift+Tab wandert mit sichtbarem Fokusrahmen durch
+8. Tastatur: Super öffnet/schließt das Startmenü. Pfeiltasten wählen Kacheln
+   (2 Spalten: Installieren, Laufwerke / System, Einstellungen / Netzwerk,
+   App-Store / Hilfe / Sperren), Enter öffnet. In der Trefferliste bewegen
+   Pfeile die Auswahl. Tab/Shift+Tab wandert mit sichtbarem Fokusrahmen durch
    Knöpfe; Enter/Leertaste löst aus. Super+Pfeil dockt an/minimiert, Super+L
-   sperrt, Alt+Tab wechselt Fenster, Alt+F4 schließt das aktive Fenster.
+   sperrt, Alt+Tab wechselt Fenster (siehe 4.), Alt+F4 schließt das aktive
+   Fenster.
 9. Sperrbildschirm (Super+L, „Sperren“, Kontextmenü): große Uhr/Datum,
    maskiertes Passwortfeld, „Anmelden“. Enter bestätigt; Esc und Klick auf den
    Hintergrund heben die Sperre nicht auf. Falsches Passwort: klare Meldung
@@ -84,8 +109,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.4.9 starten" wählen.
-- Stand 0.4.9: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.5.0 starten" wählen.
+- Stand 0.5.0: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -127,11 +152,20 @@ Windows-Installation startet der Test nicht.
   Fehlversuche, 15 s Sperre, Verhalten während der Sperre, Neustart nach
   Ablauf) und Punktebewegung des Hintergrunds (Startlage, Grenzen in 3000
   Schritten, höchstens ein Pixel Schritt, Reflexion an der Kante statt
-  Sprung, Fläche kleiner als ein Punkt, leere Listen); gebaut mit `-Werror`.
+  Sprung, Fläche kleiner als ein Punkt, leere Listen); Fensterverwaltung
+  (`UiWinMan`: Öffnen/Schließen/Fokus, Z-Reihenfolge, MRU, Taskleisten-Klick
+  minimieren/wiederherstellen, genau ein aktives Fenster, Minimieren aller
+  Fenster), Andocken (links/rechts/maximiert und zurück), Verschieben und
+  Größenänderung von jeder Kante mit Mindest-/Höchstgrenzen, Andockzonen,
+  Alt+Tab (Reihenfolge, Halten, kurzes Tippen, Shift+Tab, Esc, minimierte
+  Fenster, leere Verwaltung) und Suchtreffer über Apps und
+  Einstellungsseiten (Titel, Stichwörter, Umlaute); gebaut mit `-Werror`.
 - Host-Benchmark (`tests/bench_host.sh`): echte UI-Schleife gegen einen
-  Fake-Framebuffer; misst Aufweckvorgänge, Flushes, Pixel und RSS. Läuft in
-  der CI nach dem Userland-Build zweimal: Animation aus (Standard) und
-  Animation an (`-DVALEOS_BENCH_ANIM`, 200-ms-Takt).
+  Fake-Framebuffer; misst Aufweckvorgänge, Flushes, Pixel und RSS. Drei
+  Phasen: Leerlauf mit einem Fenster, Leerlauf mit drei offenen Fenstern
+  (System, Einstellungen, Hilfe) und eine Sekunde Ziehen mit drei offenen
+  Fenstern. Läuft in der CI nach dem Userland-Build zweimal: Animation aus
+  (Standard) und Animation an (`-DVALEOS_BENCH_ANIM`, 200-ms-Takt).
 - QEMU BIOS- und UEFI-Smoke: Live-ISO bootet bis zur Shell und liefert einen
   Screenshot.
 - QEMU BIOS-E2E (blockierend): Anmeldebildschirm nach dem Boot (Screenshot),
@@ -143,7 +177,16 @@ Windows-Installation startet der Test nicht.
   still, Akzent Grün und zurück auf Bernstein, eigene Farbe per R-Schritt,
   alles zurück, Schließen), Desktop-Symbol, Größe ziehen, Super+Rechts
   andocken, Rechtsklick-Kontextmenü + Esc, Super-Startmenü, Pfeilauswahl,
-  Sperren/Entsperren, danach der bisherige Ablauf mit Install-Kachel, Fenster
+  Sperren/Entsperren (Sperren über die Kachelauswahl: 4× Runter, 1× Rechts,
+  Enter), danach der Ablauf für Fenster und Taskleiste (Doppelklick
+  maximiert/wiederherstellt, Minimieren-Knopf, Taskleisten-Klick holt
+  zurück/minimiert, Fenstermenü Wiederherstellen/Minimieren/Schließen, drei
+  Fenster System/Netzwerk/Hilfe, Alt+Tab-Übersicht, Loslassen wechselt,
+  kurzes Alt+Tab, Esc bricht ab, Kantenziehen rechts/links/Mindestbreite/
+  unten, Andocken links/rechts/oben, Maximiert-Knopf stellt wieder her,
+  Ziehen nach unten klemmt über der Taskleiste, Schließen aller Fenster),
+  Suche „Netzwerk“ mit Enter, Suche „hintergrund“ mit Pfeilauswahl, danach
+  der bisherige Ablauf mit Install-Kachel, Fenster
   ziehen, minimieren, wiederherstellen, schließen, Start-Knopf, Löschen mit
   Bestätigung, Installation (Passwortfeld, „nacht“), Erfolgsseite, Neustart
   ins installierte System ohne ISO, dort Anmeldebildschirm mit falschem und
@@ -155,7 +198,7 @@ Windows-Installation startet der Test nicht.
   GRUB nach `/EFI/ValeOS` (mit NVRAM-Eintrag und `BOOTX64.EFI`-Fallback),
   danach startet das installierte System ohne ISO.
 - Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
-  bei Tag `v*`; für 0.4.9 ist kein Tag und kein Release vorgesehen.
+  bei Tag `v*`; für 0.5.0 ist kein Tag und kein Release vorgesehen.
 
 ## Was nicht geprüft ist
 

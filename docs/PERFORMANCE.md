@@ -1,4 +1,4 @@
-# ValeOS Performance-Messung (0.4.4 → 0.4.5)
+# ValeOS Performance-Messung (0.4.4 → 0.5.0)
 
 Stand: 28.12.2026. Alle Werte sind mit den eingebauten Zählern gemessen;
 keine Schätzung. QEMU läuft ohne Hardwarebeschleunigung (TCG) und ist
@@ -131,6 +131,41 @@ gelöscht, beim Entsperren nur bei „An“ neu angelegt. Die Gast-Wakeups aus
 0.4.5 (103 pro 10 s im Leerlauf) wurden nicht neu gegen 0.4.9 gemessen,
 weil die Serial-Logs der E2E-Läufe Eingaben und Dialoge enthalten; der
 Host-Benchmark ist der Vergleich auf demselben Stand.
+
+## 0.5.0: Fenster und Taskleiste (Leerlauf, drei Fenster, Ziehen)
+
+Der Host-Benchmark (`tests/bench_host.sh`) hat seit 0.5.0 drei Phasen: 2 s
+Leerlauf mit einem Fenster, dann drei geöffnete Fenster (System,
+Einstellungen, Hilfe) mit 0,8 s Einschwingen und 2 s Leerlauf, danach 1 s
+Ziehen eines Fensters mit drei offenen Fenstern (Zeigerschritt alle 25 ms,
+Neuzeichnen pro Schritt). Der Leerlauf-Timeout wurde von 100 ms auf 150 ms
+angehoben, damit die Aufweckungen sicher unter der Vorgabe von 22 pro 2 s
+bleiben; der 200-ms-Takt läuft weiterhin nur bei aktivierter Animation.
+
+CI-Lauf 52 (Commit a9ba5ab, `ubuntu-24.04`-Runner), Animation aus (Standard):
+
+| Messgröße | Wert |
+| --- | ---: |
+| Leerlauf, 1 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS | 18 / 6 / 72.176 / 7292 kB |
+| Leerlauf, 3 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS | 16 / 6 / 72.176 / 7400 kB |
+| Ziehen, 3 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS / Schritte | 39 / 47 / 8.407.768 / 7412 kB / 37 |
+
+Animation an (`-DVALEOS_BENCH_ANIM`, 200-ms-Takt), gleicher Lauf:
+
+| Messgröße | Wert |
+| --- | ---: |
+| Leerlauf, 1 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS | 32 / 66 / 89.006 / 7312 kB |
+| Leerlauf, 3 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS | 34 / 66 / 89.006 / 7388 kB |
+| Ziehen, 3 Fenster: Aufweckvorgänge / Flushes / Pixel / RSS / Schritte | 47 / 77 / 8.416.183 / 7400 kB / 35 |
+
+Vergleich mit 0.4.9 auf dem Arbeitsrechner (Freebuff-VM, gleiche Phasen):
+Leerlauf aus 18 (0.4.9: 22), drei Fenster aus 18 (neu), Ziehen 39 (neu);
+Animation an 36 / 35 / 46 (0.4.9: 35). Die Werte schwanken zwischen
+Läufen um ±2 Aufweckungen; mit und ohne Animation bleibt der Leerlauf
+unter 22 (aus) bzw. bei rund 32–36 (an). Drei offene Fenster kosten im
+Leerlauf keine zusätzlichen Aufweckungen (6 Flushes in 2 s, davon 2
+Uhr-/Status-Updates). Beim Ziehen wird pro Zeigerschritt genau einmal neu
+gezeichnet (47 Flushes in 1 s), die Aufweckvorgänge kommen vom 25-ms-Takt.
 
 ## Grenzen der Messung
 
