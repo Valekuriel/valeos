@@ -189,6 +189,31 @@ Die Zahl der gefluteten Pixel im Leerlauf steigt von 72 176 auf 74 736
 Keine Phase ist schlechter als in Lauf 57; die Aufweckungen liegen im
 Rahmen der Lauf-zu-Lauf-Schwankung (17–19 statt fest 18).
 
+## 0.5.2: Dateien-App
+
+Die Dateien-App bringt keinen neuen Dauer-Timer mit. Sie zeichnet nur bei
+Eingaben neu (Klick, Tippen, Ordnerwechsel) und kostet im Leerlauf nichts,
+solange ihr Fenster geschlossen ist. Host-Benchmark aus Lauf 62 (gleicher
+Läufertyp wie Lauf 59); die Zahlen sind mit Lauf 60 praktisch identisch.
+
+| Phase | Lauf 59 (0.5.1) | Lauf 62 (0.5.2) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes | 19 Aufweckungen, 6 Flushes |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes | 17 Aufweckungen, 6 Flushes |
+| geflushte Pixel im Leerlauf | 74 736 | 74 736 |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 38 Schritte | 40 Aufweckungen, 47 Flushes, 38 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 32 Aufweckungen, 66 Flushes | 36 Aufweckungen, 66 Flushes |
+| Leerlauf, 3 Fenster, Animation an | 34 Aufweckungen, 66 Flushes | 37 Aufweckungen, 66 Flushes |
+| Ziehen, 1 s, Animation an | 47 Aufweckungen, 77 Flushes | 46 Aufweckungen, 77 Flushes |
+
+RSS im Leerlauf 7,4–7,5 MB (Lauf 59: 7,3–7,4 MB), während des Ziehens
+7,5 MB. Die rund 0,1 MB mehr sind die statischen Puffer der Dateien-App
+(Eintragsliste, Verzeichnis-Cache, Textpuffer); sie werden beim Start
+belegt, nicht pro Aktion. Flushes und Pixel sind unverändert, die
+Aufweckvorgänge liegen in der bekannten Schwankung von ±2 bis ±4 (Lauf
+60: 19/19 aus, 36/37 an). Keine Phase ist messbar schlechter als in
+Lauf 59.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
