@@ -352,6 +352,11 @@ static void fl_do_new(void) {
 static void fl_do_rename(void) {
     int n = ui_sel_count(&fl_sel);
     int idx = fl_sel_first();
+    if (n > 1) {
+        fl_say("Mehrfachauswahl", "Umbenennen geht nur für einen Eintrag. Bitte einen Eintrag auswählen.", 0);
+        fl_redraw();
+        return;
+    }
     if (n != 1 || idx < 0) {
         fl_say("Nichts ausgewählt", "Bitte genau eine Datei oder einen Ordner auswählen.", 0);
         fl_redraw();
@@ -363,21 +368,42 @@ static void fl_do_rename(void) {
     fl_redraw();
 }
 
+/* Copy or cut every selected entry. The clipboard holds up to FL_CLIP_MAX
+ * absolute paths; extra entries are reported as not taken over. */
 static void fl_do_copy_or_cut(int cut) {
-    int n = ui_sel_count(&fl_sel);
-    int idx = fl_sel_first();
-    if (n != 1 || idx < 0) {
-        fl_say("Nichts ausgewählt", "Bitte genau eine Datei oder einen Ordner auswählen.", 0);
+    int sel = ui_sel_count(&fl_sel);
+    if (sel < 1) {
+        fl_say("Nichts ausgewählt", "Bitte zuerst eine Datei oder einen Ordner auswählen.", 0);
         fl_redraw();
         return;
     }
-    char path[700];
-    if (ui_path_join(fl_path, fl_entries[idx].name, path, sizeof(path)) != 0) return;
-    fl_copy(fl_clip, sizeof(fl_clip), path);
+    fl_clip_n = 0;
+    int skipped = 0;
+    for (int i = 0; i < fl_count && i < fl_sel.n; i++) {
+        if (!ui_sel_has(&fl_sel, i)) continue;
+        if (fl_clip_n >= FL_CLIP_MAX) { skipped++; continue; }
+        char path[700];
+        if (ui_path_join(fl_path, fl_entries[i].name, path, sizeof(path)) != 0) continue;
+        fl_copy(fl_clip[fl_clip_n], sizeof(fl_clip[0]), path);
+        fl_clip_n++;
+    }
+    if (fl_clip_n < 1) {
+        fl_say("Fehler", "Die Auswahl konnte nicht übernommen werden.", 2);
+        fl_redraw();
+        return;
+    }
     fl_clip_cut = cut;
     char m[240];
-    snprintf(m, sizeof(m), "\"%s\" %s. Jetzt Zielordner öffnen und \"Einfügen\" wählen.", fl_entries[idx].name,
-             cut ? "ausgeschnitten" : "kopiert");
+    if (fl_clip_n == 1 && skipped == 0) {
+        snprintf(m, sizeof(m), "\"%s\" %s. Jetzt Zielordner öffnen und \"Einfügen\" wählen.",
+                 ui_path_base(fl_clip[0]), cut ? "ausgeschnitten" : "kopiert");
+    } else if (skipped == 0) {
+        snprintf(m, sizeof(m), "%d Einträge %s. Jetzt Zielordner öffnen und \"Einfügen\" wählen.",
+                 fl_clip_n, cut ? "ausgeschnitten" : "kopiert");
+    } else {
+        snprintf(m, sizeof(m), "%d Einträge %s, %d nicht übernommen (höchstens %d auf einmal).",
+                 fl_clip_n, cut ? "ausgeschnitten" : "kopiert", skipped, FL_CLIP_MAX);
+    }
     fl_say(cut ? "Ausgeschnitten" : "Kopiert", m, 0);
     fl_redraw();
 }
@@ -404,7 +430,7 @@ static void fl_do_empty(void) {
 }
 
 static void fl_do_paste(void) {
-    if (!fl_clip[0]) {
+    if (fl_clip_n < 1) {
         fl_say("Zwischenablage leer", "Bitte zuerst etwas kopieren oder ausschneiden.", 0);
         fl_redraw();
         return;
@@ -433,29 +459,30 @@ static void fl_act_open_cb(lv_event_t *e) {
 static void files_actions_bar(lv_obj_t *c) {
     int y = CH - FL_BAR_H + 2;
     int x = 8;
-    /* Button widths leave room for the 16 px labels so no label is clipped. */
+    /* Button widths leave room for the 16 px labels so no label is clipped;
+     * the 10 px gap keeps neighbouring buttons visibly apart. */
     if (files_in_trash()) {
         make_btn(c, "Papierkorb leeren", x, y, 168, 36, 0, fl_act_empty_cb, NULL);
-        x += 174;
+        x += 178;
         make_btn(c, "Öffnen", x, y, 88, 36, 0, fl_act_open_cb, NULL);
-        x += 94;
+        x += 98;
         make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
-        x += 118;
+        x += 122;
         make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
-        x += 94;
+        x += 98;
     } else {
         make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
-        x += 130;
+        x += 134;
         make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
-        x += 118;
+        x += 122;
         make_btn(c, "Kopieren", x, y, 88, 36, 0, fl_act_copy_cb, NULL);
-        x += 94;
+        x += 98;
         make_btn(c, "Ausschneiden", x, y, 120, 36, 0, fl_act_cut_cb, NULL);
-        x += 126;
+        x += 130;
         make_btn(c, "Einfügen", x, y, 88, 36, 0, fl_act_paste_cb, NULL);
-        x += 94;
+        x += 98;
         make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
-        x += 94;
+        x += 98;
     }
     char st[240];
     int kind = 0;
@@ -677,58 +704,73 @@ static void files_dialog_ok(void) {
     files_reload();
 }
 
+/* Paste every entry in the clipboard. Failed entries stay on the clipboard
+ * when cutting, so nothing is lost silently. */
 static void files_paste(void) {
     if (!fl_write_guard()) { fl_redraw(); return; }
-    if (!ui_files_writable(fl_clip)) {
-        fl_say("Geschützte Quelle", "Aus einem Systemordner kann nicht kopiert oder verschoben werden.", 2);
-        fl_redraw();
-        return;
-    }
-    const char *base = ui_path_base(fl_clip);
-    char dst[700], body[300];
-    if (!base[0] || ui_path_join(fl_path, base, dst, sizeof(dst)) != 0) {
-        fl_say("Fehler", "Der Name der Quelle ist ungültig.", 2);
-        fl_redraw();
-        return;
-    }
-    if (!strcmp(fl_clip, dst)) {
-        fl_say("Gleicher Ordner", "Die Quelle liegt schon in diesem Ordner.", 0);
-        fl_redraw();
-        return;
-    }
-    struct stat st;
-    if (lstat(dst, &st) == 0) {
-        snprintf(body, sizeof(body), "\"%s\" existiert hier bereits.", base);
-        fl_say("Schon vorhanden", body, 2);
-        fl_redraw();
-        return;
-    }
-    if (fl_clip_cut) {
-        int ok = rename(fl_clip, dst) == 0;
-        int e = errno;
-        if (!ok && e == EXDEV) {
-            if (fl_copy_tree(fl_clip, dst, 0) == 0 && fl_remove_tree(fl_clip, 0) == 0) ok = 1;
-            else e = errno;
+    int cut = fl_clip_cut;
+    int done = 0, failed = 0, left = 0;
+    char err[240];
+    char one[240];
+    char keep[FL_CLIP_MAX][700];
+    err[0] = 0;
+    one[0] = 0;
+    for (int k = 0; k < fl_clip_n; k++) {
+        const char *srcp = fl_clip[k];
+        const char *base = ui_path_base(srcp);
+        char dst[700];
+        const char *why = NULL;
+        int moved = 0;
+        if (!ui_files_writable(srcp)) why = "Geschützter Ordner";
+        else if (!base[0] || ui_path_join(fl_path, base, dst, sizeof(dst)) != 0) why = "Ungültiger Name";
+        else if (!strcmp(srcp, dst)) why = "Liegt schon in diesem Ordner";
+        else {
+            struct stat st;
+            if (lstat(dst, &st) == 0) why = "Existiert hier bereits";
         }
-        if (!ok) {
-            snprintf(body, sizeof(body), "\"%s\" konnte nicht verschoben werden: %s", base, fl_errtext(e));
-            fl_say("Verschieben fehlgeschlagen", body, 2);
-            fl_redraw();
-            return;
+        if (!why) {
+            if (cut) {
+                int ok = rename(srcp, dst) == 0;
+                int e = errno;
+                if (!ok && e == EXDEV) {
+                    if (fl_copy_tree(srcp, dst, 0) == 0 && fl_remove_tree(srcp, 0) == 0) ok = 1;
+                    else e = errno;
+                }
+                if (ok) moved = 1;
+                else if (!err[0]) snprintf(err, sizeof(err), "\"%s\" konnte nicht verschoben werden: %s", base, fl_errtext(e));
+            } else if (fl_copy_tree(srcp, dst, 0) == 0) {
+                moved = 1;
+            } else if (!err[0]) {
+                snprintf(err, sizeof(err), "\"%s\" konnte nicht kopiert werden: %s", base, fl_errtext(errno));
+            }
         }
-        fl_clip[0] = 0;
-        fl_clip_cut = 0;
-        snprintf(body, sizeof(body), "\"%s\" wurde hierher verschoben.", base);
-        fl_say("Verschoben", body, 1);
+        if (moved) {
+            done++;
+            if (!one[0]) snprintf(one, sizeof(one), "\"%s\"", base);
+        } else {
+            failed++;
+            if (!err[0]) snprintf(err, sizeof(err), "%s: \"%s\"", why ? why : "Fehler", base);
+            if (cut && left < FL_CLIP_MAX) {
+                fl_copy(keep[left], sizeof(keep[0]), srcp);
+                left++;
+            }
+        }
+    }
+    char body[340];
+    if (cut) {
+        for (int k = 0; k < left; k++) fl_copy(fl_clip[k], sizeof(fl_clip[0]), keep[k]);
+        fl_clip_n = left;
+        if (left == 0) fl_clip_cut = 0;
+    }
+    if (failed == 0) {
+        if (done == 1) snprintf(body, sizeof(body), "%s wurde hierher %s.", one, cut ? "verschoben" : "kopiert");
+        else snprintf(body, sizeof(body), "%d Einträge wurden hierher %s.", done, cut ? "verschoben" : "kopiert");
+        fl_say(cut ? "Verschoben" : "Kopiert", body, 1);
+    } else if (done > 0) {
+        snprintf(body, sizeof(body), "%d %s, %d nicht: %s", done, cut ? "verschoben" : "kopiert", failed, err);
+        fl_say(cut ? "Teilweise verschoben" : "Teilweise kopiert", body, 0);
     } else {
-        if (fl_copy_tree(fl_clip, dst, 0) != 0) {
-            snprintf(body, sizeof(body), "\"%s\" konnte nicht kopiert werden: %s", base, fl_errtext(errno));
-            fl_say("Kopieren fehlgeschlagen", body, 2);
-            fl_redraw();
-            return;
-        }
-        snprintf(body, sizeof(body), "\"%s\" wurde hierher kopiert.", base);
-        fl_say("Kopiert", body, 1);
+        fl_say(cut ? "Verschieben fehlgeschlagen" : "Kopieren fehlgeschlagen", err, 2);
     }
     files_reload();
 }
