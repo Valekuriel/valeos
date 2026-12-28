@@ -384,6 +384,12 @@ void ui_sel_click(UiSelection *s, int idx, int ctrl, int shift);
 int ui_sel_count(const UiSelection *s);
 int ui_sel_has(const UiSelection *s, int idx);
 void ui_sel_select_all(UiSelection *s);
+/* Keyboard navigation in a list: row the next key moves to. act is UI_KBD_UP,
+ * UI_KBD_DOWN, UI_KBD_HOME or UI_KBD_END; cur is the current row or -1 when
+ * none is current. Up from -1 goes to the last row, Down/Home to the first,
+ * End to the last. Up/Down stop at the ends. n <= 0 returns -1. */
+enum { UI_KBD_UP = 1, UI_KBD_DOWN, UI_KBD_HOME, UI_KBD_END };
+int ui_kb_step(int cur, int n, int act);
 /* Carry a selection over to a new listing: rows keep their state when an
  * entry with the same name exists in new_e; the anchor follows its entry.
  * old_n and new_n are the row counts of the old and new listing. Returns the

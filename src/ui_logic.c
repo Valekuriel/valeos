@@ -168,7 +168,9 @@ void ui_resize_clamp(int *w, int *h, int x, int y, int screen_w, int screen_h,
 int ui_grid_move(int current, int dx, int dy, int count) {
     if (count <= 0) return -1;
     int cols = 2;
-    if (current < 0 || current >= count) return 0;
+    /* No selection yet: a movement to the left/up starts at the last tile,
+     * a movement to the right/down at the first one. */
+    if (current < 0 || current >= count) return (dx < 0 || dy < 0) ? count - 1 : 0;
     int col = current % cols;
     int row = current / cols;
     int rows = (count + cols - 1) / cols;

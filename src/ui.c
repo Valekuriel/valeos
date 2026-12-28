@@ -416,6 +416,7 @@ static void files_enter_window(int id);
 static void files_nav_back(void);
 static void files_nav_fwd(void);
 static int files_undo_key(void);
+static int files_key_nav(uint32_t code, int ctrl, int shift);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"

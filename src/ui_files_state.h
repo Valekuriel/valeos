@@ -80,6 +80,7 @@ typedef struct {
     size_t text_bytes;
     /* input state */
     int ctx_row;
+    int kb_cur; /* row under the keyboard cursor, -1 = none */
     long click_ms;
     int click_row;
     /* drag and drop */
@@ -137,6 +138,7 @@ static int fl_drives_n;
 #define fl_text_trunc (F->text_trunc)
 #define fl_text_bytes (F->text_bytes)
 #define fl_ctx_row (F->ctx_row)
+#define fl_kb_cur (F->kb_cur)
 #define fl_click_ms (F->click_ms)
 #define fl_click_row (F->click_row)
 #define fl_drag_row (F->drag_row)

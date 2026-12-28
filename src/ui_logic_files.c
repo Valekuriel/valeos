@@ -321,6 +321,19 @@ void ui_sel_select_all(UiSelection *s) {
     s->anchor = n > 0 ? 0 : -1;
 }
 
+int ui_kb_step(int cur, int n, int act) {
+    if (n <= 0) return -1;
+    int last = n - 1;
+    if (cur >= n) cur = last;
+    switch (act) {
+        case UI_KBD_UP: return cur < 0 ? last : (cur > 0 ? cur - 1 : 0);
+        case UI_KBD_DOWN: return cur < 0 ? 0 : (cur < last ? cur + 1 : last);
+        case UI_KBD_HOME: return 0;
+        case UI_KBD_END: return last;
+        default: return cur < 0 ? 0 : cur;
+    }
+}
+
 int ui_sel_remap(UiSelection *s, const UiFileEntry *old_e, int old_n,
                  const UiFileEntry *new_e, int new_n) {
     if (!s) return 0;
