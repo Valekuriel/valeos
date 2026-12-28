@@ -251,10 +251,12 @@ python3 tests/qemu_actions.py key right; sleep 0.2
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/07l-locked.png"
 fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
-# Esc must not leave the lock screen.
+# Esc must not leave the lock screen. Compare the lock controls and message
+# area (not the whole screen): the large clock/date above it ticks once a
+# minute and a full-screen compare would count that clock tick as a change.
 python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/07l2-esc.png"
-fail_if_changed "$D/07l-locked.png" "$D/07l2-esc.png" "Esc left the lock screen"
+region_static "$D/07l-locked.png" "$D/07l2-esc.png" 340 380 940 640 100 "Esc left the lock screen"
 # A click on "Anmelden" with an empty field asks for a password, no unlock.
 python3 tests/qemu_actions.py click 640 520; sleep 1
 python3 tests/qemu_actions.py capture "$D/07l3-empty.png"
@@ -362,9 +364,10 @@ python3 tests/qemu_actions.py key tab; sleep 0.6
 python3 tests/qemu_actions.py key esc; sleep 0.6
 python3 tests/qemu_actions.py keyup alt; sleep 1
 python3 tests/qemu_actions.py capture "$D/w15-alttab-cancelled.png"
-# Esc must cancel: the screen after cancelling equals the screen before
-# opening the overview (same active window, no overview), so it must NOT change.
-fail_if_changed "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" "Esc cancels Alt+Tab without switching"
+# Esc must cancel: after cancelling there is no overview and the same window
+# stays in front. Check the overview area (panel 432..848 x 78..262 and the
+# window behind it) so the taskbar clock tick cannot mask a wrong result.
+region_static "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" 432 78 848 262 100 "Esc cancels Alt+Tab without switching"
 
 # Resize by edges: right edge in, left edge in, minimum width, bottom edge up.
 python3 tests/qemu_actions.py drag 1213 400 1113 400; sleep 1
