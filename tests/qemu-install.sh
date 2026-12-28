@@ -33,10 +33,14 @@ start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
   rm -f "$D/qmp.sock"
-  # Display: BIOS boots on std VGA, UEFI on bochs-display (same bochs dispi
-  # interface, no legacy VGA surface). Both are probed by OVMF/SeaBIOS and by
-  # Linux' bochs-drm. Under UEFI the guest draws through efifb into the
-  # firmware GOP framebuffer; under BIOS through bochs-drm.
+  # Display: BIOS boots on std VGA; UEFI uses bochs-display, the legacy-free
+  # linear-framebuffer variant of std VGA. Both are driven by Linux' bochs-drm
+  # (and by OVMF's QemuVideoDxe through the bochs dispi interface), so the
+  # guest sees the same 1280x800 bochs-drmdrmfb. With std VGA or virtio-vga
+  # under OVMF, QEMU 8.2's screendump keeps returning the stale GRUB frame even
+  # though the shell renders, so the test saw a frozen screen and reported
+  # lost clicks. bochs-display has no legacy VGA surface; QEMU dumps the
+  # current linear framebuffer.
   qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
@@ -51,11 +55,38 @@ wait_shell() {
 }
 stop_vm() { kill $QPID 2>/dev/null || true; wait $QPID 2>/dev/null || true; }
 fail_if_same() { if ! python3 tests/qemu_actions.py changed "$1" "$2"; then echo "CLICK NOT REGISTERED: $3"; exit 1; fi; }
+fail_if_changed() { if python3 tests/qemu_actions.py changed "$1" "$2"; then echo "UNEXPECTED CHANGE: $3"; exit 1; fi; }
+# Lock/login message box region (560x44 at W/2-280, H/2+36): text changes are
+# smaller than the full-screen threshold, so compare the box on its own.
+msg_changed() { if ! python3 tests/qemu_actions.py region_changed "$1" "$2" 360 436 920 480 40; then echo "MESSAGE NOT SHOWN: $3"; exit 1; fi; }
+wait_login() {
+  local n=$(( $2 / 2 ))
+  for i in $(seq 1 "$n"); do
+    if grep -q "valeos: login required" "$1" 2>/dev/null; then return 0; fi
+    if ! kill -0 $QPID 2>/dev/null; then echo "QEMU exited early"; return 1; fi
+    sleep 2
+  done
+  return 1
+}
 echo "== [$MODE] live boot =="
 start_vm live "$D/live-serial.log"
 sleep 2
 if ! wait_shell "$D/live-serial.log" 300; then echo "LIVE BOOT FAILED"; tail -80 "$D/live-serial.log"; cat "$D/qemu-live.out"; exit 1; fi
-sleep 8
+# Boot -> login screen (live default password "valeos") -> wrong password -> right password -> UI.
+if ! wait_login "$D/live-serial.log" 90; then echo "LIVE LOGIN SCREEN MISSING"; tail -80 "$D/live-serial.log"; cat "$D/qemu-live.out"; exit 1; fi
+sleep 2
+python3 tests/qemu_actions.py capture "$D/00-login.png" || exit 1
+python3 tests/qemu_actions.py type falsch; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/00b-login-wrong.png"
+fail_if_same "$D/00-login.png" "$D/00b-login-wrong.png" "wrong live password message"
+if grep -q "valeos: login ok" "$D/live-serial.log"; then echo "WRONG LIVE PASSWORD UNLOCKED"; exit 1; fi
+python3 tests/qemu_actions.py type valeos; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/00c-login-ok.png" || exit 1
+fail_if_same "$D/00b-login-wrong.png" "$D/00c-login-ok.png" "live login unlock"
+if ! grep -q "valeos: login ok" "$D/live-serial.log"; then echo "LIVE LOGIN NOT CONFIRMED ON SERIAL"; exit 1; fi
+sleep 6
 python3 tests/qemu_actions.py capture "$D/01-startmenu.png" || exit 1
 
 # Keyboard search in the start menu (non-blocking evidence; clear button resets).
@@ -155,7 +186,7 @@ python3 tests/qemu_actions.py capture "$D/07j-context-closed.png"
 fail_if_same "$D/07i-context.png" "$D/07j-context-closed.png" "context menu escape"
 
 # Super opens the start menu; arrow keys select the last tile (Sperren);
-# Enter locks, Enter again unlocks.
+# Enter locks; the lock screen requires the password to unlock.
 python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
@@ -163,9 +194,40 @@ for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/07l-locked.png"
 fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
+# Esc must not leave the lock screen.
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/07l2-esc.png"
+fail_if_changed "$D/07l-locked.png" "$D/07l2-esc.png" "Esc left the lock screen"
+# A click on "Anmelden" with an empty field asks for a password, no unlock.
+python3 tests/qemu_actions.py click 640 520; sleep 1
+python3 tests/qemu_actions.py capture "$D/07l3-empty.png"
+msg_changed "$D/07l2-esc.png" "$D/07l3-empty.png" "empty password message"
+if grep -q "valeos: unlock ok" "$D/live-serial.log"; then echo "CLICK UNLOCKED WITHOUT PASSWORD"; exit 1; fi
+# Wrong password: clear message, still locked.
+python3 tests/qemu_actions.py type falsch; sleep 0.5
 python3 tests/qemu_actions.py key ret; sleep 2
-python3 tests/qemu_actions.py capture "$D/07m-unlocked.png"
-fail_if_same "$D/07l-locked.png" "$D/07m-unlocked.png" "unlock"
+python3 tests/qemu_actions.py capture "$D/07l4-wrong.png"
+msg_changed "$D/07l3-empty.png" "$D/07l4-wrong.png" "wrong password message"
+if grep -q "valeos: unlock ok" "$D/live-serial.log"; then echo "WRONG PASSWORD UNLOCKED"; exit 1; fi
+# Two more wrong tries trigger the short lockout (3 tries, 15 s).
+python3 tests/qemu_actions.py type falsch; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py type falsch; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/07l5-lockout.png"
+msg_changed "$D/07l4-wrong.png" "$D/07l5-lockout.png" "lockout message"
+if ! grep -q "valeos: login wrong, locked for 15000ms" "$D/live-serial.log"; then echo "LOCKOUT NOT TRIGGERED"; tail -30 "$D/live-serial.log"; exit 1; fi
+# The right password during the lockout must not unlock.
+python3 tests/qemu_actions.py type valeos; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+if ! grep -q "valeos: login locked" "$D/live-serial.log"; then echo "LOCKOUT NOT ENFORCED"; tail -30 "$D/live-serial.log"; exit 1; fi
+if grep -q "valeos: unlock ok" "$D/live-serial.log"; then echo "UNLOCKED DURING LOCKOUT"; exit 1; fi
+sleep 16
+python3 tests/qemu_actions.py type valeos; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/07m-unlocked.png" || exit 1
+fail_if_same "$D/07l5-lockout.png" "$D/07m-unlocked.png" "unlock with password after lockout"
+if ! grep -q "valeos: unlock ok" "$D/live-serial.log"; then echo "LOCK SCREEN NOT UNLOCKED"; tail -30 "$D/live-serial.log"; exit 1; fi
 
 # Reopen the start menu with the Start button, then open the installer.
 python3 tests/qemu_actions.py click 48 776; sleep 2
@@ -182,18 +244,44 @@ fail_if_same "$D/08-disks.png" "$D/09-confirm.png" "delete partition button"
 python3 tests/qemu_actions.py type_confirm; sleep 1
 python3 tests/qemu_actions.py capture "$D/10-typed.png"
 fail_if_same "$D/09-confirm.png" "$D/10-typed.png" "on-screen keyboard"
-python3 tests/qemu_actions.py click 258 488; sleep 6
+# The install button is still disabled without a login password; choosing the
+# password field and typing "nacht" enables it (same secret for the login later).
+python3 tests/qemu_actions.py click 194 320; sleep 1
+python3 tests/qemu_actions.py type nacht; sleep 1
+python3 tests/qemu_actions.py capture "$D/10b-pw-typed.png"
+fail_if_same "$D/10-typed.png" "$D/10b-pw-typed.png" "installer password field"
+python3 tests/qemu_actions.py click 194 372; sleep 6
 python3 tests/qemu_actions.py capture "$D/11-installing.png"
-fail_if_same "$D/10-typed.png" "$D/11-installing.png" "confirm install button"
+fail_if_same "$D/10b-pw-typed.png" "$D/11-installing.png" "confirm install button"
 if ! python3 tests/qemu_actions.py wait_result "$D/12-result.png"; then echo "INSTALL FAILED OR TIMED OUT"; tail -80 "$D/live-serial.log"; stop_vm; exit 1; fi
 stop_vm; sleep 2
 echo "== [$MODE] installed boot without ISO =="
 start_vm installed "$D/installed-serial.log"
 sleep 2
 if ! wait_shell "$D/installed-serial.log" 300; then echo "INSTALLED BOOT FAILED"; tail -100 "$D/installed-serial.log"; cat "$D/qemu-installed.out"; stop_vm; exit 1; fi
-sleep 8
-python3 tests/qemu_actions.py capture "$D/13-installed.png" || exit 1
+# Installed boot: login screen before the desktop, same password as the installer.
+if ! wait_login "$D/installed-serial.log" 120; then echo "INSTALLED LOGIN SCREEN MISSING"; tail -100 "$D/installed-serial.log"; stop_vm; exit 1; fi
+sleep 2
+python3 tests/qemu_actions.py capture "$D/13-login.png" || exit 1
 grep -q "valeos: root init starting" "$D/installed-serial.log" && echo "installed root init: OK"
+python3 tests/qemu_actions.py type falsch; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/14-login-wrong.png"
+fail_if_same "$D/13-login.png" "$D/14-login-wrong.png" "installed login wrong password message"
+if grep -q "valeos: login ok" "$D/installed-serial.log"; then echo "WRONG INSTALLED PASSWORD UNLOCKED"; stop_vm; exit 1; fi
+python3 tests/qemu_actions.py type nacht; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/15-installed.png" || exit 1
+fail_if_same "$D/14-login-wrong.png" "$D/15-installed.png" "installed login unlock"
+if ! grep -q "valeos: login ok" "$D/installed-serial.log"; then echo "INSTALLED LOGIN NOT CONFIRMED"; tail -30 "$D/installed-serial.log"; stop_vm; exit 1; fi
+# Keyboard and mouse must work at once after unlocking: type into the
+# start-menu search, then close the menu with the Start button.
+python3 tests/qemu_actions.py type sys; sleep 1
+python3 tests/qemu_actions.py capture "$D/16-installed-typed.png"
+fail_if_same "$D/15-installed.png" "$D/16-installed-typed.png" "keyboard after login"
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/17-installed-click.png"
+fail_if_same "$D/16-installed-typed.png" "$D/17-installed-click.png" "mouse after login"
 stop_vm
 echo "E2E $MODE OK: screenshots in $D"
 exit 0
