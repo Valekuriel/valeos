@@ -412,6 +412,50 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
     update_chrome();
 }
 
+/* Context menu of the Settings and Network windows (0.1.0-beta.8). The same
+ * menu is opened by right click and by the menu key / Shift+F10; the menu
+ * anchor sits near the right edge of the window so the clamping is visible
+ * when a narrow window stands at the screen edge. */
+static void window_ctx_popup(int id, int px, int py) {
+    if (context_is_open) context_close();
+    ctx_win_id = id;
+    if (id == WIN_SETTINGS) {
+        const int acts[3] = { CTX_SET_APPLY, CTX_SET_REVERT, CTX_SET_CLOSE };
+        const char *labs[3] = { "Übernehmen", "Vorschau verwerfen", "Schließen" };
+        context_popup(px, py, acts, labs, 3);
+    } else {
+        const int acts[2] = { CTX_NET_REFRESH, CTX_NET_CLOSE };
+        const char *labs[2] = { "Aktualisieren", "Schließen" };
+        context_popup(px, py, acts, labs, 2);
+    }
+}
+
+static int window_ctx_keyboard(void) {
+    if (start_open || lock_is_active() || context_is_open) return 0;
+    int id = wm.active;
+    if (id != WIN_SETTINGS && id != WIN_NET) return 0;
+    if (!wm.w[id].exists || wm.w[id].minimized || !wins[id].content) return 0;
+    if (kb_focus && lv_obj_is_valid(kb_focus)) return 0;
+    UiRect r = wm.w[id].cur;
+    window_ctx_popup(id, r.x + r.w - 200, r.y + TITLE_H + 8);
+    fprintf(stderr, "valeos: win ctx key win=%d items=%d\n", id, id == WIN_SETTINGS ? 3 : 2);
+    fflush(stderr);
+    return 1;
+}
+
+static int window_right_click(int px, int py) {
+    int id = ui_wm_top_at(&wm, px, py);
+    if (id != WIN_SETTINGS && id != WIN_NET) return 0;
+    if (!wins[id].content) return 0;
+    UiRect r = wm.w[id].cur;
+    if (py < r.y + TITLE_H) return 0;
+    if (wm.active != id) focus_window(id);
+    window_ctx_popup(id, px, py);
+    fprintf(stderr, "valeos: win ctx click win=%d items=%d\n", id, id == WIN_SETTINGS ? 3 : 2);
+    fflush(stderr);
+    return 1;
+}
+
 /* Taskbar button under the pointer, or -1. */
 static int taskbar_hit(int px, int py) {
     if (settings.taskbar_top ? (py >= TASK_H) : (py < TASK_Y)) return -1;
