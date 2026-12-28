@@ -330,6 +330,28 @@ Der E2E-Lauf prüft auf dem Live-System:
   rechten Bildschirmrand schieben (`x15`/`x16`), Pos1 und Umschalt+F10: das
   Menue bleibt vollstaendig sichtbar (Serial `valeos: ctx popup n=7 ...
   right<=1272 bottom<=744`, `x17-narrow-ctx.png`), Fenster schliessen
+  (`x18-desktop.png`). Einstellungen per Doppelklick auf das Desktop-Symbol:
+  Umschalt+F10 oeffnet das Menue (`valeos: win ctx key win=3 items=3`,
+  `x20-settings-ctx.png`), Pfeil runter und Enter "Vorschau verwerfen"
+  (`valeos: settings revert`); schmal am rechten Rand (`x21`) bleibt das
+  Menue im Bild (n=3), Pos1 und Enter "Uebernehmen" speichert
+  (`valeos: settings saved to`, `x22-settings-applied.png`), Ende und Enter
+  "Schliessen" schliesst das Fenster (`x23-settings-closed.png`). Netzwerk
+  ueber die Startmenue-Suche `netzwerk` oeffnen (`x24-network.png`),
+  Umschalt+F10 (`valeos: win ctx key win=5 items=2`, `x25-network-ctx.png`),
+  Enter "Aktualisieren", Ende und Enter "Schliessen"
+  (`x26-network-closed.png`). Startmenue-Suche: `xyz` ohne Treffer
+  (`x27-search-none.png`), Feld leeren zeigt die Kacheln
+  (`x28-search-empty.png`), `e` viele Treffer (`x29-search-many.png`),
+  Umschalt+F10 (`valeos: start ctx key items=2`, `x30-search-ctx.png`),
+  Ende und Enter "Suche leeren" (`x31-search-cleared.png`), Esc schliesst
+  das Startmenue (`x32-desktop.png`). Dateien-Suche: Feld anklicken, `e`
+  (`valeos: files search q="e" hits=2`, `x33-files-search.png`),
+  Umschalt+F10 im Suchfeld (`valeos: files ctx key row=0 items=7`,
+  `x34-files-search-ctx.png`), Esc, Feld leeren (`q="" hits=3`,
+  `x35-files-search-empty.png`), `xyz` (`q="xyz" hits=0`,
+  `x36-files-search-none.png`), leeren und Fenster schliessen
+  (`x37-desktop.png`).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
