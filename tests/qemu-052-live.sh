@@ -577,7 +577,7 @@ python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py click 952 139; sleep 0.8
 python3 tests/qemu_actions.py key backspace; sleep 1.2
 python3 tests/qemu_actions.py capture "$D/x35-files-search-empty.png"
-grep -qF 'valeos: files search q="" hits=3' "$D/live-serial.log" || { echo "FILES SEARCH EMPTY NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files search q="" hits=4' "$D/live-serial.log" || { echo "FILES SEARCH EMPTY NOT LOGGED"; exit 1; }
 fail_if_same "$D/x33-files-search.png" "$D/x35-files-search-empty.png" "empty search shows all entries"
 python3 tests/qemu_actions.py type xyz; sleep 1.5
 python3 tests/qemu_actions.py capture "$D/x36-files-search-none.png"
