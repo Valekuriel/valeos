@@ -1,15 +1,56 @@
-# ValeOS 0.1.0-beta.3
+# ValeOS 0.1.0-beta.4
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Dritter Stand der Beta-Reihe (`0.1.0-beta.2` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.3-amd64.iso` und `.sha256`), dazu
+Vierter Stand der Beta-Reihe (`0.1.0-beta.3` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.4-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.3
+## Neu in 0.1.0-beta.4
+
+- **Bug-Sweep Dateien- und Fensterlogik.** Gefunden und behoben:
+  - Schließen eines Dateien-Fensters mit offener Bildvorschau konnte den
+    Bild-Zeiger ein zweites Mal freigeben (Fenster löscht seine Widgets, der
+    Reset löschte das Bild-Widget noch einmal). Jetzt wird nur ein noch
+    gültiges Widget angefasst.
+  - Nach einem Neuladen konnte ein Klick auf die Zeile mit der alten
+    Doppelklick-Nummer die Datei öffnen, statt sie auszuwählen. Der
+    Klick-Zustand wird beim Laden zurückgesetzt.
+  - Ein Ordner ließ sich per Ziehen oder Ausschneiden/Einfügen in sich
+    selbst oder in einen seiner Unterordner verschieben und schlug dann mit
+    einer unklaren Fehlermeldung fehl. Das wird jetzt vorher abgelehnt
+    ("kann nicht in sich selbst verschoben werden").
+  - Ein Ablegen auf den eigenen Ordner (Ziel = Quellordner des Eintrags)
+    meldete "0 Einträge kopiert". Jetzt kommt eine klare Meldung
+    ("liegt schon im Zielordner").
+  - Zurück/Vor lassen die Statuszeile nicht mehr mit der Meldung aus dem
+    vorigen Ordner stehen.
+- **Mehrfachauswahl sauber getrennt.** Klick wählt nur diese Zeile,
+  Umschalt-Klick wählt den Bereich vom Anker bis zur Zeile (ersetzt die
+  Auswahl), Strg-Klick schaltet genau eine Zeile um, Strg+Umschalt-Klick
+  ergänzt den Bereich. Die Auswahl bleibt beim Neuladen des Fensters
+  erhalten (Sortieren, Suchen, Aktualisieren, nach Verschieben/Kopieren,
+  Wiederöffnen), solange der Eintrag noch da ist; der Anker folgt seinem
+  Eintrag. Beim Ordnerwechsel wird sie geleert. Jede Auswahländerung und
+  jedes Wiederherstellen steht im Serial-Log (`valeos: files sel ...`).
+- **Rückgängig für Verschieben und Kopieren.** Jedes Verschieben oder
+  Kopieren in einem Dateien-Fenster (Einfügen, Ausschneiden+Einfügen,
+  Drag and Drop) legt einen Stapel mit Quell- und Zielpfaden an (bis zu
+  3 Schritte je Fenster, 16 Einträge je Schritt). Strg+Z oder
+  "Rückgängig" im Listen-Kontextmenü nimmt den letzten Schritt zurück:
+  eine Kopie wird wieder entfernt, ein Verschieben wird zurückverschoben.
+  Vorhandene Ziele werden nie überschrieben; Teilerfolge und Fehler kommen
+  als Meldung und als Log-Zeile
+  (`valeos: files undo kind=move|copy n=... ok=... failed=...`).
+- **Tests:** neue Unit-Tests für Auswahlbereich, Auswahl-Übernahme beim
+  Neuladen und die Selbst-Verschieben-Prüfung (`tests/test_ui_logic_053.inc`),
+  E2E in BIOS und UEFI um Strg+Z (zweimal), Klick/Umschalt/Strg-Auswahl und
+  Auswahl-Erhalt beim Neuladen erweitert, neue Screenshots `u01`–`u06`.
+
+## Enthalten aus 0.1.0-beta.3
 
 - **Zwei Dateien-Fenster gleichzeitig.** Die App kann zweimal offen sein:
   einmal über Kachel, Desktop-Symbol oder Suche `dateien` geöffnet, öffnet
