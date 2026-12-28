@@ -446,3 +446,25 @@ python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/x14-bilder-list.png"
 fail_if_same "$D/x13-image-next-key.png" "$D/x14-bilder-list.png" "Zurueck returns to the image list"
 # Narrow window (minimum width 429 px) at the right screen edge: the list
+# context menu stays fully on screen (right <= 1272, bottom <= 744).
+python3 tests/qemu_actions.py drag 1213 400 490 400; sleep 2
+python3 tests/qemu_actions.py capture "$D/x15-narrow.png"
+python3 tests/qemu_actions.py drag 300 90 1100 90; sleep 2
+python3 tests/qemu_actions.py capture "$D/x16-narrow-right.png"
+python3 tests/qemu_actions.py key home; sleep 1
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x17-narrow-ctx.png"
+CTX=$(grep 'valeos: ctx popup' "$D/live-serial.log" | tail -1)
+echo "$CTX" | grep -q 'n=7 ' || { echo "NARROW CTX NOT LOGGED"; exit 1; }
+RT=$(echo "$CTX" | sed -n 's/.*right=\([0-9]*\).*/\1/p')
+BT=$(echo "$CTX" | sed -n 's/.*bottom=\([0-9]*\).*/\1/p')
+[ -n "$RT" ] && [ "$RT" -le 1272 ] || { echo "NARROW CTX CUT OFF RIGHT"; exit 1; }
+[ -n "$BT" ] && [ "$BT" -le 744 ] || { echo "NARROW CTX CUT OFF BOTTOM"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+# Close the narrow window (it sits at x=851): plain desktop again.
+python3 tests/qemu_actions.py click 874 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/x18-desktop.png"
+fail_if_same "$D/x17-narrow-ctx.png" "$D/x18-desktop.png" "close button closes the narrow window"
+# Settings: context menu by keyboard (Uebernehmen, Vorschau verwerfen,
