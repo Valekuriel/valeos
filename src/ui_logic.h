@@ -376,6 +376,17 @@ void ui_sel_click(UiSelection *s, int idx, int ctrl, int shift);
 int ui_sel_count(const UiSelection *s);
 int ui_sel_has(const UiSelection *s, int idx);
 void ui_sel_select_all(UiSelection *s);
+/* Carry a selection over to a new listing: rows keep their state when an
+ * entry with the same name exists in new_e; the anchor follows its entry.
+ * old_n and new_n are the row counts of the old and new listing. Returns the
+ * number of rows selected in the new listing. */
+int ui_sel_remap(UiSelection *s, const UiFileEntry *old_e, int old_n,
+                 const UiFileEntry *new_e, int new_n);
+
+/* 1 when moving the entries of the folder src_dir into dst_dir would move a
+ * folder into itself or into one of its subfolders. Both paths are
+ * normalised; invalid or NULL paths return 0. */
+int ui_move_into_self(const char *src_dir, const char *dst_dir);
 
 /* Free name inside the trash folder: "name", then "name (2)", "name (3)" ...
  * For files with an extension the extension stays at the end ("bild (2).bmp").

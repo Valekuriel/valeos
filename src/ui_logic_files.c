@@ -290,6 +290,48 @@ void ui_sel_select_all(UiSelection *s) {
     s->anchor = n > 0 ? 0 : -1;
 }
 
+int ui_sel_remap(UiSelection *s, const UiFileEntry *old_e, int old_n,
+                 const UiFileEntry *new_e, int new_n) {
+    if (!s) return 0;
+    if (old_n < 0) old_n = 0;
+    if (old_n > UI_SEL_MAX) old_n = UI_SEL_MAX;
+    if (new_n < 0) new_n = 0;
+    if (new_n > UI_SEL_MAX) new_n = UI_SEL_MAX;
+    unsigned char next[UI_SEL_MAX];
+    unsigned char used[UI_SEL_MAX];
+    memset(next, 0, sizeof(next));
+    memset(used, 0, sizeof(used));
+    int anchor = -1;
+    for (int i = 0; i < new_n && new_e; i++) {
+        for (int j = 0; j < old_n && old_e; j++) {
+            if (!ui_sel_has(s, j) || used[j]) continue;
+            if (strcmp(old_e[j].name, new_e[i].name) != 0) continue;
+            next[i] = 1;
+            used[j] = 1;
+            break;
+        }
+    }
+    if (s->anchor >= 0 && s->anchor < old_n && old_e && new_e) {
+        for (int i = 0; i < new_n; i++) {
+            if (strcmp(old_e[s->anchor].name, new_e[i].name) == 0) { anchor = i; break; }
+        }
+    }
+    s->n = new_n;
+    s->anchor = anchor;
+    memset(s->on, 0, sizeof(s->on));
+    for (int i = 0; i < new_n; i++) s->on[i] = next[i];
+    return ui_sel_count(s);
+}
+
+int ui_move_into_self(const char *src_dir, const char *dst_dir) {
+    char s[1024], d[1024];
+    if (!src_dir || !dst_dir) return 0;
+    if (ui_path_normalize(src_dir, s, sizeof(s)) != 0) return 0;
+    if (ui_path_normalize(dst_dir, d, sizeof(d)) != 0) return 0;
+    if (s[0] == '/' && s[1] == 0) return 1; /* every folder is below the root */
+    return path_under(d, s);
+}
+
 void ui_trash_name(const char *name, const char *const *taken, int ntaken, char *out, size_t n) {
     if (!out || n == 0) return;
     if (!name || !name[0]) name = "datei";
