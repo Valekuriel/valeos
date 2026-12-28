@@ -73,7 +73,7 @@ static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_
     return o;
 }
 
-static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color) {
+static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color) {
     lv_obj_t *box = lv_obj_create(parent);
     lv_obj_set_pos(box, x, y);
     lv_obj_set_size(box, size, size);
@@ -106,6 +106,12 @@ static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uin
                 icon_part(box, 5 + ((i * 7 + 2) % (s - 12)), yy - 3, 4, 8, color);
             }
             break;
+        case APP_NET:
+            icon_part(box, 2, s / 2 - 1, s - 4, 2, color);
+            icon_part(box, 2, 3, 2, s - 6, color);
+            icon_part(box, s - 4, 3, 2, s - 6, color);
+            icon_part(box, s / 2 - 2, s - 7, 4, 4, color);
+            break;
         case APP_STORE:
             for (int i = 0; i < 2; i++)
                 for (int j = 0; j < 2; j++)
@@ -128,6 +134,26 @@ static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uin
         case APP_LOCK + 1:
         default:
             break;
+    }
+    return box;
+}
+
+static void make_app_icon(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color) {
+    (void)make_app_icon_obj(parent, app, x, y, size, color);
+}
+
+/* Recolor the flat parts of an icon drawn by make_app_icon_obj. */
+static void icon_recolor(lv_obj_t *box, uint32_t color) {
+    if (!box) return;
+    uint32_t n = lv_obj_get_child_cnt(box);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(box, i);
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            lv_obj_set_style_text_color(c, lv_color_hex(color), 0);
+        } else {
+            lv_obj_set_style_bg_color(c, lv_color_hex(color), 0);
+            lv_obj_set_style_border_color(c, lv_color_hex(color), 0);
+        }
     }
 }
 
@@ -165,15 +191,16 @@ static void help_page(lv_obj_t *c) {
                "Maus:\n"
                "  Start-Knopf oder Kachel öffnet Programme.  Rechte Maustaste öffnet das Kontextmenü.\n"
                "  Titelleiste ziehen verschiebt ein Fenster.  An den linken/rechten/oberen Rand ziehen dockt es an.\n"
-               "  Ecke unten rechts ziehen ändert die Größe.  Aufgabenleiste: Klick wechselt, minimiert oder holt zurück.\n\n"
+               "  Ecke unten rechts oder ein Rand ziehen ändert die Größe.  Doppelklick auf die Titelleiste maximiert.\n"
+               "  Aufgabenleiste: Klick holt das Fenster nach vorn, noch einmal klickt minimiert.  Rechte Maustaste öffnet das Fenstermenü.\n\n"
                "Tastatur:\n"
                "  Super                         Startmenü öffnen und schließen\n"
                "  Pfeiltasten, Enter           Kacheln im Startmenü wählen und öffnen\n"
-               "  Tippen im Startmenü           Suche;  Tab wechselt den Fokus, Esc schließt\n"
+               "  Tippen im Startmenü           Suche nach Programmen und Einstellungen;  Enter startet den ersten Treffer\n"
                "  Super + Pfeil links/rechts    Fenster links/rechts andocken\n"
                "  Super + Pfeil oben/unten      Maximieren / Minimieren\n"
                "  Super + L                     Bildschirm sperren\n"
-               "  Alt + Tab                     Nächstes Fenster in den Vordergrund\n"
+               "  Alt + Tab halten und Tab      Übersicht aller Fenster;  loslassen wechselt, Esc bricht ab\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n\n"
                "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
@@ -191,61 +218,46 @@ static void ctx_backdrop_cb(lv_event_t *e) {
     context_close();
 }
 
+/* Actions used by the desktop context menu and the window (taskbar) menu. */
+enum {
+    CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL,
+    CTX_WIN_MIN = 10, CTX_WIN_RESTORE, CTX_WIN_CLOSE
+};
+static int ctx_win_id = -1;
+
 static void ctx_item_cb(lv_event_t *e) {
     int action = (int)(intptr_t)lv_event_get_user_data(e);
+    int wid = ctx_win_id;
     context_close();
-    if (action == 0) open_app(APP_SETTINGS);
-    else if (action == 1) start_menu_set_open(1);
-    else if (action == 2) lock_show();
-    else if (action == 3) { if (active_win >= 0) close_window(active_win); }
-    else if (action == 4) { open_app(APP_HELP); }
-    else if (action == 5) {
-        for (int i = 0; i < WIN_COUNT; i++) {
-            if (wins[i].exists && !wins[i].minimized) {
-                wins[i].minimized = 1;
-                lv_obj_add_flag(wins[i].win, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        active_win = -1;
+    if (action == CTX_SETTINGS) open_app(APP_SETTINGS);
+    else if (action == CTX_START) start_menu_set_open(1);
+    else if (action == CTX_LOCK) lock_show();
+    else if (action == CTX_CLOSE) { if (wm.active >= 0) close_window(wm.active); }
+    else if (action == CTX_HELP) open_app(APP_HELP);
+    else if (action == CTX_MINALL) {
+        ui_wm_minimize_all(&wm);
         hover_reset();
         preview_hide();
-        update_chrome();
+        windows_sync();
         update_focus_for_input();
-    }
+    } else if (action == CTX_WIN_MIN) window_minimize(wid);
+    else if (action == CTX_WIN_RESTORE) focus_window(wid);
+    else if (action == CTX_WIN_CLOSE) close_window(wid);
 }
 
 static void context_close(void) {
-    if (!ctx_backdrop) return;
+    if (!ctx_backdrop) { ctx_win_id = -1; return; }
     lv_obj_del(ctx_backdrop);
     ctx_backdrop = NULL;
     ctx_menu = NULL;
     context_is_open = 0;
+    ctx_win_id = -1;
     focus_clear();
     update_chrome();
 }
 
-static void context_open(int x, int y) {
-    if (lock_is_active()) return;
-    if (ctx_backdrop) {
-        lv_obj_del(ctx_backdrop);
-        ctx_backdrop = NULL;
-        ctx_menu = NULL;
-        context_is_open = 0;
-    }
-    if (start_open) start_menu_set_open(0);
-    preview_hide();
-    focus_clear();
-    enum { CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL };
-    int actions[6];
-    const char *labels[6];
-    int n = 0;
-    actions[n] = CTX_SETTINGS; labels[n++] = "Einstellungen";
-    actions[n] = CTX_START; labels[n++] = "Startmenü öffnen";
-    actions[n] = CTX_HELP; labels[n++] = "Hilfe und Shortcuts";
-    actions[n] = CTX_LOCK; labels[n++] = "Bildschirm sperren";
-    if (active_win >= 0 && wins[active_win].exists) { actions[n] = CTX_CLOSE; labels[n++] = "Aktives Fenster schließen"; }
-    actions[n] = CTX_MINALL; labels[n++] = "Alle Fenster minimieren";
-
+/* Build a floating menu with the given actions at (x, y), clamped to the work area. */
+static void context_popup(int x, int y, const int *actions, const char **labels, int n) {
     ctx_backdrop = lv_obj_create(lv_layer_top());
     lv_obj_set_pos(ctx_backdrop, 0, 0);
     lv_obj_set_size(ctx_backdrop, W, H);
@@ -281,6 +293,52 @@ static void context_open(int x, int y) {
     context_is_open = 1;
     lv_obj_move_foreground(ctx_backdrop);
     update_chrome();
+}
+
+/* Taskbar button under the pointer, or -1. */
+static int taskbar_hit(int px, int py) {
+    if (py < H - TASK_H) return -1;
+    for (int id = 0; id < WIN_COUNT; id++) {
+        AppWin *w = &wins[id];
+        if (!wm.w[id].exists || !w->task_btn) continue;
+        if (lv_obj_has_flag(w->task_btn, LV_OBJ_FLAG_HIDDEN)) continue;
+        int bx = lv_obj_get_x(w->task_btn), by = (H - TASK_H) + lv_obj_get_y(w->task_btn);
+        int bw = lv_obj_get_width(w->task_btn), bh = lv_obj_get_height(w->task_btn);
+        if (px >= bx && px < bx + bw && py >= by && py < by + bh) return id;
+    }
+    return -1;
+}
+
+static void context_open(int x, int y) {
+    if (lock_is_active()) return;
+    if (ctx_backdrop) {
+        lv_obj_del(ctx_backdrop);
+        ctx_backdrop = NULL;
+        ctx_menu = NULL;
+        context_is_open = 0;
+    }
+    if (start_open) start_menu_set_open(0);
+    preview_hide();
+    focus_clear();
+    int tid = taskbar_hit(x, y);
+    if (tid >= 0 && wm.w[tid].exists) {
+        ctx_win_id = tid;
+        const int actions[3] = { CTX_WIN_MIN, CTX_WIN_RESTORE, CTX_WIN_CLOSE };
+        const char *labels[3] = { "Minimieren", "Wiederherstellen", "Schließen" };
+        context_popup(x, y, actions, labels, 3);
+        return;
+    }
+    ctx_win_id = -1;
+    int actions[6];
+    const char *labels[6];
+    int n = 0;
+    actions[n] = CTX_SETTINGS; labels[n++] = "Einstellungen";
+    actions[n] = CTX_START; labels[n++] = "Startmenü öffnen";
+    actions[n] = CTX_HELP; labels[n++] = "Hilfe und Shortcuts";
+    actions[n] = CTX_LOCK; labels[n++] = "Bildschirm sperren";
+    if (wm.active >= 0 && wm.w[wm.active].exists) { actions[n] = CTX_CLOSE; labels[n++] = "Aktives Fenster schließen"; }
+    actions[n] = CTX_MINALL; labels[n++] = "Alle Fenster minimieren";
+    context_popup(x, y, actions, labels, n);
 }
 
 /* ---------- toast notifications ---------- */
@@ -353,7 +411,8 @@ static void focus_next(int dir) {
         focus_collect(start_menu, list, &n, 128);
     } else {
         focus_collect(lv_layer_top(), list, &n, 128);
-        if (active_win >= 0 && wins[active_win].exists) focus_collect(wins[active_win].win, list, &n, 128);
+        if (wm.active >= 0 && wm.w[wm.active].exists && !wm.w[wm.active].minimized)
+            focus_collect(wins[wm.active].win, list, &n, 128);
         else focus_collect(desktop, list, &n, 128);
     }
     if (n == 0) return;
@@ -366,27 +425,17 @@ static void focus_next(int dir) {
 }
 
 static void cycle_windows(void) {
-    if (WIN_COUNT < 1) return;
-    int start = active_win >= 0 ? active_win : 0;
+    if (wm.active < 0) return;
+    int start = wm.active;
     for (int k = 1; k <= WIN_COUNT; k++) {
         int id = (start + k) % WIN_COUNT;
-        if (wins[id].exists) { focus_window(id); return; }
+        if (wm.w[id].exists) { focus_window(id); return; }
     }
 }
 
 static void window_min_active(void) {
-    if (active_win < 0) return;
-    AppWin *w = &wins[active_win];
-    if (!w->exists) return;
-    int id = active_win;
-    w->minimized = 1;
-    lv_obj_add_flag(w->win, LV_OBJ_FLAG_HIDDEN);
-    active_win = -1;
-    hover_reset();
-    preview_hide();
-    update_chrome();
-    update_focus_for_input();
-    (void)id;
+    if (wm.active < 0) return;
+    window_minimize(wm.active);
 }
 
 static int shell_key_event(uint32_t code, int value) {
@@ -402,11 +451,24 @@ static int shell_key_event(uint32_t code, int value) {
         return 1;
     }
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) {
-        alt_down = value ? 1 : 0;
+        if (value == 1) { alt_down = 1; return 1; }
+        /* Releasing Alt commits an open Alt+Tab overview. */
+        alt_down = 0;
+        if (alt_tab.open) {
+            int id = ui_alt_tab_commit(&wm, &alt_tab);
+            alt_tab_overlay_hide();
+            if (id >= 0) focus_window(id);
+        }
         return 1;
     }
     if (value != 1) return 0;
 
+    if (alt_tab.open && code == KEY_ESC) {
+        /* Esc cancels the window switch without changing focus. */
+        ui_alt_tab_cancel(&alt_tab);
+        alt_tab_overlay_hide();
+        return 1;
+    }
     if (lock_is_active()) {
         if (code == KEY_ESC) return 1;            /* Esc never leaves the lock screen */
         if (code == KEY_ENTER || code == KEY_KPENTER) { lock_submit(); return 1; }
@@ -417,17 +479,23 @@ static int shell_key_event(uint32_t code, int value) {
         if (code == KEY_L) { lock_show(); return 1; }
         if (code == KEY_ENTER || code == KEY_KPENTER) { start_menu_set_open(1); return 1; }
         if (code == KEY_TAB) { cycle_windows(); return 1; }
-        if (active_win >= 0 && wins[active_win].exists) {
-            if (code == KEY_LEFT) { window_snap(active_win, UI_SNAP_LEFT); return 1; }
-            if (code == KEY_RIGHT) { window_snap(active_win, UI_SNAP_RIGHT); return 1; }
-            if (code == KEY_UP) { window_snap(active_win, UI_SNAP_MAX); return 1; }
+        if (wm.active >= 0 && wm.w[wm.active].exists) {
+            if (code == KEY_LEFT) { window_snap(wm.active, UI_SNAP_LEFT); return 1; }
+            if (code == KEY_RIGHT) { window_snap(wm.active, UI_SNAP_RIGHT); return 1; }
+            if (code == KEY_UP) { window_snap(wm.active, UI_SNAP_MAX); return 1; }
             if (code == KEY_DOWN) { window_min_active(); return 1; }
         }
         return 1;
     }
     if (alt_down) {
-        if (code == KEY_TAB) { cycle_windows(); return 1; }
-        if (code == KEY_F4) { if (active_win >= 0) close_window(active_win); return 1; }
+        if (code == KEY_TAB) {
+            if (!alt_tab.open) ui_alt_tab_begin(&wm, &alt_tab);
+            else ui_alt_tab_next(&wm, &alt_tab, shift_down ? -1 : 1);
+            if (alt_tab.open) alt_tab_overlay_show();
+            return 1;
+        }
+        if (alt_tab.open) return 1;              /* swallow other keys while the overview is open */
+        if (code == KEY_F4) { if (wm.active >= 0) close_window(wm.active); return 1; }
         return 0;
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
