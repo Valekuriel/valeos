@@ -271,8 +271,6 @@ enum {
     CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL,
     CTX_WIN_MIN = 10, CTX_WIN_RESTORE, CTX_WIN_CLOSE
 };
-static int ctx_win_id = -1;
-
 static void ctx_item_cb(lv_event_t *e) {
     int action = (int)(intptr_t)lv_event_get_user_data(e);
     int wid = ctx_win_id;
@@ -291,7 +289,7 @@ static void ctx_item_cb(lv_event_t *e) {
     } else if (action == CTX_WIN_MIN) window_minimize(wid);
     else if (action == CTX_WIN_RESTORE) focus_window(wid);
     else if (action == CTX_WIN_CLOSE) close_window(wid);
-    else if (action >= CTX_FILE_BASE) files_ctx_action(action);
+    else if (action >= CTX_FILE_BASE && wid >= 0) files_ctx_action(action, wid);
 }
 
 static void context_close(void) {
@@ -526,7 +524,9 @@ static int shell_key_event(uint32_t code, int value) {
         }
         if (alt_tab.open) return 1;              /* swallow other keys while the overview is open */
         if (code == KEY_F4) { if (wm.active >= 0) close_window(wm.active); return 1; }
-        if (wm.w[WIN_FILES].exists && !wm.w[WIN_FILES].minimized) {
+        int fwin = files_active_window();
+        if (fwin >= 0) {
+            files_ctx_use_window(fwin);
             if (code == KEY_LEFT) { files_nav_back(); return 1; }
             if (code == KEY_RIGHT) { files_nav_fwd(); return 1; }
         }
@@ -537,13 +537,7 @@ static int shell_key_event(uint32_t code, int value) {
         if (notif_is_open) { notif_close(); return 1; }
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }
-        if (fl_dialog_mode && fl_dialog) { files_dialog_cancel(); return 1; }
-        if (kb_focus && (kb_focus == fl_ta_path || kb_focus == fl_ta_search || kb_focus == fl_input_ta)) {
-            kb_focus = NULL;
-            fl_kb_which = 0;
-            update_focus_for_input();
-            return 1;
-        }
+        if (files_key_esc()) return 1;
         if (key_focus) { focus_clear(); update_focus_for_input(); return 1; }
         return 0;
     }

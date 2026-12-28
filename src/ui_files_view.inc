@@ -1,14 +1,7 @@
 /* ---------- files app: actions, dialogs, viewer, context menu ----------
  * Included from ui_files.inc. Every filesystem change goes through the write
  * guard (ui_files_writable) and reports its result as a notification. */
-#define FL_TEXT_VIEW_MAX 8192
-#define FL_FILE_READ_MAX (8u * 1024u * 1024u)
-
-static UiImage fl_img;
-static int fl_img_valid;
-static char *fl_text;
-static int fl_text_trunc;
-static size_t fl_text_bytes;
+#define FL_TEXT_VIEW_MAX FL_VIEW_MAX
 
 static void files_free_image(void) {
     if (fl_img_obj) {
@@ -441,14 +434,14 @@ static void fl_do_refresh(void) {
     files_reload();
 }
 
-static void fl_act_new_cb(lv_event_t *e) { (void)e; context_close(); fl_do_new(); }
-static void fl_act_rename_cb(lv_event_t *e) { (void)e; context_close(); fl_do_rename(); }
-static void fl_act_copy_cb(lv_event_t *e) { (void)e; context_close(); fl_do_copy_or_cut(0); }
-static void fl_act_cut_cb(lv_event_t *e) { (void)e; context_close(); fl_do_copy_or_cut(1); }
-static void fl_act_paste_cb(lv_event_t *e) { (void)e; context_close(); fl_do_paste(); }
-static void fl_act_delete_cb(lv_event_t *e) { (void)e; context_close(); fl_do_delete(); }
-static void fl_act_empty_cb(lv_event_t *e) { (void)e; context_close(); fl_do_empty(); }
-static void fl_act_open_cb(lv_event_t *e) {
+static void fl_act_new_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_new(); }
+static void fl_act_rename_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_rename(); }
+static void fl_act_copy_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_copy_or_cut(0); }
+static void fl_act_cut_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_copy_or_cut(1); }
+static void fl_act_paste_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_paste(); }
+static void fl_act_delete_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_delete(); }
+static void fl_act_empty_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_empty(); }
+static void fl_act_open_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     int idx = fl_sel_first();
     if (idx >= 0) files_open_row(idx);
@@ -774,7 +767,8 @@ static void files_paste(void) {
 }
 
 /* ---------- right-click menu inside the list ---------- */
-static void files_ctx_action(int action) {
+static void files_ctx_action(int action, int wid) {
+    files_ctx_use_window(wid);
     int row = fl_ctx_row;
     fl_ctx_row = -1;
     if (action == CTX_FILE_OPEN) {
@@ -791,15 +785,17 @@ static void files_ctx_action(int action) {
 /* Called from the pointer handler for a right button press. Returns 1 when
  * the Files window handled it (its own menu opened or swallowed). */
 static int files_right_click(int px, int py) {
-    if (!wm.w[WIN_FILES].exists || wm.active != WIN_FILES || wm.w[WIN_FILES].minimized) return 0;
+    int ck = files_ctx_of_window(wm.active);
+    if (ck < 0 || !wm.w[wm.active].exists || wm.w[wm.active].minimized) return 0;
+    F = &flw[ck];
     if (fl_view != 0 || fl_dialog_mode != 0) {
         if (context_is_open) context_close();
         return 1;
     }
-    UiRect r = wm.w[WIN_FILES].cur;
+    UiRect r = wm.w[wm.active].cur;
     int lx = px - r.x;
     int ly = py - r.y - TITLE_H;
-    if (lx < FL_SIDE_W + 8 || lx >= CW - 14 || ly < FL_LIST_Y || ly >= CH - FL_BAR_H - 4) return 0;
+    if (lx < FL_SIDE_W + 8 || lx >= r.w - 14 || ly < FL_LIST_Y || ly >= r.h - TITLE_H - FL_BAR_H - 4) return 0;
     int idx = -1;
     if (fl_list) {
         int sy = (int)lv_obj_get_scroll_y(fl_list);
@@ -808,6 +804,7 @@ static int files_right_click(int px, int py) {
         if (row >= 0 && row < fl_count && rel - row * FL_ROW_H < FL_ROW_H - 2) idx = row;
     }
     if (context_is_open) context_close();
+    ctx_win_id = wm.active;
     fl_ctx_row = idx;
     if (idx >= 0) {
         if (!ui_sel_has(&fl_sel, idx)) {
