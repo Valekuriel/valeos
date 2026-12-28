@@ -2,6 +2,7 @@
  * menu and movable windows. LVGL on fbdev with evdev pointer and keyboard. */
 #define _GNU_SOURCE
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -95,6 +96,7 @@ static lv_obj_t *desktop;
 static lv_obj_t *hover_obj;
 static lv_obj_t *kb_focus;
 static int shift_down = 0;
+static int ctrl_down = 0;
 
 /* Desktop widgets (on the top layer, above all windows). */
 static lv_obj_t *topbar, *taskbar, *start_menu;
@@ -105,10 +107,10 @@ static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
 
 /* ---------- app registry ---------- */
-enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
+enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_FILES, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
 static const char *const app_names[APP_COUNT] = {
     "Installieren", "Laufwerke", "System", "Einstellungen",
-    "Netzwerk", "App-Store", "Hilfe", "Sperren"
+    "Netzwerk", "Dateien", "App-Store", "Hilfe", "Sperren"
 };
 static const char *const app_subs[APP_COUNT] = {
     "Partition löschen, ValeOS installieren",
@@ -116,11 +118,12 @@ static const char *const app_subs[APP_COUNT] = {
     "Version, Kernel und Speicher",
     "Hintergrund, Uhrzeit, Animation",
     "Status der Netzwerkanschlüsse",
+    "Ordner, Dateien und Papierkorb",
     "Flathub · folgt als nächstes Stück",
     "Tastatur, Maus und Shortcuts",
     "Sperrt die Oberfläche"
 };
-static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 1, 1, 1 };
+static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 0, 1, 1, 1 };
 static const char *const group_names[APP_GROUP_COUNT] = { "System & Geräte", "Weitere Programme" };
 
 /* Start-menu search: applications and settings pages with extra keywords.
@@ -138,6 +141,7 @@ static const StartItem start_items[] = {
     { "System", "Version, Kernel und Speicher", "system version kernel speicher firmware info", APP_SYSTEM, -1 },
     { "Einstellungen", "Hintergrund, Uhrzeit, Animation", "einstellungen hintergrund uhrzeit akzent", APP_SETTINGS, -1 },
     { "Netzwerk", "Status der Netzwerkanschlüsse", "netzwerk netz lan internet verbindung status", APP_NET, -1 },
+    { "Dateien", "Ordner, Dateien und Papierkorb", "dateien files ordner explorer durchsuchen papierkorb laufwerk", APP_FILES, -1 },
     { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
     { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
     { "Sperren", "Sperrt die Oberfläche", "sperren lock bildschirm", APP_LOCK, -1 },
@@ -188,7 +192,12 @@ static const char *L(const char *de, const char *en) { return settings.lang ? en
 /* ---------- windows ----------
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
  * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_COUNT };
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_COUNT };
+/* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
+enum {
+    CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
+    CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_NEW, CTX_FILE_REFRESH
+};
 typedef struct {
     lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
     lv_obj_t *h_left, *h_right, *h_bottom;
@@ -372,6 +381,7 @@ static void lock_typed(void);
 static int lock_is_active(void);
 static void context_open(int x, int y);
 static void context_close(void);
+static void context_popup(int x, int y, const int *actions, const char **labels, int n);
 static void desktop_icons_build(void);
 static void toast_show(const char *msg, int ok);
 static void notify_push(const char *app, const char *title, const char *body, int kind);
@@ -399,8 +409,13 @@ static void alt_tab_overlay_hide(void);
 static void render_network(lv_obj_t *c);
 static void clock_update_cb(lv_timer_t *t);
 static int read_network_status(char *out, size_t n);
+static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color);
+static void files_enter(void);
+static void files_nav_back(void);
+static void files_nav_fwd(void);
 
 #include "ui_pages.inc"
+#include "ui_files.inc"
 #include "ui_desktop.inc"
 #include "ui_shell.inc"
 #include "ui_notify.inc"
