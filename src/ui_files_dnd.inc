@@ -83,9 +83,11 @@ static void files_drop_at(int rowsrc, int px, int py) {
         n++;
     }
     if (n < 1) return;
-    int done = 0, failed = 0;
+    int done = 0, failed = 0, undo_n = 0;
     char err[240];
     char one[120];
+    static char undo_from[FL_UNDO_MAX][700];
+    static char undo_to[FL_UNDO_MAX][700];
     err[0] = 0;
     one[0] = 0;
     for (int i = 0; i < n; i++) {
@@ -96,7 +98,18 @@ static void files_drop_at(int rowsrc, int px, int py) {
             if (!err[0]) snprintf(err, sizeof(err), "\"%s\": Ungültiger Name", base);
             continue;
         }
-        if (!strcmp(paths[i], to)) continue; /* already there */
+        if (!strcmp(paths[i], to)) {
+            /* Already in the target folder. */
+            failed++;
+            if (!err[0]) snprintf(err, sizeof(err), "\"%s\" liegt schon im Zielordner.", base);
+            continue;
+        }
+        struct stat st0;
+        if (!copy && lstat(paths[i], &st0) == 0 && S_ISDIR(st0.st_mode) && ui_move_into_self(paths[i], dst_dir)) {
+            failed++;
+            if (!err[0]) snprintf(err, sizeof(err), "\"%s\" kann nicht in sich selbst verschoben werden.", base);
+            continue;
+        }
         struct stat st;
         if (lstat(to, &st) == 0) {
             failed++;
@@ -119,11 +132,17 @@ static void files_drop_at(int rowsrc, int px, int py) {
         if (ok) {
             done++;
             if (!one[0]) snprintf(one, sizeof(one), "\"%s\"", base);
+            if (undo_n < FL_UNDO_MAX) {
+                fl_copy(undo_from[undo_n], sizeof(undo_from[0]), paths[i]);
+                fl_copy(undo_to[undo_n], sizeof(undo_to[0]), to);
+                undo_n++;
+            }
         } else {
             failed++;
             if (!err[0]) snprintf(err, sizeof(err), "\"%s\": %s", base, fl_errtext(e));
         }
     }
+    if (undo_n > 0) fl_undo_push(src, copy, undo_from, undo_to, undo_n);
     const char *to_name = ui_path_base(dst_dir);
     char where[80];
     snprintf(where, sizeof(where), "\"%s\"", to_name[0] ? to_name : "/");
