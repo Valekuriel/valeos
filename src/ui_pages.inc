@@ -390,7 +390,11 @@ static void show_installing_page(lv_obj_t *c) {
         }
     }
     if (wins[WIN_INSTALL].win) lv_obj_move_foreground(wins[WIN_INSTALL].win);
-    install_async_start();
+    /* A rebuild of this page (first show, or a re-render after a resize) must
+     * not start a second install; the running timer keeps polling. on_commit()
+     * draws the first installing page itself because render_window() skips
+     * this page while an install is running. */
+    if (!install_timer) install_async_start();
 }
 
 static void show_result_page(lv_obj_t *c) {
@@ -476,7 +480,21 @@ static void on_commit(lv_event_t *e) {
     install_async_cancel();
     snprintf(install_pw, sizeof(install_pw), "%s", pw);
     install_page = IPAGE_INSTALLING;
-    render_window(WIN_INSTALL);
+    /* render_window() keeps a running install untouched when the window is
+     * resized, so it must not be used to enter the page: the first switch
+     * to the installing page is drawn here, and starts the install. */
+    lv_obj_t *c = wins[WIN_INSTALL].content;
+    if (c) {
+        if (wins[WIN_INSTALL].win) lv_obj_set_pos(wins[WIN_INSTALL].win, (lv_coord_t)wm.w[WIN_INSTALL].cur.x,
+                                                  (lv_coord_t)wm.w[WIN_INSTALL].cur.y);
+        hover_reset();
+        confirm_text = confirm_btn = confirm_hint = NULL;
+        confirm_pw = confirm_pw_hint = NULL;
+        confirm_active = 0;
+        lv_obj_clean(c);
+        render_install(c);
+        update_focus_for_input();
+    }
 }
 
 /* ---------- system and store apps ---------- */
@@ -519,6 +537,7 @@ static void render_store(lv_obj_t *c) {
                   "Die Flathub-Anbindung kommt nach diesem Oberflächen-Schritt.",
                24, 126, CW - 48, 80, C_MUTED, &valeos_font_16);
 }
+
 
 /* ---------- network status (display only) ---------- */
 static void render_network(lv_obj_t *c) {
