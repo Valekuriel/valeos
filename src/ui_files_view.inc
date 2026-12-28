@@ -1042,9 +1042,19 @@ static int files_right_click(int px, int py) {
             ui_sel_click(&fl_sel, idx, 0, 0);
             fl_redraw();
         }
-        const int acts[7] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_UNDO };
-        const char *labs[7] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen", "Rückgängig" };
-        context_popup(px, py, acts, labs, 7);
+        if (files_in_trash()) {
+            const int acts[3] = { CTX_FILE_OPEN, CTX_FILE_DELETE, CTX_FILE_UNDO };
+            const char *labs[3] = { "Öffnen", "Endgültig löschen", "Rückgängig" };
+            context_popup(px, py, acts, labs, 3);
+        } else {
+            const int acts[7] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_UNDO };
+            const char *labs[7] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen", "Rückgängig" };
+            context_popup(px, py, acts, labs, 7);
+        }
+    } else if (files_in_trash()) {
+        const int acts[3] = { CTX_FILE_REFRESH, CTX_FILE_EMPTY, CTX_FILE_UNDO };
+        const char *labs[3] = { "Aktualisieren", "Papierkorb leeren", "Rückgängig" };
+        context_popup(px, py, acts, labs, 3);
     } else {
         const int acts[4] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE, CTX_FILE_UNDO };
         const char *labs[4] = { "Aktualisieren", "Neuer Ordner", "Einfügen", "Rückgängig" };
