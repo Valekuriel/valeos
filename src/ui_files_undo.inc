@@ -18,7 +18,7 @@ static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700]
     }
     FlUndoBatch *b = &w->undo[w->undo_n];
     memset(b, 0, sizeof(*b));
-    b->copy = copy ? 1 : 0; /* 0 move, 1 copy, 2 trash */
+    b->copy = (copy == 1 || copy == 2) ? copy : 0; /* 0 move, 1 copy, 2 trash */
     b->n = n;
     for (int i = 0; i < n; i++) {
         fl_copy(b->from[i], sizeof(b->from[i]), from[i]);
