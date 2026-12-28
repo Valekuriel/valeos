@@ -252,6 +252,27 @@ Flushes, Pixel und Schrittweiten sind identisch mit Lauf 66; die Aufweckungen
 liegen in der Schwankung von ±1 bis ±2, der RSS im Leerlauf bei 7,4–7,5 MB.
 Die PNG-Änderung kostet im Leerlauf nichts und verändert keine Phase messbar.
 
+## 0.1.0-beta.3 (Lauf 68, Commit 35cf469)
+
+Neu: Dateien-App mit zwei Fenstern (Zustand pro Fenster) und Drag and Drop
+zwischen ihnen. Das Ziehen von Dateien nutzt dieselbe Zeigerbehandlung wie
+das Ziehen von Fenstern, ist nur waehrend einer Geste aktiv (kein
+Dauer-Timer) und aendert den Leerlauf nicht. Host-Benchmark aus Lauf 68:
+
+| Phase | Lauf 67 (0.1.0-beta.2) | Lauf 68 (0.1.0-beta.3) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7420 kB | 16 Aufweckungen, 6 Flushes, 74 736 Pixel, 7472 kB |
+| Leerlauf, 3 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7504 kB | 17 Aufweckungen, 6 Flushes, 74 736 Pixel, 7556 kB |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 38 Schritte | 40 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 37 Aufweckungen, 66 Flushes, 91 566 Pixel | 37 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 48 Aufweckungen, 77 Flushes, 36 Schritte | 49 Aufweckungen, 83 Flushes, 37 Schritte |
+
+Flushes und Pixel im Leerlauf sind identisch mit Lauf 67; die Aufweckungen
+liegen in der Schwankung, der RSS im Leerlauf bei 7,4–7,6 MB. Das zweite
+Dateien-Fenster und Drag and Drop kosten im Leerlauf nichts und veraendern
+keine Phase messbar.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
