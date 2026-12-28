@@ -363,3 +363,41 @@ grep -qF 'valeos: files trash empty n=1 ok=1' "$D/live-serial.log" || { echo "TR
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/v10-closed.png"
 fail_if_same "$D/v09-trash-empty.png" "$D/v10-closed.png" "close button returns to the desktop"
+
+# ==== 0.1.0-beta.8 ====
+# Open Dateien again from the start menu search; it reopens in the last folder
+# (Papierkorb, empty). Start goes to the home folder: Bilder (row 0),
+# Dokumente (row 1), Langtext.txt (row 2, about 14 KiB for the text viewer).
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/x01-home-langtext.png"
+# Trash: move Langtext.txt to the trash, open the trash; the status line shows
+# the number of entries and the used space ("valeos: files trash size").
+python3 tests/qemu_actions.py click 300 308; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/x02-trash-size.png"
+TRASH_SIZE=$(grep 'valeos: files trash size' "$D/live-serial.log" | tail -1)
+echo "$TRASH_SIZE" | grep -q 'n=1 bytes=' || { echo "TRASH SIZE NOT LOGGED"; exit 1; }
+B1=$(echo "$TRASH_SIZE" | sed -n 's/.*bytes=\([0-9]*\).*/\1/p')
+[ "$B1" -gt 8000 ] || { echo "TRASH SIZE BYTES WRONG"; exit 1; }
+fail_if_same "$D/x01-home-langtext.png" "$D/x02-trash-size.png" "trash view shows the deleted file"
+# Keyboard context menu in the trash: Oeffnen, Wiederherstellen, Endgueltig
+# loeschen, Rueckgaengig. Down selects "Wiederherstellen", Enter restores the
+# entry to its original place in the home folder.
+python3 tests/qemu_actions.py key home; sleep 1
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x03-trash-ctx.png"
+grep -qF 'valeos: files ctx key row=0 items=4' "$D/live-serial.log" || { echo "TRASH KB MENU NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key down; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/x04-restored.png"
+fail_if_same "$D/x03-trash-ctx.png" "$D/x04-restored.png" "Wiederherstellen removes the entry from the trash"
+grep -qF 'valeos: files trash restore n=1 ok=1' "$D/live-serial.log" || { echo "TRASH RESTORE NOT LOGGED"; exit 1; }
+# Home again: Langtext.txt is back. Double click opens the text viewer; the
