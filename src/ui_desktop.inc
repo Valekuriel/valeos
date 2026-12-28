@@ -16,7 +16,7 @@ static int win_app_id(int id) {
         case WIN_SETTINGS: return APP_SETTINGS;
         case WIN_HELP: return APP_HELP;
         case WIN_NET: return APP_NET;
-        case WIN_FILES: return APP_FILES;
+        case WIN_FILES: case WIN_FILES2: return APP_FILES;
         default: return APP_HELP;
     }
 }
@@ -30,6 +30,7 @@ static void win_title_for(int id, char *out, size_t n) {
     else if (id == WIN_HELP) t = "Hilfe";
     else if (id == WIN_NET) t = "Netzwerk";
     else if (id == WIN_FILES) t = "Dateien";
+    else if (id == WIN_FILES2) t = "Dateien 2";
     snprintf(out, n, "%s", t);
 }
 
@@ -94,7 +95,7 @@ static void render_window(int id) {
     else if (id == WIN_SETTINGS) settings_page(w->content);
     else if (id == WIN_HELP) help_page(w->content);
     else if (id == WIN_NET) render_network(w->content);
-    else if (id == WIN_FILES) files_page(w->content);
+    else if (id == WIN_FILES || id == WIN_FILES2) files_page(w->content, id == WIN_FILES ? 0 : 1);
     else render_store(w->content);
     wm_apply_rect(id);
     update_focus_for_input();
@@ -483,7 +484,7 @@ static void close_window(int id) {
         confirm_text = confirm_btn = confirm_hint = NULL;
         confirm_pw = confirm_pw_hint = NULL;
     }
-    if (id == WIN_FILES) files_reset();
+    if (id == WIN_FILES || id == WIN_FILES2) files_reset_window(id);
     preview_hide();
     windows_sync();
     update_focus_for_input();
@@ -500,10 +501,12 @@ static void update_focus_for_input(void) {
         kb_focus = (confirm_active && confirm_pw) ? confirm_pw : confirm_text;
         return;
     }
-    if (wm.active == WIN_FILES && wm.w[WIN_FILES].exists && !wm.w[WIN_FILES].minimized) {
-        if (fl_dialog_mode && fl_input_ta) { kb_focus = fl_input_ta; return; }
-        if (fl_kb_which == 2 && fl_ta_search) { kb_focus = fl_ta_search; return; }
-        if (fl_kb_which == 1 && fl_ta_path) { kb_focus = fl_ta_path; return; }
+    if ((wm.active == WIN_FILES || wm.active == WIN_FILES2) && wm.w[wm.active].exists &&
+        !wm.w[wm.active].minimized) {
+        FilesWin *f = wm.active == WIN_FILES ? &flw[0] : &flw[1];
+        if (f->dialog_mode && f->input_ta) { kb_focus = f->input_ta; return; }
+        if (f->kb_which == 2 && f->ta_search) { kb_focus = f->ta_search; return; }
+        if (f->kb_which == 1 && f->ta_path) { kb_focus = f->ta_path; return; }
         kb_focus = NULL;
         return;
     }
@@ -539,10 +542,30 @@ static void open_app(int app) {
         focus_window(WIN_STORE);
         render_window(WIN_STORE);
     } else if (app == APP_FILES) {
-        if (!wm.w[WIN_FILES].exists) create_window(WIN_FILES);
-        files_enter();
-        focus_window(WIN_FILES);
-        render_window(WIN_FILES);
+        if (!wm.w[WIN_FILES].exists) {
+            create_window(WIN_FILES);
+            files_enter_window(WIN_FILES);
+            focus_window(WIN_FILES);
+            render_window(WIN_FILES);
+        } else if (!wm.w[WIN_FILES2].exists) {
+            /* Second Files window: a smaller window in the lower right corner,
+             * so both windows stay visible side by side for drag and drop. */
+            create_window(WIN_FILES2);
+            wm.w[WIN_FILES2].cur.x = 480;
+            wm.w[WIN_FILES2].cur.y = 200;
+            wm.w[WIN_FILES2].cur.w = W - 480 - 64;
+            wm.w[WIN_FILES2].cur.h = H - 200 - TASK_H - 8;
+            files_enter_window(WIN_FILES2);
+            wm_apply_rect(WIN_FILES2);
+            focus_window(WIN_FILES2);
+            windows_sync();
+            render_window(WIN_FILES2);
+        } else {
+            int id = wm.active == WIN_FILES ? WIN_FILES2 : WIN_FILES;
+            files_enter_window(id);
+            focus_window(id);
+            render_window(id);
+        }
     }
     update_chrome();
 }

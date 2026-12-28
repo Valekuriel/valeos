@@ -48,7 +48,7 @@ static void keyboard_apply_text(void) {
     if (kb_focus == search_ta) start_update_filter();
     else if (kb_focus == confirm_text || kb_focus == confirm_pw) confirm_state_from_text();
     else if (kb_focus == lock_ta) lock_typed();
-    else if (kb_focus && kb_focus == fl_ta_search) fl_search_changed_cb(NULL);
+    else files_search_typed(kb_focus);
 }
 
 static void keyboard_key(uint32_t code, int shift) {
@@ -69,8 +69,7 @@ static void keyboard_key(uint32_t code, int shift) {
     }
     if (code == KEY_ENTER || code == KEY_KPENTER) {
         if (kb_focus == search_ta) start_activate_first();
-        else if (kb_focus && kb_focus == fl_ta_path) files_path_enter();
-        else if (kb_focus && kb_focus == fl_input_ta) files_dialog_ok();
+        else if (kb_focus && files_key_enter()) { }
         return;
     }
     if (code == KEY_ESC) {

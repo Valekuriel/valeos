@@ -192,7 +192,7 @@ static const char *L(const char *de, const char *en) { return settings.lang ? en
 /* ---------- windows ----------
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
  * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_COUNT };
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_COUNT };
 /* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
@@ -207,6 +207,7 @@ typedef struct {
 } AppWin;
 static AppWin wins[WIN_COUNT];
 static UiWinMan wm;
+static int ctx_win_id = -1; /* window id of the open context menu, -1 for none */
 #ifdef VALEOS_BENCH
 /* Host benchmark hooks (tests/host_ui_bench.c). */
 static int bench_poll_cap = 150;
@@ -410,7 +411,7 @@ static void render_network(lv_obj_t *c);
 static void clock_update_cb(lv_timer_t *t);
 static int read_network_status(char *out, size_t n);
 static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color);
-static void files_enter(void);
+static void files_enter_window(int id);
 static void files_nav_back(void);
 static void files_nav_fwd(void);
 
