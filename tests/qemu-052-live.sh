@@ -401,3 +401,48 @@ python3 tests/qemu_actions.py capture "$D/x04-restored.png"
 fail_if_same "$D/x03-trash-ctx.png" "$D/x04-restored.png" "Wiederherstellen removes the entry from the trash"
 grep -qF 'valeos: files trash restore n=1 ok=1' "$D/live-serial.log" || { echo "TRASH RESTORE NOT LOGGED"; exit 1; }
 # Home again: Langtext.txt is back. Double click opens the text viewer; the
+# long file shows the start plus a hint, PageDown scrolls (log with y>0) and
+# Esc leaves the viewer.
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/x05-home-restored.png"
+fail_if_same "$D/x04-restored.png" "$D/x05-home-restored.png" "restored file is back in the home folder"
+python3 tests/qemu_actions.py dblclick 300 308; sleep 2
+python3 tests/qemu_actions.py capture "$D/x06-text-long.png"
+grep -qF 'valeos: files text name="Langtext.txt" bytes=' "$D/live-serial.log" || { echo "TEXT LONG NOT LOGGED"; exit 1; }
+grep -qF 'trunc=1' "$D/live-serial.log" || { echo "TEXT TRUNC NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key pagedown; sleep 1
+python3 tests/qemu_actions.py key pagedown; sleep 1
+python3 tests/qemu_actions.py capture "$D/x07-text-scrolled.png"
+fail_if_same "$D/x06-text-long.png" "$D/x07-text-scrolled.png" "PageDown scrolls a long text file"
+SCROLL_Y=$(grep 'valeos: files view scroll' "$D/live-serial.log" | tail -1 | sed -n 's/.*y=\([0-9-]*\).*/\1/p')
+[ -n "$SCROLL_Y" ] && [ "$SCROLL_Y" -gt 0 ] || { echo "TEXT SCROLL NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 2
+python3 tests/qemu_actions.py capture "$D/x08-text-esc.png"
+fail_if_same "$D/x07-text-scrolled.png" "$D/x08-text-esc.png" "Esc leaves the text viewer"
+# Image viewer: Muster.bmp (row 0 in Bilder) is 24x14 pixels. Two clicks on
+# "Vergroessern" (200 %), "Drehen" (90 degrees), "Naechstes Bild" (Muster.png),
+# right arrow (Verlauf.ppm), then back to the list.
+python3 tests/qemu_actions.py click 148 303; sleep 2
+python3 tests/qemu_actions.py dblclick 300 248; sleep 2
+python3 tests/qemu_actions.py capture "$D/x09-image.png"
+grep -qF 'valeos: files open name="Muster.bmp" view=2 zoom=100 rot=0' "$D/live-serial.log" || { echo "IMAGE VIEW NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 234 139; sleep 1
+python3 tests/qemu_actions.py click 234 139; sleep 1
+python3 tests/qemu_actions.py capture "$D/x10-image-zoom.png"
+fail_if_same "$D/x09-image.png" "$D/x10-image-zoom.png" "Vergroessern zooms the image"
+grep -qF 'valeos: files image zoom=200 rot=0 w=48 h=28' "$D/live-serial.log" || { echo "IMAGE ZOOM NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 461 139; sleep 1
+python3 tests/qemu_actions.py capture "$D/x11-image-rot.png"
+fail_if_same "$D/x10-image-zoom.png" "$D/x11-image-rot.png" "Drehen rotates the image"
+grep -qF 'valeos: files image zoom=200 rot=90 w=28 h=48' "$D/live-serial.log" || { echo "IMAGE ROTATE NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 569 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/x12-image-next.png"
+fail_if_same "$D/x11-image-rot.png" "$D/x12-image-next.png" "Naechstes Bild opens Muster.png"
+grep -qF 'valeos: files open name="Muster.png" view=2 zoom=100 rot=0' "$D/live-serial.log" || { echo "IMAGE NEXT NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key right; sleep 2
+python3 tests/qemu_actions.py capture "$D/x13-image-next-key.png"
+grep -qF 'valeos: files open name="Verlauf.ppm" view=2 zoom=100 rot=0' "$D/live-serial.log" || { echo "IMAGE NEXT KEY NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 120 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/x14-bilder-list.png"
+fail_if_same "$D/x13-image-next-key.png" "$D/x14-bilder-list.png" "Zurueck returns to the image list"
+# Narrow window (minimum width 429 px) at the right screen edge: the list
