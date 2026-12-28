@@ -1,6 +1,8 @@
 /* Host-side tests for pure UI helpers (no LVGL). */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "ui_logic.h"
 
 static int failures = 0;
@@ -603,7 +605,7 @@ int main(void) {
     ui_wm_open(&wm, 0, r0);
     ui_wm_move(&wm, 0, 10, 10, 1280, 800, 30, 48);
     ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, 10, 10, 1280, 800, 30, 48);
-    CHECK(wm.w[0].cur.x == 74 && wm.w[0].cur.w == 1162);
+    CHECK(wm.w[1].cur.x == 74 && wm.w[1].cur.w == 1162);
 
     /* ---------- start menu search over apps and settings pages ---------- */
     static const UiSearchItem sitems[] = {
@@ -642,6 +644,7 @@ int main(void) {
     CHECK(ui_filter_items(sitems, 0, "ton", so) == 0);
 
 #include "test_ui_logic_051.inc"
+#include "test_ui_logic_052.inc"
 
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
