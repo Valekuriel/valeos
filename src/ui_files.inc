@@ -213,6 +213,9 @@ static void files_load(int keep) {
     } else {
         ui_sel_clear(&fl_sel, n);
     }
+    /* Keyboard cursor: drop it on a folder change or when the row is gone;
+     * after a reload it keeps its index while that row still exists. */
+    if (!keep || fl_kb_cur >= fl_count) fl_kb_cur = -1;
 }
 
 static void fl_redraw_async(void *p) {
@@ -440,6 +443,7 @@ static void fl_row_cb(lv_event_t *e) { fl_event_use(e);
     }
     fl_click_row = idx;
     fl_click_ms = now;
+    fl_kb_cur = -1; /* the mouse takes over from the keyboard cursor */
     ui_sel_click(&fl_sel, idx, ctrl_down, shift_down);
     fprintf(stderr, "valeos: files sel count=%d anchor=%d\n", ui_sel_count(&fl_sel), fl_sel.anchor);
     fflush(stderr);
@@ -648,6 +652,12 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_t *sl = make_label(row, sz, 560, 7, 118, 0, C_MUTED, &valeos_font_14);
         lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
         make_label(row, tm, 698, 7, 200, 0, C_MUTED, &valeos_font_14);
+    }
+    /* Keyboard navigation: scroll the row under the keyboard cursor into view. */
+    if (fl_kb_cur >= 0 && fl_kb_cur < fl_count) {
+        int bot = (fl_kb_cur + 1) * FL_ROW_H;
+        int ny = bot > lh ? bot - lh : 0;
+        if (ny > 0) lv_obj_scroll_to_y(fl_list, (lv_coord_t)ny, LV_ANIM_OFF);
     }
 }
 

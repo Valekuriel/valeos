@@ -413,6 +413,56 @@ static void fl_do_delete(void) {
     fl_redraw();
 }
 
+/* Keyboard in the list (0.1.0-beta.6): Ctrl+A selects all, arrow keys move the
+ * cursor row, Shift+arrow extends the range from the anchor, Home/End jump,
+ * Enter opens the cursor row, Delete (Entf) starts the delete dialog for the
+ * selection (moves to the trash, with undo hint). Only in the list view of
+ * the active Files window, without a text field, dialog, menu or start menu. */
+static int files_key_nav(uint32_t code, int ctrl, int shift) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (start_open || context_is_open || key_focus) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 0 || fl_dialog_mode != 0 || kb_focus) return 0;
+    if (ctrl && code == KEY_A) {
+        if (fl_count <= 0) return 1;
+        ui_sel_select_all(&fl_sel);
+        if (fl_kb_cur < 0) fl_kb_cur = 0;
+        fprintf(stderr, "valeos: files sel all count=%d\n", ui_sel_count(&fl_sel));
+        fflush(stderr);
+        fl_redraw();
+        return 1;
+    }
+    if (ctrl) return 0;
+    if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END) {
+        if (fl_count <= 0) return 1;
+        int act = code == KEY_UP ? UI_KBD_UP : code == KEY_DOWN ? UI_KBD_DOWN
+                : code == KEY_HOME ? UI_KBD_HOME : UI_KBD_END;
+        int cur = fl_kb_cur >= 0 && fl_kb_cur < fl_count ? fl_kb_cur : fl_sel.anchor;
+        int next = ui_kb_step(cur, fl_count, act);
+        if (next < 0) return 1;
+        fl_kb_cur = next;
+        ui_sel_click(&fl_sel, next, 0, shift ? 1 : 0);
+        fprintf(stderr, "valeos: files kb row=%d sel count=%d anchor=%d\n", next,
+                ui_sel_count(&fl_sel), fl_sel.anchor);
+        fflush(stderr);
+        fl_redraw();
+        return 1;
+    }
+    if (code == KEY_ENTER || code == KEY_KPENTER) {
+        int row = fl_kb_cur >= 0 && fl_kb_cur < fl_count ? fl_kb_cur : fl_sel.anchor;
+        if (row < 0 || row >= fl_count || !ui_sel_has(&fl_sel, row)) return 0;
+        files_open_row(row);
+        return 1;
+    }
+    if (code == KEY_DELETE) {
+        if (ui_sel_count(&fl_sel) < 1) return 0;
+        fl_do_delete();
+        return 1;
+    }
+    return 0;
+}
+
 static void fl_do_empty(void) {
     if (fl_count < 1) {
         fl_say("Papierkorb leer", "Der Papierkorb ist bereits leer.", 0);
@@ -620,11 +670,11 @@ static void files_delete_selected(void) {
         fl_say(trash_mode ? "Löschen fehlgeschlagen" : "Verschieben fehlgeschlagen", body, 2);
     } else if (sel <= 1) {
         if (trash_mode) snprintf(body, sizeof(body), "\"%s\" wurde endgültig gelöscht.", selname);
-        else snprintf(body, sizeof(body), "\"%s\" wurde in den Papierkorb verschoben.", selname);
+        else snprintf(body, sizeof(body), "\"%s\" wurde in den Papierkorb verschoben. Strg+Z macht das rückgängig.", selname);
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     } else {
-        snprintf(body, sizeof(body), "%d Einträge %s.", done,
-                 trash_mode ? "wurden endgültig gelöscht" : "wurden in den Papierkorb verschoben");
+        if (trash_mode) snprintf(body, sizeof(body), "%d Einträge wurden endgültig gelöscht.", done);
+        else snprintf(body, sizeof(body), "%d Einträge wurden in den Papierkorb verschoben. Strg+Z macht das rückgängig.", done);
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     }
     files_reload();
