@@ -1,15 +1,30 @@
-# ValeOS 0.1.0-beta.7
+# ValeOS 0.1.0-beta.8
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Siebter Stand der Beta-Reihe (`0.1.0-beta.6` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.7-amd64.iso` und `.sha256`), dazu
+Achter Stand der Beta-Reihe (`0.1.0-beta.7` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.8-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.7
+## Neu in 0.1.0-beta.8
+
+- **Papierkorb aufgeraeumt.**
+  - Neuer Menuepunkt "Wiederherstellen" im Kontextmenue (Maus und Tastatur)
+    und neuer Knopf "Wiederherstellen" in der Aktionsleiste. Ein Eintrag
+    geht an seinen urspruenglichen Ort aus dem Papierkorb-Index zurueck; ein
+    fehlender Ursprungsordner im Startbereich wird wieder angelegt, ein dort
+    schon vorhandener Eintrag wird nicht ueberschrieben, und welche
+    Laufwerksgrenze (EXDEV) wird per Kopieren und Loeschen ueberbrueckt.
+    Log `valeos: files trash restore n=... ok=...`.
+  - Die Statuszeile des Papierkorbs zeigt jetzt seine Groesse: Anzahl der
+    Eintraege und belegter Platz (Ordner rekursiv gezaehlt), z. B. "1 Eintrag
+    · 14,2 KiB belegt" oder "Papierkorb leer". Log
+    `valeos: files trash size n=... bytes=...`. Die reine Textregel
+    `ui_trash_size_text` ist unit-getestet (`tests/test_ui_logic_057.inc`).
+## Enthalten aus 0.1.0-beta.7
 
 - **Papierkorb aufgeraeumt.**
   - Die Papierkorb-Ansicht zeigt drei Spalten: Name, urspruenglicher Ort und
