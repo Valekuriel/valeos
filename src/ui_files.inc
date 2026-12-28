@@ -649,7 +649,8 @@ static void files_page(lv_obj_t *c, int ctx) {
 
 /* Called when the app is opened from the start menu, the desktop icon or the
  * search: reset the viewer and reload the listing. */
-static void files_enter(void) {
+static void files_enter_ctx(int ctx) {
+    fl_use_ctx(ctx);
     files_ensure_dirs();
     if (!fl_path[0]) snprintf(fl_path, sizeof(fl_path), "%s", files_home());
     fl_view = 0;
@@ -659,11 +660,20 @@ static void files_enter(void) {
     fl_status[0] = 0;
     fl_ctx_row = -1;
     fl_click_row = -1;
+    fl_drag_row = -1;
+    fl_drag_active = 0;
+    fl_drag_dot = 0;
     files_free_image();
     files_load();
 }
 
-static void files_reset(void) {
+static void files_enter_window(int id) {
+    int k = files_ctx_of_window(id);
+    if (k >= 0) files_enter_ctx(k);
+}
+
+static void files_reset_ctx(int ctx) {
+    fl_use_ctx(ctx);
     files_free_image();
     fl_view = 0;
     fl_view_name[0] = 0;
@@ -677,7 +687,16 @@ static void files_reset(void) {
     fl_kb_which = 0;
     fl_ctx_row = -1;
     fl_click_row = -1;
+    fl_drag_row = -1;
+    fl_drag_active = 0;
+    fl_drag_dot = 0;
     fl_status[0] = 0;
 }
 
+static void files_reset_window(int id) {
+    int k = files_ctx_of_window(id);
+    if (k >= 0) files_reset_ctx(k);
+}
+
 #include "ui_files_view.inc"
+#include "ui_files_dnd.inc"
