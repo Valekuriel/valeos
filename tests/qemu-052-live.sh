@@ -232,17 +232,17 @@ grep -qF 'valeos: files sel restored count=1' "$D/live-serial.log" || { echo "SE
 # Umschalt+Pfeil move the cursor row and select; Strg+A selects all; Enter
 # opens the cursor row (Muster.png in the image viewer); Entf moves the
 # selection to the trash with confirmation; Strg+Z brings it back.
-python3 tests/qemu_actions.py press home; sleep 1
+python3 tests/qemu_actions.py key home; sleep 1
 grep -qF 'valeos: files kb row=0 sel count=1 anchor=0' "$D/live-serial.log" || { echo "KB HOME NOT LOGGED"; exit 1; }
-python3 tests/qemu_actions.py press down; sleep 1
+python3 tests/qemu_actions.py key down; sleep 1
 grep -qF 'valeos: files kb row=1 sel count=1 anchor=1' "$D/live-serial.log" || { echo "KB DOWN NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py keydown shift; sleep 0.2
-python3 tests/qemu_actions.py press down; sleep 0.6
+python3 tests/qemu_actions.py key down; sleep 0.6
 python3 tests/qemu_actions.py keyup shift; sleep 0.3
 grep -qF 'valeos: files kb row=2 sel count=2 anchor=1' "$D/live-serial.log" || { echo "KB SHIFT RANGE NOT LOGGED"; exit 1; }
-python3 tests/qemu_actions.py press end; sleep 1
+python3 tests/qemu_actions.py key end; sleep 1
 grep -qF 'valeos: files kb row=2 sel count=1 anchor=2' "$D/live-serial.log" || { echo "KB END NOT LOGGED"; exit 1; }
-python3 tests/qemu_actions.py press up; sleep 1
+python3 tests/qemu_actions.py key up; sleep 1
 grep -qF 'valeos: files kb row=1 sel count=1 anchor=1' "$D/live-serial.log" || { echo "KB UP NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py combo ctrl a; sleep 1
 python3 tests/qemu_actions.py capture "$D/u09-kb-select-all.png"
@@ -251,8 +251,8 @@ python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/u10-enter-open.png"
 grep -qF 'valeos: files open name="Muster.png" view=2' "$D/live-serial.log" || { echo "ENTER OPEN NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
-python3 tests/qemu_actions.py press home; sleep 1
-python3 tests/qemu_actions.py press delete; sleep 1
+python3 tests/qemu_actions.py key home; sleep 1
+python3 tests/qemu_actions.py key delete; sleep 1
 python3 tests/qemu_actions.py capture "$D/u11-entf-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/u12-entf-done.png"
