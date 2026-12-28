@@ -111,8 +111,10 @@ static void lock_update_clock(void) {
     struct tm tm;
     localtime_r(&now, &tm);
     char hm[32], date[96];
-    if (ui_fmt_clock_mode(tm.tm_hour, tm.tm_min, settings.clock12, hm, sizeof(hm)) != 0) snprintf(hm, sizeof(hm), "--:--");
-    snprintf(date, sizeof(date), "%s, %02d.%02d.%04d", ui_weekday_short(tm.tm_wday), tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900);
+    if (ui_fmt_clock_ex(tm.tm_hour, tm.tm_min, tm.tm_sec, settings.clock12, settings.show_seconds, hm, sizeof(hm)) != 0)
+        snprintf(hm, sizeof(hm), "--:--");
+    if (ui_fmt_date(tm.tm_wday, tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900, settings.lang, date, sizeof(date)) != 0)
+        snprintf(date, sizeof(date), "--.--.----");
     lv_label_set_text(lock_clock_lbl, hm);
     lv_label_set_text(lock_date_lbl, date);
     if (!lock_active_flag) return;
@@ -138,13 +140,24 @@ static void lock_show_mode(int login) {
         ui_alt_tab_cancel(&alt_tab);
         alt_tab_overlay_hide();
     }
+    if (notif_is_open) notif_close();
+    toast_close();
     lock_login_mode = login ? 1 : 0;
     lock_active_flag = 1;
     anim_set(0);                  /* no dot timer behind the opaque lock screen */
     ui_lockout_reset(&lock_state);
     lock_clear_pw();
     lock_clear_msg();
-    lv_label_set_text(lock_title_lbl, login ? "Anmeldung" : "Gesperrt");
+    {
+        char tl[80];
+        if (login) snprintf(tl, sizeof(tl), "%s · %s", L("Anmeldung", "Sign in"),
+                            settings.user[0] ? settings.user : "valeos");
+        else snprintf(tl, sizeof(tl), "%s", L("Gesperrt", "Locked"));
+        lv_label_set_text(lock_title_lbl, tl);
+    }
+    if (lock_hint_lbl)
+        lv_label_set_text(lock_hint_lbl, L("Passwort eingeben und mit Enter bestätigen. Esc hebt die Sperre nicht auf.",
+                                           "Enter the password and press Enter. Esc does not unlock."));
     focus_clear();
     pointer_down = 0;
     hover_reset();
@@ -232,4 +245,12 @@ static void lock_hide(void) {
     update_focus_for_input();
     fprintf(stderr, "valeos: %s\n", lock_login_mode ? "login ok" : "unlock ok");
     fflush(stderr);
+    {
+        char body[128];
+        snprintf(body, sizeof(body), L("Willkommen zurück, %s.", "Welcome back, %s."),
+                 settings.user[0] ? settings.user : "valeos");
+        notify_push(L("Anmeldung", "Sign in"),
+                    lock_login_mode ? L("Angemeldet", "Signed in") : L("Entsperrt", "Unlocked"),
+                    body, 1);
+    }
 }

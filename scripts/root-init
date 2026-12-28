@@ -17,7 +17,7 @@ if [ -c /dev/ttyS0 ]; then exec >/dev/ttyS0 2>&1; fi
 uptime_s() { cut -d' ' -f1 /proc/uptime 2>/dev/null || echo '?'; }
 echo "valeos: root init starting: $(cat /proc/cmdline) t=$(uptime_s)"
 # Input, network and block drivers first.
-for m in evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
+for m in evdev usbhid hid_generic i8042 psmouse pcspkr snd e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
   modprobe "$m" 2>/dev/null || true
 done
 # Graphics: use the real DRM/KMS framebuffer (bochs for QEMU stdvga/virtio, ...).

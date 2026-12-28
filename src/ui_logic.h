@@ -42,13 +42,23 @@ void ui_resize_clamp(int *w, int *h, int x, int y, int screen_w, int screen_h,
 int ui_grid_move(int current, int dx, int dy, int count);
 
 /* Shell settings (background tone, wallpaper pattern, ambient animation,
- * 12h clock, accent colour). Pattern: 0 grid, 1 stripes, 2 blocks, 3 plain. */
+ * 12h clock, accent colour, taskbar position, clock seconds, notification
+ * tone, idle screen lock, language, display user name).
+ * Pattern: 0 grid, 1 stripes, 2 blocks, 3 plain. */
+#define UI_USER_MAX 20
 typedef struct {
     int theme;
     int pattern;
     int anim;
     int clock12;
     unsigned accent;
+    int taskbar_top;   /* 0 taskbar at the bottom, 1 taskbar at the top */
+    int show_seconds;  /* clock shows seconds */
+    int sound;         /* notification tone on/off */
+    int volume;        /* tone volume 0..100 */
+    int timeout_min;   /* lock the screen after this many idle minutes; 0 = off */
+    int lang;          /* 0 German, 1 English */
+    char user[UI_USER_MAX + 1]; /* display user name */
 } UiSettings;
 
 /* Default accent: amber #d9a441. */
@@ -65,9 +75,83 @@ int ui_accent_luma(unsigned rgb);
  * toward white when needed). Always returns a readable accent. */
 unsigned ui_accent_readable(unsigned rgb);
 
+/* 1 when name is 1..UI_USER_MAX characters: letters, digits, dot, dash, underscore. */
+int ui_user_valid(const char *name);
 void ui_settings_default(UiSettings *s);
 int ui_settings_parse(const char *text, UiSettings *s);
 void ui_settings_format(const UiSettings *s, char *out, size_t out_size);
+
+/* Clock with optional seconds in 24h ("21:05:09") or 12h ("9:05:09 PM") mode. */
+int ui_fmt_clock_ex(int hour, int minute, int second, int use12h, int with_seconds,
+                    char *out, size_t out_size);
+
+/* Weekday short name in German (0) or English (1): 0 = Sunday .. 6 = Saturday. */
+const char *ui_weekday_short_lang(int weekday, int lang);
+
+/* Date line like "Mo, 28.12.2026" (German) or "Mon, 28.12.2026" (English). */
+int ui_fmt_date(int weekday, int day, int month, int year, int lang, char *out, size_t out_size);
+
+/* Work area below the bars: y offset and height. With the taskbar on top the
+ * status bar moves under it, so the free height stays the same. */
+void ui_work_area(int screen_h, int taskbar_top, int top_bar, int task_bar_height,
+                  int *work_y, int *work_h);
+
+/* 1 when the idle timeout is on and the last input is at least timeout_min old. */
+int ui_idle_expired(long last_activity_ms, long now_ms, int timeout_min);
+
+/* Network state change: 1 = connected, -1 = disconnected, 0 = no change. */
+int ui_net_transition(int was_up, int is_up);
+
+/* Update notice text for a new version. Returns 1 and fills out when old_version
+ * is non-empty and differs from new_version; 0 otherwise. */
+int ui_update_notice(const char *old_version, const char *new_version, char *out, size_t out_size);
+
+/* ---------- notifications ----------
+ * Pure store for the notification centre. Newest entry is index 0; the oldest
+ * entry is dropped when the list is full. kind: 0 info, 1 success, 2 error. */
+#define UI_NOTIFY_MAX 20
+#define UI_NOTIFY_APP 24
+#define UI_NOTIFY_TITLE 48
+#define UI_NOTIFY_BODY 160
+
+typedef struct {
+    int used;
+    int unread;
+    int kind;
+    int hhmm;        /* minutes since midnight, for the time on the entry */
+    char app[UI_NOTIFY_APP];
+    char title[UI_NOTIFY_TITLE];
+    char body[UI_NOTIFY_BODY];
+} UiNotice;
+
+typedef struct {
+    UiNotice n[UI_NOTIFY_MAX];
+    int count;
+    int dnd;         /* 1 = Do Not Disturb: collect only, no toast */
+} UiNotifyCenter;
+
+void ui_notify_init(UiNotifyCenter *c);
+/* Add one notification. Returns 1 when a toast should be shown (DND off), else 0. */
+int ui_notify_push(UiNotifyCenter *c, const char *app, const char *title, const char *body,
+                   int kind, int hhmm);
+int ui_notify_dismiss(UiNotifyCenter *c, int idx);
+void ui_notify_clear(UiNotifyCenter *c);
+void ui_notify_mark_read(UiNotifyCenter *c, int idx);
+int ui_notify_unread(const UiNotifyCenter *c);
+void ui_notify_set_dnd(UiNotifyCenter *c, int on);
+
+/* ---------- password change ---------- */
+enum {
+    UI_PWCHANGE_OK = 0,
+    UI_PWCHANGE_OLD_WRONG = 1,
+    UI_PWCHANGE_INVALID = 2,
+    UI_PWCHANGE_MISMATCH = 3,
+    UI_PWCHANGE_NO_RECORD = 4,
+    UI_PWCHANGE_SAME = 5
+};
+/* Validate a password change against the login.conf text. */
+int ui_password_change_check(const char *conf_text, const char *old_pw, const char *new_pw,
+                             const char *repeat);
 
 /* ---------- ambient background dots ----------
  * Six flat squares drift slowly over the work area and bounce off its edges
