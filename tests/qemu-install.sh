@@ -33,14 +33,10 @@ start_vm() {
   local extra=(-boot c)
   [ "$1" = live ] && extra=(-cdrom "$ISO" -boot d)
   rm -f "$D/qmp.sock"
-  # Display: BIOS boots on std VGA; UEFI uses bochs-display, the legacy-free
-  # linear-framebuffer variant of std VGA. Both are driven by Linux' bochs-drm
-  # (and by OVMF's QemuVideoDxe through the bochs dispi interface), so the
-  # guest sees the same 1280x800 bochs-drmdrmfb. With std VGA or virtio-vga
-  # under OVMF, QEMU 8.2's screendump keeps returning the stale GRUB frame even
-  # though the shell renders, so the test saw a frozen screen and reported
-  # lost clicks. bochs-display has no legacy VGA surface; QEMU dumps the
-  # current linear framebuffer.
+  # Display: BIOS boots on std VGA, UEFI on bochs-display (same bochs dispi
+  # interface, no legacy VGA surface). Both are probed by OVMF/SeaBIOS and by
+  # Linux' bochs-drm. Under UEFI the guest draws through efifb into the
+  # firmware GOP framebuffer; under BIOS through bochs-drm.
   qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
@@ -106,10 +102,10 @@ fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 python3 tests/qemu_actions.py click 376 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
-python3 tests/qemu_actions.py click 364 334; sleep 1
+python3 tests/qemu_actions.py click 364 364; sleep 1
 python3 tests/qemu_actions.py capture "$D/07c-settings12.png"
 fail_if_same "$D/07b-settings.png" "$D/07c-settings12.png" "clock format 12h"
-python3 tests/qemu_actions.py click 176 334; sleep 1
+python3 tests/qemu_actions.py click 176 364; sleep 1
 python3 tests/qemu_actions.py click 552 212; sleep 1
 python3 tests/qemu_actions.py capture "$D/07d-theme-warm.png"
 fail_if_same "$D/07c-settings12.png" "$D/07d-theme-warm.png" "background tone warm"
