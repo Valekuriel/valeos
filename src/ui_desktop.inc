@@ -74,6 +74,24 @@ static void windows_sync(void) {
     update_chrome();
 }
 
+/* Forget focus on widgets inside a content area that is about to be rebuilt
+ * (0.1.0-beta.8): the old pointers would dangle after the clean. */
+static void focus_drop_in(lv_obj_t *root) {
+    if (!root) return;
+    lv_obj_t *lists[2] = { key_focus, kb_focus };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *o = lists[i];
+        while (o) {
+            if (o == root) {
+                if (i == 0) key_focus = NULL;
+                else kb_focus = NULL;
+                break;
+            }
+            o = lv_obj_get_parent(o);
+        }
+    }
+}
+
 static void render_window(int id) {
     AppWin *w = &wins[id];
     if (!wm.w[id].exists) return;
@@ -84,6 +102,7 @@ static void render_window(int id) {
         return;
     }
     hover_reset();
+    focus_drop_in(w->content);
     lv_obj_clean(w->content);
     confirm_text = confirm_btn = confirm_hint = NULL;
     confirm_pw = confirm_pw_hint = NULL;
