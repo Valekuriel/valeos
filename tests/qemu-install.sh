@@ -59,6 +59,9 @@ fail_if_changed() { if python3 tests/qemu_actions.py changed "$1" "$2"; then ech
 # Lock/login message box region (560x44 at W/2-280, H/2+36): text changes are
 # smaller than the full-screen threshold, so compare the box on its own.
 msg_changed() { if ! python3 tests/qemu_actions.py region_changed "$1" "$2" 360 436 920 480 40; then echo "MESSAGE NOT SHOWN: $3"; exit 1; fi; }
+# Region comparison: at least min_px pixels must change (or must not change).
+region_changed() { if ! python3 tests/qemu_actions.py region_changed "$1" "$2" "$3" "$4" "$5" "$6" "$7"; then echo "NO CHANGE IN REGION: $8"; exit 1; fi; }
+region_static() { if python3 tests/qemu_actions.py region_changed "$1" "$2" "$3" "$4" "$5" "$6" "$7"; then echo "UNEXPECTED CHANGE IN REGION: $8"; exit 1; fi; }
 wait_login() {
   local n=$(( $2 / 2 ))
   for i in $(seq 1 "$n"); do
@@ -128,8 +131,8 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/07-start-again.png"
 fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 
-# Settings: clock format, background tone, wallpaper pattern, accent colour,
-# custom RGB step; restore defaults; close.
+# Settings: clock format, background tone, wallpaper pattern, animation,
+# accent colour, custom RGB step; restore defaults; close.
 python3 tests/qemu_actions.py click 376 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
@@ -147,6 +150,31 @@ python3 tests/qemu_actions.py click 552 288; sleep 1
 python3 tests/qemu_actions.py capture "$D/07p-pattern-blocks.png"
 fail_if_same "$D/07d2-theme-restored.png" "$D/07p-pattern-blocks.png" "wallpaper pattern blocks"
 python3 tests/qemu_actions.py click 176 288; sleep 1
+python3 tests/qemu_actions.py capture "$D/07u0-raster.png"
+fail_if_same "$D/07p-pattern-blocks.png" "$D/07u0-raster.png" "wallpaper pattern raster"
+# Ambient background: off by default. Switch it on, close settings and check
+# that the six dots move; switch it off again and check the desktop stays still.
+python3 tests/qemu_actions.py click 236 460; sleep 1
+python3 tests/qemu_actions.py capture "$D/07u1-anim-on.png"
+fail_if_same "$D/07u0-raster.png" "$D/07u1-anim-on.png" "animation on button"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/07u2-desktop-a.png"
+sleep 2.5
+python3 tests/qemu_actions.py capture "$D/07u3-desktop-b.png"
+region_changed "$D/07u2-desktop-a.png" "$D/07u3-desktop-b.png" 80 40 1200 400 20 "animated dots move"
+# Reopen settings from the desktop icon (third icon) and choose "Aus".
+python3 tests/qemu_actions.py click 66 273; sleep 2
+python3 tests/qemu_actions.py capture "$D/07u3b-settings-again.png"
+python3 tests/qemu_actions.py click 368 460; sleep 1
+python3 tests/qemu_actions.py capture "$D/07u4-anim-off.png"
+fail_if_same "$D/07u3b-settings-again.png" "$D/07u4-anim-off.png" "animation off button"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/07u5-desktop-c.png"
+sleep 1.5
+python3 tests/qemu_actions.py capture "$D/07u6-desktop-d.png"
+region_static "$D/07u5-desktop-c.png" "$D/07u6-desktop-d.png" 80 40 1200 400 20 "desktop still with animation off"
+# Settings was reopened from the desktop at the same default position, so the
+# accent steps below keep their coordinates.
 python3 tests/qemu_actions.py click 194 514; sleep 1
 python3 tests/qemu_actions.py capture "$D/07q-accent-green.png"
 fail_if_same "$D/07p-pattern-blocks.png" "$D/07q-accent-green.png" "accent colour green"
