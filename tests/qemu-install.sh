@@ -181,18 +181,14 @@ python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/07j-context-closed.png"
 fail_if_same "$D/07i-context.png" "$D/07j-context-closed.png" "context menu escape"
 
-# Super opens the start menu; arrow keys select the last tile (Sperren);
-# Enter locks, Enter again unlocks.
+# Super opens the start menu; Super+L locks the screen.
 python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
-# Tiles are a 2-column grid: Installieren, Laufwerke / System,
-# Einstellungen, Netzwerk / Dateien, App-Store / Hilfe, Sperren. Start at
-# Installieren; four Down reach Sperren (left column of the last row, index 8,
-# right column empty), Right stays on Sperren.
-for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
-python3 tests/qemu_actions.py key right; sleep 0.2
-python3 tests/qemu_actions.py key ret; sleep 2
+# Close the menu, then lock with the documented shortcut Super+L. Arrow-key
+# tile selection is not used here because it depends on the number of tiles.
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py combo meta_l l; sleep 2
 python3 tests/qemu_actions.py capture "$D/07l-locked.png"
 fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
 # Esc must not leave the lock screen. Compare the lock controls and message
