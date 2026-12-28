@@ -500,6 +500,57 @@ static void fl_do_delete(void) {
     fl_redraw();
 }
 
+/* Context menu by keyboard (0.1.0-beta.7): the menu key, the compose key or
+ * Shift+F10 opens the same popup as a right click, for the cursor row (or the
+ * anchor row) of the active Files window. The shell then moves the highlight
+ * with the arrow keys, runs the item with Enter and closes the menu with Esc. */
+static int files_ctx_keyboard(int id) {
+    fl_use_ctx(files_ctx_of_window(id));
+    if (start_open || fl_view != 0 || fl_dialog_mode != 0 || kb_focus) return 0;
+    int row = fl_kb_cur >= 0 && fl_kb_cur < fl_count ? fl_kb_cur : fl_sel.anchor;
+    if (row < 0 || row >= fl_count) row = -1;
+    if (row >= 0 && !ui_sel_has(&fl_sel, row)) {
+        fl_kb_cur = row;
+        ui_sel_click(&fl_sel, row, 0, 0);
+        fl_redraw();
+    }
+    if (context_is_open) context_close();
+    UiRect r = wm.w[id].cur;
+    int sy = fl_list ? (int)lv_obj_get_scroll_y(fl_list) : 0;
+    int px = r.x + FL_SIDE_W + 8 + 260;
+    int py = r.y + TITLE_H + FL_LIST_Y + 4;
+    if (row >= 0) py += row * FL_ROW_H - sy;
+    ctx_win_id = id;
+    fl_ctx_row = row;
+    int n;
+    if (files_in_trash()) {
+        if (row >= 0) {
+            const int acts[3] = { CTX_FILE_OPEN, CTX_FILE_DELETE, CTX_FILE_UNDO };
+            const char *labs[3] = { "Öffnen", "Endgültig löschen", "Rückgängig" };
+            context_popup(px, py, acts, labs, 3);
+            n = 3;
+        } else {
+            const int acts[3] = { CTX_FILE_REFRESH, CTX_FILE_EMPTY, CTX_FILE_UNDO };
+            const char *labs[3] = { "Aktualisieren", "Papierkorb leeren", "Rückgängig" };
+            context_popup(px, py, acts, labs, 3);
+            n = 3;
+        }
+    } else if (row >= 0) {
+        const int acts[7] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_UNDO };
+        const char *labs[7] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 7);
+        n = 7;
+    } else {
+        const int acts[4] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE, CTX_FILE_UNDO };
+        const char *labs[4] = { "Aktualisieren", "Neuer Ordner", "Einfügen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 4);
+        n = 4;
+    }
+    fprintf(stderr, "valeos: files ctx key row=%d items=%d\n", row, n);
+    fflush(stderr);
+    return 1;
+}
+
 /* Keyboard in the list (0.1.0-beta.6): Ctrl+A selects all, arrow keys move the
  * cursor row, Shift+arrow extends the range from the anchor, Home/End jump,
  * Enter opens the cursor row, Delete (Entf) starts the delete dialog for the
@@ -520,6 +571,7 @@ static int files_key_nav(uint32_t code, int ctrl, int shift) {
         fl_redraw();
         return 1;
     }
+    if (code == KEY_MENU || code == KEY_COMPOSE || (shift && code == KEY_F10)) return files_ctx_keyboard(id);
     if (ctrl) return 0;
     if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END) {
         if (fl_count <= 0) return 1;
@@ -597,10 +649,8 @@ static void files_actions_bar(lv_obj_t *c) {
         x += 178;
         make_btn(c, "Öffnen", x, y, 88, 36, 0, fl_act_open_cb, NULL);
         x += 98;
-        make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
-        x += 122;
-        make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
-        x += 98;
+        make_btn(c, "Endgültig löschen", x, y, 176, 36, 0, fl_act_delete_cb, NULL);
+        x += 186;
     } else {
         make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
         x += 134;
