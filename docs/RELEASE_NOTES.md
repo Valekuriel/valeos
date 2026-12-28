@@ -1,15 +1,50 @@
-# ValeOS 0.1.0-beta.6
+# ValeOS 0.1.0-beta.7
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Sechster Stand der Beta-Reihe (`0.1.0-beta.5` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.6-amd64.iso` und `.sha256`), dazu
+Siebter Stand der Beta-Reihe (`0.1.0-beta.6` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.7-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.6
+## Neu in 0.1.0-beta.7
+
+- **Papierkorb aufgeraeumt.**
+  - Die Papierkorb-Ansicht zeigt drei Spalten: Name, urspruenglicher Ort und
+    Zeitpunkt des Loeschens. Beim Verschieben in den Papierkorb merkt sich
+    die App Ort und Zeit in einer versteckten Indexdatei im Papierkorb; alte
+    Eintraege ohne diesen Vermerk zeigen "-" in den beiden Spalten.
+  - Neuer Knopf "Endgueltig loeschen" in der Aktionsleiste und im
+    Kontextmenue des Papierkorbs; "Papierkorb leeren" bleibt. Jedes
+    endgueltige Loeschen fragt vorher klar nach ("... endgueltig loeschen?
+    Das laesst sich nicht rueckgaengig machen."), auch beim Leeren.
+  - Nach dem Loeschen wird der Eintrag aus dem Index entfernt; Strg+Z holt
+    einen Eintrag weiterhin zurueck und entfernt dann seinen Vermerk.
+  - Unit-Tests fuer die Indexzeilen und die Rueckfrage-Texte in
+    `tests/test_ui_logic_056.inc` (Format/Split in `src/ui_logic_files.c`).
+- **Kontextmenue per Tastatur.** In der Dateiliste oeffnen die Menuestaste,
+  die Kompositionstaste oder Umschalt+F10 dasselbe Menue wie ein Rechtsklick:
+  fuer die Zeile unter dem Tastatur-Cursor (ohne Auswahl erscheint das
+  Hintergrund-Menue). Pfeil hoch/runter und Pos1/Ende bewegen die Markierung,
+  Enter fuehrt den Punkt aus, Esc schliesst das Menue. Im Papierkorb bietet
+  das Menue "Oeffnen", "Endgueltig loeschen" und "Rueckgaengig".
+- **Bug-Sweep Einstellungen und Netzwerk.**
+  - Die sechs Reiter der Einstellungen liefen in einem 944 Pixel breiten
+    Fenster (1024er-Bildschirm) rechts ueber den Rand; sie sind jetzt
+    schmaler und enden bei 906 Pixeln.
+  - Im Konto-Reiter war das Feld "Neues Passwort wiederholen" in solch einem
+    Fenster abgeschnitten; die drei Passwortfelder sind jetzt je 280 Pixel
+    breit und passen nebeneinander.
+  - Nach dem Schliessen der Einstellungen mit verworfener Vorschau blieb die
+    alte Statuszeile stehen; sie wird jetzt geleert.
+  - Das Netzwerk-Fenster hat einen Knopf "Aktualisieren" (liest die
+    Anschluesse neu) und zeigt den Verbindungsstatus aus derselben Quelle wie
+    die Aufgabenleiste, sodass Fenster und Leiste nie verschiedenes sagen.
+    Schnittstellennamen haben eine feste Spaltenbreite.
+
+## Enthalten aus 0.1.0-beta.6
 
 - **Tastatur in der Dateiliste.** Wenn ein Dateien-Fenster aktiv ist und kein
   Textfeld, Dialog oder Menü davor liegt:
