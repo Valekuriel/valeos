@@ -1,4 +1,4 @@
-/* ---------- files app (0.5.2): state, listing, navigation and drawing ----------
+/* ---------- files app: state, listing, navigation and drawing ----------
  * Included from ui.c after ui_notify.inc. All rules (paths, sort, search,
  * selection, trash names, text/image decoding) live in ui_logic.c and are
  * unit-tested; this file only reads directories, draws the window and routes
@@ -25,7 +25,9 @@ static int fl_recursive;
 static char fl_err[160];
 static char fl_status[160];
 static int fl_status_kind;
-static char fl_clip[512];
+#define FL_CLIP_MAX 16
+static char fl_clip[FL_CLIP_MAX][700];
+static int fl_clip_n;
 static int fl_clip_cut;
 static char fl_drives[8][200];
 static int fl_drives_n;
