@@ -16,6 +16,7 @@ static int win_app_id(int id) {
         case WIN_SETTINGS: return APP_SETTINGS;
         case WIN_HELP: return APP_HELP;
         case WIN_NET: return APP_NET;
+        case WIN_FILES: return APP_FILES;
         default: return APP_HELP;
     }
 }
@@ -28,6 +29,7 @@ static void win_title_for(int id, char *out, size_t n) {
     else if (id == WIN_SETTINGS) t = "Einstellungen";
     else if (id == WIN_HELP) t = "Hilfe";
     else if (id == WIN_NET) t = "Netzwerk";
+    else if (id == WIN_FILES) t = "Dateien";
     snprintf(out, n, "%s", t);
 }
 
@@ -92,6 +94,7 @@ static void render_window(int id) {
     else if (id == WIN_SETTINGS) settings_page(w->content);
     else if (id == WIN_HELP) help_page(w->content);
     else if (id == WIN_NET) render_network(w->content);
+    else if (id == WIN_FILES) files_page(w->content);
     else render_store(w->content);
     wm_apply_rect(id);
     update_focus_for_input();
@@ -480,6 +483,7 @@ static void close_window(int id) {
         confirm_text = confirm_btn = confirm_hint = NULL;
         confirm_pw = confirm_pw_hint = NULL;
     }
+    if (id == WIN_FILES) files_reset();
     preview_hide();
     windows_sync();
     update_focus_for_input();
@@ -494,6 +498,13 @@ static void update_focus_for_input(void) {
     if (wm.w[WIN_INSTALL].exists && !wm.w[WIN_INSTALL].minimized &&
         wm.active == WIN_INSTALL && install_page == IPAGE_CONFIRM && confirm_text) {
         kb_focus = (confirm_active && confirm_pw) ? confirm_pw : confirm_text;
+        return;
+    }
+    if (wm.active == WIN_FILES && wm.w[WIN_FILES].exists && !wm.w[WIN_FILES].minimized) {
+        if (fl_dialog_mode && fl_input_ta) { kb_focus = fl_input_ta; return; }
+        if (fl_kb_which == 2 && fl_ta_search) { kb_focus = fl_ta_search; return; }
+        if (fl_kb_which == 1 && fl_ta_path) { kb_focus = fl_ta_path; return; }
+        kb_focus = NULL;
         return;
     }
     kb_focus = NULL;
@@ -527,6 +538,11 @@ static void open_app(int app) {
         if (!wm.w[WIN_STORE].exists) create_window(WIN_STORE);
         focus_window(WIN_STORE);
         render_window(WIN_STORE);
+    } else if (app == APP_FILES) {
+        if (!wm.w[WIN_FILES].exists) create_window(WIN_FILES);
+        files_enter();
+        focus_window(WIN_FILES);
+        render_window(WIN_FILES);
     }
     update_chrome();
 }
