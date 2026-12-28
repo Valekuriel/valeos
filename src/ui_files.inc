@@ -365,11 +365,44 @@ static void files_path_enter(void) {
     fl_kb_which = 0;
     kb_focus = NULL;
     files_go(p, 1);
-    if (wm.w[WIN_FILES].exists) fl_redraw();
+    fl_redraw();
 }
 
-static void fl_row_cb(lv_event_t *e) {
+/* Enter in the path or dialog field of the active Files window. */
+/* Search field typed with the physical keyboard (event callback is NULL there). */
+static void files_search_typed(lv_obj_t *ta) {
+    for (int k = 0; k < 2; k++) {
+        if (ta && ta == flw[k].ta_search) { F = &flw[k]; fl_search_changed_cb(NULL); return; }
+    }
+}
+
+static int files_key_enter(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (kb_focus && kb_focus == fl_ta_path) { files_path_enter(); return 1; }
+    if (kb_focus && kb_focus == fl_input_ta) { files_dialog_ok(); return 1; }
+    return 0;
+}
+
+/* Esc in the active Files window: cancel a dialog or leave the text field. */
+static int files_key_esc(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_dialog_mode && fl_dialog) { files_dialog_cancel(); return 1; }
+    if (kb_focus && (kb_focus == fl_ta_path || kb_focus == fl_ta_search || kb_focus == fl_input_ta)) {
+        kb_focus = NULL;
+        fl_kb_which = 0;
+        update_focus_for_input();
+        return 1;
+    }
+    return 0;
+}
+
+static void fl_row_cb(lv_event_t *e) { fl_event_use(e);
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (fl_drag_dot) { fl_drag_dot = 0; return; } /* click that ends a drag */
     if (idx < 0 || idx >= fl_count) return;
     long now = ui_mono_ms();
     if (!ctrl_down && !shift_down && idx == fl_click_row && now - fl_click_ms <= 500) {
@@ -384,9 +417,9 @@ static void fl_row_cb(lv_event_t *e) {
     fl_redraw();
 }
 
-static void fl_dlg_ok_cb(lv_event_t *e) { (void)e; files_dialog_ok(); }
-static void fl_dlg_cancel_cb(lv_event_t *e) { (void)e; files_dialog_cancel(); }
-static void fl_view_back_cb(lv_event_t *e) { (void)e; fl_view = 0; files_free_image(); fl_redraw(); }
+static void fl_dlg_ok_cb(lv_event_t *e) { fl_event_use(e); (void)e; files_dialog_ok(); }
+static void fl_dlg_cancel_cb(lv_event_t *e) { fl_event_use(e); (void)e; files_dialog_cancel(); }
+static void fl_view_back_cb(lv_event_t *e) { fl_event_use(e); (void)e; fl_view = 0; files_free_image(); fl_redraw(); }
 
 /* ---------- drawing helpers ---------- */
 static lv_obj_t *fl_make_ta(lv_obj_t *c, int x, int y, int w, int h, const char *ph, const char *txt,
@@ -473,7 +506,7 @@ static void files_draw_toolbar(lv_obj_t *c) {
 static void files_draw_crumbs(lv_obj_t *c) {
     char acc[512];
     snprintf(acc, sizeof(acc), "/");
-    static char targets[16][512];
+    char (*targets)[512] = F->crumb_paths;
     int ti = 0;
     int x = 8;
     snprintf(targets[ti++], 512, "/");
@@ -573,6 +606,10 @@ static void files_draw_list(lv_obj_t *c) {
         style_button(row, sel ? 0x4a3c20 : C_BG, sel ? C_AMBER : C_BG, sel ? 0x5a4826 : C_HOVER);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, fl_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(row, fl_row_pressed_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(row, fl_row_pressing_cb, LV_EVENT_PRESSING, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(row, fl_row_released_cb, LV_EVENT_RELEASED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(row, fl_row_presslost_cb, LV_EVENT_PRESS_LOST, (void *)(intptr_t)i);
         fl_entry_icon(row, e->is_dir);
         lv_obj_t *nm = make_label(row, e->name, 32, 7, 518, 0, C_TEXT, &valeos_font_14);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_CLIP);
@@ -586,7 +623,9 @@ static void files_draw_list(lv_obj_t *c) {
 }
 
 /* ---------- main page ---------- */
-static void files_page(lv_obj_t *c) {
+static void files_page(lv_obj_t *c, int ctx) {
+    fl_use_ctx(ctx);
+    if (c) lv_obj_set_user_data(c, (void *)(intptr_t)(FL_CTX_MAGIC + ctx));
     files_ensure_dirs();
     if (!fl_path[0]) snprintf(fl_path, sizeof(fl_path), "%s", files_home());
     files_scan_drives();
