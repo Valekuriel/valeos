@@ -199,7 +199,7 @@ static void settings_note(const char *de, const char *en) {
 /* A preview change is live at once but not written until "Uebernehmen". */
 static void settings_preview_done(void) {
     settings_dirty = 1;
-    settings_note("Vorschau – noch nicht übernommen.", "Preview – not applied yet.");
+    settings_note("Vorschau - noch nicht übernommen.", "Preview - not applied yet.");
     settings_apply();
     render_window(WIN_SETTINGS);
     update_chrome();
@@ -603,9 +603,9 @@ static void tab_sound(lv_obj_t *c) {
     make_btn(c, L("Leise", "Low"), 24, 236, 120, 40, settings.volume == 25, settings_volume_cb, (void *)(intptr_t)25);
     make_btn(c, L("Mittel", "Medium"), 156, 236, 120, 40, settings.volume == 60, settings_volume_cb, (void *)(intptr_t)60);
     make_btn(c, L("Laut", "High"), 288, 236, 120, 40, settings.volume == 100, settings_volume_cb, (void *)(intptr_t)100);
-    make_label(c, L("Kurzer Signalton bei neuen Benachrichtigungen (nicht bei „Nicht stören“).\n"
+    make_label(c, L("Kurzer Signalton bei neuen Benachrichtigungen (nicht bei \"Nicht stören\").\n"
                     "Lautstärke 0 ist stumm. Bei aus bleibt die Oberfläche still.",
-                    "Short tone for new notifications (not with “Do not disturb”).\n"
+                    "Short tone for new notifications (not with \"Do not disturb\").\n"
                     "Volume 0 is silent. When off, the desktop stays quiet."),
                24, 296, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
