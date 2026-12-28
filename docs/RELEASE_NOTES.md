@@ -1,54 +1,71 @@
-# ValeOS 0.4.7 (Entwurf, nicht veröffentlicht)
+# ValeOS 0.4.8 (Entwurf, nicht veröffentlicht)
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.4.7`,
+Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.4.8`,
 kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 
-Änderungen gegenüber 0.4.5:
+Änderungen gegenüber 0.4.7:
 
-- **UEFI-E2E repariert und blockierend:** Der Test scheiterte mit
-  „CLICK NOT REGISTERED: install tile“. Die Klicks kamen an der richtigen
-  Position an, aber die UEFI-Anzeige blieb auf dem GRUB-Bild stehen: `fbcon`
-  verschiebt seinen Takeover bis zum ersten Text auf tty0
-  (`fbcon: Deferring console take-over`); mit `quiet` und
-  `console=ttyS0` kam keiner, also band `fbcon` nie an `bochs-drmdrmfb`, kein
-  Modeset, Framebuffer blieb unsichtbar. BIOS hatte eine Textkonsole und
-  funktionierte. Fix: `fbcon=nodefer` in allen Boot-Eintraegen plus
-  `initcall_blacklist=simpledrm_platform_driver_init`; BIOS und UEFI nutzen
-  denselben `bochs-drm`-Pfad, die falsche UEFI-`nomodeset`/`efifb`-Regel ist
-  entfernt. QEMUs `screendump`, die VGA-Variante und `simpledrm` allein waren
-  nicht die Ursache (0.4.6 war der unvollständige erste Versuch).
-- **UEFI-Installation repariert:** Die neue ESP hieß „ValeOS EFI“; `parted -s`
-  trennt an Leerzeichen und brach mit „invalid token: EFI“ ab. Jetzt
-  `ValeOS-EFI`. Der UEFI-E2E laeuft damit bis zum installierten System
-  (GRUB in `/EFI/ValeOS`, NVRAM-Eintrag, `BOOTX64.EFI`-Fallback).
-- **Installer-Diagnose:** Bei einem Fehler stehen die letzten Zeilen des
-  Installationsprotokolls zusaetzlich auf `ttyS0`.
-- **Hintergrundbild-Auswahl:** Vier flache Muster aus Rechtecken in drei
-  dunklen Tönen: Raster (Standard), Streifen, Blöcke, Ruhig. Kein Verlauf,
-  keine Fotos, kein Glitzer. Die Hintergrund-Töne Dunkelgrau
-  (`#1c1b19`/`#232120`), Anthrazit und Warm färben das Muster mit.
-- **Freie Akzentfarben:** 8 Palettenfarben (Bernstein `#d9a441` als
-  Standard, Rot, Grün, Blau, Violett, Orange, Türkis, Sand) und eine eigene
-  RGB-Farbe mit -/+ Schritten pro Kanal. Zu dunkle Farben werden auf eine
-  lesbare Mindesthelligkeit aufgehellt, Schwarz fällt auf Bernstein zurück.
-  Die Akzentfarbe wird zur Laufzeit auf die ganze Oberfläche angewendet
-  (Statusleiste, Startmenü, Kacheln, Fensterknöpfe, Symbole, Aufgabenleiste,
-  Deko).
-- **Einstellungen erweitert:** Neue Reihen für Hintergrundbild und Akzent,
-  RGB-Steuerung mit Vorschau und Hex-Wert. `pattern=` und `accent=` werden
-  in `settings.conf` gespeichert; alte Einstellungsdateien bleiben gültig.
-- **Tests:** Unit-Tests für Muster-/Akzentlogik und das neue
-  Einstellungsformat; E2E-Schritte für Muster, Akzentfarbe, eigene Farbe
-  und Schließen der Einstellungen in BIOS und UEFI.
-- Version 0.4.7. Alle Funktionen aus 0.4.5 bleiben.
+- **Sperrbildschirm mit echtem Passwort:** Super+L und „Sperren“ zeigen
+  denselben Anmeldebildschirm wie der Start. Das Passwortfeld ist maskiert
+  (`*`), Enter bestätigt, Esc und ein Klick auf den Hintergrund heben die
+  Sperre nicht mehr auf. Falsche Eingabe zeigt eine klare Meldung
+  („Falsches Passwort. Noch 2 Versuche.“), nach 3 Fehlversuchen ist die
+  Anmeldung 15 Sekunden gesperrt („Zu viele Fehlversuche. Gesperrt für 15 s.“,
+  Countdown); während der Sperre wird auch das richtige Passwort nicht
+  angenommen.
+- **Anmeldung nach dem Booten:** Das installierte System zeigt beim Start
+  denselben Anmeldebildschirm, bevor die Oberfläche freigegeben wird
+  („Anmeldung“ statt „Gesperrt“). Die Shell startet wie bisher, die
+  Anmeldung liegt vor dem Desktop; nach dem Entsperren ist das Startmenü
+  offen und Tastatur sowie Maus funktionieren sofort.
+- **Passwortquelle ist der Installer:** Entgegen der Annahme gab es im
+  Projekt bisher **keine** Passwort- oder LUKS-Abfrage (LUKS ist laut
+  Architektur ausdrücklich nicht Teil von ValeOS, `docs/ARCHITECTURE.md`:
+  „kein RAID/LVM/LUKS“). Deshalb fragt die Bestätigungsseite des Installers
+  jetzt nach einem Anmeldepasswort (mind. 4 Zeichen, ohne Leerzeichen; ein
+  Feld, physische Tastatur oder Bildschirmtastatur nach Klick ins Feld).
+  Ohne gültiges Passwort bleibt „LÖSCHEN & INSTALLIEREN“ deaktiviert.
+  Gespeichert wird nur ein gesalzener, 4096-fach iterierter SHA-256-Hash
+  (`valeos-pw-v1 <salt> <hash>`) in `/etc/valeos/login.conf` (Modus 0600),
+  nie Klartext. Das Passwort wird dem Dienst über eine root-only-Datei
+  übergeben und landet weder in der Kommandozeile noch im Protokoll.
+- **Live-System:** Die Live-ISO hat kein Installationspasswort; sie bringt
+  ein dokumentiertes Standardpasswort `valeos` mit (Hash in
+  `/etc/valeos/login.conf` des Live-Rootfs). Der Installer überschreibt
+  diese Datei auf dem installierten System mit dem eingegebenen Passwort.
+  Ein neues Geheimnis für das installierte System entsteht nicht.
+- **LUKS:** Es gibt keine LUKS-Verschlüsselung in ValeOS; ein LUKS-Passwort
+  kann die Anmeldung daher nicht blockieren. Falls LUKS später kommt, muss
+  die Reihenfolge LUKS → Login im Initramfs/Root-Init verdrahtet werden.
+- **Nach dem Entsperren:** `pointer_down`, Modifikatoren (Shift/Super/Alt),
+  Hover-, Fokus- und Tastaturfokus-Zustand werden zurückgesetzt, damit
+  Tastatur und Maus sofort normal weiterlaufen (frühere Fehlerquelle).
+- **Hilfe und Dokumentation:** Hilfe-Seite, README, `docs/TESTING.md` und
+  diese Datei beschreiben Passwort, Sperre und den Live-Standard.
+- **Tests:** Unit-Tests für Passwortprüfung (Länge, Zeichen, Hash-Vektor,
+  Record-Parser, falsches Passwort, fremder Salt), Maskierung und die
+  Sperrlogik (3 Versuche, 15 s, Verhalten während und nach der Sperre).
+  E2E in BIOS und UEFI: Boot → Anmeldebildschirm → falsches Passwort →
+  richtiges Passwort → Oberfläche, zusätzlich Sperren per Super+L mit Esc-,
+  Klick- und Lockout-Prüfung; installierter Start mit dem Installer-Passwort,
+  danach Tippen und Klicken direkt nach der Anmeldung.
+- Version 0.4.8. Alle Funktionen aus 0.4.7 bleiben.
 
 Bekannte Einschränkungen (offen):
 
+- Es gibt keine LUKS-Verschlüsselung; die geforderte Trennung von LUKS und
+  Anmeldung ist damit gegenstandslos, aber auch nicht implementiert.
+- Das Live-Standardpasswort `valeos` steht in der Dokumentation und ist
+  kein Schutz für das Live-System; es ist nur die dokumentierte Vorgabe,
+  damit derselbe Anmeldebildschirm überall gilt.
+- Das installierte Passwort wird nur in `/etc/valeos/login.conf` (Root,
+  0600) gespeichert; eine Benutzerverwaltung mit mehreren Konten gibt es
+  nicht.
 - `VGA` und `virtio-vga` unter OVMF sowie ein sichtbares QEMU-Fenster sind
   nicht getestet; UEFI ist headless mit `bochs-display` getestet, BIOS mit
   Standard-`VGA`.
@@ -56,7 +73,6 @@ Bekannte Einschränkungen (offen):
   extreme Werte decken Unit-Tests ab.
 - Animierte Hintergründe: Vorschau mit sechs Punkten; ein volles
   animiertes Hintergrundsystem (wie NyArch) ist nur vorbereitet.
-- Sperrbildschirm hat noch keine Passwortabfrage.
 - App-Store bleibt Platzhalter (Flathub folgt).
 - Kein Start von echtem Windows getestet (nur Erkennung/Eintrag).
 - Kein 32-Bit-Build; getestet ist x86_64.
