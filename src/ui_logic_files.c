@@ -417,6 +417,80 @@ void ui_trash_name(const char *name, const char *const *taken, int ntaken, char 
     snprintf(out, n, "datei");
 }
 
+/* Copy a field into a metadata record: tabs and line breaks become spaces. */
+static size_t trash_meta_put(char *out, size_t room, const char *s) {
+    size_t k = 0;
+    if (!s) return 0;
+    for (; s[k] && k < room; k++) out[k] = (s[k] == '\t' || s[k] == '\n' || s[k] == '\r') ? ' ' : s[k];
+    return k;
+}
+
+int ui_trash_meta_format(const char *name, const char *orig, long when, char *out, size_t n) {
+    if (!name || !name[0] || !out || n == 0) return -1;
+    size_t pos = 0;
+    pos += trash_meta_put(out + pos, n - 1 - pos, name);
+    if (pos + 2 >= n) return -1;
+    out[pos++] = '\t';
+    pos += trash_meta_put(out + pos, n - 1 - pos, orig ? orig : "");
+    if (pos + 2 >= n) return -1;
+    out[pos++] = '\t';
+    int w = snprintf(out + pos, n - pos, "%ld", when > 0 ? when : 0L);
+    if (w < 0 || pos + (size_t)w >= n) return -1;
+    return 0;
+}
+
+int ui_trash_meta_split(const char *line, char *name, size_t nn, char *orig, size_t no, long *when) {
+    if (name && nn) name[0] = 0;
+    if (orig && no) orig[0] = 0;
+    if (when) *when = 0;
+    if (!line || !name || nn == 0) return -1;
+    while (*line == ' ' || *line == '\r' || *line == '\n') line++;
+    if (!*line) return -1;
+    const char *t1 = strchr(line, '\t');
+    const char *nend = t1 ? t1 : line + strlen(line);
+    size_t nl = (size_t)(nend - line);
+    while (nl && (line[nl - 1] == '\r' || line[nl - 1] == '\n')) nl--;
+    if (nl == 0) return -1;
+    if (nl >= nn) nl = nn - 1;
+    memcpy(name, line, nl);
+    name[nl] = 0;
+    if (!t1) return 0;
+    const char *o = t1 + 1;
+    const char *t2 = strchr(o, '\t');
+    const char *oend = t2 ? t2 : o + strlen(o);
+    size_t ol = (size_t)(oend - o);
+    while (ol && (o[ol - 1] == '\r' || o[ol - 1] == '\n')) ol--;
+    if (orig && no) {
+        if (ol >= no) ol = no - 1;
+        memcpy(orig, o, ol);
+        orig[ol] = 0;
+    }
+    if (t2 && when) {
+        long v = 0;
+        int any = 0, bad = 0;
+        for (const char *p = t2 + 1; *p && *p != '\t' && *p != '\r' && *p != '\n'; p++) {
+            if (*p < '0' || *p > '9') { bad = 1; break; }
+            any = 1;
+            if (v < 100000000000L) v = v * 10 + (*p - '0');
+        }
+        *when = (any && !bad) ? v : 0;
+    }
+    return 0;
+}
+
+void ui_trash_perm_text(const char *name, int count, char *title, size_t tn, char *msg, size_t mn) {
+    if (title && tn) title[0] = 0;
+    if (msg && mn) msg[0] = 0;
+    int one = name && name[0] && count <= 1;
+    if (title && tn) snprintf(title, tn, "%s", "Endgültig löschen");
+    if (!msg || !mn) return;
+    if (one) snprintf(msg, mn, "\"%s\" endgültig löschen? Das lässt sich nicht rückgängig machen.", name);
+    else {
+        int n = count < 1 ? 1 : count;
+        snprintf(msg, mn, "%d %s endgültig löschen? Das lässt sich nicht rückgängig machen.", n, n == 1 ? "Eintrag" : "Einträge");
+    }
+}
+
 int ui_files_is_text(const unsigned char *data, size_t n) {
     if (!data || n == 0) return 1;
     size_t lim = n < 512 ? n : 512;
