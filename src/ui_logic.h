@@ -69,6 +69,24 @@ void ui_settings_default(UiSettings *s);
 int ui_settings_parse(const char *text, UiSettings *s);
 void ui_settings_format(const UiSettings *s, char *out, size_t out_size);
 
+/* ---------- ambient background dots ----------
+ * Six flat squares drift slowly over the work area and bounce off its edges
+ * (no wrap-around). Integer-only and deterministic, so the motion can be
+ * unit-tested. size is the edge length of one dot in pixels. */
+#define UI_ANIM_DOTS 6
+
+typedef struct {
+    int x, y;
+    int dx, dy;
+} UiDot;
+
+/* Place count dots evenly inside width x height and give them a slow
+ * direction. Positions stay within [0, width-size] x [0, height-size]. */
+void ui_anim_init(UiDot *dots, int count, int width, int height, int size);
+
+/* Advance every dot by one pixel step and reflect it at the work-area edges. */
+void ui_anim_step(UiDot *dots, int count, int width, int height, int size);
+
 /* ---------- login password and lockout ----------
  * The password comes from the installation and is stored only as a salted
  * iterated SHA-256 hash in /etc/valeos/login.conf:

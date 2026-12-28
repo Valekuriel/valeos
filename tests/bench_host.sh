@@ -5,10 +5,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
-gcc -O2 -Wall -Wextra -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE -DVALEOS_VERSION="\"$VERSION\"" \
-  -Ibuild/lvgl -Isrc tests/host_ui_bench.c src/ui_logic.c build/fonts/valeos_font_*.c \
-  build/liblvgl.a -lm \
-  -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
-  -Wl,--wrap=usleep -Wl,--wrap=poll \
-  -o out/host_ui_bench
+build_bench() {
+  gcc -O2 -Wall -Wextra -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE -DVALEOS_VERSION="\"$VERSION\"" $2 \
+    -Ibuild/lvgl -Isrc tests/host_ui_bench.c src/ui_logic.c build/fonts/valeos_font_*.c \
+    build/liblvgl.a -lm \
+    -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
+    -Wl,--wrap=usleep -Wl,--wrap=poll \
+    -o "$1"
+}
+# Idle desktop with the ambient dots off (default) and on (6 dots, 200 ms tick).
+echo "== host bench: animation off (default) =="
+build_bench out/host_ui_bench ""
 ./out/host_ui_bench
+echo "== host bench: animation on =="
+build_bench out/host_ui_bench_anim -DVALEOS_BENCH_ANIM
+./out/host_ui_bench_anim
