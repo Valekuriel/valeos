@@ -155,6 +155,9 @@ fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 
 source "$ROOT/tests/qemu-051-live.sh"
 
+# ---- 0.5.2: Files app (open, view, new folder, rename, copy, delete, trash, search) ----
+source "$ROOT/tests/qemu-052-live.sh"
+
 # Desktop icon opens System; resize from the bottom-right grip; close.
 python3 tests/qemu_actions.py click 66 186; sleep 2
 python3 tests/qemu_actions.py capture "$D/07f-system.png"
@@ -184,9 +187,9 @@ python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
 # Tiles are a 2-column grid: Installieren, Laufwerke / System,
-# Einstellungen, Netzwerk / App-Store, Hilfe / Sperren. Start at
-# Installieren; four Down reach Hilfe (left column), Right moves to
-# Sperren (index 7, right column of the last row).
+# Einstellungen, Netzwerk / Dateien, App-Store / Hilfe, Sperren. Start at
+# Installieren; four Down reach Sperren (left column of the last row, index 8,
+# right column empty), Right stays on Sperren.
 for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
 python3 tests/qemu_actions.py key right; sleep 0.2
 python3 tests/qemu_actions.py key ret; sleep 2
