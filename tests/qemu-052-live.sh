@@ -367,7 +367,8 @@ fail_if_same "$D/v09-trash-empty.png" "$D/v10-closed.png" "close button returns 
 # ==== 0.1.0-beta.8 ====
 # Open Dateien again from the start menu search; it reopens in the last folder
 # (Papierkorb, empty). Start goes to the home folder: Bilder (row 0),
-# Dokumente (row 1), Langtext.txt (row 2, about 14 KiB for the text viewer).
+# Dokumente (row 1), Downloads (row 2), Langtext.txt (row 3, about 14 KiB
+# for the text viewer).
 python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type dateien; sleep 1
@@ -376,7 +377,7 @@ python3 tests/qemu_actions.py click 244 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/x01-home-langtext.png"
 # Trash: move Langtext.txt to the trash, open the trash; the status line shows
 # the number of entries and the used space ("valeos: files trash size").
-python3 tests/qemu_actions.py click 300 308; sleep 1
+python3 tests/qemu_actions.py click 300 338; sleep 1
 python3 tests/qemu_actions.py click 698 692; sleep 1
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py click 148 373; sleep 2
@@ -406,7 +407,7 @@ grep -qF 'valeos: files trash restore n=1 ok=1' "$D/live-serial.log" || { echo "
 python3 tests/qemu_actions.py click 244 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/x05-home-restored.png"
 fail_if_same "$D/x04-restored.png" "$D/x05-home-restored.png" "restored file is back in the home folder"
-python3 tests/qemu_actions.py dblclick 300 308; sleep 2
+python3 tests/qemu_actions.py dblclick 300 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/x06-text-long.png"
 grep -qF 'valeos: files text name="Langtext.txt" bytes=' "$D/live-serial.log" || { echo "TEXT LONG NOT LOGGED"; exit 1; }
 grep -qF 'trunc=1' "$D/live-serial.log" || { echo "TEXT TRUNC NOT LOGGED"; exit 1; }
