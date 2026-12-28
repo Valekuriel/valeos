@@ -3,7 +3,7 @@ static lv_obj_t *wallpaper, *wall_dots[6], *wall_deco[64];
 static int wall_deco_n = 0, wall_deco_kind[64];
 static lv_timer_t *anim_timer;
 static lv_obj_t *lock_overlay;
-static lv_obj_t *desk_icons[4];
+static lv_obj_t *desk_icons[5];
 static int lock_active_flag = 0;
 static int meta_down = 0, alt_down = 0, meta_combo = 0;
 static int anim_tick = 0;
@@ -81,7 +81,7 @@ static void chrome_layout_apply(void) {
         lv_obj_set_pos(wallpaper, 0, work_y);
         lv_obj_set_size(wallpaper, W, work_h);
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         if (desk_icons[i]) lv_obj_set_pos(desk_icons[i], 16, work_y + 18 + i * 92);
     }
     if (start_menu) {
@@ -168,6 +168,10 @@ static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int 
             lv_obj_center(l);
             break;
         }
+        case APP_FILES:
+            icon_part(box, 2, 6, s - 4, s - 10, color);
+            icon_part(box, 2, 2, s / 2 - 1, 5, color);
+            break;
         case APP_LOCK:
             icon_part(box, 5, 2, 3, 9, color);
             icon_part(box, s - 8, 2, 3, 9, color);
@@ -209,9 +213,9 @@ static void desktop_icon_cb(lv_event_t *e) {
 }
 
 static void desktop_icons_build(void) {
-    static const int apps[4] = { APP_INSTALL, APP_SYSTEM, APP_SETTINGS, APP_LOCK };
-    static const char *labels[4] = { "Installieren", "System", "Einstellungen", "Sperren" };
-    for (int i = 0; i < 4; i++) {
+    static const int apps[5] = { APP_INSTALL, APP_SYSTEM, APP_SETTINGS, APP_LOCK, APP_FILES };
+    static const char *labels[5] = { "Installieren", "System", "Einstellungen", "Sperren", "Dateien" };
+    for (int i = 0; i < 5; i++) {
         lv_obj_t *b = lv_btn_create(desktop);
         desk_icons[i] = b;
         lv_obj_set_pos(b, 16, WORK_TOP + 18 + i * 92);
@@ -287,6 +291,7 @@ static void ctx_item_cb(lv_event_t *e) {
     } else if (action == CTX_WIN_MIN) window_minimize(wid);
     else if (action == CTX_WIN_RESTORE) focus_window(wid);
     else if (action == CTX_WIN_CLOSE) close_window(wid);
+    else if (action >= CTX_FILE_BASE) files_ctx_action(action);
 }
 
 static void context_close(void) {
@@ -521,6 +526,10 @@ static int shell_key_event(uint32_t code, int value) {
         }
         if (alt_tab.open) return 1;              /* swallow other keys while the overview is open */
         if (code == KEY_F4) { if (wm.active >= 0) close_window(wm.active); return 1; }
+        if (wm.w[WIN_FILES].exists && !wm.w[WIN_FILES].minimized) {
+            if (code == KEY_LEFT) { files_nav_back(); return 1; }
+            if (code == KEY_RIGHT) { files_nav_fwd(); return 1; }
+        }
         return 0;
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
@@ -528,6 +537,13 @@ static int shell_key_event(uint32_t code, int value) {
         if (notif_is_open) { notif_close(); return 1; }
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }
+        if (fl_dialog_mode && fl_dialog) { files_dialog_cancel(); return 1; }
+        if (kb_focus && (kb_focus == fl_ta_path || kb_focus == fl_ta_search || kb_focus == fl_input_ta)) {
+            kb_focus = NULL;
+            fl_kb_which = 0;
+            update_focus_for_input();
+            return 1;
+        }
         if (key_focus) { focus_clear(); update_focus_for_input(); return 1; }
         return 0;
     }
