@@ -62,7 +62,7 @@ static void files_drop_at(int rowsrc, int px, int py) {
     }
     char want[1024];
     if (dst_row >= 0 && dst->entries[dst_row].is_dir) {
-        if (ui_path_join(dst->path, dst->entries[dst_row].name, want, sizeof(want)) != 0) return;
+        if (ui_path_join_rel(dst->path, dst->entries[dst_row].name, want, sizeof(want)) != 0) return;
     } else {
         snprintf(want, sizeof(want), "%s", dst->path);
     }
@@ -78,7 +78,7 @@ static void files_drop_at(int rowsrc, int px, int py) {
     for (int i = 0; i < src->count && i < src->sel.n && n < FL_CLIP_MAX; i++) {
         if (use_sel ? !ui_sel_has(&src->sel, i) : i != rowsrc) continue;
         char p[700];
-        if (ui_path_join(src->path, src->entries[i].name, p, sizeof(p)) != 0) continue;
+        if (ui_path_join_rel(src->path, src->entries[i].name, p, sizeof(p)) != 0) continue;
         fl_copy(paths[n], sizeof(paths[0]), p);
         n++;
     }

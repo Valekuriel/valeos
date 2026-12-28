@@ -251,7 +251,7 @@ static void help_page(lv_obj_t *c) {
                "  Alt + Tab halten und Tab      Übersicht aller Fenster;  loslassen wechselt, Esc bricht ab\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n"
-               "  Strg + Z                      In Dateien: letztes Verschieben oder Kopieren rückgängig machen\n\n"
+               "  Strg + Z                      In Dateien: letztes Verschieben, Kopieren oder Löschen in den Papierkorb rückgängig machen\n\n"
                "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
                "  Enter bestätigt; Esc und Klick auf den Hintergrund heben die Sperre nicht auf.",
                24, 68, CW - 48, CH - 92, C_TEXT, &valeos_font_14);

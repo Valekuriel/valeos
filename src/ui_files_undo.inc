@@ -4,7 +4,8 @@
  * Every move or copy in a Files window (paste, cut+paste, drag and drop)
  * pushes one batch with the absolute source and target paths onto the undo
  * stack of that window. Ctrl+Z (or "Rueckgaengig" in the list context menu)
- * takes the newest batch: a copy is removed again, a move is moved back.
+ * takes the newest batch: a copy is removed again, a move is moved back and
+ * an entry deleted to the trash is moved back out of the trash.
  * Undo never overwrites: a target that exists again is reported as failed. */
 
 static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700], int n) {
@@ -17,7 +18,7 @@ static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700]
     }
     FlUndoBatch *b = &w->undo[w->undo_n];
     memset(b, 0, sizeof(*b));
-    b->copy = copy ? 1 : 0;
+    b->copy = copy ? 1 : 0; /* 0 move, 1 copy, 2 trash */
     b->n = n;
     for (int i = 0; i < n; i++) {
         fl_copy(b->from[i], sizeof(b->from[i]), from[i]);
@@ -46,7 +47,7 @@ static void files_undo(void) {
         return;
     }
     FlUndoBatch *b = &fl_undo[fl_undo_n - 1];
-    int copy = b->copy, total = b->n;
+    int copy = b->copy == 1, trash = b->copy == 2, total = b->n;
     int ok = 0, failed = 0;
     char err[200];
     char ename[UI_FILE_NAME];
@@ -91,16 +92,18 @@ static void files_undo(void) {
             }
         }
     }
-    fprintf(stderr, "valeos: files undo kind=%s n=%d ok=%d failed=%d\n", copy ? "copy" : "move", total, ok, failed);
+    fprintf(stderr, "valeos: files undo kind=%s n=%d ok=%d failed=%d\n", copy ? "copy" : (trash ? "trash" : "move"), total, ok, failed);
     fflush(stderr);
     if (ok > 0) fl_undo_n--; /* drop the batch when at least one entry was undone */
     char body[320];
     if (failed == 0) {
         if (ok == 1) {
             if (copy) snprintf(body, sizeof(body), "Die Kopie \"%s\" wurde wieder entfernt.", one);
+            else if (trash) snprintf(body, sizeof(body), "\"%s\" wurde aus dem Papierkorb zurückgeholt.", one);
             else snprintf(body, sizeof(body), "\"%s\" wurde an den alten Ort zurückverschoben.", one);
         } else {
-            snprintf(body, sizeof(body), "%d Einträge wurden %s.", ok, copy ? "entfernt (Kopien)" : "zurückverschoben");
+            snprintf(body, sizeof(body), "%d Einträge wurden %s.", ok,
+                     copy ? "entfernt (Kopien)" : (trash ? "aus dem Papierkorb zurückgeholt" : "zurückverschoben"));
         }
         fl_say("Rückgängig", body, 1);
     } else if (ok > 0) {

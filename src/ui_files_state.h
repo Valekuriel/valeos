@@ -27,7 +27,7 @@
 #define FL_UNDO_MAX 16
 #define FL_UNDO_DEPTH 3
 typedef struct {
-    int copy; /* 1 = copied (undo removes the target), 0 = moved (undo moves back) */
+    int copy; /* 0 = moved, 1 = copied (undo removes the target), 2 = moved to trash (undo moves back) */
     int n;
     char from[FL_UNDO_MAX][700];
     char to[FL_UNDO_MAX][700];
