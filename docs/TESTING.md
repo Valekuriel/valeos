@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.1)
+# ValeOS testen (0.1.0-beta.2)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.1 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.2 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -110,7 +110,7 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
     Das Suchfeld filtert den aktuellen Ordner ohne Rücksicht auf Groß-/
     Kleinschreibung; „Unterordner“ nimmt Unterordner mit auf. Textdateien
     öffnen scrollbar im Viewer (große Dateien nur als Anfang mit Hinweis),
-    PPM und BMP als Bild, PNG und unbekannte Typen mit klarer Meldung.
+    PPM, BMP und PNG als Bild, unbekannte Typen mit klarer Meldung.
     Unten: Neuer Ordner, Umbenennen, Kopieren, Ausschneiden, Einfügen,
     Löschen (mit Nachfrage in den Papierkorb); im Papierkorb: Leeren (mit
     Nachfrage), Öffnen, Umbenennen, endgültig Löschen. Strg-Klick schaltet
@@ -127,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.1 starten" wählen.
-- Stand 0.1.0-beta.1: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.1.0-beta.2 starten" wählen.
+- Stand 0.1.0-beta.2: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -220,7 +220,9 @@ Windows-Installation startet der Test nicht.
 - Unit-Tests der Oberflächenlogik bauen: `gcc -O2 -Wall -Wextra -Werror
   -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c -o
   out/test_ui_logic` (die Dateien-Logik liegt in `src/ui_logic_files.c`;
-  `tests/test_ui_logic_052.inc` wird von `tests/test_ui_logic.c` eingebunden).
+  `tests/test_ui_logic_052.inc` wird von `tests/test_ui_logic.c` eingebunden);
+  dort stehen auch die Bild-Dekoder-Tests (PPM, BMP, PNG mit festen
+  Byte-Folgen, Filtern, Huffman-Bloecken und Fehlerfaellen).
 
 ### Enthalten: Dateien-App
 
@@ -243,8 +245,8 @@ Der E2E-Lauf prüft auf dem Live-System:
   mit Bestätigung.
 - Suche „rezept“ (Groß/Klein egal) und mit „Unterordner“ (findet
   `Projekte/Rezept.txt`).
-- Bilder: „Muster.bmp“ und „Verlauf.ppm“ im Bild-Viewer
-  (`view=2`), Zurück und Fenster schließen.
+- Bilder: „Muster.bmp“, „Muster.png“ und „Verlauf.ppm“ im Bild-Viewer
+  (`view=2`, PNG seit 0.1.0-beta.2), Zurück und Fenster schließen.
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
