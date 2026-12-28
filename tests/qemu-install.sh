@@ -344,22 +344,23 @@ python3 tests/qemu_actions.py type hilfe; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/w11-three-windows.png"
 # Alt+Tab: hold Alt, Tab moves the selection through the overview, releasing Alt switches.
-python3 tests/qemu_actions.py keydown alt_l; sleep 0.3
+# QEMU qcode for the left Alt key is "alt" (alt_l is only the evdev name).
+python3 tests/qemu_actions.py keydown alt; sleep 0.3
 python3 tests/qemu_actions.py key tab; sleep 0.6
 python3 tests/qemu_actions.py capture "$D/w12-alttab-overview.png"
 fail_if_same "$D/w11-three-windows.png" "$D/w12-alttab-overview.png" "Alt+Tab overview shown"
-python3 tests/qemu_actions.py keyup alt_l; sleep 1
+python3 tests/qemu_actions.py keyup alt; sleep 1
 python3 tests/qemu_actions.py capture "$D/w13-alttab-switched.png"
 fail_if_same "$D/w12-alttab-overview.png" "$D/w13-alttab-switched.png" "releasing Alt switches window"
 # Quick Alt+Tab tap switches to the last window again.
-python3 tests/qemu_actions.py combo alt_l tab; sleep 1
+python3 tests/qemu_actions.py combo alt tab; sleep 1
 python3 tests/qemu_actions.py capture "$D/w14-alttab-quick.png"
 fail_if_same "$D/w13-alttab-switched.png" "$D/w14-alttab-quick.png" "quick Alt+Tab switches to the last window"
 # Esc cancels the overview and keeps the current window.
-python3 tests/qemu_actions.py keydown alt_l; sleep 0.3
+python3 tests/qemu_actions.py keydown alt; sleep 0.3
 python3 tests/qemu_actions.py key tab; sleep 0.6
 python3 tests/qemu_actions.py key esc; sleep 0.6
-python3 tests/qemu_actions.py keyup alt_l; sleep 1
+python3 tests/qemu_actions.py keyup alt; sleep 1
 python3 tests/qemu_actions.py capture "$D/w15-alttab-cancelled.png"
 fail_if_same "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" "Esc cancels Alt+Tab without switching"
 
