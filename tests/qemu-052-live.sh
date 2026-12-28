@@ -531,3 +531,60 @@ python3 tests/qemu_actions.py capture "$D/x26-network-closed.png"
 grep 'valeos: ctx key run' "$D/live-serial.log" | tail -1 | grep -qF 'item=1' || { echo "NETWORK CLOSE VIA MENU NOT LOGGED"; exit 1; }
 fail_if_same "$D/x25-network-ctx.png" "$D/x26-network-closed.png" "Schliessen via menu closes the network window"
 # Start menu search: no hits (xyz), empty query (tiles), many hits (e) and the
+# context menu (Oeffnen, Suche leeren) by keyboard.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type xyz; sleep 1
+python3 tests/qemu_actions.py capture "$D/x27-search-none.png"
+python3 tests/qemu_actions.py key backspace; sleep 0.4
+python3 tests/qemu_actions.py key backspace; sleep 0.4
+python3 tests/qemu_actions.py key backspace; sleep 1
+python3 tests/qemu_actions.py capture "$D/x28-search-empty.png"
+fail_if_same "$D/x27-search-none.png" "$D/x28-search-empty.png" "empty search shows the tiles again"
+python3 tests/qemu_actions.py type e; sleep 1
+python3 tests/qemu_actions.py capture "$D/x29-search-many.png"
+fail_if_same "$D/x28-search-empty.png" "$D/x29-search-many.png" "many hits show the result list"
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x30-search-ctx.png"
+grep -qF 'valeos: start ctx key items=2' "$D/live-serial.log" || { echo "START CTX NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key end; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 1
+python3 tests/qemu_actions.py capture "$D/x31-search-cleared.png"
+fail_if_same "$D/x29-search-many.png" "$D/x31-search-cleared.png" "Suche leeren shows the tiles again"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/x32-desktop.png"
+fail_if_same "$D/x31-search-cleared.png" "$D/x32-desktop.png" "Esc closes the start menu"
+# Files search: hits (e), empty input (all entries), no hits (xyz) and the
+# context menu by keyboard from the search field.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 952 139; sleep 1
+python3 tests/qemu_actions.py type e; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/x33-files-search.png"
+grep -qF 'valeos: files search q="e" hits=2' "$D/live-serial.log" || { echo "FILES SEARCH HITS NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x34-files-search-ctx.png"
+grep -qF 'valeos: files ctx key row=0 items=7' "$D/live-serial.log" || { echo "FILES SEARCH CTX NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py click 952 139; sleep 0.8
+python3 tests/qemu_actions.py key backspace; sleep 1.2
+python3 tests/qemu_actions.py capture "$D/x35-files-search-empty.png"
+grep -qF 'valeos: files search q="" hits=3' "$D/live-serial.log" || { echo "FILES SEARCH EMPTY NOT LOGGED"; exit 1; }
+fail_if_same "$D/x33-files-search.png" "$D/x35-files-search-empty.png" "empty search shows all entries"
+python3 tests/qemu_actions.py type xyz; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/x36-files-search-none.png"
+grep -qF 'valeos: files search q="xyz" hits=0' "$D/live-serial.log" || { echo "FILES SEARCH NONE NOT LOGGED"; exit 1; }
+fail_if_same "$D/x35-files-search-empty.png" "$D/x36-files-search-none.png" "no hits shows the empty message"
+python3 tests/qemu_actions.py key backspace; sleep 0.4
+python3 tests/qemu_actions.py key backspace; sleep 0.4
+python3 tests/qemu_actions.py key backspace; sleep 1.2
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/x37-desktop.png"
+fail_if_same "$D/x36-files-search-none.png" "$D/x37-desktop.png" "close button returns to the desktop"
