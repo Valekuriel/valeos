@@ -37,6 +37,8 @@ static char key_to_char(uint32_t code, int shift) {
     else if (code == KEY_SPACE) c = ' ';
     else if (code == KEY_MINUS) c = shift ? '_' : '-';
     else if (code == KEY_DOT) c = '.';
+    else if (code == KEY_SLASH) c = '/';
+    else if (code == KEY_COMMA) c = ',';
     if (c && shift) c = (char)toupper((unsigned char)c);
     return c;
 }
@@ -46,6 +48,7 @@ static void keyboard_apply_text(void) {
     if (kb_focus == search_ta) start_update_filter();
     else if (kb_focus == confirm_text || kb_focus == confirm_pw) confirm_state_from_text();
     else if (kb_focus == lock_ta) lock_typed();
+    else if (kb_focus && kb_focus == fl_ta_search) fl_search_changed_cb(NULL);
 }
 
 static void keyboard_key(uint32_t code, int shift) {
@@ -66,6 +69,8 @@ static void keyboard_key(uint32_t code, int shift) {
     }
     if (code == KEY_ENTER || code == KEY_KPENTER) {
         if (kb_focus == search_ta) start_activate_first();
+        else if (kb_focus && kb_focus == fl_ta_path) files_path_enter();
+        else if (kb_focus && kb_focus == fl_input_ta) files_dialog_ok();
         return;
     }
     if (code == KEY_ESC) {
@@ -147,9 +152,13 @@ static void read_evdev(void) {
                 if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) {
                     pointer_down = ev.value ? 1 : 0;
                 } else if (ev.code == BTN_RIGHT) {
-                    if (ev.value == 1) context_open(pointer_x, pointer_y);
+                    if (ev.value == 1) {
+                        if (!files_right_click(pointer_x, pointer_y)) context_open(pointer_x, pointer_y);
+                    }
                 } else if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
                     shift_down = ev.value ? 1 : 0;
+                } else if (ev.code == KEY_LEFTCTRL || ev.code == KEY_RIGHTCTRL) {
+                    ctrl_down = ev.value ? 1 : 0;
                 } else if (shell_key_event(ev.code, ev.value)) {
                     /* Handled as shortcut, focus move or overlay key. */
                 } else if (ev.code < BTN_MISC && (ev.value == 1 || ev.value == 2)) {
