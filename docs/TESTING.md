@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.7)
+# ValeOS testen (0.1.0-beta.8)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.7 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.8 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,7 +127,7 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.7 starten" wählen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.8 starten" wählen.
 - Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
@@ -293,16 +293,43 @@ Der E2E-Lauf prüft auf dem Live-System:
   orig="/home/valeos/Dokumente/Berichte" when="..."`, Screenshot
   `v01-trash-list.png`). Pos1 waehlt die erste Zeile
   (`valeos: files kb row=0 sel count=1 anchor=0`), Umschalt+F10 oeffnet das
-  Kontextmenue (`valeos: files ctx key row=0 items=3`, Screenshot
-  `v02-ctx-key.png`), Pfeil runter und Enter die Rueckfrage "Endgueltig
+  Kontextmenue (`valeos: files ctx key row=0 items=4`, Screenshot
+  `v02-ctx-key.png`), zweimal Pfeil runter und Enter die Rueckfrage "Endgueltig
   loeschen?" (`v03-perm-confirm.png`); Esc bricht ab (`v04-perm-cancel.png`),
-  erneut Umschalt+F10, runter, Enter und "Ja, loeschen" (`v05`/`v06`,
+  erneut Umschalt+F10, zweimal runter, Enter und "Ja, loeschen" (`v05`/`v06`,
   `valeos: files trash delete n=1 ok=1`). Danach in `Startordner`
   `Downloads` in den Papierkorb loeschen, `Papierkorb` oeffnen
   (`v07-trash-entry.png`), "Papierkorb leeren" (`v08-empty-confirm.png`,
   klare Rueckfrage) und bestaetigen (`v09-trash-empty.png`,
   `valeos: files trash empty n=1 ok=1`), Fenster schliessen
   (`v10-closed.png`).
+- Papierkorb wiederherstellen, Bild- und Textbetrachter, Suche und
+  Kontextmenues per Tastatur (0.1.0-beta.8): `Dateien` neu oeffnen und auf
+  `Startordner` gehen; dort liegen `Bilder`, `Dokumente` und die lange
+  Beispieldatei `Langtext.txt` (ca. 14 KiB, Zeile 2). `Langtext.txt`
+  auswaehlen und loeschen (`x01-home-langtext.png`), `Papierkorb` oeffnen:
+  die Statuszeile zeigt die Groesse (Serial `valeos: files trash size n=1
+  bytes=...`, Screenshot `x02-trash-size.png`). Pos1 waehlt die Zeile,
+  Umschalt+F10 oeffnet das Menue mit vier Punkten (`valeos: files ctx key
+  row=0 items=4`, `x03-trash-ctx.png`), Pfeil runter und Enter waehlt
+  "Wiederherstellen" (`valeos: files trash restore n=1 ok=1`, der Eintrag
+  verschwindet aus dem Papierkorb, `x04-restored.png`) und ist im
+  `Startordner` wieder da (`x05-home-restored.png`). Doppelklick auf
+  `Langtext.txt`: der Textbetrachter zeigt den Anfang mit Hinweis
+  (`valeos: files text name="Langtext.txt" bytes=... trunc=1`,
+  `x06-text-long.png`); zweimal Bild ab scrollt (`valeos: files view
+  scroll y=...` mit y groesser 0, `x07-text-scrolled.png`), Esc fuehrt zur
+  Liste zurueck (`x08-text-esc.png`). In `Bilder` `Muster.bmp` oeffnen
+  (`valeos: files open name="Muster.bmp" view=2 zoom=100 rot=0`,
+  `x09-image.png`), zweimal "Vergroessern" (`valeos: files image zoom=200
+  rot=0 w=48 h=28`, `x10-image-zoom.png`), "Drehen" (`zoom=200 rot=90 w=28
+  h=48`, `x11-image-rot.png`), "Naechstes Bild" (`Muster.png`,
+  `x12-image-next.png`), Pfeil rechts (`Verlauf.ppm`,
+  `x13-image-next-key.png`), "Zurueck" (`x14-bilder-list.png`). Schmaler
+  Test: Dateien-Fenster am rechten Rand auf Mindestbreite ziehen und an den
+  rechten Bildschirmrand schieben (`x15`/`x16`), Pos1 und Umschalt+F10: das
+  Menue bleibt vollstaendig sichtbar (Serial `valeos: ctx popup n=7 ...
+  right<=1272 bottom<=744`, `x17-narrow-ctx.png`), Fenster schliessen
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
