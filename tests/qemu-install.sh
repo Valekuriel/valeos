@@ -243,7 +243,7 @@ python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
 # Tiles are a 2-column grid: Installieren, Laufwerke / System,
-# Einstellungen / Netzwerk, App-Store / Hilfe, Sperren. Start at
+# Einstellungen, Netzwerk / App-Store, Hilfe / Sperren. Start at
 # Installieren; four Down reach Hilfe (left column), Right moves to
 # Sperren (index 7, right column of the last row).
 for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
@@ -394,11 +394,12 @@ python3 tests/qemu_actions.py click 79 51; sleep 2
 python3 tests/qemu_actions.py capture "$D/w23-restored-from-max.png"
 fail_if_same "$D/w22-snap-max.png" "$D/w23-restored-from-max.png" "maximize button restores"
 # Dragging down stops above the taskbar instead of sliding underneath it.
-python3 tests/qemu_actions.py drag 300 90 300 700; sleep 1
+# The restored window sits where the drag started (x around 543, y 30).
+python3 tests/qemu_actions.py drag 700 50 700 700; sleep 1
 python3 tests/qemu_actions.py capture "$D/w24-clamped.png"
 fail_if_same "$D/w23-restored-from-max.png" "$D/w24-clamped.png" "window clamps above the taskbar"
 # Close the moved window, then the two remaining windows via their close button.
-python3 tests/qemu_actions.py click 187 340; sleep 2
+python3 tests/qemu_actions.py click 566 340; sleep 2
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/w25-all-closed.png"
