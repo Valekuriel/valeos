@@ -94,8 +94,13 @@ printf '\000\001\002\377\376\375ValeOS-Bin\000\020\021\022\023\024\025\026\027' 
 cat > /home/valeos/Downloads/README.txt <<'EOF'
 Hier landen neue Downloads.
 EOF
-awk 'BEGIN{printf "P6\n64 40\n255\n"; for(y=0;y<40;y++) for(x=0;x<64;x++) printf "%c%c%c", 40+x*3, 30+y*4, 50+x }' > /home/valeos/Bilder/Verlauf.ppm
-awk 'BEGIN{w=24;h=16;row=w*3;pad=(4-row%4)%4;size=54+(row+pad)*h; printf "BM"; printf "%c%c%c%c", size%256, int(size/256)%256, 0, 0; printf "%c%c%c%c", 0,0,0,0; printf "%c%c%c%c", 54,0,0,0; printf "%c%c%c%c", 40,0,0,0; printf "%c%c%c%c", w%256,0,0,0; printf "%c%c%c%c", h%256,0,0,0; printf "%c%c%c%c", 1,0,24,0; for(i=0;i<24;i++) printf "%c",0; for(y=h-1;y>=0;y--) for(x=0;x<w;x++){ printf "%c%c%c", 150-x*4, 70+y*6, 40+x*3; if(x==w-1) for(p=0;p<pad;p++) printf "%c",0 } }' > /home/valeos/Bilder/Muster.bmp
+# Sample images: every byte stays below 128 so busybox awk (UTF-8 aware) writes
+# exactly one byte per %c; larger values would be encoded as two bytes.
+awk 'BEGIN{printf "P6\n64 40\n255\n"; for(y=0;y<40;y++) for(x=0;x<64;x++) printf "%c%c%c", 40+x, 30+y*2, 50+x }' > /home/valeos/Bilder/Verlauf.ppm
+# BMP header as octal escapes (busybox awk drops or widens NUL bytes in %c);
+# pixels via awk with values below 128. 24x14, 24 bpp, bottom-up.
+printf '\102\115\046\004\000\000\000\000\000\000\066\000\000\000\050\000\000\000\030\000\000\000\016\000\000\000\001\000\030\000\000\000\000\000\360\003\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > /home/valeos/Bilder/Muster.bmp
+awk 'BEGIN{w=24;h=14; for(y=h-1;y>=0;y--) for(x=0;x<w;x++) printf "%c%c%c", 110-x*3, 60+y*4, 40+x*3 }' >> /home/valeos/Bilder/Muster.bmp
 echo "home samples: $(ls -l /home/valeos/Dokumente /home/valeos/Bilder | wc -l) entries"
 KERNEL=$(find /boot -maxdepth 2 -type f -name 'vmlinuz*' | head -1)
 [ -n "$KERNEL" ] || { echo "no kernel image found"; exit 1; }
