@@ -35,6 +35,7 @@ static void install_async_cancel(void) {
     install_len = install_cap = 0;
     install_bar = NULL;
     install_elapsed_lbl = NULL;
+    install_pw[0] = 0;
 }
 
 static void install_async_start(void) {
@@ -51,10 +52,18 @@ static void install_async_start(void) {
         memset(&a, 0, sizeof(a));
         a.sun_family = AF_UNIX;
         strncpy(a.sun_path, "/run/valeos.sock", sizeof(a.sun_path) - 1);
-        if (connect(fd, (struct sockaddr *)&a, sizeof(a)) == 0) {
+        /* The password was copied out of the textarea in on_commit() before
+         * the confirm page (and with it the textarea) was destroyed. */
+        const char *pw = install_pw;
+        if (!ui_password_valid(pw)) {
+            snprintf(install_reply, install_cap, "ERR|Anmeldepasswort fehlt oder ist ungueltig (4 bis 64 Zeichen, ohne Leerzeichen).\n");
+            install_len = strlen(install_reply);
+            ok = -1;
+        } else if (connect(fd, (struct sockaddr *)&a, sizeof(a)) == 0) {
             char req[256];
-            snprintf(req, sizeof(req), "COMMIT %s LOESCHEN\n", plan_id);
+            snprintf(req, sizeof(req), "COMMIT %s LOESCHEN %s\n", plan_id, pw);
             (void)!write(fd, req, strlen(req));
+            install_pw[0] = 0;
             int fl = fcntl(fd, F_GETFL, 0);
             if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
             install_fd = fd;
@@ -63,7 +72,7 @@ static void install_async_start(void) {
             close(fd);
         }
     }
-    if (!ok) {
+    if (ok == 0) {
         snprintf(install_reply, install_cap, "ERR|Installationsdienst nicht erreichbar. Bitte erneut versuchen.\n");
         install_len = strlen(install_reply);
     }
@@ -234,73 +243,120 @@ static void show_disks_page(lv_obj_t *c) {
 static void confirm_state_from_text(void) {
     if (!confirm_text || !confirm_btn || !confirm_hint) return;
     const char *buf = lv_textarea_get_text(confirm_text);
-    if (!strcmp(buf, "LOESCHEN")) {
+    const char *pw = confirm_pw ? lv_textarea_get_text(confirm_pw) : "";
+    int tok_ok = !strcmp(buf, "LOESCHEN");
+    int pw_ok = ui_password_valid(pw);
+    if (confirm_pw) {
+        lv_obj_set_style_border_color(confirm_pw, lv_color_hex(confirm_active ? C_AMBER : C_LINE), 0);
+        lv_obj_set_style_border_width(confirm_pw, confirm_active ? 2 : 1, 0);
+    }
+    lv_obj_set_style_border_color(confirm_text, lv_color_hex(confirm_active ? C_LINE : C_AMBER), 0);
+    lv_obj_set_style_border_width(confirm_text, confirm_active ? 1 : 2, 0);
+    if (confirm_pw_hint) {
+        if (!pw[0]) lv_label_set_text(confirm_pw_hint, "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten (mind. 4 Zeichen, ohne Leerzeichen).");
+        else if (pw_ok) lv_label_set_text(confirm_pw_hint, "Passwort ok. Es wird nur als gesalzener Hash gespeichert.");
+        else lv_label_set_text(confirm_pw_hint, "Zu kurz oder ungueltig: 4 bis 64 Zeichen, ohne Leerzeichen.");
+        lv_obj_set_style_text_color(confirm_pw_hint,
+            lv_color_hex(!pw[0] ? C_MUTED : (pw_ok ? C_GREEN : C_RED)), 0);
+    }
+    if (tok_ok && pw_ok) {
         lv_obj_clear_state(confirm_btn, LV_STATE_DISABLED);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_AMBER), 0);
         lv_obj_set_style_border_color(confirm_btn, lv_color_hex(C_AMBER), 0);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_AMBER_LIGHT), LV_STATE_HOVERED);
         lv_label_set_text(confirm_hint, "Bestätigt. Der nächste Klick löscht die Partition endgültig.");
+        lv_obj_set_style_text_color(confirm_hint, lv_color_hex(C_GREEN), 0);
     } else {
         lv_obj_add_state(confirm_btn, LV_STATE_DISABLED);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_LINE), 0);
         lv_obj_set_style_border_color(confirm_btn, lv_color_hex(C_LINE), 0);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_LINE), LV_STATE_HOVERED);
-        lv_label_set_text(confirm_hint, "Tippe LOESCHEN über die Tasten. Die Partition wird dabei endgültig gelöscht.");
+        lv_obj_set_style_text_color(confirm_hint, lv_color_hex(C_MUTED), 0);
+        if (!tok_ok && !pw_ok) lv_label_set_text(confirm_hint, "Tippe LOESCHEN und vergib ein Anmeldepasswort (mind. 4 Zeichen).");
+        else if (!tok_ok) lv_label_set_text(confirm_hint, "Tippe LOESCHEN über die Tasten. Die Partition wird dabei endgültig gelöscht.");
+        else lv_label_set_text(confirm_hint, "Anmeldepasswort fehlt: mindestens 4 Zeichen, ohne Leerzeichen.");
     }
+}
+
+static void confirm_field_cb(lv_event_t *e) {
+    int which = (int)(intptr_t)lv_event_get_user_data(e);
+    confirm_active = which ? 1 : 0;
+    focus_clear();
+    kb_focus = confirm_active ? confirm_pw : confirm_text;
+    confirm_state_from_text();
 }
 
 static void on_key(lv_event_t *e) {
     const char *ch = (const char *)lv_event_get_user_data(e);
-    if (!confirm_text) return;
-    const char *cur = lv_textarea_get_text(confirm_text);
-    char buf[64];
-    snprintf(buf, sizeof(buf), "%s", cur);
+    lv_obj_t *ta = confirm_active ? confirm_pw : confirm_text;
+    if (!ta) return;
+    const char *cur = lv_textarea_get_text(ta);
+    char buf[96];
+    snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
     if (!strcmp(ch, "<-")) {
         size_t n = strlen(buf);
         if (n) buf[n - 1] = 0;
     } else if (!strcmp(ch, "CLR")) {
         buf[0] = 0;
-    } else if (strlen(buf) < 24) {
+    } else if (strlen(buf) < (confirm_active ? UI_PW_MAX : 20)) {
         strncat(buf, ch, sizeof(buf) - strlen(buf) - 1);
     }
-    lv_textarea_set_text(confirm_text, buf);
+    lv_textarea_set_text(ta, buf);
     confirm_state_from_text();
 }
 
 static void show_confirm_page(lv_obj_t *c) {
-    make_label(c, "Partition löschen und ValeOS installieren", 24, 18, CW - 48, 0, C_TEXT, &valeos_font_24);
+    confirm_active = 0;
+    make_label(c, "Partition löschen und ValeOS installieren", 24, 10, CW - 48, 0, C_TEXT, &valeos_font_24);
     lv_obj_t *box = lv_obj_create(c);
-    lv_obj_set_pos(box, 24, 60);
-    lv_obj_set_size(box, CW - 48, 190);
+    lv_obj_set_pos(box, 24, 48);
+    lv_obj_set_size(box, CW - 48, 148);
     set_style(box, C_PANEL, C_LINE, 1);
     lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    make_label(box, g_plan_msg, 16, 14, CW - 100, 160, C_TEXT, &valeos_font_14);
-    make_label(c, "Tippe LOESCHEN:", 24, 264, 400, 0, C_TEXT, &valeos_font_16);
+    make_label(box, g_plan_msg, 16, 12, CW - 100, 124, C_TEXT, &valeos_font_14);
+    make_label(c, "Tippe LOESCHEN:", 24, 206, 400, 0, C_TEXT, &valeos_font_16);
     confirm_text = lv_textarea_create(c);
-    lv_obj_set_pos(confirm_text, 24, 292);
-    lv_obj_set_size(confirm_text, 340, 46);
-    set_style(confirm_text, C_BG, C_AMBER, 1);
+    lv_obj_set_pos(confirm_text, 24, 228);
+    lv_obj_set_size(confirm_text, 340, 40);
+    set_style(confirm_text, C_BG, C_AMBER, 2);
     lv_obj_set_style_pad_left(confirm_text, 12, 0);
-    lv_obj_set_style_pad_top(confirm_text, 10, 0);
+    lv_obj_set_style_pad_top(confirm_text, 9, 0);
     lv_obj_set_style_text_color(confirm_text, lv_color_hex(C_TEXT), 0);
     lv_obj_set_style_text_font(confirm_text, &valeos_font_20, 0);
     lv_textarea_set_one_line(confirm_text, true);
     lv_textarea_set_max_length(confirm_text, 20);
     lv_textarea_set_text(confirm_text, "");
+    lv_obj_add_event_cb(confirm_text, confirm_field_cb, LV_EVENT_CLICKED, (void *)(intptr_t)0);
     confirm_hint = make_label(c, "Tippe LOESCHEN. Die Partition wird endgültig gelöscht.",
-                              384, 292, CW - 408, 60, C_MUTED, &valeos_font_14);
-    confirm_btn = make_btn(c, "LOESCHEN & INSTALLIEREN", 24, 352, 340, 48, 1, on_commit, NULL);
-    make_btn(c, "Abbrechen", 380, 352, 160, 48, 0, act_cancel_confirm, NULL);
+                              384, 228, CW - 408, 40, C_MUTED, &valeos_font_14);
+    make_label(c, "Anmeldepasswort (mind. 4 Zeichen):", 24, 278, 500, 0, C_TEXT, &valeos_font_16);
+    confirm_pw = lv_textarea_create(c);
+    lv_obj_set_pos(confirm_pw, 24, 300);
+    lv_obj_set_size(confirm_pw, 340, 40);
+    set_style(confirm_pw, C_BG, C_LINE, 1);
+    lv_obj_set_style_pad_left(confirm_pw, 12, 0);
+    lv_obj_set_style_pad_top(confirm_pw, 9, 0);
+    lv_obj_set_style_text_color(confirm_pw, lv_color_hex(C_TEXT), 0);
+    lv_obj_set_style_text_font(confirm_pw, &valeos_font_20, 0);
+    lv_textarea_set_one_line(confirm_pw, true);
+    lv_textarea_set_max_length(confirm_pw, UI_PW_MAX);
+    lv_textarea_set_password_mode(confirm_pw, true);
+    lv_textarea_set_text(confirm_pw, "");
+    lv_obj_add_event_cb(confirm_pw, confirm_field_cb, LV_EVENT_CLICKED, (void *)(intptr_t)1);
+    confirm_pw_hint = make_label(c, "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten.",
+                                 384, 300, CW - 408, 60, C_MUTED, &valeos_font_14);
+    confirm_btn = make_btn(c, "LOESCHEN & INSTALLIEREN", 24, 350, 340, 44, 1, on_commit, NULL);
+    make_btn(c, "Abbrechen", 380, 350, 160, 44, 0, act_cancel_confirm, NULL);
     confirm_state_from_text();
     const char *keys[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
                           "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "<-", "CLR"};
     for (int i = 0; i < 28; i++) {
         int col = i % 14;
         int row = i / 14;
-        make_btn(c, keys[i], 24 + col * 60, 416 + row * 44, 54, 38, 0, on_key, (void *)keys[i]);
+        make_btn(c, keys[i], 24 + col * 60, 408 + row * 44, 54, 38, 0, on_key, (void *)keys[i]);
     }
-    make_label(c, "Sicherung der Partitionstabelle wird vorher angelegt. Gelöschte Dateien sind nicht darin.",
-               24, CH - 34, CW - 48, 0, C_MUTED, &valeos_font_14);
+    make_label(c, "Die Bildschirmtastatur schreibt in das angeklickte Feld. Die Partitionstabelle wird vorher gesichert.",
+               24, CH - 28, CW - 48, 0, C_MUTED, &valeos_font_14);
     lv_obj_update_layout(c);
 }
 
@@ -413,10 +469,12 @@ static void on_part_click(lv_event_t *e) {
 
 static void on_commit(lv_event_t *e) {
     (void)e;
-    if (!confirm_text) return;
+    if (!confirm_text || !confirm_pw) return;
     const char *tok = lv_textarea_get_text(confirm_text);
-    if (strcmp(tok, "LOESCHEN")) return;
+    const char *pw = lv_textarea_get_text(confirm_pw);
+    if (strcmp(tok, "LOESCHEN") || !ui_password_valid(pw)) return;
     install_async_cancel();
+    snprintf(install_pw, sizeof(install_pw), "%s", pw);
     install_page = IPAGE_INSTALLING;
     render_window(WIN_INSTALL);
 }
