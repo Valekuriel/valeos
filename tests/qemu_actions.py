@@ -150,11 +150,12 @@ def changed(a, b):
     return sum(1 for v in d.getdata() if v) > 800
 
 def type_confirm():
-    # On-screen keyboard: 14 columns, 2 rows at y=408/452 (h=38); center of key at column c, row r.
+    # On-screen keyboard: 14 columns, 2 rows. The window content starts at
+    # screen (64, 114); keys sit at local y=408/452 (h=38), center y=541/585.
     keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ<-CLR"
     for ch in "LOESCHEN":
         i = keys.index(ch); col = i % 14; row = i // 14
-        click(115 + col * 60, 427 + row * 44); time.sleep(0.2)
+        click(115 + col * 60, 541 + row * 44); time.sleep(0.2)
 
 def region_changed(a, b, x0, y0, x1, y1, min_px):
     # Count differing pixels inside a region; exit code 0 when more than min_px differ.
