@@ -69,4 +69,55 @@ void ui_settings_default(UiSettings *s);
 int ui_settings_parse(const char *text, UiSettings *s);
 void ui_settings_format(const UiSettings *s, char *out, size_t out_size);
 
+/* ---------- login password and lockout ----------
+ * The password comes from the installation and is stored only as a salted
+ * iterated SHA-256 hash in /etc/valeos/login.conf:
+ *   valeos-pw-v1 <16 hex salt> <64 hex hash>
+ * Valid passwords: 4 to 64 printable ASCII characters, no spaces. */
+#define UI_PW_MIN 4
+#define UI_PW_MAX 64
+#define UI_PW_ITER 4096
+#define UI_LOCKOUT_MAX_TRIES 3
+#define UI_LOCKOUT_MS 15000
+
+typedef struct {
+    char salt[17];
+    char hash[65];
+} UiPasswordRecord;
+
+typedef struct {
+    int fails;
+    long locked_until_ms;
+} UiLockout;
+
+/* 1 when salt is exactly 16 lowercase hex characters. */
+int ui_password_salt_valid(const char *salt);
+
+/* 1 when pw has 4..64 printable characters and no spaces. */
+int ui_password_valid(const char *pw);
+
+/* Mask pw with one '*' per character into out (always NUL-terminated). */
+void ui_password_mask(const char *pw, char *out, size_t out_size);
+
+/* Iterated salted SHA-256 as 64 lowercase hex characters. Returns 0 on success. */
+int ui_password_hash(const char *pw, const char *salt, char *out, size_t out_size);
+
+/* Build a complete login.conf line for pw (0 on success). */
+int ui_password_make_record(const char *pw, const char *salt, char *out, size_t out_size);
+
+/* Parse a login.conf line. Returns 0 when the record is valid, -1 otherwise. */
+int ui_password_parse(const char *text, UiPasswordRecord *rec);
+
+/* Check pw against the login.conf text: 1 match, 0 wrong, -1 no valid record. */
+int ui_password_check(const char *pw, const char *conf_text);
+
+void ui_lockout_reset(UiLockout *l);
+long ui_lockout_ms_left(const UiLockout *l, long now_ms);
+int ui_lockout_is_locked(const UiLockout *l, long now_ms);
+int ui_lockout_tries_left(const UiLockout *l, long now_ms);
+
+/* Count one wrong try. Returns the lockout duration in ms when this try
+ * triggers (or extends) the lockout, otherwise 0. */
+int ui_lockout_fail(UiLockout *l, long now_ms);
+
 #endif
