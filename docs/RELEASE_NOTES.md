@@ -1,15 +1,44 @@
-# ValeOS 0.1.0-beta.4
+# ValeOS 0.1.0-beta.5
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Vierter Stand der Beta-Reihe (`0.1.0-beta.3` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.4-amd64.iso` und `.sha256`), dazu
+Fünfter Stand der Beta-Reihe (`0.1.0-beta.4` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.5-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.4
+## Neu in 0.1.0-beta.5
+
+- **Rückgängig auch für den Papierkorb.** Löschen in den Papierkorb legt
+  jetzt ebenfalls einen Undo-Schritt an. Strg+Z (oder "Rückgängig" im
+  Kontextmenü) holt den Eintrag aus dem Papierkorb an seinen alten Ort
+  zurück; gibt es den Namen dort schon, wird nichts überschrieben und die
+  Meldung sagt das. Im Papierkorb selbst (endgültig löschen) gibt es
+  weiterhin kein Rückgängig. Log: `valeos: files undo kind=trash n=...`.
+- **Papierkorb leeren nur mit Rückfrage.** Der Knopf "Papierkorb leeren"
+  öffnet den Bestätigungsdialog ("Papierkorb leeren?" mit "Ja, leeren" /
+  "Abbrechen"); erst die Bestätigung löscht endgültig (im E2E geprüft).
+- **Bug-Sweep Fenster- und Suchlogik.** Gefunden und behoben:
+  - Treffer der rekursiven Suche tragen einen relativen Namen
+    ("Projekte/Rezept.txt"). Öffnen, Kopieren, Ausschneiden, Löschen,
+    Umbenennen und Ziehen lehnten solche Namen als ungültig ab. Neuer
+    Helfer `ui_path_join_rel` prüft jeden Abschnitt einzeln und hält das
+    Ergebnis im Ordner; alle Datei-Aktionen nutzen ihn jetzt.
+  - Ein Rechtsklick auf das nicht aktive Dateien-Fenster öffnete das Menü
+    des aktiven Fensters mit dessen Koordinaten. Jetzt wird das oberste
+    Fenster unter dem Zeiger bestimmt (`ui_wm_top_at`), bei Bedarf
+    aktiviert und dessen Menü geöffnet.
+- **Strg+Umschalt-Klick im E2E geprüft.** Neuer Schritt in Fenster 2:
+  Klick auf Downloads, Strg+Klick auf Bilder, Strg+Umschalt+Klick auf
+  Dokumente ergänzt den Bereich (Auswahl 3, Anker 0); Screenshot
+  `u07-ctrl-shift-add.png`.
+- **Tests:** neue Unit-Tests für `ui_path_join_rel` und `ui_wm_top_at`
+  (`tests/test_ui_logic_054.inc`), E2E in BIOS und UEFI um Papierkorb-Undo
+  (Screenshot `u08-undo-trash.png`) und Strg+Umschalt-Klick erweitert.
+
+## Enthalten aus 0.1.0-beta.4
 
 - **Bug-Sweep Dateien- und Fensterlogik.** Gefunden und behoben:
   - Schließen eines Dateien-Fensters mit offener Bildvorschau konnte den
