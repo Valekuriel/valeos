@@ -242,7 +242,12 @@ fail_if_same "$D/07i-context.png" "$D/07j-context-closed.png" "context menu esca
 python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
-for i in 1 2 3 4 5 6 7 8; do python3 tests/qemu_actions.py key down; sleep 0.2; done
+# Tiles are a 2-column grid: Installieren, Laufwerke / System,
+# Einstellungen / Netzwerk, App-Store / Hilfe, Sperren. Start at
+# Installieren; four Down reach Hilfe (left column), Right moves to
+# Sperren (index 7, right column of the last row).
+for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
+python3 tests/qemu_actions.py key right; sleep 0.2
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/07l-locked.png"
 fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
