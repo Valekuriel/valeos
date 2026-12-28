@@ -911,6 +911,19 @@ int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar) {
     return UI_SNAP_NONE;
 }
 
+int ui_wm_top_at(const UiWinMan *m, int x, int y) {
+    if (!m) return -1;
+    for (int k = m->nz - 1; k >= 0; k--) {
+        int id = m->z[k];
+        if (id < 0 || id >= UI_WIN_MAX) continue;
+        const UiWinState *w = &m->w[id];
+        if (!w->exists || w->minimized) continue;
+        if (x >= w->cur.x && x < w->cur.x + w->cur.w &&
+            y >= w->cur.y && y < w->cur.y + w->cur.h) return id;
+    }
+    return -1;
+}
+
 void ui_alt_tab_begin(const UiWinMan *m, UiAltTab *at) {
     if (!at) return;
     at->open = 0;

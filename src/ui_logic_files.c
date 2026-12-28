@@ -186,6 +186,37 @@ int ui_path_join(const char *dir, const char *name, char *out, size_t n) {
     return (w > 0 && (size_t)w < n) ? 0 : -1;
 }
 
+static int path_under(const char *path, const char *root);
+
+int ui_path_join_rel(const char *dir, const char *rel, char *out, size_t n) {
+    if (!dir || !rel || !out || n == 0 || !rel[0]) return -1;
+    char base[1024];
+    if (ui_path_normalize(dir, base, sizeof(base)) != 0) return -1;
+    /* Split rel into segments; each one must be a plain valid name. */
+    const char *p = rel;
+    while (*p) {
+        const char *sl = strchr(p, '/');
+        size_t len = sl ? (size_t)(sl - p) : strlen(p);
+        if (len == 0 || len >= 128) return -1;
+        char seg[128];
+        memcpy(seg, p, len);
+        seg[len] = 0;
+        if (!ui_name_valid(seg)) return -1;
+        p += len;
+        while (*p == '/') p++;
+    }
+    char path[1024];
+    int w = !strcmp(base, "/") ? snprintf(path, sizeof(path), "/%s", rel)
+                                : snprintf(path, sizeof(path), "%s/%s", base, rel);
+    if (w < 0 || (size_t)w >= sizeof(path)) return -1;
+    char norm[1024];
+    if (ui_path_normalize(path, norm, sizeof(norm)) != 0) return -1;
+    if (strcmp(base, "/") != 0 && !path_under(norm, base)) return -1;
+    if (strlen(norm) + 1 > n) return -1;
+    memcpy(out, norm, strlen(norm) + 1);
+    return 0;
+}
+
 void ui_path_parent(const char *path, char *out, size_t n) {
     if (!out || n == 0) return;
     char tmp[1024];

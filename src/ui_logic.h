@@ -278,6 +278,9 @@ void ui_wm_resize(UiWinMan *m, int id, int edges, int dx, int dy, int screen_w, 
                   int top_bar, int task_bar_height);
 /* Snap edge for a title-bar drag released at pointer position, or UI_SNAP_NONE. */
 int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar);
+/* Topmost visible window under (x, y), walking the z-order from top to bottom.
+ * Returns the window id, or -1 when no window is there. */
+int ui_wm_top_at(const UiWinMan *m, int x, int y);
 
 /* Alt+Tab: begin marks the current window, next moves through the MRU list,
  * commit focuses the selection and cancel leaves everything as it was. */
@@ -334,6 +337,11 @@ int ui_path_normalize(const char *in, char *out, size_t n);
 /* Join a directory and a single name ("/a" + "b" -> "/a/b", "/" + "b" -> "/b").
  * Returns -1 when name is not valid (ui_name_valid) or the result is too long. */
 int ui_path_join(const char *dir, const char *name, char *out, size_t n);
+/* Join a directory and a relative path of one or more valid names
+ * ("/a" + "Sub/Datei.txt" -> "/a/Sub/Datei.txt"). Used for search results
+ * whose stored name carries the relative path. Every segment must pass
+ * ui_name_valid, and the result must stay inside dir. Returns 0, or -1. */
+int ui_path_join_rel(const char *dir, const char *rel, char *out, size_t n);
 /* Drag and drop decision for dropping entries from src_dir into dst_dir:
  * 0 = same folder (nothing happens), 1 = move, 2 = copy (copy != 0),
  * -1 = invalid input. out_dir (size n) gets the normalized destination. */
