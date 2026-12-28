@@ -8,7 +8,10 @@
 # across a reload, keyboard navigation (0.1.0-beta.6), trash view with original
 # place and deletion time, "Endgueltig loeschen" per entry and "Papierkorb
 # leeren" with clear questions, context menu by keyboard (Shift+F10, arrows,
-# Enter, Esc) (0.1.0-beta.7).
+# Enter, Esc) (0.1.0-beta.7), restore from the trash by context menu and trash
+# size, image viewer zoom/rotate/next, text viewer scrolling, search and
+# context menu by keyboard in Settings, Network and the search, narrow-window
+# menu clamping (0.1.0-beta.8).
 # Sourced by qemu-install.sh. Starts and ends on the plain desktop (bottom
 # taskbar, default settings, no window open).
 # ---- Files app ----
@@ -314,15 +317,16 @@ echo "$TRASH_LINE" | grep -qF 'orig="/home/valeos/Dokumente/Berichte"' || { echo
 echo "$TRASH_LINE" | grep -q 'when=""' && { echo "TRASH META TIME MISSING"; exit 1; }
 echo "$TRASH_LINE" | grep -q 'when="-"' && { echo "TRASH META TIME MISSING"; exit 1; }
 # Keyboard: Pos1 selects the first trash row, Umschalt+F10 opens the context
-# menu (Oeffnen, Endgueltig loeschen, Rueckgaengig).
+# menu (Oeffnen, Wiederherstellen, Endgueltig loeschen, Rueckgaengig).
 python3 tests/qemu_actions.py key home; sleep 1
 grep -qF 'valeos: files kb row=0 sel count=1 anchor=0' "$D/live-serial.log" || { echo "KB TRASH ROW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py keydown shift; sleep 0.2
 python3 tests/qemu_actions.py key f10; sleep 0.6
 python3 tests/qemu_actions.py keyup shift; sleep 0.3
 python3 tests/qemu_actions.py capture "$D/v02-ctx-key.png"
-grep -qF 'valeos: files ctx key row=0 items=3' "$D/live-serial.log" || { echo "KB CONTEXT MENU NOT LOGGED"; exit 1; }
-# Pfeil runter waehlt "Endgueltig loeschen", Enter oeffnet die Rueckfrage.
+grep -qF 'valeos: files ctx key row=0 items=4' "$D/live-serial.log" || { echo "KB CONTEXT MENU NOT LOGGED"; exit 1; }
+# Zweimal Pfeil runter waehlt "Endgueltig loeschen", Enter oeffnet die Rueckfrage.
+python3 tests/qemu_actions.py key down; sleep 0.5
 python3 tests/qemu_actions.py key down; sleep 0.5
 python3 tests/qemu_actions.py key ret; sleep 1
 python3 tests/qemu_actions.py capture "$D/v03-perm-confirm.png"
@@ -330,10 +334,11 @@ python3 tests/qemu_actions.py capture "$D/v03-perm-confirm.png"
 python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/v04-perm-cancel.png"
 fail_if_same "$D/v03-perm-confirm.png" "$D/v04-perm-cancel.png" "Esc closes the permanent delete question"
-# Noch einmal: Umschalt+F10, runter, Enter, und mit "Ja, loeschen" bestaetigen.
+# Noch einmal: Umschalt+F10, zweimal runter, Enter, und mit "Ja, loeschen" bestaetigen.
 python3 tests/qemu_actions.py keydown shift; sleep 0.2
 python3 tests/qemu_actions.py key f10; sleep 0.6
 python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py key down; sleep 0.5
 python3 tests/qemu_actions.py key down; sleep 0.5
 python3 tests/qemu_actions.py key ret; sleep 1
 python3 tests/qemu_actions.py capture "$D/v05-perm-armed.png"
