@@ -109,6 +109,29 @@ davon 2 Uhr-/Status-Updates).
 5. **Build:** Shell-Code und Unit-Tests mit `-O2 -Wall -Wextra -Werror`;
    LVGL bleibt mit `-O2 -w` (Fremdcode).
 
+## 0.4.9: bewegter Hintergrund (Animation aus/an)
+
+Host-Benchmark (`tests/bench_host.sh`, 2 s Leerlauf, 1280×800) auf dem
+Arbeitsrechner (Freebuff-VM, 28.12.2026):
+
+| Messgröße (2 s Leerlauf) | 0.4.4 | 0.4.5 | 0.4.9 Animation aus (Standard) | 0.4.9 Animation an |
+| --- | ---: | ---: | ---: | ---: |
+| Aufweckvorgänge | 200 (100/s) | 22 (11/s) | 22 (11/s) | 35 (17,5/s) |
+| Flushes | 6 | 6 | 6 | 66 |
+| geflushte Pixel | 70.896 | 72.176 | 72.176 | 89.006 |
+| RSS | 7172 kB | 7328 kB | 7156 kB | 7216 kB |
+
+Der Standard (Animation aus) bleibt bei 22 Aufweckungen pro 2 s; die 89 %
+weniger Aufweckungen aus 0.4.5 (bzw. 91 % im Gast-Protokoll) sind nicht
+angetastet. Ist die Animation eingeschaltet, läuft ein Zeittakt von 200 ms:
+5 Aufweckungen pro Sekunde dazu, je Takt sechs kleine Rechtecke (6×6 Pixel,
+36 Pixel) neu gezeichnet. Das sind 13 zusätzliche Aufweckungen pro 2 s und
+rund 8.400 zusätzliche Pixel pro Sekunde. Beim Sperren wird der Takt
+gelöscht, beim Entsperren nur bei „An“ neu angelegt. Die Gast-Wakeups aus
+0.4.5 (103 pro 10 s im Leerlauf) wurden nicht neu gegen 0.4.9 gemessen,
+weil die Serial-Logs der E2E-Läufe Eingaben und Dialoge enthalten; der
+Host-Benchmark ist der Vergleich auf demselben Stand.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
