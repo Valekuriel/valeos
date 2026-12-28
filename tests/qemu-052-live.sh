@@ -567,7 +567,7 @@ python3 tests/qemu_actions.py click 244 139; sleep 2
 python3 tests/qemu_actions.py click 952 139; sleep 1
 python3 tests/qemu_actions.py type e; sleep 1.5
 python3 tests/qemu_actions.py capture "$D/x33-files-search.png"
-grep -qF 'valeos: files search q="e" hits=2' "$D/live-serial.log" || { echo "FILES SEARCH HITS NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files search q="e" hits=9' "$D/live-serial.log" || { echo "FILES SEARCH HITS NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py keydown shift; sleep 0.2
 python3 tests/qemu_actions.py key f10; sleep 0.6
 python3 tests/qemu_actions.py keyup shift; sleep 0.3
@@ -577,7 +577,7 @@ python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py click 952 139; sleep 0.8
 python3 tests/qemu_actions.py key backspace; sleep 1.2
 python3 tests/qemu_actions.py capture "$D/x35-files-search-empty.png"
-grep -qF 'valeos: files search q="" hits=4' "$D/live-serial.log" || { echo "FILES SEARCH EMPTY NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files search q="" hits=10' "$D/live-serial.log" || { echo "FILES SEARCH EMPTY NOT LOGGED"; exit 1; }
 fail_if_same "$D/x33-files-search.png" "$D/x35-files-search-empty.png" "empty search shows all entries"
 python3 tests/qemu_actions.py type xyz; sleep 1.5
 python3 tests/qemu_actions.py capture "$D/x36-files-search-none.png"

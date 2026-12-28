@@ -346,9 +346,9 @@ Der E2E-Lauf prüft auf dem Live-System:
   Umschalt+F10 (`valeos: start ctx key items=2`, `x30-search-ctx.png`),
   Ende und Enter "Suche leeren" (`x31-search-cleared.png`), Esc schliesst
   das Startmenue (`x32-desktop.png`). Dateien-Suche: Feld anklicken, `e`
-  (`valeos: files search q="e" hits=2`, `x33-files-search.png`),
+  (`valeos: files search q="e" hits=9`, `x33-files-search.png`),
   Umschalt+F10 im Suchfeld (`valeos: files ctx key row=0 items=7`,
-  `x34-files-search-ctx.png`), Esc, Feld leeren (`q="" hits=4`,
+  `x34-files-search-ctx.png`), Esc, Feld leeren (`q="" hits=10`,
   `x35-files-search-empty.png`), `xyz` (`q="xyz" hits=0`,
   `x36-files-search-none.png`), leeren und Fenster schliessen
   (`x37-desktop.png`).
