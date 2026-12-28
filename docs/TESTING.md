@@ -1,11 +1,11 @@
-# ValeOS testen (0.4.8)
+# ValeOS testen (0.4.9)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.4.8 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.4.9 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -31,11 +31,14 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
    maximieren (grün). Aufgabenleiste: Klick wechselt/minimiert/holt zurück;
    Überfahren zeigt eine Vorschau mit Titel und Zustand.
 5. Einstellungen:
-   - Hintergrund-Ton: Dunkelgrau (`#1c1b19`/`#232120`), Anthrazit, Warm.
+   - Hintergrund-Ton: Dunkelgrau (`#232120`/`#1c1b19`), Anthrazit, Warm.
    - Hintergrundbild: Raster, Streifen, Blöcke, Ruhig. Flache Muster aus
      Rechtecken in drei Tönen, kein Verlauf, keine Fotos, keine Effekte.
-   - Uhrzeit-Format (24/12 Stunden), bewegter Hintergrund (An/Aus, sechs
-     langsame Punkte als Vorschau).
+   - Uhrzeit-Format (24/12 Stunden).
+   - Bewegter Hintergrund (An/Aus, Standard: Aus): sechs langsame Punkte
+     (6×6 Pixel in der Akzentfarbe) wandern über die Arbeitsfläche und
+     prallen an den Rändern ab. Bei „An“ läuft ein Zeittakt von 200 ms; bei
+     „Aus“ und während der Sperre gibt es keinen Takt (CPU schläft).
    - Akzent: 8 feste Farben (Bernstein `#d9a441` als Standard, Rot, Grün,
      Blau, Violett, Orange, Türkis, Sand) plus eigene RGB-Farbe mit
      -/+ Schritten pro Kanal (je 16). Eigene Farben werden über eine
@@ -81,8 +84,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.4.8 starten" wählen.
-- Stand 0.4.8: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.4.9 starten" wählen.
+- Stand 0.4.9: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -120,26 +123,30 @@ Windows-Installation startet der Test nicht.
   Aufhellung, Rückfall auf Bernstein), Textvergleich inkl. Umlauten;
   Passwortlogik (Länge 4–64, keine Leerzeichen/Nicht-ASCII, Maskierung,
   gesalzener iterierter SHA-256 mit festem Prüfvektor, Record-Parser,
-  falsches Passwort, fremder Salt, kaputter Record) und Sperrlogik (3
+  falsches Passwort, fremder Salt, kaputter Record), Sperrlogik (3
   Fehlversuche, 15 s Sperre, Verhalten während der Sperre, Neustart nach
-  Ablauf); gebaut mit `-Werror`.
+  Ablauf) und Punktebewegung des Hintergrunds (Startlage, Grenzen in 3000
+  Schritten, höchstens ein Pixel Schritt, Reflexion an der Kante statt
+  Sprung, Fläche kleiner als ein Punkt, leere Listen); gebaut mit `-Werror`.
 - Host-Benchmark (`tests/bench_host.sh`): echte UI-Schleife gegen einen
   Fake-Framebuffer; misst Aufweckvorgänge, Flushes, Pixel und RSS. Läuft in
-  der CI nach dem Userland-Build.
+  der CI nach dem Userland-Build zweimal: Animation aus (Standard) und
+  Animation an (`-DVALEOS_BENCH_ANIM`, 200-ms-Takt).
 - QEMU BIOS- und UEFI-Smoke: Live-ISO bootet bis zur Shell und liefert einen
   Screenshot.
 - QEMU BIOS-E2E (blockierend): Anmeldebildschirm nach dem Boot (Screenshot),
   falsches Passwort (Meldung, kein Entsperren), richtiges Passwort
   (Startmenü), Lockout-Prüfung am Sperrbildschirm (Esc, Klick, 3 Fehlversuche,
   15 s Sperre, Entsperren danach), Startmenü, Tastatursuche, Einstellungen
-  (12h-Uhr, Hintergrund-Ton Warm und zurück, Muster Blöcke, Akzent Grün und
-  zurück auf Bernstein, eigene Farbe per R-Schritt, alles zurück, Schließen),
-  Desktop-Symbol, Größe ziehen, Super+Rechts andocken, Rechtsklick-
-  Kontextmenü + Esc, Super-Startmenü, Pfeilauswahl, Sperren/Entsperren,
-  danach der bisherige Ablauf mit Install-Kachel, Fenster ziehen, minimieren,
-  wiederherstellen, schließen, Start-Knopf, Löschen mit Bestätigung,
-  Installation (Passwortfeld, „nacht“), Erfolgsseite, Neustart ins
-  installierte System ohne ISO, dort Anmeldebildschirm mit falschem und
+  (12h-Uhr, Hintergrund-Ton Warm und zurück, Muster Blöcke und zurück auf
+  Raster, bewegter Hintergrund An → Punkte bewegen sich → Aus → Desktop
+  still, Akzent Grün und zurück auf Bernstein, eigene Farbe per R-Schritt,
+  alles zurück, Schließen), Desktop-Symbol, Größe ziehen, Super+Rechts
+  andocken, Rechtsklick-Kontextmenü + Esc, Super-Startmenü, Pfeilauswahl,
+  Sperren/Entsperren, danach der bisherige Ablauf mit Install-Kachel, Fenster
+  ziehen, minimieren, wiederherstellen, schließen, Start-Knopf, Löschen mit
+  Bestätigung, Installation (Passwortfeld, „nacht“), Erfolgsseite, Neustart
+  ins installierte System ohne ISO, dort Anmeldebildschirm mit falschem und
   richtigem (= Installer-)Passwort, danach Tippen in die Suche und Klick
   auf Start als Prüfung für Tastatur und Maus direkt nach der Anmeldung.
 - QEMU UEFI-E2E (blockierend): derselbe Ablauf mit OVMF, GPT, ESP und
@@ -148,7 +155,7 @@ Windows-Installation startet der Test nicht.
   GRUB nach `/EFI/ValeOS` (mit NVRAM-Eintrag und `BOOTX64.EFI`-Fallback),
   danach startet das installierte System ohne ISO.
 - Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
-  bei Tag `v*`; für 0.4.8 ist kein Tag und kein Release vorgesehen.
+  bei Tag `v*`; für 0.4.9 ist kein Tag und kein Release vorgesehen.
 
 ## Was nicht geprüft ist
 

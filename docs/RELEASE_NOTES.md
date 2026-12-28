@@ -1,60 +1,66 @@
-# ValeOS 0.4.8 (Entwurf, nicht veröffentlicht)
+# ValeOS 0.4.9 (Entwurf, nicht veröffentlicht)
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.4.8`,
+Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.4.9`,
 kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 
-Änderungen gegenüber 0.4.7:
+Änderungen gegenüber 0.4.8:
+
+- **Bewegter Hintergrund ist echt:** Sechs flache Punkte (6×6 Pixel in der
+  Akzentfarbe) wandern langsam über die Arbeitsfläche und prallen an den
+  Rändern ab, statt am Rand zu springen. Die Bewegung ist reine
+  Ganzzahl-Rechnung (`ui_anim_init`/`ui_anim_step` in `ui_logic.c`) und
+  dadurch unit-testbar: ein Pixel Schritt pro Richtung, Positionen immer
+  innerhalb der Fläche, Reflexion an jeder Kante.
+- **Abschaltbar:** Einstellungen → „Bewegter Hintergrund“ An/Aus (Standard:
+  Aus). Die Wahl wird in `settings.conf` gespeichert.
+- **Sparsam:** Der Zeittakt (200 ms) existiert nur, solange die Animation
+  an ist und der Bildschirm nicht gesperrt ist. Beim Sperren/Anmelden wird
+  er gelöscht, beim Entsperren nur bei „An“ neu angelegt. Aus (Standard)
+  bleibt der Leerlauf bei den 22 Aufweckungen pro 2 s aus 0.4.5; an kostet
+  er 13 Aufweckungen pro 2 s (6,5/s) für sechs kleine Rechtecke.
+  Host-Benchmark: aus 22 Wakeups / 6 Flushes / 72.176 Pixel, an 35 / 66 /
+  89.006 Pixel (jeweils 2 s Leerlauf, `docs/PERFORMANCE.md`).
+- **Tests:** Unit-Tests für die Punktbewegung (Startlage, Grenzen in 3000
+  Schritten, Reflexion statt Sprung, winzige Fläche, leere Listen). E2E in
+  BIOS und UEFI: Animation einschalten, Einstellungen schließen, zwei
+  Aufnahmen 2,5 s auseinander vergleichen (Punkte bewegen sich), Animation
+  ausschalten, zwei Aufnahmen 1,5 s auseinander vergleichen (Desktop
+  still). Der Host-Benchmark misst beide Zustände.
+- Version 0.4.9. Alle Funktionen aus 0.4.8 bleiben.
+
+Änderungen aus 0.4.8 (weiterhin enthalten):
 
 - **Sperrbildschirm mit echtem Passwort:** Super+L und „Sperren“ zeigen
   denselben Anmeldebildschirm wie der Start. Das Passwortfeld ist maskiert
   (`*`), Enter bestätigt, Esc und ein Klick auf den Hintergrund heben die
   Sperre nicht mehr auf. Falsche Eingabe zeigt eine klare Meldung
   („Falsches Passwort. Noch 2 Versuche.“), nach 3 Fehlversuchen ist die
-  Anmeldung 15 Sekunden gesperrt („Zu viele Fehlversuche. Gesperrt für 15 s.“,
-  Countdown); während der Sperre wird auch das richtige Passwort nicht
-  angenommen.
+  Anmeldung 15 Sekunden gesperrt; während der Sperre wird auch das richtige
+  Passwort nicht angenommen.
 - **Anmeldung nach dem Booten:** Das installierte System zeigt beim Start
   denselben Anmeldebildschirm, bevor die Oberfläche freigegeben wird
-  („Anmeldung“ statt „Gesperrt“). Die Shell startet wie bisher, die
-  Anmeldung liegt vor dem Desktop; nach dem Entsperren ist das Startmenü
+  („Anmeldung“ statt „Gesperrt“). Nach dem Entsperren ist das Startmenü
   offen und Tastatur sowie Maus funktionieren sofort.
-- **Passwortquelle ist der Installer:** Entgegen der Annahme gab es im
-  Projekt bisher **keine** Passwort- oder LUKS-Abfrage (LUKS ist laut
-  Architektur ausdrücklich nicht Teil von ValeOS, `docs/ARCHITECTURE.md`:
-  „kein RAID/LVM/LUKS“). Deshalb fragt die Bestätigungsseite des Installers
-  jetzt nach einem Anmeldepasswort (mind. 4 Zeichen, ohne Leerzeichen; ein
-  Feld, physische Tastatur oder Bildschirmtastatur nach Klick ins Feld).
-  Ohne gültiges Passwort bleibt „LÖSCHEN & INSTALLIEREN“ deaktiviert.
-  Gespeichert wird nur ein gesalzener, 4096-fach iterierter SHA-256-Hash
+- **Passwortquelle ist der Installer:** Es gab im Projekt bisher keine
+  Passwort- oder LUKS-Abfrage (LUKS ist laut Architektur ausdrücklich nicht
+  Teil von ValeOS). Die Bestätigungsseite des Installers fragt daher nach
+  einem Anmeldepasswort (mind. 4 Zeichen, ohne Leerzeichen; physische
+  Tastatur oder Bildschirmtastatur nach Klick ins Feld). Ohne gültiges
+  Passwort bleibt „LÖSCHEN & INSTALLIEREN“ deaktiviert. Gespeichert wird
+  nur ein gesalzener, 4096-fach iterierter SHA-256-Hash
   (`valeos-pw-v1 <salt> <hash>`) in `/etc/valeos/login.conf` (Modus 0600),
-  nie Klartext. Das Passwort wird dem Dienst über eine root-only-Datei
-  übergeben und landet weder in der Kommandozeile noch im Protokoll.
-- **Live-System:** Die Live-ISO hat kein Installationspasswort; sie bringt
-  ein dokumentiertes Standardpasswort `valeos` mit (Hash in
-  `/etc/valeos/login.conf` des Live-Rootfs). Der Installer überschreibt
-  diese Datei auf dem installierten System mit dem eingegebenen Passwort.
-  Ein neues Geheimnis für das installierte System entsteht nicht.
+  nie Klartext; die Übergabe an den Dienst läuft über eine root-only-Datei
+  und nicht über Kommandozeile oder Protokoll.
+- **Live-System:** Dokumentiertes Standardpasswort `valeos`; der Installer
+  überschreibt `/etc/valeos/login.conf` auf dem installierten System mit
+  dem eingegebenen Passwort.
 - **LUKS:** Es gibt keine LUKS-Verschlüsselung in ValeOS; ein LUKS-Passwort
-  kann die Anmeldung daher nicht blockieren. Falls LUKS später kommt, muss
-  die Reihenfolge LUKS → Login im Initramfs/Root-Init verdrahtet werden.
-- **Nach dem Entsperren:** `pointer_down`, Modifikatoren (Shift/Super/Alt),
-  Hover-, Fokus- und Tastaturfokus-Zustand werden zurückgesetzt, damit
-  Tastatur und Maus sofort normal weiterlaufen (frühere Fehlerquelle).
-- **Hilfe und Dokumentation:** Hilfe-Seite, README, `docs/TESTING.md` und
-  diese Datei beschreiben Passwort, Sperre und den Live-Standard.
-- **Tests:** Unit-Tests für Passwortprüfung (Länge, Zeichen, Hash-Vektor,
-  Record-Parser, falsches Passwort, fremder Salt), Maskierung und die
-  Sperrlogik (3 Versuche, 15 s, Verhalten während und nach der Sperre).
-  E2E in BIOS und UEFI: Boot → Anmeldebildschirm → falsches Passwort →
-  richtiges Passwort → Oberfläche, zusätzlich Sperren per Super+L mit Esc-,
-  Klick- und Lockout-Prüfung; installierter Start mit dem Installer-Passwort,
-  danach Tippen und Klicken direkt nach der Anmeldung.
-- Version 0.4.8. Alle Funktionen aus 0.4.7 bleiben.
+  kann die Anmeldung daher nicht blockieren.
 
 Bekannte Einschränkungen (offen):
 
@@ -66,13 +72,13 @@ Bekannte Einschränkungen (offen):
 - Das installierte Passwort wird nur in `/etc/valeos/login.conf` (Root,
   0600) gespeichert; eine Benutzerverwaltung mit mehreren Konten gibt es
   nicht.
+- Aufwachen aus Suspend: einen Suspend/Power-Management-Pfad gibt es noch
+  nicht; die Anmeldung greift bei Super+L und beim Start.
 - `VGA` und `virtio-vga` unter OVMF sowie ein sichtbares QEMU-Fenster sind
   nicht getestet; UEFI ist headless mit `bochs-display` getestet, BIOS mit
   Standard-`VGA`.
 - Eigene Akzentfarben werden im E2E nur über einen RGB-Schritt geprüft;
   extreme Werte decken Unit-Tests ab.
-- Animierte Hintergründe: Vorschau mit sechs Punkten; ein volles
-  animiertes Hintergrundsystem (wie NyArch) ist nur vorbereitet.
 - App-Store bleibt Platzhalter (Flathub folgt).
 - Kein Start von echtem Windows getestet (nur Erkennung/Eintrag).
 - Kein 32-Bit-Build; getestet ist x86_64.
