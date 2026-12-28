@@ -22,6 +22,16 @@
 #define FL_DRAG_THRESH 12
 #define FL_VIEW_MAX 8192
 #define FL_FILE_READ_MAX (8u * 1024u * 1024u)
+/* Undo of move and copy actions (0.1.0-beta.4): a small stack of batches per
+ * window; each batch holds the absolute source and target paths. */
+#define FL_UNDO_MAX 16
+#define FL_UNDO_DEPTH 3
+typedef struct {
+    int copy; /* 1 = copied (undo removes the target), 0 = moved (undo moves back) */
+    int n;
+    char from[FL_UNDO_MAX][700];
+    char to[FL_UNDO_MAX][700];
+} FlUndoBatch;
 /* Marker stored as user data on each Files window content object; the
  * callback helper walks up from the event target until it finds it. */
 #define FL_CTX_MAGIC 0xF11E50
@@ -77,6 +87,9 @@ typedef struct {
     int drag_active;
     int drag_dot;
     int drag_x, drag_y;
+    /* undo stack: undo[0..undo_n-1], newest at undo_n-1 */
+    FlUndoBatch undo[FL_UNDO_DEPTH];
+    int undo_n;
 } FilesWin;
 
 static FilesWin flw[2];
@@ -131,6 +144,8 @@ static int fl_drives_n;
 #define fl_drag_dot (F->drag_dot)
 #define fl_drag_x (F->drag_x)
 #define fl_drag_y (F->drag_y)
+#define fl_undo (F->undo)
+#define fl_undo_n (F->undo_n)
 
 /* Window ids of the two Files windows; defined in ui.c (enum). */
 static int files_ctx_of_window(int id);
