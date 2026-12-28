@@ -245,12 +245,13 @@ python3 tests/qemu_actions.py type_confirm; sleep 1
 python3 tests/qemu_actions.py capture "$D/10-typed.png"
 fail_if_same "$D/09-confirm.png" "$D/10-typed.png" "on-screen keyboard"
 # The install button is still disabled without a login password; choosing the
-# password field and typing "nacht" enables it (same secret for the login later).
-python3 tests/qemu_actions.py click 194 320; sleep 1
+# password field (screen y=434) and typing "nacht" enables it (same secret
+# for the login later); the install button is at screen (194, 486).
+python3 tests/qemu_actions.py click 194 434; sleep 1
 python3 tests/qemu_actions.py type nacht; sleep 1
 python3 tests/qemu_actions.py capture "$D/10b-pw-typed.png"
 fail_if_same "$D/10-typed.png" "$D/10b-pw-typed.png" "installer password field"
-python3 tests/qemu_actions.py click 194 372; sleep 6
+python3 tests/qemu_actions.py click 194 486; sleep 6
 python3 tests/qemu_actions.py capture "$D/11-installing.png"
 fail_if_same "$D/10b-pw-typed.png" "$D/11-installing.png" "confirm install button"
 if ! python3 tests/qemu_actions.py wait_result "$D/12-result.png"; then echo "INSTALL FAILED OR TIMED OUT"; tail -80 "$D/live-serial.log"; stop_vm; exit 1; fi
