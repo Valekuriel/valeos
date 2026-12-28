@@ -323,6 +323,10 @@ int main(int argc, char **argv) {
     lv_obj_add_event_cb(desktop, desktop_click_cb, LV_EVENT_CLICKED, NULL);
 
     settings_load();
+#ifdef VALEOS_BENCH_ANIM
+    /* Host benchmark only: force the ambient dots on to measure their cost. */
+    settings.anim = 1;
+#endif
     cursor_init();
     wallpaper_build();
     desktop_icons_build();

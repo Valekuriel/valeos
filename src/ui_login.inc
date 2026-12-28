@@ -136,6 +136,7 @@ static void lock_show_mode(int login) {
     }
     lock_login_mode = login ? 1 : 0;
     lock_active_flag = 1;
+    anim_set(0);                  /* no dot timer behind the opaque lock screen */
     ui_lockout_reset(&lock_state);
     lock_clear_pw();
     lock_clear_msg();
@@ -208,6 +209,7 @@ static void lock_submit(void) {
 static void lock_hide(void) {
     lock_active_flag = 0;
     if (lock_overlay) lv_obj_add_flag(lock_overlay, LV_OBJ_FLAG_HIDDEN);
+    anim_set(settings.anim);      /* dots resume only if the user enabled them */
     if (lock_ta) lv_obj_clear_state(lock_ta, LV_STATE_FOCUSED);
     lock_clear_pw();
     lock_clear_msg();
