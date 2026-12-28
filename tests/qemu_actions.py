@@ -166,7 +166,7 @@ def is_amber(path):
                 return True
     return False
 
-def wait_result(path, timeout=420):
+def wait_result(path, timeout=240):
     t0 = time.time(); last = 0
     while time.time() - t0 < timeout:
         capture(path)

@@ -9,6 +9,7 @@ mkdir -p /run/valeos/backups /run/valeos
 log() { printf '%s\n' "$*" | tee -a "$LOG" >/dev/null; }
 fail() {
   log "FEHLER: $*"
+  if [ -c /dev/ttyS0 ]; then { echo "valeos-install: FEHLER: $*"; tail -n 20 "$LOG"; } > /dev/ttyS0 2>/dev/null || true; fi
   sync
   echo "ERR|$* Bitte Protokoll pruefen: $LOG"
   exit 0
