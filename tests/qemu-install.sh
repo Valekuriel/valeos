@@ -153,66 +153,7 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/07-start-again.png"
 fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 
-# Settings: clock format, background tone, wallpaper pattern, accent colour,
-# custom RGB step; restore defaults; close.
-python3 tests/qemu_actions.py click 376 338; sleep 2
-python3 tests/qemu_actions.py capture "$D/07b-settings.png"
-fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
-python3 tests/qemu_actions.py click 364 364; sleep 1
-python3 tests/qemu_actions.py capture "$D/07c-settings12.png"
-fail_if_same "$D/07b-settings.png" "$D/07c-settings12.png" "clock format 12h"
-python3 tests/qemu_actions.py click 176 364; sleep 1
-python3 tests/qemu_actions.py click 552 212; sleep 1
-python3 tests/qemu_actions.py capture "$D/07d-theme-warm.png"
-fail_if_same "$D/07c-settings12.png" "$D/07d-theme-warm.png" "background tone warm"
-python3 tests/qemu_actions.py click 176 212; sleep 1
-python3 tests/qemu_actions.py capture "$D/07d2-theme-restored.png"
-fail_if_same "$D/07d-theme-warm.png" "$D/07d2-theme-restored.png" "background tone default"
-python3 tests/qemu_actions.py click 552 288; sleep 1
-python3 tests/qemu_actions.py capture "$D/07p-pattern-blocks.png"
-fail_if_same "$D/07d2-theme-restored.png" "$D/07p-pattern-blocks.png" "wallpaper pattern blocks"
-python3 tests/qemu_actions.py click 176 288; sleep 1
-python3 tests/qemu_actions.py capture "$D/07u0-raster.png"
-fail_if_same "$D/07p-pattern-blocks.png" "$D/07u0-raster.png" "wallpaper pattern raster"
-# Ambient background: off by default. Switch it on, close settings and check
-# that the six dots move; switch it off again and check the desktop stays still.
-python3 tests/qemu_actions.py click 143 441; sleep 1
-python3 tests/qemu_actions.py capture "$D/07u1-anim-on.png"
-fail_if_same "$D/07u0-raster.png" "$D/07u1-anim-on.png" "animation on button"
-python3 tests/qemu_actions.py click 87 91; sleep 2
-python3 tests/qemu_actions.py capture "$D/07u2-desktop-a.png"
-sleep 2.5
-python3 tests/qemu_actions.py capture "$D/07u3-desktop-b.png"
-region_changed "$D/07u2-desktop-a.png" "$D/07u3-desktop-b.png" 80 40 1200 400 20 "animated dots move"
-# Reopen settings from the desktop icon (third icon) and choose "Aus".
-python3 tests/qemu_actions.py click 66 273; sleep 2
-python3 tests/qemu_actions.py capture "$D/07u3b-settings-again.png"
-python3 tests/qemu_actions.py click 280 441; sleep 1
-python3 tests/qemu_actions.py capture "$D/07u4-anim-off.png"
-fail_if_same "$D/07u3b-settings-again.png" "$D/07u4-anim-off.png" "animation off button"
-python3 tests/qemu_actions.py click 87 91; sleep 2
-python3 tests/qemu_actions.py capture "$D/07u5-desktop-c.png"
-sleep 1.5
-python3 tests/qemu_actions.py capture "$D/07u6-desktop-d.png"
-region_static "$D/07u5-desktop-c.png" "$D/07u6-desktop-d.png" 80 40 1200 400 20 "desktop still with animation off"
-# Reopen settings from the desktop at the same default position for the
-# accent steps below.
-python3 tests/qemu_actions.py click 66 273; sleep 2
-python3 tests/qemu_actions.py capture "$D/07u6b-settings-accent.png"
-python3 tests/qemu_actions.py click 194 514; sleep 1
-python3 tests/qemu_actions.py capture "$D/07q-accent-green.png"
-fail_if_same "$D/07p-pattern-blocks.png" "$D/07q-accent-green.png" "accent colour green"
-python3 tests/qemu_actions.py click 106 514; sleep 1
-python3 tests/qemu_actions.py capture "$D/07r-accent-amber.png"
-fail_if_same "$D/07q-accent-green.png" "$D/07r-accent-amber.png" "accent colour amber"
-python3 tests/qemu_actions.py click 260 560; sleep 1
-python3 tests/qemu_actions.py capture "$D/07s-accent-custom.png"
-fail_if_same "$D/07r-accent-amber.png" "$D/07s-accent-custom.png" "custom accent red step"
-python3 tests/qemu_actions.py click 106 514; sleep 1
-python3 tests/qemu_actions.py capture "$D/07t-restored.png"
-python3 tests/qemu_actions.py click 87 91; sleep 2
-python3 tests/qemu_actions.py capture "$D/07e-closed-settings.png"
-fail_if_same "$D/07t-restored.png" "$D/07e-closed-settings.png" "settings close"
+source "$ROOT/tests/qemu-051-live.sh"
 
 # Desktop icon opens System; resize from the bottom-right grip; close.
 python3 tests/qemu_actions.py click 66 186; sleep 2
@@ -430,7 +371,7 @@ python3 tests/qemu_actions.py click 194 486; sleep 6
 python3 tests/qemu_actions.py capture "$D/11-installing.png"
 fail_if_same "$D/10b-pw-typed.png" "$D/11-installing.png" "confirm install button"
 if ! python3 tests/qemu_actions.py wait_result "$D/12-result.png"; then echo "INSTALL FAILED OR TIMED OUT"; tail -80 "$D/live-serial.log"; stop_vm; exit 1; fi
-stop_vm; sleep 2
+stop_vm; sleep 3
 echo "== [$MODE] installed boot without ISO =="
 start_vm installed "$D/installed-serial.log"
 sleep 2
@@ -458,6 +399,5 @@ fail_if_same "$D/15-installed.png" "$D/16-installed-typed.png" "keyboard after l
 python3 tests/qemu_actions.py click 48 776; sleep 1
 python3 tests/qemu_actions.py capture "$D/17-installed-click.png"
 fail_if_same "$D/16-installed-typed.png" "$D/17-installed-click.png" "mouse after login"
-stop_vm
-echo "E2E $MODE OK: screenshots in $D"
-exit 0
+
+source "$ROOT/tests/qemu-051-installed.sh"
