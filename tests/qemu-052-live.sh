@@ -297,6 +297,8 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type dateien; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 3
+# The window reopens in the last folder (Bilder); Start goes back home.
+python3 tests/qemu_actions.py click 244 139; sleep 2
 # Delete Dokumente/Berichte into the trash: the trash keeps its original place
 # and the deletion time.
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
