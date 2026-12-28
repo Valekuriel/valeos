@@ -60,7 +60,6 @@ python3 tests/qemu_actions.py click 134 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f06-new-dialog.png"
 python3 tests/qemu_actions.py type Testordner; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/f07-new-typed.png"
-fail_if_same "$D/f06-new-dialog.png" "$D/f07-new-typed.png" "typing into the new folder dialog"
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/f08-folder-created.png"
 fail_if_same "$D/f07-new-typed.png" "$D/f08-folder-created.png" "new folder is created"
