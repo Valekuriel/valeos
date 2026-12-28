@@ -1,11 +1,14 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.6): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.7): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
 # with subfolders, second Files window, drag and drop between both windows,
 # undo of copy and move (Ctrl+Z), selection range/toggle and selection kept
-# across a reload.
+# across a reload, keyboard navigation (0.1.0-beta.6), trash view with original
+# place and deletion time, "Endgueltig loeschen" per entry and "Papierkorb
+# leeren" with clear questions, context menu by keyboard (Shift+F10, arrows,
+# Enter, Esc) (0.1.0-beta.7).
 # Sourced by qemu-install.sh. Starts and ends on the plain desktop (bottom
 # taskbar, default settings, no window open).
 # ---- Files app ----
@@ -287,3 +290,69 @@ fail_if_same "$D/d03-copied.png" "$D/d04-one-window.png" "closing the second Dat
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/f31-closed.png"
 fail_if_same "$D/d04-one-window.png" "$D/f31-closed.png" "close button returns to the desktop"
+# Trash view and keyboard context menu (0.1.0-beta.7). Open Dateien again from
+# the start menu search; it starts in the home folder (Bilder row 0, Dokumente
+# row 1, Downloads row 2).
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+# Delete Dokumente/Berichte into the trash: the trash keeps its original place
+# and the deletion time.
+python3 tests/qemu_actions.py dblclick 300 278; sleep 2
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py click 510 467; sleep 2
+# Sidebar Papierkorb: the list shows name, original place and deletion time.
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/v01-trash-list.png"
+TRASH_LINE=$(grep -m1 'valeos: files trash row=0' "$D/live-serial.log")
+echo "$TRASH_LINE" | grep -qF 'name="Berichte"' || { echo "TRASH META NAME NOT LOGGED"; exit 1; }
+echo "$TRASH_LINE" | grep -qF 'orig="/home/valeos/Dokumente/Berichte"' || { echo "TRASH META ORIG NOT LOGGED"; exit 1; }
+echo "$TRASH_LINE" | grep -q 'when=""' && { echo "TRASH META TIME MISSING"; exit 1; }
+echo "$TRASH_LINE" | grep -q 'when="-"' && { echo "TRASH META TIME MISSING"; exit 1; }
+# Keyboard: Pos1 selects the first trash row, Umschalt+F10 opens the context
+# menu (Oeffnen, Endgueltig loeschen, Rueckgaengig).
+python3 tests/qemu_actions.py key home; sleep 1
+grep -qF 'valeos: files kb row=0 sel count=1 anchor=0' "$D/live-serial.log" || { echo "KB TRASH ROW NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/v02-ctx-key.png"
+grep -qF 'valeos: files ctx key row=0 items=3' "$D/live-serial.log" || { echo "KB CONTEXT MENU NOT LOGGED"; exit 1; }
+# Pfeil runter waehlt "Endgueltig loeschen", Enter oeffnet die Rueckfrage.
+python3 tests/qemu_actions.py key down; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 1
+python3 tests/qemu_actions.py capture "$D/v03-perm-confirm.png"
+# Esc schliesst die Rueckfrage, nichts wird geloescht.
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/v04-perm-cancel.png"
+fail_if_same "$D/v03-perm-confirm.png" "$D/v04-perm-cancel.png" "Esc closes the permanent delete question"
+# Noch einmal: Umschalt+F10, runter, Enter, und mit "Ja, loeschen" bestaetigen.
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py key down; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 1
+python3 tests/qemu_actions.py capture "$D/v05-perm-armed.png"
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py capture "$D/v06-perm-done.png"
+fail_if_same "$D/v05-perm-armed.png" "$D/v06-perm-done.png" "Endgueltig loeschen removes the trash entry"
+grep -qF 'valeos: files trash delete n=1 ok=1' "$D/live-serial.log" || { echo "TRASH PERM DELETE NOT LOGGED"; exit 1; }
+# Back to the home folder: delete Downloads into the trash, then empty the
+# trash with the "Papierkorb leeren" button and confirm the clear question.
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 300 308; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/v07-trash-entry.png"
+python3 tests/qemu_actions.py click 92 692; sleep 1
+python3 tests/qemu_actions.py capture "$D/v08-empty-confirm.png"
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py capture "$D/v09-trash-empty.png"
+fail_if_same "$D/v08-empty-confirm.png" "$D/v09-trash-empty.png" "Papierkorb leeren empties the trash"
+grep -qF 'valeos: files trash empty n=1 ok=1' "$D/live-serial.log" || { echo "TRASH EMPTY NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/v10-closed.png"
+fail_if_same "$D/v09-trash-empty.png" "$D/v10-closed.png" "close button returns to the desktop"
