@@ -100,27 +100,57 @@ static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
 
 /* ---------- app registry ---------- */
-enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
+enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
 static const char *const app_names[APP_COUNT] = {
     "Installieren", "Laufwerke", "System", "Einstellungen",
-    "App-Store", "Hilfe", "Sperren"
+    "Netzwerk", "App-Store", "Hilfe", "Sperren"
 };
 static const char *const app_subs[APP_COUNT] = {
     "Partition löschen, ValeOS installieren",
     "Platten und Partitionen prüfen",
     "Version, Kernel und Speicher",
     "Hintergrund, Uhrzeit, Animation",
+    "Status der Netzwerkanschlüsse",
     "Flathub · folgt als nächstes Stück",
     "Tastatur, Maus und Shortcuts",
     "Sperrt die Oberfläche"
 };
-static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 1, 1, 1 };
+static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 1, 1, 1 };
 static const char *const group_names[APP_GROUP_COUNT] = { "System & Geräte", "Weitere Programme" };
+
+/* Start-menu search: applications and settings pages with extra keywords.
+ * Empty query shows the tiles as before; a query shows a flat result list. */
+typedef struct {
+    const char *name;
+    const char *sub;
+    const char *keywords;
+    int app;      /* >= 0: open this application */
+    int section;  /* >= 0: open the settings page at this section */
+} StartItem;
+static const StartItem start_items[] = {
+    { "Installieren", "Partition löschen, ValeOS installieren", "installation partition loeschen löschen festplatte disk install", APP_INSTALL, -1 },
+    { "Laufwerke", "Platten und Partitionen prüfen", "laufwerke laufwerk platten partitionen prüfen disks", APP_DISKS, -1 },
+    { "System", "Version, Kernel und Speicher", "system version kernel speicher firmware info", APP_SYSTEM, -1 },
+    { "Einstellungen", "Hintergrund, Uhrzeit, Animation", "einstellungen hintergrund uhrzeit akzent", APP_SETTINGS, -1 },
+    { "Netzwerk", "Status der Netzwerkanschlüsse", "netzwerk netz lan internet verbindung status", APP_NET, -1 },
+    { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
+    { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
+    { "Sperren", "Sperrt die Oberfläche", "sperren lock bildschirm", APP_LOCK, -1 },
+    { "Ton", "Einstellungen · Hintergrund-Ton", "ton hintergrund-ton dunkelgrau anthrazit warm theme", -1, 0 },
+    { "Hintergrund", "Einstellungen · Hintergrundbild", "hintergrund bild muster raster streifen blöcke bloecke ruhig wallpaper", -1, 1 },
+    { "Uhrzeit", "Einstellungen · Uhrzeit-Format", "uhrzeit uhr format 24 12 stunden clock zeit", -1, 2 },
+    { "Animation", "Einstellungen · Bewegter Hintergrund", "animation bewegter hintergrund punkte dots", -1, 3 },
+    { "Akzentfarbe", "Einstellungen · Akzent", "akzent akzentfarbe farbe rgb palette bernstein", -1, 4 },
+};
+#define START_ITEM_COUNT ((int)(sizeof(start_items) / sizeof(start_items[0])))
+static UiSearchItem start_search_items[START_ITEM_COUNT];
+
 static lv_obj_t *start_tiles[APP_COUNT];
 static lv_obj_t *start_group_lbl[APP_GROUP_COUNT];
-static lv_obj_t *start_scroll, *start_tail;
+static lv_obj_t *start_scroll, *start_tail, *start_results;
+static lv_obj_t *start_result_rows[START_ITEM_COUNT];
 static int start_sel = -1;
-static int start_visible[APP_COUNT];
+static int start_visible[START_ITEM_COUNT];
 static int start_visible_n = 0;
 
 /* Shell extras (ui_shell.inc). */
@@ -128,18 +158,26 @@ static lv_obj_t *win_preview, *toast_obj, *ctx_backdrop, *ctx_menu;
 static lv_obj_t *key_focus;
 static int context_is_open = 0;
 static UiSettings settings;
+static UiAltTab alt_tab = { 0, 0 };
 
-/* ---------- windows ---------- */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_COUNT };
+/* ---------- windows ----------
+ * Window state (exists, minimized, rect, z-order, active window, MRU) lives
+ * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_COUNT };
 typedef struct {
-    int exists, minimized, maximized;
-    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *grip;
-    int x, y, w, h;
-    int sx, sy, sw, sh;
-    int rx0, ry0, rw0, rh0;
+    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
+    lv_obj_t *h_left, *h_right, *h_bottom;
+    int rx0, ry0;
+    long last_press_ms;
+    int drag_suppress;
 } AppWin;
 static AppWin wins[WIN_COUNT];
-static int active_win = -1;
+static UiWinMan wm;
+#ifdef VALEOS_BENCH
+/* Host benchmark hooks (tests/host_ui_bench.c). */
+static int bench_poll_cap = 150;
+static void bench_hook(void);
+#endif
 
 /* Installer state. */
 enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_INSTALLING, IPAGE_RESULT };
@@ -319,10 +357,15 @@ static void start_tile_select(int dx, int dy);
 static void start_select_index(int idx);
 static int start_selected_app(void);
 static void window_snap(int id, int edge);
+static void window_minimize(int id);
 static void preview_update(void);
 static void preview_hide(void);
 static void win_title_for(int id, char *out, size_t n);
 static void install_async_cancel(void);
+static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color);
+static void icon_recolor(lv_obj_t *box, uint32_t color);
+static void alt_tab_overlay_hide(void);
+static void render_network(lv_obj_t *c);
 
 #include "ui_pages.inc"
 #include "ui_desktop.inc"
