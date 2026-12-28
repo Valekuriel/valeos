@@ -69,7 +69,7 @@ def drag(x1, y1, x2, y2, steps=10):
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
     time.sleep(0.35)
 
-QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "shift-minus"}
+QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "shift-minus", "/": "slash", ",": "comma"}
 def qcode(ch):
     if ch in QCODES: return QCODES[ch]
     return ch.lower()

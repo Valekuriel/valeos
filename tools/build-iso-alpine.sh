@@ -63,6 +63,40 @@ fi
 udhcpc -i "$IFACE" -q -n -t 8 -T 2 || true
 EOF
 chmod 0755 /usr/lib/valeos/valeos-network.sh
+# 0.5.2: sample home folder for the Files app (documents, project subfolder,
+# a binary file and two small images: PPM and BMP are generated here).
+mkdir -p /home/valeos/Dokumente/Projekte /home/valeos/Bilder /home/valeos/Downloads
+cat > /home/valeos/Dokumente/Willkommen.txt <<'EOF'
+Willkommen bei ValeOS!
+
+Dies ist eine Beispiel-Textdatei. Sie liegt im Ordner Dokumente und lässt
+sich in der Dateien-App mit einem Doppelklick öffnen.
+
+Die Dateien-App kann:
+  - Ordner und Dateien anzeigen, sortieren und durchsuchen
+  - Textdateien und Bilder (PPM, BMP) ansehen
+  - Ordner anlegen, Einträge umbenennen, kopieren und löschen
+  - Gelöschtes im Papierkorb sammeln
+
+Viel Spaß beim Ausprobieren.
+EOF
+cat > /home/valeos/Dokumente/Notizen.txt <<'EOF'
+Einkauf: Brot, Käse, Äpfel
+Termin: Freitag 10 Uhr
+Idee: Dateien-App um Drag and Drop erweitern
+EOF
+cat > /home/valeos/Dokumente/Projekte/Rezept.txt <<'EOF'
+Ofengemüse
+Kartoffeln, Möhren, Zwiebeln und Paprika klein schneiden,
+mit Öl und Salz mischen und 25 Minuten bei 200 Grad backen.
+EOF
+printf '\000\001\002\377\376\375ValeOS-Bin\000\020\021\022\023\024\025\026\027' > /home/valeos/Dokumente/Daten.bin
+cat > /home/valeos/Downloads/README.txt <<'EOF'
+Hier landen neue Downloads.
+EOF
+awk 'BEGIN{printf "P6\n64 40\n255\n"; for(y=0;y<40;y++) for(x=0;x<64;x++) printf "%c%c%c", 40+x*3, 30+y*4, 50+x }' > /home/valeos/Bilder/Verlauf.ppm
+awk 'BEGIN{w=24;h=16;row=w*3;pad=(4-row%4)%4;size=54+(row+pad)*h; printf "BM"; printf "%c%c%c%c", size%256, int(size/256)%256, 0, 0; printf "%c%c%c%c", 0,0,0,0; printf "%c%c%c%c", 54,0,0,0; printf "%c%c%c%c", 40,0,0,0; printf "%c%c%c%c", w%256,0,0,0; printf "%c%c%c%c", h%256,0,0,0; printf "%c%c%c%c", 1,0,24,0; for(i=0;i<24;i++) printf "%c",0; for(y=h-1;y>=0;y--) for(x=0;x<w;x++){ printf "%c%c%c", 150-x*4, 70+y*6, 40+x*3; if(x==w-1) for(p=0;p<pad;p++) printf "%c",0 } }' > /home/valeos/Bilder/Muster.bmp
+echo "home samples: $(ls -l /home/valeos/Dokumente /home/valeos/Bilder | wc -l) entries"
 KERNEL=$(find /boot -maxdepth 2 -type f -name 'vmlinuz*' | head -1)
 [ -n "$KERNEL" ] || { echo "no kernel image found"; exit 1; }
 cp "$KERNEL" "$OUT/vmlinuz-lts"
