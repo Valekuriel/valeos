@@ -21,10 +21,11 @@ mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /etc/modprobe.d /usr/sha
 cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl
 cp /build/assets/valeos-shell /usr/bin/valeos-shell
+cp /build/assets/valeos-passwd /usr/bin/valeos-passwd
 cp /build/scripts/valeos-*.sh /usr/lib/valeos/
 rm -f /sbin/init
 cp /build/scripts/root-init /sbin/init
-chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/lib/valeos/*.sh /sbin/init
+chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/lib/valeos/*.sh /sbin/init
 cat > /etc/valeos/os-release <<EOF
 NAME="ValeOS"
 VERSION="$VERSION"
@@ -33,6 +34,10 @@ PRETTY_NAME="ValeOS $VERSION"
 EOF
 cp /etc/valeos/os-release /etc/os-release
 echo "$VERSION" > /etc/valeos/version
+# Live ISO default login password: "valeos" (documented). The installer
+# replaces this hash on the installed system with the password typed there.
+printf 'valeos' | /build/assets/valeos-passwd hash 5a1f6c2b9d4e7a30 > /etc/valeos/login.conf
+chmod 0600 /etc/valeos/login.conf
 cat > /usr/share/valeos/store/README <<'EOF'
 ValeOS App Store is planned as the next piece after the 0.1.x ISO.
 Backend: Flathub API v2 (https://flathub.org/api/v2), Flatpak + flathub remote.

@@ -38,10 +38,12 @@ static void reply(int fd, const char *fmt, ...) {
     (void)!write(fd, buf, (size_t)n);
 }
 
-static int run_script(const char *script, const char *args1, const char *args2,
+static int run_script(const char *script, const char *args1, const char *args2, const char *args3,
                       char **out, size_t *outlen) {
     char cmd[1024];
-    if (args1 && args2)
+    if (args1 && args2 && args3)
+        snprintf(cmd, sizeof(cmd), "%s/%s '%s' '%s' '%s' 2>&1", SCRIPT_DIR, script, args1, args2, args3);
+    else if (args1 && args2)
         snprintf(cmd, sizeof(cmd), "%s/%s '%s' '%s' 2>&1", SCRIPT_DIR, script, args1, args2);
     else if (args1)
         snprintf(cmd, sizeof(cmd), "%s/%s '%s' 2>&1", SCRIPT_DIR, script, args1);
@@ -92,6 +94,16 @@ static int safe_plan(const char *s) {
         if (!isxdigit((unsigned char)*p)) return 0;
     return 1;
 }
+/* Same rule as ui_password_valid(): 4..64 printable chars, no spaces. */
+static int safe_password(const char *s) {
+    size_t n = strlen(s);
+    if (n < 4 || n > 64) return 0;
+    for (const char *p = s; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x21 || c > 0x7e) return 0;
+    }
+    return 1;
+}
 
 static void handle(int fd, char *req) {
     char *nl = strpbrk(req, "\r\n");
@@ -99,7 +111,7 @@ static void handle(int fd, char *req) {
     if (!strcmp(req, "VERSION")) { reply(fd, "OK|ValeOS " VALEOS_VERSION "|valeosd\n"); return; }
     if (!strcmp(req, "SCAN")) {
         char *out = NULL; size_t len = 0;
-        run_script("valeos-scan.sh", NULL, NULL, &out, &len);
+        run_script("valeos-scan.sh", NULL, NULL, NULL, &out, &len);
         if (out) { (void)!write(fd, out, len); free(out); } else reply(fd, "ERR|Scan fehlgeschlagen\n");
         return;
     }
@@ -109,21 +121,36 @@ static void handle(int fd, char *req) {
             reply(fd, "ERR|Ungueltige Platte oder Partition\n"); return;
         }
         char *out = NULL; size_t len = 0;
-        int st = run_script("valeos-plan.sh", disk, part, &out, &len);
+        int st = run_script("valeos-plan.sh", disk, part, NULL, &out, &len);
         if (out) { (void)!write(fd, out, len); free(out); }
         else reply(fd, "ERR|Plan fehlgeschlagen (%d)\n", st);
         return;
     }
     if (!strncmp(req, "COMMIT ", 7)) {
         char plan[64] = {0}, token[64] = {0};
-        if (sscanf(req + 7, "%63s %63s", plan, token) != 2 || !safe_plan(plan)) {
+        int used = 0;
+        if (sscanf(req + 7, "%63s %63s%n", plan, token, &used) != 2 || !safe_plan(plan)) {
             reply(fd, "ERR|Ungueltiger Auftrag\n"); return;
         }
         if (strcmp(token, "LOESCHEN") != 0) {
             reply(fd, "ERR|Bestaetigung fehlt. Bitte LOESCHEN eingeben.\n"); return;
         }
+        const char *pw = req + 7 + used;
+        while (*pw == ' ') pw++;
+        if (!safe_password(pw)) {
+            reply(fd, "ERR|Anmeldepasswort fehlt oder ist ungueltig (4 bis 64 Zeichen, ohne Leerzeichen).\n"); return;
+        }
+        /* Hand the password to the installer through a root-only file, never
+         * through the shell command line or the log. */
+        int pfd = open("/run/valeos/install.pw", O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (pfd < 0) { reply(fd, "ERR|Passwortdatei nicht schreibbar\n"); return; }
+        size_t pn = strlen(pw);
+        ssize_t w = write(pfd, pw, pn);
+        close(pfd);
+        if (w != (ssize_t)pn) { unlink("/run/valeos/install.pw"); reply(fd, "ERR|Passwortdatei nicht schreibbar\n"); return; }
         char *out = NULL; size_t len = 0;
-        int st = run_script("valeos-install.sh", plan, token, &out, &len);
+        int st = run_script("valeos-install.sh", plan, token, "/run/valeos/install.pw", &out, &len);
+        unlink("/run/valeos/install.pw");
         if (out) { (void)!write(fd, out, len); free(out); }
         else reply(fd, "ERR|Installation konnte nicht gestartet werden (%d)\n", st);
         return;
