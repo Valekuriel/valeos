@@ -255,7 +255,9 @@ static void help_page(lv_obj_t *c) {
                "  Strg + A                      In Dateien: alle Einträge auswählen\n"
                "  Pfeil hoch/runter, Pos1/Ende   In Dateien: Zeile in der Liste wählen;  Umschalt+Pfeil wählt den Bereich\n"
                "  Enter                         In Dateien: gewählte Datei oder gewählten Ordner öffnen\n"
-               "  Entf                          In Dateien: Auswahl in den Papierkorb verschieben (mit Rückfrage, Strg+Z holt zurück)\n\n"
+               "  Entf                          In Dateien: Auswahl in den Papierkorb verschieben (mit Rückfrage, Strg+Z holt zurück)\n"
+               "  Menütaste / Umschalt + F10     In Dateien: Kontextmenü öffnen;  Pfeile wählen, Enter führt aus, Esc schließt\n"
+               "  Papierkorb                    In Dateien: Papierkorb leeren, Endgültig löschen je Eintrag (jeweils mit Rückfrage)\n\n"
                "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
                "  Enter bestätigt; Esc und Klick auf den Hintergrund heben die Sperre nicht auf.",
                24, 68, CW - 48, CH - 92, C_TEXT, &valeos_font_14);
@@ -276,9 +278,7 @@ enum {
     CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL,
     CTX_WIN_MIN = 10, CTX_WIN_RESTORE, CTX_WIN_CLOSE
 };
-static void ctx_item_cb(lv_event_t *e) {
-    int action = (int)(intptr_t)lv_event_get_user_data(e);
-    int wid = ctx_win_id;
+static void ctx_run(int action, int wid) {
     context_close();
     if (action == CTX_SETTINGS) open_app(APP_SETTINGS);
     else if (action == CTX_START) start_menu_set_open(1);
@@ -297,7 +297,52 @@ static void ctx_item_cb(lv_event_t *e) {
     else if (action >= CTX_FILE_BASE && wid >= 0) files_ctx_action(action, wid);
 }
 
+static void ctx_item_cb(lv_event_t *e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (idx < 0 || idx >= ctx_n) { context_close(); return; }
+    ctx_run(ctx_actions[idx], ctx_win_id);
+}
+
+/* Highlight the item selected with the keyboard in the open context menu. */
+static void ctx_highlight(void) {
+    if (!ctx_menu) return;
+    for (int i = 0; i < ctx_n; i++) {
+        lv_obj_t *b = lv_obj_get_child(ctx_menu, (uint32_t)i);
+        if (!b) continue;
+        int on = i == ctx_sel;
+        lv_obj_set_style_bg_color(b, lv_color_hex(on ? 0x4a3c20 : C_PANEL), 0);
+        lv_obj_set_style_border_color(b, lv_color_hex(on ? C_AMBER : C_PANEL), 0);
+        lv_obj_set_style_border_width(b, on ? 2 : 1, 0);
+    }
+}
+
+/* Keyboard in the open context menu (0.1.0-beta.7): arrows and Pos1/Ende move
+ * the highlight, Enter runs the item, Esc is handled by the caller. */
+static int ctx_key(uint32_t code) {
+    if (ctx_n < 1) return 0;
+    if (code == KEY_UP || code == KEY_DOWN) {
+        if (ctx_sel < 0 || ctx_sel >= ctx_n) ctx_sel = code == KEY_UP ? ctx_n - 1 : 0;
+        else ctx_sel = (ctx_sel + (code == KEY_UP ? -1 : 1) + ctx_n) % ctx_n;
+        ctx_highlight();
+        return 1;
+    }
+    if (code == KEY_HOME) { ctx_sel = 0; ctx_highlight(); return 1; }
+    if (code == KEY_END) { ctx_sel = ctx_n - 1; ctx_highlight(); return 1; }
+    if (code == KEY_ENTER || code == KEY_KPENTER) {
+        if (ctx_sel < 0 || ctx_sel >= ctx_n) return 0;
+        int act = ctx_actions[ctx_sel];
+        int wid = ctx_win_id;
+        fprintf(stderr, "valeos: ctx key run item=%d\n", ctx_sel);
+        fflush(stderr);
+        ctx_run(act, wid);
+        return 1;
+    }
+    return 0;
+}
+
 static void context_close(void) {
+    ctx_n = 0;
+    ctx_sel = -1;
     if (!ctx_backdrop) { ctx_win_id = -1; return; }
     lv_obj_del(ctx_backdrop);
     ctx_backdrop = NULL;
@@ -333,15 +378,20 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
     lv_obj_clear_flag(ctx_menu, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(ctx_menu, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(ctx_menu, ctx_consume_cb, LV_EVENT_CLICKED, NULL);
+    if (n > CTX_MAX_ITEMS) n = CTX_MAX_ITEMS;
+    ctx_n = n;
+    ctx_sel = n > 0 ? 0 : -1;
     for (int i = 0; i < n; i++) {
+        ctx_actions[i] = actions[i];
         lv_obj_t *b = lv_btn_create(ctx_menu);
         lv_obj_set_pos(b, 4, 4 + i * 42);
         lv_obj_set_size(b, mw - 8, 38);
         style_button(b, C_PANEL, C_PANEL, C_HOVER);
         lv_obj_t *l = make_label(b, labels[i], 12, 10, mw - 32, 0, C_TEXT, &valeos_font_16);
         (void)l;
-        lv_obj_add_event_cb(b, ctx_item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)actions[i]);
+        lv_obj_add_event_cb(b, ctx_item_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
+    ctx_highlight();
     context_is_open = 1;
     lv_obj_move_foreground(ctx_backdrop);
     update_chrome();
@@ -537,12 +587,19 @@ static int shell_key_event(uint32_t code, int value) {
         }
         return 0;
     }
+    /* An open context menu takes the arrows, Pos1/Ende and Enter (0.1.0-beta.7). */
+    if (context_is_open && ctx_menu) {
+        if (ctx_key(code)) return 1;
+    }
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
     }
-    /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, Ctrl+A. */
+    /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, Ctrl+A;
+     * menu key, compose key or Shift+F10 opens the context menu (0.1.0-beta.7). */
     if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END ||
-        code == KEY_DELETE || code == KEY_ENTER || code == KEY_KPENTER || (ctrl_down && code == KEY_A)) {
+        code == KEY_DELETE || code == KEY_ENTER || code == KEY_KPENTER ||
+        code == KEY_MENU || code == KEY_COMPOSE || (shift_down && code == KEY_F10) ||
+        (ctrl_down && code == KEY_A)) {
         if (files_key_nav(code, ctrl_down, shift_down)) return 1;
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
