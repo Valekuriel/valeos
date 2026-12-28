@@ -334,6 +334,10 @@ int ui_path_normalize(const char *in, char *out, size_t n);
 /* Join a directory and a single name ("/a" + "b" -> "/a/b", "/" + "b" -> "/b").
  * Returns -1 when name is not valid (ui_name_valid) or the result is too long. */
 int ui_path_join(const char *dir, const char *name, char *out, size_t n);
+/* Drag and drop decision for dropping entries from src_dir into dst_dir:
+ * 0 = same folder (nothing happens), 1 = move, 2 = copy (copy != 0),
+ * -1 = invalid input. out_dir (size n) gets the normalized destination. */
+int ui_dnd_plan(const char *src_dir, const char *dst_dir, int copy, char *out_dir, size_t n);
 
 /* Parent directory of an absolute path ("/a/b" -> "/a", "/a" -> "/", "/" -> "/").
  * Always NUL-terminated; if out is too small, writes "/". */

@@ -857,3 +857,14 @@ int ui_image_fit(const UiImage *src, int max_w, int max_h, UiImage *out) {
     out->rgb = rgb;
     return 0;
 }
+
+int ui_dnd_plan(const char *src_dir, const char *dst_dir, int copy, char *out_dir, size_t n) {
+    char s[1024], d[1024];
+    if (!src_dir || !dst_dir || !out_dir || n == 0) return -1;
+    if (ui_path_normalize(src_dir, s, sizeof(s)) != 0) return -1;
+    if (ui_path_normalize(dst_dir, d, sizeof(d)) != 0) return -1;
+    if (strlen(d) + 1 > n) return -1;
+    memcpy(out_dir, d, strlen(d) + 1);
+    if (!strcmp(s, d)) return 0;
+    return copy ? 2 : 1;
+}

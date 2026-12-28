@@ -1,7 +1,7 @@
 /* 0.5.2 checks: files app logic (sort, size, time, search, paths, policy,
  * selection, trash names, text clip, PPM/BMP/PNG decode, image fit).
  * Included from test_ui_logic.c. Needs <stdlib.h>. */
-    printf("0.1.0-beta.2 files tests...\n");
+    printf("0.1.0-beta.3 files tests...\n");
     {
         /* ---------- sorting ---------- */
         UiFileEntry fe[5];
@@ -539,4 +539,25 @@
         UiImage empty = { 0, 0, NULL };
         CHECK(ui_image_fit(&empty, 2, 2, &fo) == -1);
         CHECK(ui_image_fit(&si, 2, 2, NULL) == -1);
+    }
+
+    /* Drag and drop decision (0.1.0-beta.3). */
+    {
+        char out[256];
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Dokumente", 0, out, sizeof(out)) == 1);
+        CHECK(!strcmp(out, "/home/valeos/Dokumente"));
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Dokumente", 1, out, sizeof(out)) == 2);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Bilder", 0, out, sizeof(out)) == 0);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Bilder", 1, out, sizeof(out)) == 0);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder/", "/home/valeos/Bilder", 0, out, sizeof(out)) == 0);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/./Bilder/../Bilder", 0, out, sizeof(out)) == 0);
+        CHECK(ui_dnd_plan("/home/valeos", "/home/valeos/Bilder", 0, out, sizeof(out)) == 1);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Bilder/Projekte", 0, out, sizeof(out)) == 1);
+        CHECK(!strcmp(out, "/home/valeos/Bilder/Projekte"));
+        CHECK(ui_dnd_plan(NULL, "/home/valeos", 0, out, sizeof(out)) == -1);
+        CHECK(ui_dnd_plan("/home/valeos", NULL, 0, out, sizeof(out)) == -1);
+        CHECK(ui_dnd_plan("/home/valeos", "/home/valeos", 0, NULL, sizeof(out)) == -1);
+        CHECK(ui_dnd_plan("/home/valeos/Bilder", "/home/valeos/Dokumente", 0, out, 4) == -1);
+        CHECK(ui_dnd_plan("", "", 0, out, sizeof(out)) == -1);
+        CHECK(ui_dnd_plan("relative/a", "relative/b", 1, out, sizeof(out)) == -1);
     }
