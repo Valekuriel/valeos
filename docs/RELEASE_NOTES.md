@@ -1,15 +1,45 @@
-# ValeOS 0.1.0-beta.5
+# ValeOS 0.1.0-beta.6
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Fünfter Stand der Beta-Reihe (`0.1.0-beta.4` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.5-amd64.iso` und `.sha256`), dazu
+Sechster Stand der Beta-Reihe (`0.1.0-beta.5` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.6-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.5
+## Neu in 0.1.0-beta.6
+
+- **Tastatur in der Dateiliste.** Wenn ein Dateien-Fenster aktiv ist und kein
+  Textfeld, Dialog oder Menü davor liegt:
+  - Strg+A wählt alle Einträge aus (Log `valeos: files sel all count=...`).
+  - Pfeil hoch/runter bewegt die Auswahl Zeile für Zeile und stoppt am Ende,
+    Pos1/Ende springt zur ersten/letzten Zeile, die Liste scrollt mit.
+  - Umschalt+Pfeil erweitert den Bereich vom Anker bis zur neuen Zeile
+    (ersetzt die Auswahl, wie Umschalt+Klick), Umschalt+Pos1/Ende ebenso.
+    Jeder Schritt schreibt `valeos: files kb row=... sel count=... anchor=...`.
+  - Enter öffnet die Zeile unter dem Tastatur-Cursor (Ordner, Datei, Bild).
+  - Entf öffnet für die Auswahl die Rückfrage "In den Papierkorb" und
+    verschiebt sie danach; der Cursor wird per neuer reiner Regel
+    `ui_kb_step` bewegt (Unit-Tests in `tests/test_ui_logic_055.inc`).
+- **Löschen mit Undo-Hinweis.** Nach dem Verschieben in den Papierkorb
+  (Knopf, Kontextmenü oder Entf) sagt die Meldung jetzt ausdrücklich
+  "Strg+Z macht das rückgängig." (bei mehreren Einträgen ebenso).
+- **Bug-Sweep Startmenü und Aufgabenleiste.** Gefunden und behoben:
+  - Das Startmenü blieb offen, wenn man in dieser Zeit ein Fenster über die
+    Aufgabenleiste minimierte oder aktivierte, über die Titelleisten-Knöpfe
+    minimierte, maximierte oder schloss, oder die Uhr (Mitteilungszentrum)
+    anklickte. Jetzt schließt das Startmenü in all diesen Fällen.
+  - Im Startmenü sprang der Pfeil nach oben oder links ohne vorherige
+    Auswahl auf die erste Kachel statt auf die letzte (Umlauf gedacht, aber
+    nur für die andere Richtung). `ui_grid_move` startet jetzt richtungs-
+    abhängig bei der letzten Kachel.
+- **Tests:** neue Unit-Tests für `ui_kb_step`, Tastatur-Auswahl und
+  `ui_grid_move`; E2E in BIOS und UEFI um Pos1/Pfeil/Umschalt+Pfeil/Strg+A/
+  Enter/Entf/Strg+Z erweitert (Screenshots `u09`–`u13`).
+
+## Enthalten aus 0.1.0-beta.5
 
 - **Rückgängig auch für den Papierkorb.** Löschen in den Papierkorb legt
   jetzt ebenfalls einen Undo-Schritt an. Strg+Z (oder "Rückgängig" im
