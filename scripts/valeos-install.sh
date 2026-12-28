@@ -77,7 +77,7 @@ fi
 run parted -s "$DISK" unit s rm "$PARTNUM"
 if [ "$BOOTMODE" = uefi ] && [ "$NEW_ESP" = 1 ]; then
   if [ "$PTTYPE" = gpt ]; then
-    run parted -s "$DISK" unit s mkpart "ValeOS EFI" fat32 "${ESP_START_NEW}s" "${ESP_END_NEW}s"
+    run parted -s "$DISK" unit s mkpart "ValeOS-EFI" fat32 "${ESP_START_NEW}s" "${ESP_END_NEW}s"
     ESP_NUM=$(lsblk -J -b -o PATH,TYPE,START "$DISK" | jq -r --argjson s "$ESP_START_NEW" '.. | objects | select(.type?=="part" and ((.start|tonumber)==$s)) | .path' | head -1)
     [ -n "$ESP_NUM" ] || fail "Neue ESP nicht gefunden"
     PN=$(lsblk -n -o PARTN "$ESP_NUM" | tr -d ' ')
