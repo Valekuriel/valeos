@@ -1257,7 +1257,8 @@ static void files_ctx_action(int action, int wid) {
     fl_ctx_row = -1;
     if (action == CTX_FILE_OPEN) {
         if (row >= 0 && row < fl_count) files_open_row(row);
-    } else if (action == CTX_FILE_RENAME) fl_do_rename();
+    } else if (action == CTX_FILE_RESTORE) fl_restore_rows(row);
+    else if (action == CTX_FILE_RENAME) fl_do_rename();
     else if (action == CTX_FILE_COPY) fl_do_copy_or_cut(0);
     else if (action == CTX_FILE_CUT) fl_do_copy_or_cut(1);
     else if (action == CTX_FILE_PASTE) fl_do_paste();
@@ -1304,9 +1305,9 @@ static int files_right_click(int px, int py) {
             fl_redraw();
         }
         if (files_in_trash()) {
-            const int acts[3] = { CTX_FILE_OPEN, CTX_FILE_DELETE, CTX_FILE_UNDO };
-            const char *labs[3] = { "Öffnen", "Endgültig löschen", "Rückgängig" };
-            context_popup(px, py, acts, labs, 3);
+            const int acts[4] = { CTX_FILE_OPEN, CTX_FILE_RESTORE, CTX_FILE_DELETE, CTX_FILE_UNDO };
+            const char *labs[4] = { "Öffnen", "Wiederherstellen", "Endgültig löschen", "Rückgängig" };
+            context_popup(px, py, acts, labs, 4);
         } else {
             const int acts[7] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_UNDO };
             const char *labs[7] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen", "Rückgängig" };
