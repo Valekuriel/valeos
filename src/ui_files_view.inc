@@ -717,6 +717,51 @@ static int files_key_nav(uint32_t code, int ctrl, int shift) {
     return 0;
 }
 
+/* Keyboard in the viewer (0.1.0-beta.8): the text viewer scrolls with the
+ * arrow keys, PageUp/PageDown and Pos1/Ende; the image viewer zooms with + and
+ * -, rotates with R and opens the next image with the right arrow. */
+static int files_view_key(uint32_t code) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (start_open || context_is_open || key_focus || kb_focus) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view == 0 || fl_dialog_mode != 0) return 0;
+    if (fl_view == 1 && fl_text_box) {
+        int dy = 0;
+        if (code == KEY_UP) dy = -40;
+        else if (code == KEY_DOWN) dy = 40;
+        else if (code == KEY_PAGEUP) dy = -(CH - 160);
+        else if (code == KEY_PAGEDOWN) dy = CH - 160;
+        else if (code == KEY_HOME) lv_obj_scroll_to_y(fl_text_box, 0, LV_ANIM_OFF);
+        else if (code == KEY_END) lv_obj_scroll_to_y(fl_text_box, (lv_coord_t)32000, LV_ANIM_OFF);
+        else return 0;
+        if (dy) lv_obj_scroll_by(fl_text_box, 0, (lv_coord_t)dy, LV_ANIM_OFF);
+        fprintf(stderr, "valeos: files view scroll y=%d\n", (int)lv_obj_get_scroll_y(fl_text_box));
+        fflush(stderr);
+        return 1;
+    }
+    if (fl_view == 2 && fl_img_valid) {
+        if (code == KEY_EQUAL || code == KEY_KPPLUS) { fl_zoom_step(1); return 1; }
+        if (code == KEY_MINUS) { fl_zoom_step(-1); return 1; }
+        if (code == KEY_R) { fl_rotate(); return 1; }
+        if (code == KEY_RIGHT) { fl_next_image(); return 1; }
+    }
+    return 0;
+}
+
+/* Mouse wheel in the text viewer: dir > 0 scrolls down, dir < 0 up. */
+static int files_view_wheel(int dir) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (start_open || context_is_open) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 1 || !fl_text_box) return 0;
+    lv_obj_scroll_by(fl_text_box, 0, dir > 0 ? 56 : -56, LV_ANIM_OFF);
+    fprintf(stderr, "valeos: files view scroll y=%d\n", (int)lv_obj_get_scroll_y(fl_text_box));
+    fflush(stderr);
+    return 1;
+}
+
 static void fl_do_empty(void) {
     if (fl_count < 1) {
         fl_say("Papierkorb leer", "Der Papierkorb ist bereits leer.", 0);
@@ -753,6 +798,16 @@ static void fl_act_open_cb(lv_event_t *e) { fl_event_use(e);
     int idx = fl_sel_first();
     if (idx >= 0) files_open_row(idx);
 }
+static void fl_act_restore_cb(lv_event_t *e) { fl_event_use(e);
+    (void)e;
+    context_close();
+    if (ui_sel_count(&fl_sel) < 1) {
+        fl_say("Nichts ausgewählt", "Bitte zuerst einen Eintrag im Papierkorb auswählen.", 0);
+        fl_redraw();
+        return;
+    }
+    fl_restore_rows(-1);
+}
 
 static void files_actions_bar(lv_obj_t *c) {
     int y = CH - FL_BAR_H + 2;
@@ -766,6 +821,8 @@ static void files_actions_bar(lv_obj_t *c) {
         x += 98;
         make_btn(c, "Endgültig löschen", x, y, 176, 36, 0, fl_act_delete_cb, NULL);
         x += 186;
+        make_btn(c, "Wiederherstellen", x, y, 172, 36, 0, fl_act_restore_cb, NULL);
+        x += 182;
     } else {
         make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
         x += 134;
@@ -782,12 +839,18 @@ static void files_actions_bar(lv_obj_t *c) {
     }
     char st[240];
     int kind = 0;
-    if (fl_status[0]) {
-        snprintf(st, sizeof(st), "%s", fl_status);
-        kind = fl_status_kind;
-    } else if (fl_err[0]) {
+    if (fl_err[0]) {
         snprintf(st, sizeof(st), "%s", fl_err);
         kind = 2;
+    } else if (files_in_trash() && !fl_search[0]) {
+        /* The trash view always shows its size (0.1.0-beta.8): number of
+         * entries and used space; action results appear as notifications. */
+        char ts[64];
+        ui_trash_size_text(fl_count, fl_trash_bytes, ts, sizeof(ts));
+        snprintf(st, sizeof(st), "%s", ts);
+    } else if (fl_status[0]) {
+        snprintf(st, sizeof(st), "%s", fl_status);
+        kind = fl_status_kind;
     } else if (fl_search[0]) {
         snprintf(st, sizeof(st), "%d Treffer für \"%s\"", fl_count, fl_search);
     } else {
