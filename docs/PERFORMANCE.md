@@ -360,6 +360,35 @@ Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
 7,36-7,44 MB. Auch Ziehen und die Animationsphasen liegen in der Schwankung
 frueherer Laeufe. Keine Phase ist gegenueber 0.1.0-beta.6 messbar schlechter.
 
+## 0.1.0-beta.8 (Lauf 82, Commit 1fbff57)
+
+Neu: Papierkorb-Eintrag gezielt wiederherstellen und Papierkorb-Groesse
+(Anzahl und belegter Platz) in der Statuszeile, Kontextmenues per Tastatur
+in Einstellungen, Netzwerk, Startmenue-Suche und im Suchfeld der Dateien,
+Bildbetrachter (Zoomen, Drehen, naechstes Bild) und Textbetrachter (lange
+Dateien, Scrollen) ueberarbeitet, Kontextmenues bleiben in schmalen Fenstern
+im Bild. Kein neuer Timer, keine Aenderung am Leerlauf. Host-Benchmark aus
+Lauf 82:
+
+| Phase | Lauf 76 (0.1.0-beta.7) | Lauf 82 (0.1.0-beta.8) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7360 kB | 16 Aufweckungen, 6 Flushes, 74 736 Pixel, 7456 kB |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7444 kB | 17 Aufweckungen, 6 Flushes, 74 736 Pixel, 7540 kB |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 37 Schritte | 40 Aufweckungen, 47 Flushes, 38 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 32 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 30 Aufweckungen, 69 Flushes, 128 934 Pixel |
+| Ziehen, 1 s, Animation an | 45 Aufweckungen, 77 Flushes, 35 Schritte | 44 Aufweckungen, 77 Flushes, 36 Schritte |
+
+Leerlauf mit 1 Fenster: Flushes und Pixel sind identisch mit Lauf 76, die
+Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
+7,46-7,54 MB. Auch Ziehen und der Leerlauf mit Animation an liegen in der
+Schwankung frueherer Laeufe. Einzige Auffaelligkeit: die Phase "Leerlauf,
+3 Fenster, Animation an" zeigt in Lauf 82 mehr Flushes und Pixel
+(30 Aufweckungen, 69 Flushes, 128 934 Pixel statt 36, 66, 91 566). Der
+Code der Animations- und Leerlaufschleife wurde in 0.1.0-beta.8 nicht
+geaendert; der Wert wird hier unveraendert berichtet und in kuenftigen
+Laeufen beobachtet.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
