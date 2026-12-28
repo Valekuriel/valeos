@@ -118,6 +118,17 @@ def combo(mods, code):
         time.sleep(0.08)
     time.sleep(0.25)
 
+def dblclick(x, y):
+    # Two clicks within UI_DOUBLE_CLICK_MS (600 ms): move once, then two short taps.
+    send_pos(x, y)
+    time.sleep(0.3)
+    for _ in range(2):
+        send_events([{"type": "btn", "data": {"down": True, "button": "left"}}])
+        time.sleep(0.06)
+        send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
+        time.sleep(0.12)
+    time.sleep(0.45)
+
 def right_click(x, y):
     send_pos(x, y)
     time.sleep(0.3)
@@ -194,6 +205,9 @@ if __name__ == "__main__":
     elif cmd == "key": press_key(sys.argv[2])
     elif cmd == "combo": combo(sys.argv[2].split(","), sys.argv[3])
     elif cmd == "rightclick": right_click(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "dblclick": dblclick(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "keydown": key_event(sys.argv[2], True); time.sleep(0.25)
+    elif cmd == "keyup": key_event(sys.argv[2], False); time.sleep(0.45)
     elif cmd == "capture": capture(sys.argv[2])
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))

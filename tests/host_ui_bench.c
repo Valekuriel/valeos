@@ -1,6 +1,8 @@
 /* Host-side benchmark for the ValeOS shell (no QEMU, no real framebuffer).
  * Build: see tests/bench_host.sh. Runs the real UI event loop against a fake
- * 1280x800 framebuffer and reports idle wakeups, flushes, flushed pixels and RSS. */
+ * 1280x800 framebuffer and reports idle wakeups, flushes, flushed pixels and RSS.
+ * Phases: idle desktop, idle with three open windows, and one second of
+ * dragging a window by its title bar. */
 #define _GNU_SOURCE
 #include <poll.h>
 #include <stdarg.h>
@@ -19,10 +21,11 @@
 #undef main
 
 static uint8_t fakefb[1280 * 800 * 4];
-static uint64_t wakeups_total = 0, wakeups_idle = 0;
+static uint64_t wakeups_total = 0;
+static double t_start = 0, t_mark = 0, t_move = 0;
+static int phase = 0, moves = 0;
 static uint64_t flush_mark = 0, pixel_mark = 0;
-static double t_start = 0, t_mark = 0;
-static int idle_phase = 0, done = 0;
+static int dx_sign = 1;
 
 static double now_s(void) {
     struct timespec ts;
@@ -42,26 +45,76 @@ static long rss_kb(void) {
     return kb;
 }
 
-static void sample_phase(void) {
-    if (done) return;
+static void bench_reset_counters(void) {
+    flush_mark = perf_flushes;
+    pixel_mark = perf_pixels;
+    wakeups_total = 0;
+}
+
+static void bench_report(const char *name, const char *extra) {
+    printf("bench: %s wakeups=%llu flushes=%llu pixels=%llu rss_kb=%ld%s%s\n", name,
+           (unsigned long long)wakeups_total, (unsigned long long)(perf_flushes - flush_mark),
+           (unsigned long long)(perf_pixels - pixel_mark), rss_kb(), extra && extra[0] ? " " : "",
+           extra ? extra : "");
+    fflush(stdout);
+}
+
+/* Called once per main-loop iteration, before lv_timer_handler(). */
+static void bench_hook(void) {
     double t = now_s();
-    if (!idle_phase && t - t_start >= 1.2) {
-        idle_phase = 1;
-        t_mark = t;
-        flush_mark = perf_flushes;
-        pixel_mark = perf_pixels;
-        wakeups_idle = 0;
-    }
-    if (idle_phase && t - t_mark >= 2.0) {
-        done = 1;
-        printf("bench: wakeups_startup=%llu flushes_startup=%llu pixels_startup=%llu\n",
-               (unsigned long long)wakeups_total, (unsigned long long)perf_flushes,
-               (unsigned long long)perf_pixels);
-        printf("bench: idle_seconds=2 wakeups_idle=%llu flushes_idle=%llu pixels_idle=%llu rss_kb=%ld\n",
-               (unsigned long long)wakeups_idle, (unsigned long long)(perf_flushes - flush_mark),
-               (unsigned long long)(perf_pixels - pixel_mark), rss_kb());
-        fflush(stdout);
-        _exit(0);
+    if (!t_start) { t_start = t; bench_reset_counters(); phase = 0; return; }
+    switch (phase) {
+        case 0: /* startup settles, then idle desktop with animation off */
+            if (t - t_start >= 1.2) { bench_reset_counters(); t_mark = t; phase = 1; }
+            break;
+        case 1:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2", "");
+                open_app(APP_SYSTEM);
+                open_app(APP_SETTINGS);
+                open_app(APP_HELP);
+                t_mark = t;
+                phase = 2;
+            }
+            break;
+        case 2: /* let the three windows render, then measure idle with them */
+            if (t - t_mark >= 0.8) { bench_reset_counters(); t_mark = t; phase = 3; }
+            break;
+        case 3:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 windows=3", "");
+                bench_reset_counters();
+                t_mark = t;
+                t_move = 0;
+                moves = 0;
+                bench_poll_cap = 25;
+                phase = 4;
+            }
+            break;
+        case 4: { /* drag the active window by its title bar for one second */
+            if (t_move == 0 || t - t_move >= 0.025) {
+                t_move = t;
+                int id = wm.active;
+                if (id >= 0 && wm.w[id].exists && !wm.w[id].maximized && wm.w[id].snap == 0) {
+                    ui_wm_move(&wm, id, dx_sign * 6, 0, W, H, TOP_H, TASK_H);
+                    if (wm.w[id].cur.x <= 64) dx_sign = 1;
+                    if (wm.w[id].cur.x >= 1280 - 64 - 300) dx_sign = -1;
+                    lv_obj_set_pos(wins[id].win, (lv_coord_t)wm.w[id].cur.x, (lv_coord_t)wm.w[id].cur.y);
+                    lv_refr_now(NULL);
+                    moves++;
+                }
+            }
+            if (t - t_mark >= 1.0) {
+                char ex[48];
+                snprintf(ex, sizeof(ex), "moves=%d", moves);
+                bench_report("drag_seconds=1 windows=3", ex);
+                phase = 5;
+                _exit(0);
+            }
+            break;
+        }
+        default:
+            break;
     }
 }
 
@@ -107,23 +160,13 @@ int __wrap_munmap(void *addr, size_t len) {
 
 int __real_usleep(unsigned int us);
 int __wrap_usleep(unsigned int us) {
-    if (!t_start) t_start = now_s();
-    sample_phase();
     wakeups_total++;
-    if (idle_phase) wakeups_idle++;
-    int r = __real_usleep(us);
-    sample_phase();
-    return r;
+    return __real_usleep(us);
 }
 int __real_poll(struct pollfd *fds, nfds_t nfds, int timeout);
 int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout) {
-    if (!t_start) t_start = now_s();
-    sample_phase();
     wakeups_total++;
-    if (idle_phase) wakeups_idle++;
-    int r = __real_poll(fds, nfds, timeout);
-    sample_phase();
-    return r;
+    return __real_poll(fds, nfds, timeout);
 }
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
