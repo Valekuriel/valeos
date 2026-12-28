@@ -29,6 +29,10 @@ static void fl_row_pressed_cb(lv_event_t *e);
 static void fl_row_pressing_cb(lv_event_t *e);
 static void fl_row_released_cb(lv_event_t *e);
 static void fl_row_presslost_cb(lv_event_t *e);
+static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700], int n);
+static void files_undo(void);
+static int files_undo_key(void);
+static void files_reload_all(void);
 
 /* ---------- two-window contexts (0.1.0-beta.3) ---------- */
 static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
@@ -149,10 +153,19 @@ static void files_scan_tree(const char *dir, const char *rel, int depth, UiFileE
 }
 
 /* Read fl_path into fl_entries, apply the search filter and the sort order.
- * Clears the selection. Errors land in fl_err. */
-static void files_load(void) {
+ * keep: 1 keeps the selection for entries that still exist (matched by
+ * name), 0 clears it (new folder). Errors land in fl_err. */
+static void files_load(int keep) {
     static UiFileEntry raw[UI_FILE_MAX];
+    static UiFileEntry old_e[UI_FILE_MAX];
+    static UiSelection old_sel;
     int raw_n = 0;
+    int old_n = 0;
+    if (keep) {
+        old_n = fl_count;
+        if (old_n > 0) memcpy(old_e, fl_entries, (size_t)old_n * sizeof(UiFileEntry));
+        old_sel = fl_sel;
+    }
     fl_err[0] = 0;
     if (fl_search[0] && fl_recursive) {
         files_scan_tree(fl_path, "", 0, raw, &raw_n);
@@ -188,9 +201,18 @@ static void files_load(void) {
     }
     ui_files_sort(fl_entries, n, fl_sort_key, fl_sort_desc);
     fl_count = n;
-    memset(&fl_sel, 0, sizeof(fl_sel));
-    fl_sel.n = n;
-    fl_sel.anchor = -1;
+    fl_click_row = -1;
+    fl_ctx_row = -1;
+    if (keep) {
+        int kept = ui_sel_remap(&old_sel, old_e, old_n, fl_entries, n);
+        fl_sel = old_sel;
+        if (kept > 0 && F <= &flw[1]) {
+            fprintf(stderr, "valeos: files sel restored count=%d\n", kept);
+            fflush(stderr);
+        }
+    } else {
+        ui_sel_clear(&fl_sel, n);
+    }
 }
 
 static void fl_redraw_async(void *p) {
@@ -215,13 +237,13 @@ static void files_reload_window(int id) {
     if (k < 0) return;
     FilesWin *save = F;
     F = &flw[k];
-    files_load();
+    files_load(1);
     fl_redraw();
     F = save;
 }
 
 static void files_reload(void) {
-    files_load();
+    files_load(1);
     fl_redraw();
 }
 
@@ -258,8 +280,9 @@ static void files_go(const char *path, int push) {
     fl_dialog_mode = 0;
     fl_kb_which = 0;
     fl_status[0] = 0;
+    fl_ctx_row = -1;
     files_free_image();
-    files_load();
+    files_load(0);
     fl_redraw();
 }
 
@@ -272,9 +295,11 @@ static void files_nav_back(void) {
     fl_view = 0;
     fl_dialog_mode = 0;
     fl_kb_which = 0;
+    fl_status[0] = 0;
+    fl_ctx_row = -1;
     files_free_image();
     fl_copy(fl_path, sizeof(fl_path), p);
-    files_load();
+    files_load(0);
     fl_redraw();
 }
 
@@ -287,9 +312,11 @@ static void files_nav_fwd(void) {
     fl_view = 0;
     fl_dialog_mode = 0;
     fl_kb_which = 0;
+    fl_status[0] = 0;
+    fl_ctx_row = -1;
     files_free_image();
     fl_copy(fl_path, sizeof(fl_path), p);
-    files_load();
+    files_load(0);
     fl_redraw();
 }
 
@@ -313,7 +340,7 @@ static void fl_crumb_cb(lv_event_t *e) { fl_event_use(e);
 static void fl_recursive_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     fl_recursive = !fl_recursive;
-    files_load();
+    files_load(1);
     fl_redraw();
 }
 
@@ -321,7 +348,7 @@ static void fl_sort_cb(lv_event_t *e) { fl_event_use(e);
     int key = (int)(intptr_t)lv_event_get_user_data(e);
     if (fl_sort_key == key) fl_sort_desc = !fl_sort_desc;
     else { fl_sort_key = key; fl_sort_desc = 0; }
-    files_load();
+    files_load(1);
     fl_redraw();
 }
 
@@ -352,7 +379,7 @@ static void fl_search_changed_cb(lv_event_t *e) { fl_event_use(e);
     snprintf(fl_search, sizeof(fl_search), "%s", lv_textarea_get_text(fl_ta_search));
     kb_focus = fl_ta_search;
     fl_kb_which = 2;
-    files_load();
+    files_load(1);
     fl_redraw();
 }
 
@@ -414,6 +441,8 @@ static void fl_row_cb(lv_event_t *e) { fl_event_use(e);
     fl_click_row = idx;
     fl_click_ms = now;
     ui_sel_click(&fl_sel, idx, ctrl_down, shift_down);
+    fprintf(stderr, "valeos: files sel count=%d anchor=%d\n", ui_sel_count(&fl_sel), fl_sel.anchor);
+    fflush(stderr);
     fl_redraw();
 }
 
@@ -664,7 +693,7 @@ static void files_enter_ctx(int ctx) {
     fl_drag_active = 0;
     fl_drag_dot = 0;
     files_free_image();
-    files_load();
+    files_load(1);
 }
 
 static void files_enter_window(int id) {
@@ -691,6 +720,7 @@ static void files_reset_ctx(int ctx) {
     fl_drag_active = 0;
     fl_drag_dot = 0;
     fl_status[0] = 0;
+    fl_undo_n = 0;
 }
 
 static void files_reset_window(int id) {
@@ -699,4 +729,5 @@ static void files_reset_window(int id) {
 }
 
 #include "ui_files_view.inc"
+#include "ui_files_undo.inc"
 #include "ui_files_dnd.inc"
