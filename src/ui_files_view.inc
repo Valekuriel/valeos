@@ -191,7 +191,8 @@ static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
 static void files_open_row(int idx) {
     if (idx < 0 || idx >= fl_count) return;
     char path[700];
-    if (ui_path_join(fl_path, fl_entries[idx].name, path, sizeof(path)) != 0) return;
+    /* Search with subfolders stores relative paths ("Projekte/Rezept.txt"). */
+    if (ui_path_join_rel(fl_path, fl_entries[idx].name, path, sizeof(path)) != 0) return;
     struct stat st;
     if (stat(path, &st) != 0) {
         fl_say("Datei weg", "Die Datei oder der Ordner ist nicht mehr da.", 2);
@@ -376,7 +377,7 @@ static void fl_do_copy_or_cut(int cut) {
         if (!ui_sel_has(&fl_sel, i)) continue;
         if (fl_clip_n >= FL_CLIP_MAX) { skipped++; continue; }
         char path[700];
-        if (ui_path_join(fl_path, fl_entries[i].name, path, sizeof(path)) != 0) continue;
+        if (ui_path_join_rel(fl_path, fl_entries[i].name, path, sizeof(path)) != 0) continue;
         fl_copy(fl_clip[fl_clip_n], sizeof(fl_clip[0]), path);
         fl_clip_n++;
     }
@@ -574,11 +575,14 @@ static void files_delete_selected(void) {
     char ename[UI_FILE_NAME] = "";
     char selname[UI_FILE_NAME] = "";
     int sel = ui_sel_count(&fl_sel);
+    int undo_n = 0;
+    static char undo_from[FL_UNDO_MAX][700];
+    static char undo_to[FL_UNDO_MAX][700];
     for (int i = 0; i < fl_count; i++) {
         if (!ui_sel_has(&fl_sel, i)) continue;
         if (!selname[0]) fl_copy(selname, sizeof(selname), fl_entries[i].name);
         char src[700];
-        if (ui_path_join(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
+        if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
         if (trash_mode) {
             if (fl_remove_tree(src, 0) == 0) done++;
             else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
@@ -593,14 +597,23 @@ static void files_delete_selected(void) {
             if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Der Name ist zu lang."); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
             continue;
         }
-        if (rename(src, dst) == 0) {
-            done++;
-        } else {
+        int ok = rename(src, dst) == 0;
+        if (!ok) {
             int e = errno;
-            if (e == EXDEV && fl_copy_tree(src, dst, 0) == 0 && fl_remove_tree(src, 0) == 0) done++;
+            if (e == EXDEV && fl_copy_tree(src, dst, 0) == 0 && fl_remove_tree(src, 0) == 0) ok = 1;
             else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(e)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
         }
+        if (ok) {
+            done++;
+            /* Deleting to the trash can be undone with Ctrl+Z. */
+            if (!trash_mode && undo_n < FL_UNDO_MAX) {
+                fl_copy(undo_from[undo_n], sizeof(undo_from[0]), src);
+                fl_copy(undo_to[undo_n], sizeof(undo_to[0]), dst);
+                undo_n++;
+            }
+        }
     }
+    if (undo_n > 0) fl_undo_push(F, 2, undo_from, undo_to, undo_n);
     char body[300];
     if (first_err[0]) {
         snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
@@ -623,7 +636,7 @@ static void files_empty_trash(void) {
     char ename[UI_FILE_NAME] = "";
     for (int i = 0; i < fl_count; i++) {
         char src[700];
-        if (ui_path_join(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
+        if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
         if (fl_remove_tree(src, 0) == 0) removed++;
         else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
     }
@@ -681,7 +694,7 @@ static void files_dialog_ok(void) {
         }
     } else {
         char src[700];
-        if (ui_path_join(fl_path, fl_pending, src, sizeof(src)) != 0) {
+        if (ui_path_join_rel(fl_path, fl_pending, src, sizeof(src)) != 0) {
             fl_say("Fehler", "Der alte Name ist ungültig.", 2);
             files_reload();
             return;
@@ -795,16 +808,22 @@ static void files_ctx_action(int action, int wid) {
 }
 
 /* Called from the pointer handler for a right button press. Returns 1 when
- * the Files window handled it (its own menu opened or swallowed). */
+ * the Files window handled it (its own menu opened or swallowed). The window
+ * is the topmost Files window under the pointer, not simply the active one:
+ * a right click on the other Files window focuses it and opens its menu. */
 static int files_right_click(int px, int py) {
-    int ck = files_ctx_of_window(wm.active);
-    if (ck < 0 || !wm.w[wm.active].exists || wm.w[wm.active].minimized) return 0;
+    int wid = ui_wm_top_at(&wm, px, py);
+    if (wid != WIN_FILES && wid != WIN_FILES2) return 0;
+    if (!wins[wid].content) return 0;
+    int ck = files_ctx_of_window(wid);
+    if (ck < 0) return 0;
+    if (wm.active != wid) focus_window(wid);
     F = &flw[ck];
     if (fl_view != 0 || fl_dialog_mode != 0) {
         if (context_is_open) context_close();
         return 1;
     }
-    UiRect r = wm.w[wm.active].cur;
+    UiRect r = wm.w[wid].cur;
     int lx = px - r.x;
     int ly = py - r.y - TITLE_H;
     if (lx < FL_SIDE_W + 8 || lx >= r.w - 14 || ly < FL_LIST_Y || ly >= r.h - TITLE_H - FL_BAR_H - 4) return 0;
@@ -816,7 +835,7 @@ static int files_right_click(int px, int py) {
         if (row >= 0 && row < fl_count && rel - row * FL_ROW_H < FL_ROW_H - 2) idx = row;
     }
     if (context_is_open) context_close();
-    ctx_win_id = wm.active;
+    ctx_win_id = wid;
     fl_ctx_row = idx;
     if (idx >= 0) {
         if (!ui_sel_has(&fl_sel, idx)) {
