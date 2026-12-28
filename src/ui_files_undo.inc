@@ -1,0 +1,125 @@
+/* ---------- undo for move and copy actions (0.1.0-beta.4) ----------
+ * Included from ui_files.inc after ui_files_view.inc (files_paste records
+ * batches) and before ui_files_dnd.inc (drop records batches too).
+ * Every move or copy in a Files window (paste, cut+paste, drag and drop)
+ * pushes one batch with the absolute source and target paths onto the undo
+ * stack of that window. Ctrl+Z (or "Rueckgaengig" in the list context menu)
+ * takes the newest batch: a copy is removed again, a move is moved back.
+ * Undo never overwrites: a target that exists again is reported as failed. */
+
+static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700], int n) {
+    if (!w || n < 1) return;
+    if (n > FL_UNDO_MAX) n = FL_UNDO_MAX;
+    if (w->undo_n >= FL_UNDO_DEPTH) {
+        /* Drop the oldest batch so the newest one always fits. */
+        for (int i = 1; i < FL_UNDO_DEPTH; i++) w->undo[i - 1] = w->undo[i];
+        w->undo_n = FL_UNDO_DEPTH - 1;
+    }
+    FlUndoBatch *b = &w->undo[w->undo_n];
+    memset(b, 0, sizeof(*b));
+    b->copy = copy ? 1 : 0;
+    b->n = n;
+    for (int i = 0; i < n; i++) {
+        fl_copy(b->from[i], sizeof(b->from[i]), from[i]);
+        fl_copy(b->to[i], sizeof(b->to[i]), to[i]);
+    }
+    w->undo_n++;
+}
+
+/* Reload every open Files window (after an undo changed files on disk). */
+static void files_reload_all(void) {
+    FilesWin *save = F;
+    for (int k = 0; k < 2; k++) {
+        int id = files_win_of_ctx(k);
+        if (id < 0 || !wm.w[id].exists) continue;
+        F = &flw[k];
+        files_load(1);
+        fl_redraw();
+    }
+    F = save;
+}
+
+static void files_undo(void) {
+    if (fl_undo_n <= 0) {
+        fl_say("Nichts rückgängig", "Es gibt nichts zum Rückgängigmachen.", 0);
+        fl_redraw();
+        return;
+    }
+    FlUndoBatch *b = &fl_undo[fl_undo_n - 1];
+    int copy = b->copy, total = b->n;
+    int ok = 0, failed = 0;
+    char err[200];
+    char ename[UI_FILE_NAME];
+    char one[UI_FILE_NAME];
+    err[0] = 0;
+    ename[0] = 0;
+    one[0] = 0;
+    for (int i = 0; i < total; i++) {
+        const char *base = ui_path_base(b->to[i]);
+        struct stat st;
+        if (copy) {
+            if (lstat(b->to[i], &st) != 0) {
+                failed++;
+                if (!err[0]) { snprintf(err, sizeof(err), "\"%s\" ist nicht mehr da.", base); fl_copy(ename, sizeof(ename), base); }
+                continue;
+            }
+            if (fl_remove_tree(b->to[i], 0) == 0) {
+                ok++;
+                if (!one[0]) fl_copy(one, sizeof(one), base);
+            } else {
+                failed++;
+                if (!err[0]) { snprintf(err, sizeof(err), "\"%s\": %s", base, fl_errtext(errno)); fl_copy(ename, sizeof(ename), base); }
+            }
+        } else {
+            if (lstat(b->from[i], &st) == 0) {
+                failed++;
+                if (!err[0]) { snprintf(err, sizeof(err), "\"%s\" gibt es am alten Ort wieder.", base); fl_copy(ename, sizeof(ename), base); }
+                continue;
+            }
+            int good = rename(b->to[i], b->from[i]) == 0;
+            int e = errno;
+            if (!good && e == EXDEV) {
+                if (fl_copy_tree(b->to[i], b->from[i], 0) == 0 && fl_remove_tree(b->to[i], 0) == 0) good = 1;
+                else e = errno;
+            }
+            if (good) {
+                ok++;
+                if (!one[0]) fl_copy(one, sizeof(one), base);
+            } else {
+                failed++;
+                if (!err[0]) { snprintf(err, sizeof(err), "\"%s\": %s", base, fl_errtext(e)); fl_copy(ename, sizeof(ename), base); }
+            }
+        }
+    }
+    fprintf(stderr, "valeos: files undo kind=%s n=%d ok=%d failed=%d\n", copy ? "copy" : "move", total, ok, failed);
+    fflush(stderr);
+    if (ok > 0) fl_undo_n--; /* drop the batch when at least one entry was undone */
+    char body[320];
+    if (failed == 0) {
+        if (ok == 1) {
+            if (copy) snprintf(body, sizeof(body), "Die Kopie \"%s\" wurde wieder entfernt.", one);
+            else snprintf(body, sizeof(body), "\"%s\" wurde an den alten Ort zurückverschoben.", one);
+        } else {
+            snprintf(body, sizeof(body), "%d Einträge wurden %s.", ok, copy ? "entfernt (Kopien)" : "zurückverschoben");
+        }
+        fl_say("Rückgängig", body, 1);
+    } else if (ok > 0) {
+        snprintf(body, sizeof(body), "%d rückgängig gemacht, %d nicht: %s", ok, failed, err);
+        fl_say("Teilweise rückgängig", body, 0);
+    } else {
+        fl_say("Rückgängig fehlgeschlagen", err, 2);
+    }
+    files_reload_all();
+}
+
+/* Ctrl+Z in the active Files window (not while a text field has the focus). */
+static int files_undo_key(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (kb_focus) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 0 || fl_dialog_mode != 0) return 0;
+    if (context_is_open) context_close();
+    files_undo();
+    return 1;
+}
