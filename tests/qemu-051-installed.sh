@@ -95,15 +95,18 @@ python3 tests/qemu_actions.py capture "$D/29-persist-account.png"
 python3 tests/qemu_actions.py click 319 220; sleep 1
 python3 tests/qemu_actions.py click 176 294; sleep 1
 python3 tests/qemu_actions.py capture "$D/30-preview-24h.png"
-python3 tests/qemu_actions.py click 1104 642; sleep 1
+python3 tests/qemu_actions.py click 1104 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/30b-back.png"
-region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 1152 4 1276 44 10 "Zurück restores the persisted 12h clock"
+# The clock ticks every second, so compare the two time-format buttons in the
+# window instead: 12 hours must be highlighted again after Zurück.
+region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 88 274 452 314 800 "Zurück restores the persisted 12h format"
 # Idle timeout: 1 minute, applied, then no input for 68 s -> lock screen shows
 # clock and date in the stored format (English, 12h, seconds) and user joris.
 python3 tests/qemu_actions.py click 631 220; sleep 1
 python3 tests/qemu_actions.py click 290 294; sleep 1
-python3 tests/qemu_actions.py click 914 642; sleep 1
+python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/31-timeout-applied.png"
+grep -q "valeos: settings saved to" "$D/installed2-serial.log" || { echo "TIMEOUT NOT SAVED"; stop_vm; exit 1; }
 python3 tests/qemu_actions.py click 87 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/31b-desktop.png"
 sleep 68
