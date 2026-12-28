@@ -138,4 +138,74 @@ int ui_lockout_tries_left(const UiLockout *l, long now_ms);
  * triggers (or extends) the lockout, otherwise 0. */
 int ui_lockout_fail(UiLockout *l, long now_ms);
 
+/* ---------- window manager ----------
+ * Pure state for open windows: z-order, the active window, the MRU list used
+ * by Alt+Tab, minimize/restore, snap, move and resize. Integer only, so all
+ * rules can be unit-tested on the host. */
+#define UI_WIN_MAX 8
+
+/* A double click on a title bar within this many milliseconds toggles maximize. */
+#define UI_DOUBLE_CLICK_MS 600
+
+/* Resize edges for ui_wm_resize. */
+enum { UI_RESIZE_LEFT = 1, UI_RESIZE_RIGHT = 2, UI_RESIZE_TOP = 4, UI_RESIZE_BOTTOM = 8 };
+
+typedef struct { int x, y, w, h; } UiRect;
+
+typedef struct {
+    int exists;
+    int minimized;
+    int maximized;   /* fills the work area (Snap MAX) */
+    int snap;        /* 0 none, UI_SNAP_LEFT, UI_SNAP_RIGHT */
+    UiRect cur;      /* visible rectangle */
+    UiRect restore;  /* rectangle restored from snap/maximize */
+} UiWinState;
+
+typedef struct {
+    UiWinState w[UI_WIN_MAX];
+    int z[UI_WIN_MAX];      /* bottom to top */
+    int nz;
+    int active;             /* -1 = no active window */
+    int mru[UI_WIN_MAX];    /* most recent first (Alt+Tab order) */
+    int nmru;
+} UiWinMan;
+
+typedef struct { int open; int idx; } UiAltTab;
+
+void ui_wm_init(UiWinMan *m);
+/* Create window id with rectangle r and make it active (or focus it if it exists). */
+int ui_wm_open(UiWinMan *m, int id, UiRect r);
+void ui_wm_close(UiWinMan *m, int id);
+/* Bring a window to the front, unminimize it and make it active. */
+void ui_wm_focus(UiWinMan *m, int id);
+/* Hide a window; a different window becomes active (or none). */
+void ui_wm_minimize(UiWinMan *m, int id);
+void ui_wm_minimize_all(UiWinMan *m);
+/* Taskbar button click: minimized -> restore, active -> minimize, else focus. */
+void ui_wm_task_click(UiWinMan *m, int id);
+/* Snap to half/full work area (edge: UI_SNAP_LEFT/RIGHT/MAX) or restore (UI_SNAP_NONE). */
+void ui_wm_snap(UiWinMan *m, int id, int edge, int screen_w, int screen_h,
+                int top_bar, int task_bar_height);
+/* Drag a window by (dx, dy); stays inside the work area. Snapped/maximized windows do not move. */
+void ui_wm_move(UiWinMan *m, int id, int dx, int dy, int screen_w, int screen_h,
+                int top_bar, int task_bar_height);
+/* Resize from the given edges by (dx, dy); keeps the minimum size and the work area. */
+void ui_wm_resize(UiWinMan *m, int id, int edges, int dx, int dy, int screen_w, int screen_h,
+                  int top_bar, int task_bar_height);
+/* Snap edge for a title-bar drag released at pointer position, or UI_SNAP_NONE. */
+int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar);
+
+/* Alt+Tab: begin marks the current window, next moves through the MRU list,
+ * commit focuses the selection and cancel leaves everything as it was. */
+void ui_alt_tab_begin(const UiWinMan *m, UiAltTab *at);
+void ui_alt_tab_next(const UiWinMan *m, UiAltTab *at, int dir);
+int ui_alt_tab_selected(const UiWinMan *m, const UiAltTab *at);
+int ui_alt_tab_commit(UiWinMan *m, UiAltTab *at);
+void ui_alt_tab_cancel(UiAltTab *at);
+
+/* Search entries for the start menu: an application name or a settings page,
+ * each with extra keywords (space separated). A hit matches name or keywords. */
+typedef struct { const char *name; const char *keywords; } UiSearchItem;
+int ui_filter_items(const UiSearchItem *items, int count, const char *query, int *out_indices);
+
 #endif
