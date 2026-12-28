@@ -112,13 +112,24 @@ static void files_undo(void) {
     files_reload_all();
 }
 
-/* Ctrl+Z in the active Files window (not while a text field has the focus). */
+/* Ctrl+Z in the active Files window (not while a text field has the focus).
+ * When the active Files window has nothing to undo, the other visible Files
+ * window is tried next (for example after a drop from it). */
 static int files_undo_key(void) {
     int id = files_active_window();
     if (id < 0) return 0;
     if (kb_focus) return 0;
-    fl_use_ctx(files_ctx_of_window(id));
-    if (fl_view != 0 || fl_dialog_mode != 0) return 0;
+    int k = files_ctx_of_window(id);
+    if (k < 0) return 0;
+    if (flw[k].view != 0 || flw[k].dialog_mode != 0) return 0;
+    if (flw[k].undo_n <= 0) {
+        int o = 1 - k;
+        int oid = files_win_of_ctx(o);
+        if (oid < 0 || !wm.w[oid].exists || wm.w[oid].minimized) return 0;
+        if (flw[o].view != 0 || flw[o].dialog_mode != 0 || flw[o].undo_n <= 0) return 0;
+        k = o;
+    }
+    fl_use_ctx(k);
     if (context_is_open) context_close();
     files_undo();
     return 1;

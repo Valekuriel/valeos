@@ -171,6 +171,11 @@ static void files_drop_at(int rowsrc, int px, int py) {
 
 static void fl_row_pressed_cb(lv_event_t *e) {
     fl_event_use(e);
+    /* Pressing a row also makes its window the active one, so keyboard
+     * shortcuts such as Ctrl+Z apply to the window the user just used. */
+    int wk = (int)(F - flw);
+    int wid = files_win_of_ctx(wk);
+    if (wid >= 0 && wm.active != wid && wm.w[wid].exists && !wm.w[wid].minimized) focus_window(wid);
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
     fl_drag_row = idx;
     fl_drag_active = 0;
