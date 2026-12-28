@@ -92,16 +92,38 @@ if ! grep -q "valeos: login ok" "$D/live-serial.log"; then echo "LIVE LOGIN NOT 
 sleep 6
 python3 tests/qemu_actions.py capture "$D/01-startmenu.png" || exit 1
 
-# Keyboard search in the start menu (non-blocking evidence; clear button resets).
-python3 tests/qemu_actions.py click 200 92; sleep 1
-python3 tests/qemu_actions.py type sys; sleep 1
-python3 tests/qemu_actions.py capture "$D/01b-search.png"
-if python3 tests/qemu_actions.py changed "$D/01-startmenu.png" "$D/01b-search.png"; then
-  echo "keyboard search: OK"
-else
-  echo "WARNING: keyboard search not registered"
-fi
-python3 tests/qemu_actions.py click 472 116; sleep 1
+# ---- 0.5.0 search: apps and settings pages, Enter opens the first hit ----
+# "netzwerk" -> result list instead of tiles; Enter opens the network window.
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type netzwerk; sleep 1
+python3 tests/qemu_actions.py capture "$D/01b-search-netzwerk.png"
+fail_if_same "$D/01-startmenu.png" "$D/01b-search-netzwerk.png" "search results for netzwerk"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/01c-net-window.png"
+fail_if_same "$D/01b-search-netzwerk.png" "$D/01c-net-window.png" "Enter starts first hit (Netzwerk)"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/01d-net-closed.png"
+fail_if_same "$D/01c-net-window.png" "$D/01d-net-closed.png" "network window close"
+# "hintergrund" -> apps and settings pages; Down moves the selection to the
+# next hit ("Ton"); Enter opens Settings with the section toast.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/01e-start-again.png"
+fail_if_same "$D/01d-net-closed.png" "$D/01e-start-again.png" "start menu after closing app"
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type hintergrund; sleep 1
+python3 tests/qemu_actions.py capture "$D/01f-search-hintergrund.png"
+fail_if_same "$D/01e-start-again.png" "$D/01f-search-hintergrund.png" "search results for hintergrund"
+python3 tests/qemu_actions.py key down; sleep 1
+python3 tests/qemu_actions.py capture "$D/01g-search-selected.png"
+fail_if_same "$D/01f-search-hintergrund.png" "$D/01g-search-selected.png" "arrow key moves search selection"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/01h-settings-section.png"
+fail_if_same "$D/01g-search-selected.png" "$D/01h-settings-section.png" "Enter opens selected settings page"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+# Back to the start menu for the installer flow.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/01i-start-for-install.png"
+fail_if_same "$D/01h-settings-section.png" "$D/01i-start-for-install.png" "start menu reopen"
 
 # Open installer from the start-menu tile: window appears, menu closes.
 python3 tests/qemu_actions.py click 136 238; sleep 3
@@ -131,8 +153,8 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/07-start-again.png"
 fail_if_same "$D/06-closed.png" "$D/07-start-again.png" "start button"
 
-# Settings: clock format, background tone, wallpaper pattern, animation,
-# accent colour, custom RGB step; restore defaults; close.
+# Settings: clock format, background tone, wallpaper pattern, accent colour,
+# custom RGB step; restore defaults; close.
 python3 tests/qemu_actions.py click 376 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
@@ -152,9 +174,8 @@ fail_if_same "$D/07d2-theme-restored.png" "$D/07p-pattern-blocks.png" "wallpaper
 python3 tests/qemu_actions.py click 176 288; sleep 1
 python3 tests/qemu_actions.py capture "$D/07u0-raster.png"
 fail_if_same "$D/07p-pattern-blocks.png" "$D/07u0-raster.png" "wallpaper pattern raster"
-# Ambient background: off by default. Switch it on ("An" at 143,441), close
-# settings and check that the six dots move; switch it off again ("Aus" at
-# 280,441) and check the desktop stays still.
+# Ambient background: off by default. Switch it on, close settings and check
+# that the six dots move; switch it off again and check the desktop stays still.
 python3 tests/qemu_actions.py click 143 441; sleep 1
 python3 tests/qemu_actions.py capture "$D/07u1-anim-on.png"
 fail_if_same "$D/07u0-raster.png" "$D/07u1-anim-on.png" "animation on button"
@@ -217,11 +238,11 @@ python3 tests/qemu_actions.py capture "$D/07j-context-closed.png"
 fail_if_same "$D/07i-context.png" "$D/07j-context-closed.png" "context menu escape"
 
 # Super opens the start menu; arrow keys select the last tile (Sperren);
-# Enter locks; the lock screen requires the password to unlock.
+# Enter locks, Enter again unlocks.
 python3 tests/qemu_actions.py key meta_l; sleep 1
 python3 tests/qemu_actions.py capture "$D/07k-super-start.png"
 fail_if_same "$D/07j-context-closed.png" "$D/07k-super-start.png" "super start menu"
-for i in 1 2 3 4; do python3 tests/qemu_actions.py key down; sleep 0.2; done
+for i in 1 2 3 4 5 6 7 8; do python3 tests/qemu_actions.py key down; sleep 0.2; done
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/07l-locked.png"
 fail_if_same "$D/07k-super-start.png" "$D/07l-locked.png" "lock via keyboard"
@@ -260,10 +281,122 @@ python3 tests/qemu_actions.py capture "$D/07m-unlocked.png" || exit 1
 fail_if_same "$D/07l5-lockout.png" "$D/07m-unlocked.png" "unlock with password after lockout"
 if ! grep -q "valeos: unlock ok" "$D/live-serial.log"; then echo "LOCK SCREEN NOT UNLOCKED"; tail -30 "$D/live-serial.log"; exit 1; fi
 
-# Reopen the start menu with the Start button, then open the installer.
+# Reopen the start menu with the Start button (also proves the keyboard and
+# mouse work at once after unlocking).
 python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/07n-start-again.png"
 fail_if_same "$D/07m-unlocked.png" "$D/07n-start-again.png" "start button after unlock"
+
+# ---- 0.5.0 windows and taskbar ----
+# Close the start menu, open Settings from the desktop icon.
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/w00-desktop.png"
+python3 tests/qemu_actions.py click 66 273; sleep 2
+python3 tests/qemu_actions.py capture "$D/w01-settings.png"
+fail_if_same "$D/w00-desktop.png" "$D/w01-settings.png" "open settings from desktop icon"
+# Double click on the title bar maximizes, a second double click restores.
+python3 tests/qemu_actions.py dblclick 600 90; sleep 2
+python3 tests/qemu_actions.py capture "$D/w02-maximized.png"
+fail_if_same "$D/w01-settings.png" "$D/w02-maximized.png" "double click title bar maximizes"
+python3 tests/qemu_actions.py dblclick 600 50; sleep 2
+python3 tests/qemu_actions.py capture "$D/w03-restored.png"
+fail_if_same "$D/w02-maximized.png" "$D/w03-restored.png" "double click title bar restores"
+# Minimize button; taskbar button restores; clicking the active button minimizes.
+python3 tests/qemu_actions.py click 115 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/w04-min-button.png"
+fail_if_same "$D/w03-restored.png" "$D/w04-min-button.png" "minimize button"
+python3 tests/qemu_actions.py click 196 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/w05-task-restore.png"
+fail_if_same "$D/w04-min-button.png" "$D/w05-task-restore.png" "taskbar button restores minimized window"
+python3 tests/qemu_actions.py click 196 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/w06-task-min.png"
+fail_if_same "$D/w05-task-restore.png" "$D/w06-task-min.png" "active taskbar button minimizes"
+# Taskbar context menu: Wiederherstellen, Minimieren, Schliessen.
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/w07-winmenu.png"
+fail_if_same "$D/w06-task-min.png" "$D/w07-winmenu.png" "taskbar window menu opens"
+python3 tests/qemu_actions.py click 320 675; sleep 2
+python3 tests/qemu_actions.py capture "$D/w08-menu-restore.png"
+fail_if_same "$D/w07-winmenu.png" "$D/w08-menu-restore.png" "window menu Wiederherstellen"
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py click 320 633; sleep 2
+python3 tests/qemu_actions.py capture "$D/w09-menu-min.png"
+fail_if_same "$D/w08-menu-restore.png" "$D/w09-menu-min.png" "window menu Minimieren"
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py click 320 717; sleep 2
+python3 tests/qemu_actions.py capture "$D/w10-menu-close.png"
+fail_if_same "$D/w09-menu-min.png" "$D/w10-menu-close.png" "window menu Schliessen"
+
+# Three open windows for Alt+Tab and snapping: System, Netzwerk, Hilfe.
+python3 tests/qemu_actions.py click 66 186; sleep 2
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type netzwerk; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type hilfe; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/w11-three-windows.png"
+# Alt+Tab: hold Alt, Tab moves the selection through the overview, releasing Alt switches.
+python3 tests/qemu_actions.py keydown alt_l; sleep 0.3
+python3 tests/qemu_actions.py key tab; sleep 0.6
+python3 tests/qemu_actions.py capture "$D/w12-alttab-overview.png"
+fail_if_same "$D/w11-three-windows.png" "$D/w12-alttab-overview.png" "Alt+Tab overview shown"
+python3 tests/qemu_actions.py keyup alt_l; sleep 1
+python3 tests/qemu_actions.py capture "$D/w13-alttab-switched.png"
+fail_if_same "$D/w12-alttab-overview.png" "$D/w13-alttab-switched.png" "releasing Alt switches window"
+# Quick Alt+Tab tap switches to the last window again.
+python3 tests/qemu_actions.py combo alt_l tab; sleep 1
+python3 tests/qemu_actions.py capture "$D/w14-alttab-quick.png"
+fail_if_same "$D/w13-alttab-switched.png" "$D/w14-alttab-quick.png" "quick Alt+Tab switches to the last window"
+# Esc cancels the overview and keeps the current window.
+python3 tests/qemu_actions.py keydown alt_l; sleep 0.3
+python3 tests/qemu_actions.py key tab; sleep 0.6
+python3 tests/qemu_actions.py key esc; sleep 0.6
+python3 tests/qemu_actions.py keyup alt_l; sleep 1
+python3 tests/qemu_actions.py capture "$D/w15-alttab-cancelled.png"
+fail_if_same "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" "Esc cancels Alt+Tab without switching"
+
+# Resize by edges: right edge in, left edge in, minimum width, bottom edge up.
+python3 tests/qemu_actions.py drag 1213 400 1113 400; sleep 1
+python3 tests/qemu_actions.py capture "$D/w16-resize-right.png"
+fail_if_same "$D/w15-alttab-cancelled.png" "$D/w16-resize-right.png" "drag right edge resizes"
+python3 tests/qemu_actions.py drag 67 400 167 400; sleep 1
+python3 tests/qemu_actions.py capture "$D/w17-resize-left.png"
+fail_if_same "$D/w16-resize-right.png" "$D/w17-resize-left.png" "drag left edge resizes"
+python3 tests/qemu_actions.py drag 1113 400 300 400; sleep 1
+python3 tests/qemu_actions.py capture "$D/w18-min-width.png"
+fail_if_same "$D/w17-resize-left.png" "$D/w18-min-width.png" "minimum width is respected"
+python3 tests/qemu_actions.py drag 350 709 350 500; sleep 1
+python3 tests/qemu_actions.py capture "$D/w19-resize-bottom.png"
+fail_if_same "$D/w18-min-width.png" "$D/w19-resize-bottom.png" "drag bottom edge resizes"
+# Snap: drag the title bar to the left edge, right edge and top edge.
+python3 tests/qemu_actions.py drag 300 90 5 300; sleep 1
+python3 tests/qemu_actions.py capture "$D/w20-snap-left.png"
+fail_if_same "$D/w19-resize-bottom.png" "$D/w20-snap-left.png" "drag to left edge snaps left"
+python3 tests/qemu_actions.py drag 300 50 1275 300; sleep 1
+python3 tests/qemu_actions.py capture "$D/w21-snap-right.png"
+fail_if_same "$D/w20-snap-left.png" "$D/w21-snap-right.png" "drag to right edge snaps right"
+python3 tests/qemu_actions.py drag 900 50 700 31; sleep 1
+python3 tests/qemu_actions.py capture "$D/w22-snap-max.png"
+fail_if_same "$D/w21-snap-right.png" "$D/w22-snap-max.png" "drag to top edge maximizes"
+# Maximize button on the maximized window restores it.
+python3 tests/qemu_actions.py click 79 51; sleep 2
+python3 tests/qemu_actions.py capture "$D/w23-restored-from-max.png"
+fail_if_same "$D/w22-snap-max.png" "$D/w23-restored-from-max.png" "maximize button restores"
+# Dragging down stops above the taskbar instead of sliding underneath it.
+python3 tests/qemu_actions.py drag 300 90 300 700; sleep 1
+python3 tests/qemu_actions.py capture "$D/w24-clamped.png"
+fail_if_same "$D/w23-restored-from-max.png" "$D/w24-clamped.png" "window clamps above the taskbar"
+# Close the moved window, then the two remaining windows via their close button.
+python3 tests/qemu_actions.py click 187 340; sleep 2
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/w25-all-closed.png"
+fail_if_same "$D/w24-clamped.png" "$D/w25-all-closed.png" "close buttons close all windows"
+# Reopen the start menu for the installer flow.
+python3 tests/qemu_actions.py click 48 776; sleep 2
 
 # Open installer again at default geometry and install.
 python3 tests/qemu_actions.py click 136 238; sleep 3
@@ -276,8 +409,7 @@ python3 tests/qemu_actions.py type_confirm; sleep 1
 python3 tests/qemu_actions.py capture "$D/10-typed.png"
 fail_if_same "$D/09-confirm.png" "$D/10-typed.png" "on-screen keyboard"
 # The install button is still disabled without a login password; choosing the
-# password field (screen y=434) and typing "nacht" enables it (same secret
-# for the login later); the install button is at screen (194, 486).
+# password field and typing "nacht" enables it (same secret for the login later).
 python3 tests/qemu_actions.py click 194 434; sleep 1
 python3 tests/qemu_actions.py type nacht; sleep 1
 python3 tests/qemu_actions.py capture "$D/10b-pw-typed.png"
