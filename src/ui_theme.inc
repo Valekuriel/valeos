@@ -345,6 +345,8 @@ static void settings_back_cb(lv_event_t *e) {
     wallpaper_draw();
     settings_dirty = 0;
     reset_armed = 0;
+    fprintf(stderr, "valeos: settings revert\n");
+    fflush(stderr);
     settings_note("Vorschau verworfen. Die gespeicherten Einstellungen gelten.",
                   "Preview discarded. The saved settings are active.");
     settings_apply();
