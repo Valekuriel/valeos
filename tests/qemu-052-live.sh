@@ -1,5 +1,5 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.5): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.6): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
@@ -227,6 +227,42 @@ python3 tests/qemu_actions.py click 372 692; sleep 1
 python3 tests/qemu_actions.py click 600 692; sleep 2
 python3 tests/qemu_actions.py capture "$D/u06-selection-kept.png"
 grep -qF 'valeos: files sel restored count=1' "$D/live-serial.log" || { echo "SELECTION NOT KEPT ON RELOAD"; exit 1; }
+# Keyboard in the list (0.1.0-beta.6). Window 1 shows Bilder (Muster.bmp row 0,
+# Muster.png row 1, Verlauf.ppm row 2). Pos1/Ende, Pfeil hoch/runter and
+# Umschalt+Pfeil move the cursor row and select; Strg+A selects all; Enter
+# opens the cursor row (Muster.png in the image viewer); Entf moves the
+# selection to the trash with confirmation; Strg+Z brings it back.
+python3 tests/qemu_actions.py press home; sleep 1
+grep -qF 'valeos: files kb row=0 sel count=1 anchor=0' "$D/live-serial.log" || { echo "KB HOME NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py press down; sleep 1
+grep -qF 'valeos: files kb row=1 sel count=1 anchor=1' "$D/live-serial.log" || { echo "KB DOWN NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py press down; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+grep -qF 'valeos: files kb row=2 sel count=2 anchor=1' "$D/live-serial.log" || { echo "KB SHIFT RANGE NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py press end; sleep 1
+grep -qF 'valeos: files kb row=2 sel count=1 anchor=2' "$D/live-serial.log" || { echo "KB END NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py press up; sleep 1
+grep -qF 'valeos: files kb row=1 sel count=1 anchor=1' "$D/live-serial.log" || { echo "KB UP NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py combo ctrl a; sleep 1
+python3 tests/qemu_actions.py capture "$D/u09-kb-select-all.png"
+grep -qF 'valeos: files sel all count=3' "$D/live-serial.log" || { echo "CTRL+A NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/u10-enter-open.png"
+grep -qF 'valeos: files open name="Muster.png" view=2' "$D/live-serial.log" || { echo "ENTER OPEN NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 120 139; sleep 2
+python3 tests/qemu_actions.py press home; sleep 1
+python3 tests/qemu_actions.py press delete; sleep 1
+python3 tests/qemu_actions.py capture "$D/u11-entf-confirm.png"
+python3 tests/qemu_actions.py click 510 467; sleep 2
+python3 tests/qemu_actions.py capture "$D/u12-entf-done.png"
+fail_if_same "$D/u11-entf-confirm.png" "$D/u12-entf-done.png" "Entf moves the selected file to the trash"
+TRASH_UNDOS_BEFORE=$(grep -c 'valeos: files undo kind=trash' "$D/live-serial.log")
+python3 tests/qemu_actions.py combo ctrl z; sleep 3
+python3 tests/qemu_actions.py capture "$D/u13-entf-undo.png"
+fail_if_same "$D/u12-entf-done.png" "$D/u13-entf-undo.png" "Ctrl+Z brings the file back from the trash"
+TRASH_UNDOS_AFTER=$(grep -c 'valeos: files undo kind=trash' "$D/live-serial.log")
+[ "$TRASH_UNDOS_AFTER" -gt "$TRASH_UNDOS_BEFORE" ] || { echo "ENTF UNDO NOT LOGGED"; exit 1; }
 # Ctrl+Shift+click adds a range (0.1.0-beta.5). Window 2 is brought to the
 # front with a click on its title bar; its home list has Bilder (row 0),
 # Dokumente (row 1), Downloads (row 2). Plain click on Downloads, Ctrl+click
