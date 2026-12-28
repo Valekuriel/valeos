@@ -716,9 +716,9 @@ static void files_dialog_build(lv_obj_t *c) {
         snprintf(msg, sizeof(msg), "Neuer Name für \"%s\":", fl_pending);
     } else if (fl_dialog_mode == 3) {
         if (files_in_trash()) {
-            title = "Endgültig löschen";
-            if (sel == 1) snprintf(msg, sizeof(msg), "\"%s\" endgültig löschen? Das lässt sich nicht rückgängig machen.", fn);
-            else snprintf(msg, sizeof(msg), "%d Einträge endgültig löschen? Das lässt sich nicht rückgängig machen.", sel);
+            char pt[64];
+            ui_trash_perm_text(sel == 1 ? fn : NULL, sel, pt, sizeof(pt), msg, sizeof(msg));
+            title = pt;
         } else {
             title = "In den Papierkorb";
             if (sel == 1) snprintf(msg, sizeof(msg), "\"%s\" in den Papierkorb verschieben?", fn);
@@ -726,7 +726,7 @@ static void files_dialog_build(lv_obj_t *c) {
         }
     } else {
         title = "Papierkorb leeren";
-        snprintf(msg, sizeof(msg), "Papierkorb leeren? %d %s endgültig gelöscht.", fl_count,
+        snprintf(msg, sizeof(msg), "Papierkorb leeren? %d %s endgültig gelöscht. Das lässt sich nicht rückgängig machen.", fl_count,
                  fl_count == 1 ? "Eintrag wird" : "Einträge werden");
     }
     make_label(p, title, 20, 14, 440, 0, C_TEXT, &valeos_font_20);
@@ -771,8 +771,10 @@ static void files_delete_selected(void) {
         char src[700];
         if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
         if (trash_mode) {
-            if (fl_remove_tree(src, 0) == 0) done++;
-            else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            if (fl_remove_tree(src, 0) == 0) {
+                done++;
+                fl_trash_meta_remove(fl_entries[i].name);
+            } else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
             continue;
         }
         const char *taken[64];
@@ -792,6 +794,8 @@ static void files_delete_selected(void) {
         }
         if (ok) {
             done++;
+            /* Remember original place and deletion time for the trash view. */
+            fl_trash_meta_add(tname, src);
             /* Deleting to the trash can be undone with Ctrl+Z. */
             if (!trash_mode && undo_n < FL_UNDO_MAX) {
                 fl_copy(undo_from[undo_n], sizeof(undo_from[0]), src);
@@ -813,6 +817,10 @@ static void files_delete_selected(void) {
         if (trash_mode) snprintf(body, sizeof(body), "%d Einträge wurden endgültig gelöscht.", done);
         else snprintf(body, sizeof(body), "%d Einträge wurden in den Papierkorb verschoben. Strg+Z macht das rückgängig.", done);
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
+    }
+    if (trash_mode) {
+        fprintf(stderr, "valeos: files trash delete n=%d ok=%d\n", sel, done);
+        fflush(stderr);
     }
     files_reload();
 }
