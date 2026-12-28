@@ -1,3 +1,70 @@
+# ValeOS 0.5.1 (Entwurf, nicht veröffentlicht)
+
+Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
+dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
+für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
+`LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
+
+Dieser Entwurf ist nicht als Release veröffentlicht: kein Tag `v0.5.1`,
+kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
+Version 0.5.1. Alle Funktionen aus 0.5.0 bleiben.
+
+## Neu in 0.5.1: Benachrichtigungen und Einstellungen, die wirken
+
+- **Benachrichtigungszentrum:** Ein Klick auf die Uhr in der Taskleiste
+  öffnet rechts ein Panel mit den letzten 20 Benachrichtigungen (Symbol,
+  App-Name, Titel, Text, Uhrzeit, ungelesen/gelesen mit Bernsteinbalken).
+  „Alle löschen“ leert die Liste, das × an einem Eintrag löscht ihn einzeln,
+  ein Klick auf einen Eintrag markiert ihn als gelesen. Der Schalter
+  „Nicht stören“ sammelt neue Meldungen nur noch, ohne Einblendung. Die Uhr
+  zeigt die Zahl der ungelesenen Meldungen als kleines Bernsteinfeld.
+  Esc oder ein Klick daneben schließt das Panel.
+- **Echte Meldungen:** Jede Benachrichtigung kommt aus einer echten Aktion:
+  Anmeldung/Entsperren („Angemeldet“, „Willkommen zurück, <Benutzer>“),
+  Fenster minimiert/geschlossen (auch aus dem Taskleisten-Menü),
+  Netzwerkstatus-Wechsel (operstate eines echten Anschlusses, geprüft im
+  Sekundentakt der Uhr), Installation abgeschlossen/fehlgeschlagen,
+  Update-Hinweis beim ersten Start einer neuen Version
+  (`/etc/valeos/last-version`), Dateizugriffsfehler (z. B.
+  `settings.conf` oder `login.conf` nicht schreibbar) und übernommene
+  Einstellungen. Kein erfundener Text.
+- **Toast:** Neue Meldungen erscheinen kurz (4,5 s) unten rechts mit
+  App-Name, Titel und Text. Ein Klick auf den Toast öffnet das Zentrum.
+  Bei „Nicht stören“ wird kein Toast gezeigt. Mit Ton an ertönt zusätzlich
+  ein kurzer Signalton (PC-Speaker-Glocke auf dem ersten VT; der Test-QEMU
+  hat keinen Lautsprecher, deshalb protokolliert der Serial-Log
+  `valeos: sound beep volume=N` bzw. `sound off`).
+- **Einstellungen in sechs Seiten** mit sofortiger Vorschau, „Übernehmen“
+  und „Zurück“ (auch Schließen des Fensters verwirft die Vorschau):
+  - Darstellung: Hintergrund-Ton, Muster, bewegter Hintergrund, Taskleiste
+    unten/oben, Akzentfarbe (8 Schalter + eigene RGB-Werte).
+  - Uhr & Datum: 24/12 Stunden, Sekunden an/aus.
+  - Ton: Benachrichtigungston an/aus, Lautstärke 0–100 (Schritt, Leise 25,
+    Mittel 60, Laut 100).
+  - Bildschirm: Sperre nach 1, 5 oder 15 Minuten ohne Eingabe (oder aus),
+    Sprache Deutsch/English.
+  - Konto: Benutzername (1–20 Zeichen), Passwort ändern mit Prüfung des
+    alten Passworts und Wiederholung (schreibt einen neuen gesalzenen
+    Hash nach `/etc/valeos/login.conf`).
+  - Standard: zweistufiges Zurücksetzen auf die Werte der frischen
+    Installation (Passwort und Benachrichtigungen bleiben).
+- **Alles bleibt nach dem Neustart:** Die Einstellungen liegen als
+  Schlüssel-Wert-Datei in `/etc/valeos/settings.conf` (auf der
+  installierten Platte; sonst `/run/valeos/`, `/tmp/`). Alte 0.5.0-Dateien
+  werden weiter gelesen, fehlende Schlüssel erhalten die Standardwerte.
+- **Taskleiste oben:** Statusleiste und Taskleiste tauschen die Plätze,
+  die Arbeitsfläche bleibt gleich hoch; Fenster, Andocken, Desktop-Symbole,
+  Startmenü, Kontextmenüs und Benachrichtigungs-Panel folgen der Position.
+- **Sperrbildschirm:** Uhr und Datum folgen 12/24 h, Sekunden und Sprache;
+  die Anmeldung zeigt den Benutzernamen („Anmeldung · joris“ /
+  „Sign in · joris“).
+- **Sprache:** English gilt für Leisten, Datum, Anmeldung, Meldungen und
+  die Einstellungsseiten; die Texte der Programme (Hilfe, Installer,
+  System, Netzwerk) bleiben vorerst deutsch.
+- Logik (Benachrichtigungsliste, Einstellungen lesen/schreiben,
+  Uhr/Datum, Arbeitsfläche, Leerlauf-Sperre, Netzwechsel, Update-Hinweis,
+  Passwortwechsel-Prüfung) liegt rein in `ui_logic.c` und ist unit-getestet.
+
 # ValeOS 0.5.0 (Entwurf, nicht veröffentlicht)
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
@@ -28,7 +95,7 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
   begrenzt; ein Wiederherstellungs-Rechteck, das nicht mehr passt, wird
   beim Wiederherstellen geklemmt.
 - **Andocken:** Ziehen an den linken oder rechten Bildschirmrand dockt das
-  Fenster auf die halbe Breite, an den oberen Rand maximiert es. Die
+  Fenster auf die halbe Breite an, an den oberen Rand maximiert es. Die
   Andockzonen sind 6 Pixel breit (oben 2 Pixel unter der Statusleiste).
 - **Alt+Tab:** Übersicht aller offenen Fenster; Alt halten und Tab schaltet
   durch (Shift+Tab rückwärts), Loslassen wechselt. Kurzes Alt+Tab wechselt
@@ -43,7 +110,7 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
   Kachel „Netzwerk“ (Statusfenster, liest `/sys/class/net`).
 - **Fokus:** Die Fenster- und Fokuslogik liegt als reine Ganzzahl-Logik in
   `UiWinMan` (`ui_logic.c`): Z-Reihenfolge, MRU, genau ein aktives Fenster,
-  Minimieren/Wiederherstellen, Andocken, Größen- und Positionsgrenzen,
+  Minimieren/Wiederherstellen, Andocken, Größen- und Positionsgrenzen.
   Alt+Tab-Auswahl. `ui.c` hält nur noch LVGL-Handles. Nach dem Entsperren
   bleibt der Fokus erhalten, eine offene Alt+Tab-Übersicht wird beim
   Sperren geschlossen.
@@ -78,12 +145,13 @@ kein Release-Post. Die Datei beschreibt nur den Stand auf `main`.
 - **Abschaltbar:** Einstellungen → „Bewegter Hintergrund“ An/Aus (Standard:
   Aus). Die Wahl wird in `settings.conf` gespeichert.
 - **Sparsam:** Der Zeittakt (200 ms) existiert nur, solange die Animation
-  an ist und der Bildschirm nicht gesperrt ist. Beim Sperren/Anmelden wird
-  er gelöscht, beim Entsperren nur bei „An“ neu angelegt. Aus (Standard)
-  bleibt der Leerlauf bei den 22 Aufweckungen pro 2 s aus 0.4.5; an kostet
-  er 13 Aufweckungen pro 2 s (6,5/s) für sechs kleine Rechtecke.
-  Host-Benchmark: aus 22 Wakeups / 6 Flushes / 72.176 Pixel, an 35 / 66 /
-  89.006 Pixel (jeweils 2 s Leerlauf, `docs/PERFORMANCE.md`).
+  an ist und der Bildschirm nicht gesperrt ist; sobald gesperrt oder
+  angemeldet wird, wird er gelöscht und beim Entsperren nur bei „An“ neu
+  angelegt. Aus (Standard) bleibt der Leerlauf bei den 22 Aufweckungen pro
+  2 s aus 0.4.5; an kostet er 13 Aufweckungen pro 2 s (6,5/s) für sechs
+  kleine Rechtecke. Host-Benchmark: aus 22 Wakeups / 6 Flushes / 72.176
+  Pixel, an 35 / 66 / 89.006 Pixel (jeweils 2 s Leerlauf,
+  `docs/PERFORMANCE.md`).
 - **Tests:** Unit-Tests für die Punktbewegung (Startlage, Grenzen in 3000
   Schritten, Reflexion statt Sprung, winzige Fläche, leere Listen). E2E in
   BIOS und UEFI: Animation einschalten, Einstellungen schließen, zwei
