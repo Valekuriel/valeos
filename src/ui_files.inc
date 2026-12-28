@@ -550,7 +550,9 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_t *row = lv_btn_create(fl_list);
         lv_obj_set_pos(row, 0, i * FL_ROW_H);
         lv_obj_set_size(row, rw, FL_ROW_H - 2);
-        style_button(row, sel ? 0x34312d : C_BG, sel ? C_AMBER : C_BG, C_HOVER);
+        /* Selected rows use a warm amber-brown fill and an amber border so the
+         * selection stays visible even while the pointer hovers the row. */
+        style_button(row, sel ? 0x4a3c20 : C_BG, sel ? C_AMBER : C_BG, sel ? 0x5a4826 : C_HOVER);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, fl_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         fl_entry_icon(row, e->is_dir);
