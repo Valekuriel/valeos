@@ -1,11 +1,11 @@
-# ValeOS testen (0.5.2)
+# ValeOS testen (0.1.0-beta.1)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.5.2 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.1 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -73,8 +73,8 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 7. Rechtsklick auf den Desktop öffnet das Kontextmenü; Esc oder Klick daneben
    schließt es.
 8. Tastatur: Super öffnet/schließt das Startmenü. Pfeiltasten wählen Kacheln
-   (2 Spalten: Installieren, Laufwerke / System, Einstellungen / Netzwerk,
-   App-Store / Hilfe / Sperren), Enter öffnet. In der Trefferliste bewegen
+   (zwei Spalten: Installieren, Laufwerke / System, Einstellungen / Netzwerk,
+   Dateien / App-Store, Hilfe), Enter öffnet; Super+L sperrt. In der Trefferliste bewegen
    Pfeile die Auswahl. Tab/Shift+Tab wandert mit sichtbarem Fokusrahmen durch
    Knöpfe; Enter/Leertaste löst aus. Super+Pfeil dockt an/minimiert, Super+L
    sperrt, Alt+Tab wechselt Fenster (siehe 4.), Alt+F4 schließt das aktive
@@ -99,7 +99,7 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
     dem im Installer gewählten Passwort. Falsches Passwort zeigt die Meldung,
     das richtige öffnet Desktop und Startmenü; Tastatur und Maus arbeiten
     sofort (Tippen in die Suche, Klick auf Start).
-12. Dateien-App (0.5.2): Kachel „Dateien“ im Startmenü oder das fünfte
+12. Dateien-App: Kachel „Dateien“ im Startmenü oder das fünfte
     Desktop-Symbol öffnet das Fenster „Dateien“. Links die Seitenleiste
     (Startordner, Dokumente, Bilder, Downloads, Papierkorb, Laufwerke),
     rechts die Liste mit Symbol, Name, Größe und Änderungsdatum;
@@ -127,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.5.2 starten" wählen.
-- Stand 0.5.2: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.1.0-beta.1 starten" wählen.
+- Stand 0.1.0-beta.1: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -195,8 +195,7 @@ Windows-Installation startet der Test nicht.
   still, Akzent Grün und zurück auf Bernstein, eigene Farbe per R-Schritt,
   alles zurück, Schließen), Desktop-Symbol, Größe ziehen, Super+Rechts
   andocken, Rechtsklick-Kontextmenü + Esc, Super-Startmenü, Pfeilauswahl,
-  Sperren/Entsperren (Sperren über die Kachelauswahl: 4× Runter, 1× Rechts,
-  Enter), danach der Ablauf für Fenster und Taskleiste (Doppelklick
+  Sperren/Entsperren (Super+L), danach der Ablauf für Fenster und Taskleiste (Doppelklick
   maximiert/wiederherstellt, Minimieren-Knopf, Taskleisten-Klick holt
   zurück/minimiert, Fenstermenü Wiederherstellen/Minimieren/Schließen, drei
   Fenster System/Netzwerk/Hilfe, Alt+Tab-Übersicht, Loslassen wechselt,
@@ -215,15 +214,15 @@ Windows-Installation startet der Test nicht.
   Install-Kachel muss ankommen. UEFI legt eine neue ESP an und installiert
   GRUB nach `/EFI/ValeOS` (mit NVRAM-Eintrag und `BOOTX64.EFI`-Fallback),
   danach startet das installierte System ohne ISO.
-- Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
-  bei Tag `v*`; für 0.5.2 ist kein Tag und kein Release vorgesehen.
+- Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht bei
+  Tag `v*` (z. B. `v0.1.0-beta.1`) und wird zusätzlich von Hand aus dem
+  Workflow heraus veröffentlicht.
 - Unit-Tests der Oberflächenlogik bauen: `gcc -O2 -Wall -Wextra -Werror
   -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c -o
-  out/test_ui_logic` (0.5.2 hat die Dateien-Logik in eine eigene Datei
-  `src/ui_logic_files.c` gelegt; `tests/test_ui_logic_052.inc` wird von
-  `tests/test_ui_logic.c` eingebunden).
+  out/test_ui_logic` (die Dateien-Logik liegt in `src/ui_logic_files.c`;
+  `tests/test_ui_logic_052.inc` wird von `tests/test_ui_logic.c` eingebunden).
 
-### 0.5.2: Dateien-App
+### Enthalten: Dateien-App
 
 Der E2E-Lauf prüft auf dem Live-System:
 
@@ -252,7 +251,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   `out/e2e-uefi/` (im CI-Log als Base64, in `out/evidence/` gesammelt).
 
 
-### 0.5.1: Benachrichtigungen und Einstellungen
+### Enthalten: Benachrichtigungen und Einstellungen
 
 Der E2E-Lauf prüft zusätzlich auf dem Live-System und auf dem installierten
 System (nach echtem Neustart):
@@ -268,39 +267,12 @@ System (nach echtem Neustart):
   auf den Toast öffnet das Zentrum, Signalton-Protokoll (`sound beep`).
 - Installiertes System: alle Einstellungsseiten ändern (Warm, Blöcke,
   Animation, Blau, Taskleiste oben, 12 h + Sekunden, Lautstärke 100,
-  5 Minuten, English), Benutzername `joris`, Passwort `nacht` → `fenster51`;
+  5 Minuten, English), Benutzername `benutzer`, Passwort `nacht` → `fenster51`;
   danach Strom aus/ein (Neustart). Danach: altes Passwort wird abgelehnt,
   neues Passwort funktioniert, Uhr zeigt Sekunden, Start-Knopf ist oben,
   jede Einstellungsseite zeigt die gespeicherten Werte, „Zurück“ stellt die
   gespeicherte Uhr wieder her, 1 Minute Leerlauf sperrt den Bildschirm
-  (Sperrbildschirm auf English mit 12 h, Sekunden und Benutzer `joris`),
-  Entsperren mit neuem Passwort, zuletzt „Standard“ setzt alles zurück.
-- Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
-  `out/e2e-uefi/` (im CI-Log als Base64, in `out/evidence/` gesammelt).
-
-
-### 0.5.1: Benachrichtigungen und Einstellungen
-
-Der E2E-Lauf prüft zusätzlich auf dem Live-System und auf dem installierten
-System (nach echtem Neustart):
-
-- Einstellungsseiten: Vorschau (Uhr/Datum, Hintergrund, Taskleiste oben,
-  Akzent), „Zurück“ verwirft die Vorschau ohne Speichern, „Übernehmen“
-  schreibt `/etc/valeos/settings.conf` (im Serial-Log `valeos: settings
-  saved to ...`), „Standard“ setzt zweistufig zurück.
-- Benachrichtigungen: Uhr in der Taskleiste öffnet das Zentrum, Eintrag
-  als gelesen markieren, Eintrag mit × löschen, „Nicht stören“ an/aus
-  (Serial: `valeos: dnd=1/0`), echte Meldung unter „Nicht stören“ nur
-  gesammelt (`toast=0 dnd=1`), „Alle löschen“, Toast unten rechts, Klick
-  auf den Toast öffnet das Zentrum, Signalton-Protokoll (`sound beep`).
-- Installiertes System: alle Einstellungsseiten ändern (Warm, Blöcke,
-  Animation, Blau, Taskleiste oben, 12 h + Sekunden, Lautstärke 100,
-  5 Minuten, English), Benutzername `joris`, Passwort `nacht` → `fenster51`;
-  danach Strom aus/ein (Neustart). Danach: altes Passwort wird abgelehnt,
-  neues Passwort funktioniert, Uhr zeigt Sekunden, Start-Knopf ist oben,
-  jede Einstellungsseite zeigt die gespeicherten Werte, „Zurück“ stellt die
-  gespeicherte Uhr wieder her, 1 Minute Leerlauf sperrt den Bildschirm
-  (Sperrbildschirm auf English mit 12 h, Sekunden und Benutzer `joris`),
+  (Sperrbildschirm auf English mit 12 h, Sekunden und Benutzer `benutzer`),
   Entsperren mit neuem Passwort, zuletzt „Standard“ setzt alles zurück.
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
   `out/e2e-uefi/` (im CI-Log als Base64, in `out/evidence/` gesammelt).
