@@ -127,9 +127,11 @@ static void cursor_update(void) {
 
 static void read_evdev(void) {
     if (nev == 0) scan_evdev();
+    int any = 0;
     for (int i = 0; i < nev; i++) {
         struct input_event ev;
         while (read(evfds[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+            any = 1;
             if (ev.type == EV_ABS) {
                 if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X)
                     pointer_x = (int)((long)ev.value * W / 32767);
@@ -161,6 +163,7 @@ static void read_evdev(void) {
             }
         }
     }
+    if (any) last_activity_ms = ui_mono_ms();
     cursor_update();
     if (!pointer_down) hover_update();
 }
@@ -322,7 +325,31 @@ int main(int argc, char **argv) {
     lv_obj_add_flag(desktop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(desktop, desktop_click_cb, LV_EVENT_CLICKED, NULL);
 
+    ui_notify_init(&notify);
+    last_activity_ms = ui_mono_ms();
     settings_load();
+    /* Real update notice: the version on disk differs from the running shell. */
+    {
+        char old[32] = "", msg[128];
+        FILE *vf = fopen("/etc/valeos/last-version", "r");
+        if (vf) {
+            if (fgets(old, sizeof(old), vf)) {
+                size_t l = strlen(old);
+                while (l && (old[l - 1] == '\n' || old[l - 1] == '\r')) old[--l] = 0;
+            }
+            fclose(vf);
+        }
+        if (ui_update_notice(old, VALEOS_VERSION, msg, sizeof(msg))) {
+            fprintf(stderr, "valeos: update notice %s -> %s\n", old, VALEOS_VERSION);
+            fflush(stderr);
+            notify_push("Update", L("ValeOS aktualisiert", "ValeOS updated"), msg, 1);
+        }
+        FILE *vw = fopen("/etc/valeos/last-version", "w");
+        if (vw) {
+            fprintf(vw, "%s\n", VALEOS_VERSION);
+            fclose(vw);
+        }
+    }
     ui_wm_init(&wm);
 #ifdef VALEOS_BENCH_ANIM
     /* Host benchmark only: force the ambient dots on to measure their cost. */

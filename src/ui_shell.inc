@@ -3,8 +3,7 @@ static lv_obj_t *wallpaper, *wall_dots[6], *wall_deco[64];
 static int wall_deco_n = 0, wall_deco_kind[64];
 static lv_timer_t *anim_timer;
 static lv_obj_t *lock_overlay;
-static lv_obj_t *toast_lbl;
-static lv_timer_t *toast_timer;
+static lv_obj_t *desk_icons[4];
 static int lock_active_flag = 0;
 static int meta_down = 0, alt_down = 0, meta_combo = 0;
 static int anim_tick = 0;
@@ -39,26 +38,70 @@ static const char *settings_path(int for_write) {
 static void settings_load(void) {
     ui_settings_default(&settings);
     const char *p = settings_path(0);
-    if (!p) return;
-    FILE *f = fopen(p, "r");
-    if (!f) return;
-    char buf[256] = {0};
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = 0;
-    ui_settings_parse(buf, &settings);
-    if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
+    if (p) {
+        FILE *f = fopen(p, "r");
+        if (f) {
+            char buf[512] = {0};
+            size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+            fclose(f);
+            buf[n] = 0;
+            ui_settings_parse(buf, &settings);
+            if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
+        }
+    }
+    saved_settings = settings;
 }
 
-static void settings_save(void) {
+/* Write the applied (saved) settings. Returns 0 on success, -1 when no file
+ * could be written (the caller reports the file access error). */
+static int settings_save(void) {
     const char *p = settings_path(1);
-    if (!p) return;
-    char buf[128];
-    ui_settings_format(&settings, buf, sizeof(buf));
+    if (!p) return -1;
+    char buf[384];
+    ui_settings_format(&saved_settings, buf, sizeof(buf));
     FILE *f = fopen(p, "w");
-    if (!f) return;
-    fwrite(buf, 1, strlen(buf), f);
-    fclose(f);
+    if (!f) return -1;
+    size_t len = strlen(buf);
+    size_t w = fwrite(buf, 1, len, f);
+    int bad = fclose(f) != 0;
+    if (w != len || bad) return -1;
+    fprintf(stderr, "valeos: settings saved to %s\n", p);
+    fflush(stderr);
+    return 0;
+}
+
+/* Place bars, wallpaper, desktop icons, start menu and open windows for the
+ * current taskbar position (bottom or top). */
+static void chrome_layout_apply(void) {
+    int work_y, work_h;
+    ui_work_area(H, settings.taskbar_top, TOP_H, TASK_H, &work_y, &work_h);
+    if (topbar) lv_obj_set_pos(topbar, 0, settings.taskbar_top ? TASK_H : 0);
+    if (taskbar) lv_obj_set_pos(taskbar, 0, TASK_Y);
+    if (wallpaper) {
+        lv_obj_set_pos(wallpaper, 0, work_y);
+        lv_obj_set_size(wallpaper, W, work_h);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (desk_icons[i]) lv_obj_set_pos(desk_icons[i], 16, work_y + 18 + i * 92);
+    }
+    if (start_menu) {
+        lv_obj_set_pos(start_menu, 0, work_y);
+        lv_obj_set_size(start_menu, START_W, work_h);
+    }
+    preview_hide();
+    for (int id = 0; id < WIN_COUNT; id++) {
+        if (!wm.w[id].exists || id == WIN_SETTINGS) continue;
+        if (wm.w[id].maximized) ui_wm_snap(&wm, id, UI_SNAP_MAX, W, H, WORK_TOP, TASK_H);
+        else if (wm.w[id].snap != 0) ui_wm_snap(&wm, id, wm.w[id].snap, W, H, WORK_TOP, TASK_H);
+        else ui_clamp_window(&wm.w[id].cur.x, &wm.w[id].cur.y, wm.w[id].cur.w, wm.w[id].cur.h, W, H, WORK_TOP, TASK_H);
+        wm_apply_rect(id);
+        if (!wm.w[id].minimized) render_window(id);
+    }
+    if (notif_is_open) {
+        notif_close();
+        notif_toggle();
+    }
+    update_chrome();
 }
 
 #include "ui_theme.inc"
@@ -170,7 +213,8 @@ static void desktop_icons_build(void) {
     static const char *labels[4] = { "Installieren", "System", "Einstellungen", "Sperren" };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *b = lv_btn_create(desktop);
-        lv_obj_set_pos(b, 16, TOP_H + 18 + i * 92);
+        desk_icons[i] = b;
+        lv_obj_set_pos(b, 16, WORK_TOP + 18 + i * 92);
         lv_obj_set_size(b, 116, 82);
         style_button(b, C_BG, C_BG, C_HOVER);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
@@ -272,8 +316,8 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
     int mx = x, my = y;
     if (mx + mw > W - 8) mx = W - mw - 8;
     if (mx < 8) mx = 8;
-    if (my + mh > H - TASK_H - 8) my = H - TASK_H - mh - 8;
-    if (my < TOP_H + 4) my = TOP_H + 4;
+    if (my + mh > TASK_Y - 8) my = TASK_Y - mh - 8;
+    if (my < WORK_TOP + 4) my = WORK_TOP + 4;
     ctx_menu = lv_obj_create(ctx_backdrop);
     lv_obj_set_pos(ctx_menu, mx, my);
     lv_obj_set_size(ctx_menu, mw, mh);
@@ -297,12 +341,12 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
 
 /* Taskbar button under the pointer, or -1. */
 static int taskbar_hit(int px, int py) {
-    if (py < H - TASK_H) return -1;
+    if (settings.taskbar_top ? (py >= TASK_H) : (py < TASK_Y)) return -1;
     for (int id = 0; id < WIN_COUNT; id++) {
         AppWin *w = &wins[id];
         if (!wm.w[id].exists || !w->task_btn) continue;
         if (lv_obj_has_flag(w->task_btn, LV_OBJ_FLAG_HIDDEN)) continue;
-        int bx = lv_obj_get_x(w->task_btn), by = (H - TASK_H) + lv_obj_get_y(w->task_btn);
+        int bx = lv_obj_get_x(w->task_btn), by = TASK_Y + lv_obj_get_y(w->task_btn);
         int bw = lv_obj_get_width(w->task_btn), bh = lv_obj_get_height(w->task_btn);
         if (px >= bx && px < bx + bw && py >= by && py < by + bh) return id;
     }
@@ -311,6 +355,7 @@ static int taskbar_hit(int px, int py) {
 
 static void context_open(int x, int y) {
     if (lock_is_active()) return;
+    if (notif_is_open) notif_close();
     if (ctx_backdrop) {
         lv_obj_del(ctx_backdrop);
         ctx_backdrop = NULL;
@@ -341,27 +386,7 @@ static void context_open(int x, int y) {
     context_popup(x, y, actions, labels, n);
 }
 
-/* ---------- toast notifications ---------- */
-static void toast_timer_cb(lv_timer_t *t) {
-    (void)t;
-    if (toast_obj) { lv_obj_del(toast_obj); toast_obj = NULL; toast_lbl = NULL; }
-    toast_timer = NULL;
-}
-
-static void toast_show(const char *msg, int ok) {
-    if (toast_timer) { lv_timer_del(toast_timer); toast_timer = NULL; }
-    if (toast_obj) { lv_obj_del(toast_obj); toast_obj = NULL; toast_lbl = NULL; }
-    toast_obj = lv_obj_create(lv_layer_top());
-    lv_obj_set_pos(toast_obj, W - 388, TOP_H + 12);
-    lv_obj_set_size(toast_obj, 372, 52);
-    set_style(toast_obj, C_PANEL, ok ? C_AMBER : C_RED, 1);
-    lv_obj_clear_flag(toast_obj, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(toast_obj, LV_OBJ_FLAG_CLICKABLE);
-    toast_lbl = make_label(toast_obj, msg ? msg : "", 14, 10, 344, 0, C_TEXT, &valeos_font_14);
-    lv_obj_move_foreground(toast_obj);
-    if (lock_overlay && lock_is_active()) lv_obj_move_foreground(lock_overlay);
-    toast_timer = lv_timer_create(toast_timer_cb, 3600, NULL);
-}
+/* Toasts and the notification centre live in ui_notify.inc. */
 
 /* ---------- focus and keyboard navigation ---------- */
 static int obj_visible_chain(lv_obj_t *o) {
@@ -500,6 +525,7 @@ static int shell_key_event(uint32_t code, int value) {
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
     if (code == KEY_ESC) {
+        if (notif_is_open) { notif_close(); return 1; }
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }
         if (key_focus) { focus_clear(); update_focus_for_input(); return 1; }
