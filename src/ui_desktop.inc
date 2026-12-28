@@ -113,6 +113,7 @@ static void window_snap(int id, int edge) {
 
 static void window_minimize(int id) {
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    if (start_open) start_menu_set_open(0);
     char t[48], body[128];
     win_title_for(id, t, sizeof(t));
     if (id != WIN_INSTALL || install_page != IPAGE_INSTALLING) {
@@ -203,6 +204,7 @@ static void win_min_cb(lv_event_t *e) {
 static void win_max_cb(lv_event_t *e) {
     int id = (int)(intptr_t)lv_event_get_user_data(e);
     if (!wm.w[id].exists) return;
+    if (start_open) start_menu_set_open(0);
     window_snap(id, wm.w[id].maximized ? UI_SNAP_NONE : UI_SNAP_MAX);
 }
 
@@ -445,6 +447,9 @@ static void taskbar_btn_cb(lv_event_t *e) {
     int id = (int)(intptr_t)lv_event_get_user_data(e);
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
     context_close();
+    /* A taskbar click always closes the start menu, also when it only
+     * minimizes the active window. */
+    if (start_open) start_menu_set_open(0);
     ui_wm_task_click(&wm, id);
     hover_reset();
     preview_hide();
@@ -464,6 +469,7 @@ static void focus_window(int id) {
 
 static void close_window(int id) {
     if (id < 0 || id >= WIN_COUNT) return;
+    if (start_open) start_menu_set_open(0);
     hover_reset();
     if (id == WIN_SETTINGS && settings_dirty) settings_revert();
     if (wm.w[id].exists) {

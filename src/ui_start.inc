@@ -388,6 +388,8 @@ static void clock_update_cb(lv_timer_t *t) {
 static void clock_btn_cb(lv_event_t *e) {
     (void)e;
     toast_close();
+    /* The start menu and the notification centre never stay open together. */
+    if (start_open) start_menu_set_open(0);
     notif_toggle();
 }
 

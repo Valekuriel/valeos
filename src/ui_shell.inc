@@ -251,7 +251,11 @@ static void help_page(lv_obj_t *c) {
                "  Alt + Tab halten und Tab      Übersicht aller Fenster;  loslassen wechselt, Esc bricht ab\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n"
-               "  Strg + Z                      In Dateien: letztes Verschieben, Kopieren oder Löschen in den Papierkorb rückgängig machen\n\n"
+               "  Strg + Z                      In Dateien: letztes Verschieben, Kopieren oder Löschen in den Papierkorb rückgängig machen\n"
+               "  Strg + A                      In Dateien: alle Einträge auswählen\n"
+               "  Pfeil hoch/runter, Pos1/Ende   In Dateien: Zeile in der Liste wählen;  Umschalt+Pfeil wählt den Bereich\n"
+               "  Enter                         In Dateien: gewählte Datei oder gewählten Ordner öffnen\n"
+               "  Entf                          In Dateien: Auswahl in den Papierkorb verschieben (mit Rückfrage, Strg+Z holt zurück)\n\n"
                "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
                "  Enter bestätigt; Esc und Klick auf den Hintergrund heben die Sperre nicht auf.",
                24, 68, CW - 48, CH - 92, C_TEXT, &valeos_font_14);
@@ -535,6 +539,11 @@ static int shell_key_event(uint32_t code, int value) {
     }
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
+    }
+    /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, Ctrl+A. */
+    if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END ||
+        code == KEY_DELETE || code == KEY_ENTER || code == KEY_KPENTER || (ctrl_down && code == KEY_A)) {
+        if (files_key_nav(code, ctrl_down, shift_down)) return 1;
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
     if (code == KEY_ESC) {
