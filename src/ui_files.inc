@@ -288,36 +288,36 @@ static void files_nav_fwd(void) {
     fl_dialog_mode = 0;
     fl_kb_which = 0;
     files_free_image();
-    snprintf(fl_path, sizeof(fl_path), "%s", p);
+    fl_copy(fl_path, sizeof(fl_path), p);
     files_load();
     fl_redraw();
 }
 
 /* ---------- callbacks ---------- */
-static void fl_back_cb(lv_event_t *e) { (void)e; context_close(); files_nav_back(); }
-static void fl_fwd_cb(lv_event_t *e) { (void)e; context_close(); files_nav_fwd(); }
-static void fl_home_cb(lv_event_t *e) { (void)e; context_close(); files_go(files_home(), 1); }
+static void fl_back_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); files_nav_back(); }
+static void fl_fwd_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); files_nav_fwd(); }
+static void fl_home_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); files_go(files_home(), 1); }
 
-static void fl_side_cb(lv_event_t *e) {
+static void fl_side_cb(lv_event_t *e) { fl_event_use(e);
     const char *p = (const char *)lv_event_get_user_data(e);
     context_close();
     if (p) files_go(p, 1);
 }
 
-static void fl_crumb_cb(lv_event_t *e) {
+static void fl_crumb_cb(lv_event_t *e) { fl_event_use(e);
     const char *p = (const char *)lv_event_get_user_data(e);
     context_close();
     if (p) files_go(p, 1);
 }
 
-static void fl_recursive_cb(lv_event_t *e) {
+static void fl_recursive_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     fl_recursive = !fl_recursive;
     files_load();
     fl_redraw();
 }
 
-static void fl_sort_cb(lv_event_t *e) {
+static void fl_sort_cb(lv_event_t *e) { fl_event_use(e);
     int key = (int)(intptr_t)lv_event_get_user_data(e);
     if (fl_sort_key == key) fl_sort_desc = !fl_sort_desc;
     else { fl_sort_key = key; fl_sort_desc = 0; }
@@ -325,28 +325,28 @@ static void fl_sort_cb(lv_event_t *e) {
     fl_redraw();
 }
 
-static void fl_path_focus_cb(lv_event_t *e) {
+static void fl_path_focus_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     focus_clear();
     kb_focus = fl_ta_path;
     fl_kb_which = 1;
 }
 
-static void fl_search_focus_cb(lv_event_t *e) {
+static void fl_search_focus_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     focus_clear();
     kb_focus = fl_ta_search;
     fl_kb_which = 2;
 }
 
-static void fl_input_focus_cb(lv_event_t *e) {
+static void fl_input_focus_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     focus_clear();
     kb_focus = fl_input_ta;
     fl_kb_which = 3;
 }
 
-static void fl_search_changed_cb(lv_event_t *e) {
+static void fl_search_changed_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     if (!fl_ta_search) return;
     snprintf(fl_search, sizeof(fl_search), "%s", lv_textarea_get_text(fl_ta_search));
