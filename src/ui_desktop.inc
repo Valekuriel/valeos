@@ -116,6 +116,23 @@ static void window_minimize(int id) {
     update_focus_for_input();
 }
 
+/* A title-bar drag on a docked or maximized window restores it first and
+ * keeps the title bar under the pointer, so the window can be moved and
+ * docked again in one drag. */
+static void window_begin_drag(int id, int px) {
+    UiRect old = wm.w[id].cur;
+    ui_wm_snap(&wm, id, UI_SNAP_NONE, W, H, TOP_H, TASK_H);
+    UiRect *r = &wm.w[id].cur;
+    int dx = px - old.x;
+    if (dx < 0) dx = 0;
+    if (dx > old.w - 1) dx = old.w - 1;
+    r->x = px - (old.w > 0 ? dx * r->w / old.w : 0);
+    r->y = old.y;
+    ui_clamp_window(&r->x, &r->y, r->w, r->h, W, H, TOP_H, TASK_H);
+    wm_apply_rect(id);
+    render_window(id);
+}
+
 static void titlebar_event_cb(lv_event_t *e) {
     int id = (int)(intptr_t)lv_event_get_user_data(e);
     AppWin *w = &wins[id];
@@ -136,7 +153,7 @@ static void titlebar_event_cb(lv_event_t *e) {
         w->drag_suppress = 0;
     } else if (code == LV_EVENT_PRESSING) {
         if (w->drag_suppress) return;
-        if (wm.w[id].maximized || wm.w[id].snap != 0) return;
+        if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         lv_indev_t *indev = lv_indev_get_act();
         if (!indev) return;
         lv_point_t v;
@@ -959,3 +976,4 @@ static void build_chrome(void) {
     preview_lbl = make_label(win_preview, "", 12, 8, 224, 0, C_TEXT, &valeos_font_14);
     lv_obj_add_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
 }
+
