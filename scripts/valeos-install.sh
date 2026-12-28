@@ -178,9 +178,6 @@ EOF
   fi
 fi
 mkdir -p /mnt/valeos/boot/grub
-# UEFI + QEMU stdvga: simpledrm/bochs fbdev stays invisible, nomodeset + blocked simpledrm lets efifb write the GOP scanout directly.
-EXTRA_GFX=""
-[ "$BOOTMODE" = uefi ] && EXTRA_GFX="nomodeset initcall_blacklist=simpledrm_platform_driver_init module_blacklist=simpledrm"
 cat > /mnt/valeos/boot/grub/grub.cfg <<EOF
 set timeout=5
 set default=0
@@ -190,12 +187,12 @@ insmod ext2
 insmod fat
 menuentry "ValeOS" {
   search --no-floppy --fs-uuid --set=root $ROOT_UUID
-  linux /boot/vmlinuz-lts $EXTRA_GFX quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200
+  linux /boot/vmlinuz-lts quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200 fbcon=nodefer initcall_blacklist=simpledrm_platform_driver_init
   initrd /boot/initramfs.img
 }
 menuentry "ValeOS (Sichere Grafik)" {
   search --no-floppy --fs-uuid --set=root $ROOT_UUID
-  linux /boot/vmlinuz-lts nomodeset quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200
+  linux /boot/vmlinuz-lts nomodeset quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200 fbcon=nodefer initcall_blacklist=simpledrm_platform_driver_init
   initrd /boot/initramfs.img
 }
 $WIN_ENTRY
