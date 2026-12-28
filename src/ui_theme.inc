@@ -1,35 +1,38 @@
 /* ---------- theme: wallpaper patterns, accent colour, settings page ---------- */
-/* ---------- wallpaper and animation preview ---------- */
+/* ---------- wallpaper and ambient dots ----------
+ * Six flat squares drift slowly over the work area and bounce off its edges
+ * (ui_anim_step in ui_logic.c). The timer only exists while the animation is
+ * on and the screen is unlocked: off or locked, nothing wakes the shell, so
+ * the idle wakeup rate of 0.4.5 stays intact. On: one tick every 200 ms
+ * moves six tiny squares (low, calm, flat). */
+#define WALL_DOT_SIZE 6
+#define WALL_DOT_MS 200
+static UiDot wall_dot_state[UI_ANIM_DOTS];
+
+static void anim_apply(void) {
+    for (int i = 0; i < UI_ANIM_DOTS; i++) {
+        if (wall_dots[i])
+            lv_obj_set_pos(wall_dots[i], (lv_coord_t)wall_dot_state[i].x, (lv_coord_t)wall_dot_state[i].y);
+    }
+}
+
 static void anim_timer_cb(lv_timer_t *t) {
     (void)t;
-    if (!settings.anim) return;
-    anim_tick++;
     int work_h = H - TOP_H - TASK_H;
-    if (work_h <= 0) return;
-    for (int i = 0; i < 6; i++) {
-        if (!wall_dots[i]) continue;
-        int x = lv_obj_get_x(wall_dots[i]);
-        int y = lv_obj_get_y(wall_dots[i]);
-        int dx = (i % 2) ? 1 : -1;
-        int dy = (i % 3 == 0) ? 1 : 0;
-        x += dx;
-        y += dy;
-        if (x < 0) x = W - 1;
-        if (x >= W) x = 0;
-        if (y < 0) y = work_h - 1;
-        if (y >= work_h) y = 0;
-        lv_obj_set_pos(wall_dots[i], x, y);
-    }
+    if (!settings.anim || work_h <= 0) return;
+    anim_tick++;
+    ui_anim_step(wall_dot_state, UI_ANIM_DOTS, W, work_h, WALL_DOT_SIZE);
+    anim_apply();
 }
 
 static void anim_set(int on) {
     if (anim_timer) { lv_timer_del(anim_timer); anim_timer = NULL; }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < UI_ANIM_DOTS; i++) {
         if (!wall_dots[i]) continue;
         if (on) lv_obj_clear_flag(wall_dots[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(wall_dots[i], LV_OBJ_FLAG_HIDDEN);
     }
-    if (on) anim_timer = lv_timer_create(anim_timer_cb, 140, NULL);
+    if (on) anim_timer = lv_timer_create(anim_timer_cb, WALL_DOT_MS, NULL);
 }
 
 static void wallpaper_set(int theme) {
@@ -101,10 +104,11 @@ static void wallpaper_draw(void) {
             wall_deco_add(0, (i + 1) * work_h / 6, W, 1, 0, theme_line[bg]);
         }
     }
-    for (int i = 0; i < 6; i++) {
+    ui_anim_init(wall_dot_state, UI_ANIM_DOTS, W, work_h > 0 ? work_h : 1, WALL_DOT_SIZE);
+    for (int i = 0; i < UI_ANIM_DOTS; i++) {
         lv_obj_t *d = lv_obj_create(wallpaper);
-        lv_obj_set_pos(d, 90 + i * (W - 180) / 6, 60 + (i * 97) % (work_h > 140 ? work_h - 100 : 40));
-        lv_obj_set_size(d, 4, 4);
+        lv_obj_set_pos(d, (lv_coord_t)wall_dot_state[i].x, (lv_coord_t)wall_dot_state[i].y);
+        lv_obj_set_size(d, WALL_DOT_SIZE, WALL_DOT_SIZE);
         set_style(d, C_AMBER, C_AMBER, 0);
         lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(d, LV_OBJ_FLAG_SCROLLABLE);
@@ -282,10 +286,10 @@ static void settings_page(lv_obj_t *c) {
     make_btn(c, "24 Stunden", 24, 232, 176, 40, !settings.clock12, settings_clock_cb, (void *)(intptr_t)0);
     make_btn(c, "12 Stunden", 212, 232, 176, 40, settings.clock12, settings_clock_cb, (void *)(intptr_t)1);
 
-    settings_row_label(c, "BEWEGTER HINTERGRUND (VORSCHAU)", 288);
+    settings_row_label(c, "BEWEGTER HINTERGRUND", 288);
     make_btn(c, "An", 24, 308, 120, 40, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
     make_btn(c, "Aus", 156, 308, 120, 40, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
-    make_label(c, "Sechs langsame Punkte auf dem Desktop; aus bleibt der Desktop ruhig.",
+    make_label(c, "Sechs langsame Punkte, die an den Rändern abprallen; aus bleibt der Desktop ruhig und die CPU schläft.",
                292, 320, CW - 330, 0, C_MUTED, &valeos_font_14);
 
     int active_swatch = -1;
