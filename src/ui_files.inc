@@ -35,6 +35,7 @@ static int files_undo_key(void);
 static void files_reload_all(void);
 static void fl_trash_meta_fill(int n);
 static int files_ctx_keyboard(int id);
+static void fl_restore_rows(int row);
 
 /* ---------- two-window contexts (0.1.0-beta.3) ---------- */
 static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
@@ -387,6 +388,8 @@ static void fl_search_changed_cb(lv_event_t *e) { fl_event_use(e);
     kb_focus = fl_ta_search;
     fl_kb_which = 2;
     files_load(1);
+    fprintf(stderr, "valeos: files search q=\"%s\" hits=%d\n", fl_search, fl_count);
+    fflush(stderr);
     fl_redraw();
 }
 
@@ -429,6 +432,14 @@ static int files_key_esc(void) {
         kb_focus = NULL;
         fl_kb_which = 0;
         update_focus_for_input();
+        return 1;
+    }
+    /* Esc leaves the text, image or message view (0.1.0-beta.8). */
+    if (fl_view != 0) {
+        fl_view = 0;
+        fl_view_name[0] = 0;
+        files_free_image();
+        fl_redraw();
         return 1;
     }
     return 0;
@@ -698,6 +709,7 @@ static void files_page(lv_obj_t *c, int ctx) {
     fl_input_ta = NULL;
     fl_dialog = NULL;
     fl_img_obj = NULL;
+    fl_text_box = NULL;
     if (fl_view != 0) {
         files_view_page(c);
         return;
@@ -747,6 +759,7 @@ static void files_reset_ctx(int ctx) {
     fl_ta_path = NULL;
     fl_ta_search = NULL;
     fl_img_obj = NULL;
+    fl_text_box = NULL;
     fl_kb_which = 0;
     fl_ctx_row = -1;
     fl_click_row = -1;

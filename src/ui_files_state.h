@@ -78,14 +78,21 @@ typedef struct {
     lv_obj_t *img_obj;
     lv_img_dsc_t img_dsc;
     lv_color_t *img_buf;
-    UiImage img;
+    UiImage img;      /* image shown in the viewer (after zoom and rotation) */
+    UiImage img_src;  /* decoded image as read from the file (0.1.0-beta.8) */
     int img_valid;
+    int img_src_valid;
+    int img_zoom;     /* percent, 25..400 */
+    int img_rot;      /* degrees clockwise, 0/90/180/270 */
+    int view_idx;     /* list row of the image in the viewer, -1 = none */
+    lv_obj_t *text_box; /* scroll box of the text viewer (0.1.0-beta.8) */
     char *text;
     int text_trunc;
     size_t text_bytes;
     /* trash view: original place and deletion time per row */
     char trash_orig[FL_TRASH_META_MAX][FL_TRASH_ORIG];
     char trash_when[FL_TRASH_META_MAX][FL_TRASH_WHEN];
+    long long trash_bytes; /* used space of the entries in the trash view */
     /* input state */
     int ctx_row;
     int kb_cur; /* row under the keyboard cursor, -1 = none */
@@ -142,11 +149,18 @@ static int fl_drives_n;
 #define fl_img_buf (F->img_buf)
 #define fl_img (F->img)
 #define fl_img_valid (F->img_valid)
+#define fl_img_src (F->img_src)
+#define fl_img_src_valid (F->img_src_valid)
+#define fl_img_zoom (F->img_zoom)
+#define fl_img_rot (F->img_rot)
+#define fl_view_idx (F->view_idx)
+#define fl_text_box (F->text_box)
 #define fl_text (F->text)
 #define fl_text_trunc (F->text_trunc)
 #define fl_text_bytes (F->text_bytes)
 #define fl_trash_orig (F->trash_orig)
 #define fl_trash_when (F->trash_when)
+#define fl_trash_bytes (F->trash_bytes)
 #define fl_ctx_row (F->ctx_row)
 #define fl_kb_cur (F->kb_cur)
 #define fl_click_ms (F->click_ms)

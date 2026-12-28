@@ -203,7 +203,13 @@ enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
     CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_NEW, CTX_FILE_REFRESH,
-    CTX_FILE_UNDO, CTX_FILE_EMPTY
+    CTX_FILE_UNDO, CTX_FILE_EMPTY, CTX_FILE_RESTORE
+};
+/* Context-menu actions of the Settings, Network and start search menus
+ * (0.1.0-beta.8, see ui_shell.inc and ui_start.inc). */
+enum {
+    CTX_SET_APPLY = 40, CTX_SET_REVERT, CTX_SET_CLOSE, CTX_NET_REFRESH, CTX_NET_CLOSE,
+    CTX_SEARCH_OPEN = 50, CTX_SEARCH_CLEAR
 };
 typedef struct {
     lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
@@ -392,6 +398,9 @@ static void context_close(void);
 static void context_popup(int x, int y, const int *actions, const char **labels, int n);
 static void ctx_run(int action, int wid);
 static int ctx_key(uint32_t code);
+static int window_ctx_keyboard(void);
+static int window_right_click(int px, int py);
+static int start_ctx_keyboard(void);
 static void desktop_icons_build(void);
 static void toast_show(const char *msg, int ok);
 static void notify_push(const char *app, const char *title, const char *body, int kind);
@@ -425,6 +434,8 @@ static void files_nav_back(void);
 static void files_nav_fwd(void);
 static int files_undo_key(void);
 static int files_key_nav(uint32_t code, int ctrl, int shift);
+static int files_view_key(uint32_t code);
+static int files_view_wheel(int dir);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
