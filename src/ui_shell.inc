@@ -2,7 +2,7 @@
 static lv_obj_t *wallpaper, *wall_dots[6], *wall_deco[64];
 static int wall_deco_n = 0, wall_deco_kind[64];
 static lv_timer_t *anim_timer;
-static lv_obj_t *lock_overlay, *lock_clock_lbl, *lock_date_lbl;
+static lv_obj_t *lock_overlay;
 static lv_obj_t *toast_lbl;
 static lv_timer_t *toast_timer;
 static int lock_active_flag = 0;
@@ -176,80 +176,12 @@ static void help_page(lv_obj_t *c) {
                "  Alt + Tab                     Nächstes Fenster in den Vordergrund\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n\n"
-               "Sperrbildschirm: Enter, Esc oder Klick auf Entsperren hebt die Sperre auf (ohne Passwort).",
+               "Sperrbildschirm: Das Passwort der Installation entsperrt (im Live-System: valeos).\n"
+               "  Enter bestätigt; Esc und Klick auf den Hintergrund heben die Sperre nicht auf.",
                24, 68, CW - 48, CH - 92, C_TEXT, &valeos_font_14);
 }
 
-/* ---------- lock screen ---------- */
-static void lock_unlock_cb(lv_event_t *e) {
-    (void)e;
-    lock_hide();
-}
-
-static int lock_is_active(void) { return lock_active_flag; }
-
-static void lock_build(void) {
-    lock_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_pos(lock_overlay, 0, 0);
-    lv_obj_set_size(lock_overlay, W, H);
-    set_style(lock_overlay, C_BG, C_BG, 0);
-    lv_obj_clear_flag(lock_overlay, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(lock_overlay, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(lock_overlay, lock_unlock_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *bar = lv_obj_create(lock_overlay);
-    lv_obj_set_pos(bar, 0, 0);
-    lv_obj_set_size(bar, W, 4);
-    set_style(bar, C_AMBER, C_AMBER, 0);
-    lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *brand = make_label(lock_overlay, "VALEOS", 0, 44, W, 0, C_AMBER, &valeos_font_16);
-    lv_obj_set_style_text_align(brand, LV_TEXT_ALIGN_CENTER, 0);
-    lock_clock_lbl = make_label(lock_overlay, "--:--", 0, H / 2 - 130, W, 0, C_TEXT, &valeos_font_28);
-    lv_obj_set_style_text_align(lock_clock_lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lock_date_lbl = make_label(lock_overlay, "", 0, H / 2 - 76, W, 0, C_MUTED, &valeos_font_20);
-    lv_obj_set_style_text_align(lock_date_lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *l = make_label(lock_overlay, "Gesperrt", 0, H / 2 - 16, W, 0, C_TEXT, &valeos_font_24);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *h = make_label(lock_overlay, "Enter, Esc oder Klick auf Entsperren hebt die Sperre auf.", 0, H / 2 + 26, W, 0, C_MUTED, &valeos_font_14);
-    lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *b = make_btn(lock_overlay, "Entsperren", W / 2 - 100, H / 2 + 84, 200, 48, 1, lock_unlock_cb, NULL);
-    lv_obj_add_flag(lock_overlay, LV_OBJ_FLAG_HIDDEN);
-    (void)b;
-}
-
-static void lock_update_clock(void) {
-    if (!lock_overlay || !lock_clock_lbl || !lock_date_lbl) return;
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    char hm[32], date[96];
-    if (ui_fmt_clock_mode(tm.tm_hour, tm.tm_min, settings.clock12, hm, sizeof(hm)) != 0) snprintf(hm, sizeof(hm), "--:--");
-    snprintf(date, sizeof(date), "%s, %02d.%02d.%04d", ui_weekday_short(tm.tm_wday), tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900);
-    lv_label_set_text(lock_clock_lbl, hm);
-    lv_label_set_text(lock_date_lbl, date);
-}
-
-static void lock_show(void) {
-    context_close();
-    if (start_open) start_menu_set_open(0);
-    if (!lock_overlay) lock_build();
-    lock_active_flag = 1;
-    focus_clear();
-    kb_focus = NULL;
-    lock_update_clock();
-    lv_obj_clear_flag(lock_overlay, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(lock_overlay);
-    preview_hide();
-    update_chrome();
-    update_focus_for_input();
-}
-
-static void lock_hide(void) {
-    lock_active_flag = 0;
-    if (lock_overlay) lv_obj_add_flag(lock_overlay, LV_OBJ_FLAG_HIDDEN);
-    focus_clear();
-    update_chrome();
-    update_focus_for_input();
-}
+/* Lock and login screen: see ui_login.inc, included from ui.c after this file. */
 
 /* ---------- desktop context menu ---------- */
 static void ctx_consume_cb(lv_event_t *e) { (void)e; }
@@ -476,8 +408,9 @@ static int shell_key_event(uint32_t code, int value) {
     if (value != 1) return 0;
 
     if (lock_is_active()) {
-        if (code == KEY_ENTER || code == KEY_KPENTER || code == KEY_ESC || code == KEY_SPACE) lock_hide();
-        return 1;
+        if (code == KEY_ESC) return 1;            /* Esc never leaves the lock screen */
+        if (code == KEY_ENTER || code == KEY_KPENTER) { lock_submit(); return 1; }
+        return 0;                                 /* all other keys go to the password field */
     }
     if (meta_down) {
         meta_combo = 1;
