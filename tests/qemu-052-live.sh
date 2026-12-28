@@ -1,11 +1,11 @@
 #!/bin/bash
-# ValeOS 0.5.2 live-system checks for the Files app: open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.1): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
 # with subfolders. Sourced by qemu-install.sh. Starts and ends on the plain
 # desktop (bottom taskbar, default settings, no window open).
-# ---- 0.5.2 Files app ----
+# ---- Files app ----
 python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type dateien; sleep 1
@@ -56,7 +56,7 @@ fail_if_same "$D/f04-back-list.png" "$D/f05-unknown-type.png" "unknown file type
 grep -qF 'valeos: files open name="Daten.bin" view=3' "$D/live-serial.log" || { echo "UNKNOWN TYPE NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 # New folder through the dialog (keyboard focus is in the name field).
-python3 tests/qemu_actions.py click 134 692; sleep 1
+python3 tests/qemu_actions.py click 70 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f06-new-dialog.png"
 python3 tests/qemu_actions.py type Testordner; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/f07-new-typed.png"
@@ -66,7 +66,7 @@ fail_if_same "$D/f07-new-typed.png" "$D/f08-folder-created.png" "new folder is c
 grep -qF 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log" || { echo "NEW FOLDER NOT NOTIFIED"; exit 1; }
 # Rows now: Projekte (0), Testordner (1), Daten.bin (2), Notizen.txt (3), Willkommen.txt (4).
 python3 tests/qemu_actions.py click 300 278; sleep 1
-python3 tests/qemu_actions.py click 258 692; sleep 1
+python3 tests/qemu_actions.py click 198 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f09-rename-dialog.png"
 for i in 1 2 3 4 5 6 7 8 9 10; do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
 python3 tests/qemu_actions.py type Berichte; sleep 0.5
@@ -75,11 +75,11 @@ python3 tests/qemu_actions.py capture "$D/f10-renamed.png"
 fail_if_same "$D/f09-rename-dialog.png" "$D/f10-renamed.png" "rename closes the dialog and shows the new name"
 # Rows now: Berichte (0), Projekte (1), Daten.bin (2), Notizen.txt (3), Willkommen.txt (4).
 python3 tests/qemu_actions.py click 300 248; sleep 1
-python3 tests/qemu_actions.py click 364 692; sleep 1
+python3 tests/qemu_actions.py click 308 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f11-copied.png"
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f12-projekte.png"
-python3 tests/qemu_actions.py click 584 692; sleep 2
+python3 tests/qemu_actions.py click 536 692; sleep 2
 python3 tests/qemu_actions.py capture "$D/f13-pasted.png"
 fail_if_same "$D/f12-projekte.png" "$D/f13-pasted.png" "paste copies the folder into Projekte"
 # Alt+Left back to Dokumente, Alt+Right forward, toolbar Zurueck again.
@@ -106,7 +106,7 @@ fail_if_same "$D/f18-tmp.png" "$D/f19-home-again.png" "Start button returns to t
 # Delete Berichte (Dokumente: Berichte row 0) into the trash with confirmation.
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py click 300 248; sleep 1
-python3 tests/qemu_actions.py click 678 692; sleep 1
+python3 tests/qemu_actions.py click 634 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f20-delete-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/f21-deleted.png"
@@ -114,7 +114,7 @@ fail_if_same "$D/f20-delete-confirm.png" "$D/f21-deleted.png" "confirmed delete 
 # Sidebar: Papierkorb shows Berichte; empty it with confirmation.
 python3 tests/qemu_actions.py click 148 373; sleep 2
 python3 tests/qemu_actions.py capture "$D/f22-trash.png"
-python3 tests/qemu_actions.py click 156 692; sleep 1
+python3 tests/qemu_actions.py click 92 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f23-empty-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/f24-trash-empty.png"
