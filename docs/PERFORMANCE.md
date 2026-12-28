@@ -338,6 +338,28 @@ Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
 7,34-7,42 MB. Auch Ziehen und die Animationsphasen liegen in der Schwankung
 frueherer Laeufe. Keine Phase ist gegenueber 0.1.0-beta.5 messbar schlechter.
 
+## 0.1.0-beta.7 (Lauf 76, Commit 86126d3)
+
+Neu: Papierkorb mit Spalten Dateiname, urspruenglicher Ort und Loeschzeit,
+"Endgueltig loeschen" je Eintrag und "Papierkorb leeren" mit Rueckfrage,
+Kontextmenue in der Dateiliste per Tastatur (Menuestaste oder Umschalt+F10)
+und Korrekturen an Einstellungen und Netzwerk-Fenster. Kein neuer Timer,
+keine Aenderung am Leerlauf. Host-Benchmark aus Lauf 76:
+
+| Phase | Lauf 74 (0.1.0-beta.6) | Lauf 76 (0.1.0-beta.7) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7340 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7360 kB |
+| Leerlauf, 3 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7424 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7444 kB |
+| Ziehen, 1 s, Animation aus | 39 Aufweckungen, 47 Flushes, 38 Schritte | 40 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 47 Aufweckungen, 72 Flushes, 35 Schritte | 45 Aufweckungen, 77 Flushes, 35 Schritte |
+
+Leerlauf mit 1 Fenster: Flushes und Pixel sind identisch mit Lauf 74, die
+Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
+7,36-7,44 MB. Auch Ziehen und die Animationsphasen liegen in der Schwankung
+frueherer Laeufe. Keine Phase ist gegenueber 0.1.0-beta.6 messbar schlechter.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
