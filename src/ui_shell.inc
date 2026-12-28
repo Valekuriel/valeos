@@ -650,6 +650,27 @@ static int shell_key_event(uint32_t code, int value) {
     if (context_is_open && ctx_menu) {
         if (ctx_key(code)) return 1;
     }
+    /* Menu key, compose key or Shift+F10 (0.1.0-beta.8): Settings and Network
+     * windows, the open start search and the Files search field. */
+    if (code == KEY_MENU || code == KEY_COMPOSE || (shift_down && code == KEY_F10)) {
+        if (window_ctx_keyboard()) return 1;
+        if (start_open && start_ctx_keyboard()) return 1;
+        int fid = files_active_window();
+        if (fid >= 0 && kb_focus) {
+            FilesWin *f = fid == WIN_FILES ? &flw[0] : &flw[1];
+            if (kb_focus == f->ta_search && f->view == 0 && !f->dialog_mode) {
+                kb_focus = NULL;
+                f->kb_which = 0;
+                if (files_ctx_keyboard(fid)) return 1;
+            }
+        }
+    }
+    /* Viewer keys (0.1.0-beta.8): text scrolling, image zoom/rotate/next. */
+    if (code == KEY_UP || code == KEY_DOWN || code == KEY_PAGEUP || code == KEY_PAGEDOWN ||
+        code == KEY_HOME || code == KEY_END || code == KEY_EQUAL || code == KEY_KPPLUS ||
+        code == KEY_MINUS || code == KEY_R || code == KEY_RIGHT) {
+        if (files_view_key(code)) return 1;
+    }
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
     }
