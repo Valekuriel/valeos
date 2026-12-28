@@ -1,11 +1,11 @@
-# ValeOS testen (0.5.1)
+# ValeOS testen (0.5.2)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.5.1 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.5.2 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -99,6 +99,24 @@ Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
     dem im Installer gewählten Passwort. Falsches Passwort zeigt die Meldung,
     das richtige öffnet Desktop und Startmenü; Tastatur und Maus arbeiten
     sofort (Tippen in die Suche, Klick auf Start).
+12. Dateien-App (0.5.2): Kachel „Dateien“ im Startmenü oder das fünfte
+    Desktop-Symbol öffnet das Fenster „Dateien“. Links die Seitenleiste
+    (Startordner, Dokumente, Bilder, Downloads, Papierkorb, Laufwerke),
+    rechts die Liste mit Symbol, Name, Größe und Änderungsdatum;
+    Spaltenkopf anklicken sortiert, noch einmal kehrt um. Doppelklick
+    öffnet Ordner und Dateien; Zurück/Vor/Start per Knopf oder
+    Alt+Pfeil links/rechts bzw. Alt+Pos1; der Pfad lässt sich in der
+    Adressleiste eintippen (Enter), die Krümel oben zeigen den Weg.
+    Das Suchfeld filtert den aktuellen Ordner ohne Rücksicht auf Groß-/
+    Kleinschreibung; „Unterordner“ nimmt Unterordner mit auf. Textdateien
+    öffnen scrollbar im Viewer (große Dateien nur als Anfang mit Hinweis),
+    PPM und BMP als Bild, PNG und unbekannte Typen mit klarer Meldung.
+    Unten: Neuer Ordner, Umbenennen, Kopieren, Ausschneiden, Einfügen,
+    Löschen (mit Nachfrage in den Papierkorb); im Papierkorb: Leeren (mit
+    Nachfrage), Öffnen, Umbenennen, endgültig Löschen. Strg-Klick schaltet
+    einzelne Einträge zur Auswahl, Umschalt-Klick wählt einen Bereich,
+    Rechtsklick öffnet das Kontextmenü. In Systemordnern wie `/etc` oder
+    `/bin` ist nur Lesen erlaubt (Meldung „Geschützter Ordner“).
 
 Hinweis: Windows-Partitionen werden erkannt und geschützt; eine echte
 Windows-Installation startet der Test nicht.
@@ -109,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.5.1 starten" wählen.
-- Stand 0.5.1: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.5.2 starten" wählen.
+- Stand 0.5.2: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -198,7 +216,40 @@ Windows-Installation startet der Test nicht.
   GRUB nach `/EFI/ValeOS` (mit NVRAM-Eintrag und `BOOTX64.EFI`-Fallback),
   danach startet das installierte System ohne ISO.
 - Ein privates Release mit ISO, `.sha256` und dieser Anleitung entsteht nur
-  bei Tag `v*`; für 0.5.1 ist kein Tag und kein Release vorgesehen.
+  bei Tag `v*`; für 0.5.2 ist kein Tag und kein Release vorgesehen.
+- Unit-Tests der Oberflächenlogik bauen: `gcc -O2 -Wall -Wextra -Werror
+  -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c -o
+  out/test_ui_logic` (0.5.2 hat die Dateien-Logik in eine eigene Datei
+  `src/ui_logic_files.c` gelegt; `tests/test_ui_logic_052.inc` wird von
+  `tests/test_ui_logic.c` eingebunden).
+
+### 0.5.2: Dateien-App
+
+Der E2E-Lauf prüft auf dem Live-System:
+
+- Startmenü-Suche „dateien“ → Enter öffnet das Fenster „Dateien“ mit dem
+  Startordner; die Beispieldateien aus dem ISO-Build (Dokumente, Bilder,
+  Downloads) sind sichtbar.
+- Auswahl per Klick, Umschalt-Klick (Bereich) und Strg-Klick (einzeln),
+  Rechtsklick-Kontextmenü öffnet und Esc schließt es.
+- Doppelklick auf „Dokumente“ öffnet den Ordner (Serial:
+  `valeos: files open dir="Dokumente"`), Doppelklick auf „Willkommen.txt“
+  zeigt den Text im Viewer (`files open name="Willkommen.txt" view=1`),
+  „Daten.bin“ zeigt die Meldung für unbekannte Typen (view=3).
+- Neuer Ordner „Testordner“ (Name tippen, Anlegen), Umbenennen in
+  „Berichte“, Kopieren von „Notizen.txt“ und Einfügen in „Projekte“.
+- Alt+Pfeil links/rechts wechselt zurück und vor, „Zurück“-Knopf, Pfad
+  `/tmp` in der Adressleiste, „Start“-Knopf.
+- Löschen mit Bestätigung (in den Papierkorb), Papierkorb öffnen, Leeren
+  mit Bestätigung.
+- Suche „rezept“ (Groß/Klein egal) und mit „Unterordner“ (findet
+  `Projekte/Rezept.txt`).
+- Bilder: „Muster.bmp“ und „Verlauf.ppm“ im Bild-Viewer
+  (`view=2`), Zurück und Fenster schließen.
+- Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
+  (Serial: `valeos: notify app="Dateien" kind=1`).
+- Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
+  `out/e2e-uefi/` (im CI-Log als Base64, in `out/evidence/` gesammelt).
 
 
 ### 0.5.1: Benachrichtigungen und Einstellungen
