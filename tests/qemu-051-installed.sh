@@ -27,11 +27,11 @@ python3 tests/qemu_actions.py capture "$D/18d-screen-tab.png"
 python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/18e-applied.png"
 grep -q "valeos: settings saved to" "$D/installed-serial.log" || { echo "SETTINGS NOT SAVED (INSTALLED)"; stop_vm; exit 1; }
-# Account: user name joris, password change nacht -> fenster51.
+# Account: user name benutzer, password change nacht -> fenster51.
 python3 tests/qemu_actions.py click 787 172; sleep 1
 python3 tests/qemu_actions.py click 268 247; sleep 0.5
 for i in 1 2 3 4 5 6; do python3 tests/qemu_actions.py key backspace; sleep 0.15; done
-python3 tests/qemu_actions.py type joris; sleep 0.5
+python3 tests/qemu_actions.py type benutzer; sleep 0.5
 python3 tests/qemu_actions.py click 248 365; sleep 0.5
 python3 tests/qemu_actions.py type nacht; sleep 0.5
 python3 tests/qemu_actions.py click 596 365; sleep 0.5
@@ -101,7 +101,7 @@ python3 tests/qemu_actions.py capture "$D/30b-back.png"
 # window instead: 12 hours must be highlighted again after Zurück.
 region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 88 274 452 314 800 "Zurück restores the persisted 12h format"
 # Idle timeout: 1 minute, applied, then no input for 68 s -> lock screen shows
-# clock and date in the stored format (English, 12h, seconds) and user joris.
+# clock and date in the stored format (English, 12h, seconds) and user benutzer.
 python3 tests/qemu_actions.py click 631 220; sleep 1
 python3 tests/qemu_actions.py click 290 294; sleep 1
 python3 tests/qemu_actions.py click 914 594; sleep 1
