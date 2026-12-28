@@ -146,6 +146,9 @@ enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_INSTALLING, IPAGE_RESULT };
 static int install_page = IPAGE_DISKS;
 static char install_title[32] = "Installation";
 static lv_obj_t *confirm_text, *confirm_btn, *confirm_hint;
+static lv_obj_t *confirm_pw, *confirm_pw_hint;
+static int confirm_active = 0;
+static char install_pw[UI_PW_MAX + 1];
 static char plan_id[64] = "";
 static char g_plan_msg[8192];
 static char result_ok[4] = "0";
@@ -296,8 +299,12 @@ static void settings_save(void);
 static void settings_page(lv_obj_t *c);
 static void help_page(lv_obj_t *c);
 static void lock_show(void);
+static void lock_show_login(void);
 static void lock_hide(void);
 static void lock_update_clock(void);
+static void lock_update_focus(void);
+static void lock_submit(void);
+static void lock_typed(void);
 static int lock_is_active(void);
 static void context_open(int x, int y);
 static void context_close(void);
@@ -320,4 +327,5 @@ static void install_async_cancel(void);
 #include "ui_pages.inc"
 #include "ui_desktop.inc"
 #include "ui_shell.inc"
+#include "ui_login.inc"
 #include "ui_runtime.inc"
