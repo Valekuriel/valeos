@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.6)
+# ValeOS testen (0.1.0-beta.7)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.6 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.7 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.6 starten" wählen.
-- Stand 0.1.0-beta.6: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.1.0-beta.7 starten" wählen.
+- Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -256,7 +256,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   `valeos: files dnd from="Bilder" to="..." n=1 copy=0|1 moved=1 failed=0`,
   Screenshots `d00-two-windows.png` bis `d04-one-window.png`; danach beide
   Fenster schließen.
-- Rückgängig, Auswahl (0.1.0-beta.6): Strg+Z nimmt die Kopie zurück
+- Rückgängig, Auswahl (ab 0.1.0-beta.6): Strg+Z nimmt die Kopie zurück
   (`valeos: files undo kind=copy n=1 ok=1 failed=0`), ein zweites Strg+Z
   das Verschieben (`valeos: files undo kind=move n=1 ok=1 failed=0`);
   Klick wählt eine Zeile (`valeos: files sel count=1 anchor=0`),
@@ -264,7 +264,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   Zeile um (`count=1 anchor=1`); Kopieren+Einfügen in denselben Ordner
   scheitert, lädt aber neu und die Auswahl bleibt
   (`valeos: files sel restored count=1`). Screenshots `u01`–`u06`.
-- Rückgängig Papierkorb, Strg+Umschalt (0.1.0-beta.6): Nach dem Löschen
+- Rückgängig Papierkorb, Strg+Umschalt (ab 0.1.0-beta.5): Nach dem Löschen
   von `Berichte` in den Papierkorb holt Strg+Z den Ordner zurück
   (`valeos: files undo kind=trash n=1 ok=1 failed=0`, Screenshot
   `u08-undo-trash.png`), danach wird er erneut gelöscht und der Papierkorb
@@ -273,7 +273,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   `Bilder`, Strg+Umschalt+Klick auf `Dokumente` ergänzt den Bereich
   (`valeos: files sel count=3 anchor=0`, Screenshot
   `u07-ctrl-shift-add.png`).
-- Tastatur in der Liste (0.1.0-beta.6): In Fenster 1 (`Bilder`: `Muster.bmp`,
+- Tastatur in der Liste (ab 0.1.0-beta.6): In Fenster 1 (`Bilder`: `Muster.bmp`,
   `Muster.png`, `Verlauf.ppm`) wählt Pos1 die erste Zeile
   (`valeos: files kb row=0 sel count=1 anchor=0`), Pfeil runter die zweite
   (`row=1 sel count=1 anchor=1`), Umschalt+Pfeil runter den Bereich
@@ -286,6 +286,23 @@ Der E2E-Lauf prüft auf dem Live-System:
   `u12-entf-done.png`, Meldung mit Hinweis "Strg+Z macht das rückgängig.");
   Strg+Z holt die Datei zurück (Screenshot `u13-entf-undo.png`, Zähler von
   `valeos: files undo kind=trash` steigt).
+- Papierkorb und Kontextmenue per Tastatur (0.1.0-beta.7): `Dateien` neu
+  oeffnen, in `Dokumente` `Berichte` in den Papierkorb loeschen, auf
+  `Papierkorb` klicken: die Liste zeigt Name, urspruenglichen Ort und
+  Zeitpunkt des Loeschens (Serial `valeos: files trash row=0 name="Berichte"
+  orig="/home/valeos/Dokumente/Berichte" when="..."`, Screenshot
+  `v01-trash-list.png`). Pos1 waehlt die erste Zeile
+  (`valeos: files kb row=0 sel count=1 anchor=0`), Umschalt+F10 oeffnet das
+  Kontextmenue (`valeos: files ctx key row=0 items=3`, Screenshot
+  `v02-ctx-key.png`), Pfeil runter und Enter die Rueckfrage "Endgueltig
+  loeschen?" (`v03-perm-confirm.png`); Esc bricht ab (`v04-perm-cancel.png`),
+  erneut Umschalt+F10, runter, Enter und "Ja, loeschen" (`v05`/`v06`,
+  `valeos: files trash delete n=1 ok=1`). Danach in `Startordner`
+  `Downloads` in den Papierkorb loeschen, `Papierkorb` oeffnen
+  (`v07-trash-entry.png`), "Papierkorb leeren" (`v08-empty-confirm.png`,
+  klare Rueckfrage) und bestaetigen (`v09-trash-empty.png`,
+  `valeos: files trash empty n=1 ok=1`), Fenster schliessen
+  (`v10-closed.png`).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
