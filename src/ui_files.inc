@@ -444,11 +444,11 @@ static void files_draw_toolbar(lv_obj_t *c) {
     make_btn(c, "Zurück", 8, 8, 72, 38, 0, fl_back_cb, NULL);
     make_btn(c, "Vor", 86, 8, 56, 38, 0, fl_fwd_cb, NULL);
     make_btn(c, "Start", 148, 8, 64, 38, 0, fl_home_cb, NULL);
-    fl_ta_path = fl_make_ta(c, 220, 8, CW - 560, 38, "Pfad eingeben", fl_path, fl_path_focus_cb, NULL);
-    fl_ta_search = fl_make_ta(c, CW - 332, 8, 190, 38, "Im Ordner suchen", fl_search, fl_search_focus_cb, fl_search_changed_cb);
+    fl_ta_path = fl_make_ta(c, 220, 8, CW - 580, 38, "Pfad eingeben", fl_path, fl_path_focus_cb, NULL);
+    fl_ta_search = fl_make_ta(c, CW - 352, 8, 176, 38, "Im Ordner suchen", fl_search, fl_search_focus_cb, fl_search_changed_cb);
     char rl[40];
     snprintf(rl, sizeof(rl), "Unterordner: %s", fl_recursive ? "An" : "Aus");
-    make_btn(c, rl, CW - 136, 8, 128, 38, fl_recursive, fl_recursive_cb, NULL);
+    make_btn(c, rl, CW - 168, 8, 160, 38, fl_recursive, fl_recursive_cb, NULL);
 }
 
 /* Path buttons ("/", "home", "valeos", ...). Clicking one jumps there. */
