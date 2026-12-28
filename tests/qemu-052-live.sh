@@ -411,8 +411,8 @@ python3 tests/qemu_actions.py dblclick 300 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/x06-text-long.png"
 grep -qF 'valeos: files text name="Langtext.txt" bytes=' "$D/live-serial.log" || { echo "TEXT LONG NOT LOGGED"; exit 1; }
 grep -qF 'trunc=1' "$D/live-serial.log" || { echo "TEXT TRUNC NOT LOGGED"; exit 1; }
-python3 tests/qemu_actions.py key pagedown; sleep 1
-python3 tests/qemu_actions.py key pagedown; sleep 1
+python3 tests/qemu_actions.py key pgdn; sleep 1
+python3 tests/qemu_actions.py key pgdn; sleep 1
 python3 tests/qemu_actions.py capture "$D/x07-text-scrolled.png"
 fail_if_same "$D/x06-text-long.png" "$D/x07-text-scrolled.png" "PageDown scrolls a long text file"
 SCROLL_Y=$(grep 'valeos: files view scroll' "$D/live-serial.log" | tail -1 | sed -n 's/.*y=\([0-9-]*\).*/\1/p')
