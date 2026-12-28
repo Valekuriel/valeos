@@ -187,6 +187,93 @@ static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
     return nt;
 }
 
+/* ---------- trash metadata (0.1.0-beta.7) ----------
+ * The trash folder keeps the deleted entries under their trash name. A hidden
+ * index file (one "name<TAB>original<TAB>time" line per entry) remembers
+ * where an entry came from and when it was deleted, so the trash view can show
+ * the original place and the deletion time. Entries without a record (for
+ * example from an older version) still show up with "-" in those columns. */
+static const char *fl_trash_meta_path(void) {
+    static char p[240];
+    snprintf(p, sizeof(p), "%s/.valeos-trash.tsv", files_trash());
+    return p;
+}
+
+static int fl_trash_meta_lookup(const char *name, char *orig, size_t on, long *when) {
+    if (orig && on) orig[0] = 0;
+    if (when) *when = 0;
+    if (!name || !name[0]) return 0;
+    FILE *f = fopen(fl_trash_meta_path(), "r");
+    if (!f) return 0;
+    char line[1400];
+    int found = 0;
+    while (fgets(line, sizeof(line), f)) {
+        char nm[UI_FILE_NAME], og[FL_TRASH_ORIG];
+        long w = 0;
+        if (ui_trash_meta_split(line, nm, sizeof(nm), og, sizeof(og), &w) != 0) continue;
+        if (strcmp(nm, name) != 0) continue;
+        if (orig && on) snprintf(orig, on, "%s", og);
+        if (when) *when = w;
+        found = 1;
+    }
+    fclose(f);
+    return found;
+}
+
+static void fl_trash_meta_fill(int n) {
+    for (int i = 0; i < FL_TRASH_META_MAX; i++) {
+        fl_trash_orig[i][0] = 0;
+        fl_trash_when[i][0] = 0;
+    }
+    for (int i = 0; i < n && i < FL_TRASH_META_MAX; i++) {
+        char orig[FL_TRASH_ORIG];
+        long when = 0;
+        if (fl_trash_meta_lookup(fl_entries[i].name, orig, sizeof(orig), &when)) {
+            if (orig[0]) snprintf(fl_trash_orig[i], FL_TRASH_ORIG, "%s", orig);
+            if (when > 0) ui_files_time(when, fl_trash_when[i], FL_TRASH_WHEN);
+        }
+    }
+    if (n > 0) {
+        fprintf(stderr, "valeos: files trash row=0 name=\"%s\" orig=\"%s\" when=\"%s\"\n", fl_entries[0].name,
+                fl_trash_orig[0][0] ? fl_trash_orig[0] : "-", fl_trash_when[0][0] ? fl_trash_when[0] : "-");
+        fflush(stderr);
+    }
+}
+
+static void fl_trash_meta_add(const char *name, const char *orig) {
+    if (!name || !name[0]) return;
+    char line[1400];
+    if (ui_trash_meta_format(name, orig ? orig : "", (long)time(NULL), line, sizeof(line)) != 0) return;
+    FILE *f = fopen(fl_trash_meta_path(), "a");
+    if (!f) return;
+    fprintf(f, "%s\n", line);
+    fclose(f);
+}
+
+static void fl_trash_meta_remove(const char *name) {
+    if (!name || !name[0]) return;
+    const char *mp = fl_trash_meta_path();
+    FILE *f = fopen(mp, "r");
+    if (!f) return;
+    char tmp[260];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", mp);
+    FILE *o = fopen(tmp, "w");
+    if (!o) { fclose(f); return; }
+    char line[1400];
+    int left = 0;
+    while (fgets(line, sizeof(line), f)) {
+        char nm[UI_FILE_NAME];
+        if (ui_trash_meta_split(line, nm, sizeof(nm), NULL, 0, NULL) != 0) continue;
+        if (strcmp(nm, name) == 0) continue;
+        fputs(line, o);
+        left++;
+    }
+    fclose(f);
+    if (fclose(o) != 0) { unlink(tmp); return; }
+    if (left == 0) unlink(tmp);
+    else rename(tmp, mp);
+}
+
 /* ---------- viewer ---------- */
 static void files_open_row(int idx) {
     if (idx < 0 || idx >= fl_count) return;
