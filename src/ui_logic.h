@@ -292,4 +292,110 @@ void ui_alt_tab_cancel(UiAltTab *at);
 typedef struct { const char *name; const char *keywords; } UiSearchItem;
 int ui_filter_items(const UiSearchItem *items, int count, const char *query, int *out_indices);
 
+/* ---------- files app (0.5.2) ---------- */
+#define UI_FILE_MAX 512
+#define UI_FILE_NAME 160
+typedef struct {
+    char name[UI_FILE_NAME]; /* base name, or relative path "Sub/Datei.txt" for search results */
+    int is_dir;
+    long long size;          /* bytes; 0 for directories */
+    long mtime;              /* Unix time */
+} UiFileEntry;
+
+enum { UI_SORT_NAME = 0, UI_SORT_SIZE = 1, UI_SORT_DATE = 2 };
+/* Sort entries: directories always before files; inside each group by key
+ * (NAME: case-insensitive, umlauts folded, byte-compare fallback; SIZE; DATE).
+ * desc reverses the order inside each group. Returns 0. */
+int ui_files_sort(UiFileEntry *e, int n, int key, int desc);
+
+/* Human readable size: "512 B", "1,5 KiB", "2,3 MiB", "1,2 GiB", "3,4 TiB"
+ * (1024 steps, one decimal from KiB on, German decimal comma, negative = "0 B"). */
+void ui_files_size(long long bytes, char *out, size_t n);
+
+/* Local time as "28.12.2026 08:15" (localtime_r). */
+void ui_files_time(long mtime, char *out, size_t n);
+
+/* 1 when the query is empty or is a case-insensitive substring of text,
+ * with German umlauts folded (ä→a, ö→o, ü→u, ß→ss; also for the query). */
+int ui_files_matches(const char *text, const char *query);
+
+/* Filter entries for the search field. Without recursive the base name is
+ * matched; with recursive the whole stored path (entry name) is matched, so
+ * "Projekte/Rezept.txt" matches both "rezept" and "projekte". Copies kept
+ * entries to out (at most max) and returns the kept count. query "" keeps all. */
+int ui_files_filter(const UiFileEntry *in, int n, const char *query, int recursive,
+                    UiFileEntry *out, int max);
+
+/* Normalise an absolute path: collapse "//", drop ".", resolve ".." against the
+ * parent (never above "/"), no trailing slash except root "/". Returns 0, or -1
+ * when the input is NULL, does not start with '/', or does not fit in out. */
+int ui_path_normalize(const char *in, char *out, size_t n);
+
+/* Join a directory and a single name ("/a" + "b" -> "/a/b", "/" + "b" -> "/b").
+ * Returns -1 when name is not valid (ui_name_valid) or the result is too long. */
+int ui_path_join(const char *dir, const char *name, char *out, size_t n);
+
+/* Parent directory of an absolute path ("/a/b" -> "/a", "/a" -> "/", "/" -> "/").
+ * Always NUL-terminated; if out is too small, writes "/". */
+void ui_path_parent(const char *path, char *out, size_t n);
+
+/* Last path component ("/a/b" -> "b"); a trailing slash stays on the pointer
+ * ("/a/" -> "a/"), "/" and "" return "". Pointer into path. */
+const char *ui_path_base(const char *path);
+
+/* 1 for a valid file name: 1..100 bytes, not "." or "..", no '/', no control
+ * characters (< 0x20 or 0x7f). */
+int ui_name_valid(const char *name);
+
+/* 1 when the (normalised) path is a writable location for the Files app:
+ * equal to or below /home, /root, /tmp, /var/tmp, /srv, /mnt, /media or
+ * /run/media. System folders such as /etc, /bin, /usr, /boot, /proc are 0. */
+int ui_files_writable(const char *path);
+
+/* 1 when the path may be shown/read by the Files app: everything except /proc,
+ * /sys and /dev, and /run is only readable for /run/media (and below). */
+int ui_files_readable(const char *path);
+
+#define UI_SEL_MAX 512
+typedef struct {
+    int n;                        /* number of rows */
+    int anchor;                   /* shift-click anchor, -1 = none */
+    unsigned char on[UI_SEL_MAX]; /* 1 = selected */
+} UiSelection;
+
+/* Multi-selection model. click: plain = select only idx; ctrl = toggle idx;
+ * ctrl+shift = add range anchor..idx; shift = replace selection with range
+ * anchor..idx (anchor unchanged, or idx when no valid anchor). anchor becomes
+ * idx for plain and ctrl clicks. idx out of range or n > UI_SEL_MAX is ignored. */
+void ui_sel_clear(UiSelection *s, int n);
+void ui_sel_click(UiSelection *s, int idx, int ctrl, int shift);
+int ui_sel_count(const UiSelection *s);
+int ui_sel_has(const UiSelection *s, int idx);
+void ui_sel_select_all(UiSelection *s);
+
+/* Free name inside the trash folder: "name", then "name (2)", "name (3)" ...
+ * For files with an extension the extension stays at the end ("bild (2).bmp").
+ * taken is the list of names already present in the trash. Truncates to fit. */
+void ui_trash_name(const char *name, const char *const *taken, int ntaken, char *out, size_t n);
+
+/* 1 when data looks like text: no NUL byte in the first 512 bytes and at most
+ * 30 % of those bytes are non-printable (allowed: tab, LF, CR, >= 0x20 except 0x7f). */
+int ui_files_is_text(const unsigned char *data, size_t n);
+
+/* Copy at most min(n, max_bytes) bytes of data into out (NUL-terminated, at most
+ * out_size-1 bytes). Never cuts a UTF-8 sequence in the middle (backs off
+ * trailing continuation bytes). *truncated = 1 when bytes were left out. */
+void ui_text_clip(const char *data, size_t n, char *out, size_t out_size, size_t max_bytes, int *truncated);
+
+typedef struct { int w, h; unsigned char *rgb; } UiImage; /* rgb = w*h*3 bytes, R,G,B */
+void ui_image_free(UiImage *img);
+/* Decode a binary PPM (P6, maxval 1..255, '#' comments allowed) or an
+ * uncompressed BMP (24 or 32 bpp, bottom-up or top-down, 4-byte row padding).
+ * Returns 0 and fills out (rgb = malloc), or -1 for unsupported/corrupt data
+ * (e.g. PNG), zero size, or more than 16 million pixels. */
+int ui_image_decode(const unsigned char *data, size_t n, UiImage *out);
+/* Nearest-neighbour scale so the image fits into max_w x max_h; never
+ * upscales (small images are copied unchanged). Returns 0, out->rgb = malloc. */
+int ui_image_fit(const UiImage *src, int max_w, int max_h, UiImage *out);
+
 #endif
