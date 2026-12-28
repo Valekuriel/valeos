@@ -134,6 +134,10 @@ static void lock_show_mode(int login) {
         context_close();
         if (start_open) start_menu_set_open(0);
     }
+    if (alt_tab.open) {
+        ui_alt_tab_cancel(&alt_tab);
+        alt_tab_overlay_hide();
+    }
     lock_login_mode = login ? 1 : 0;
     lock_active_flag = 1;
     anim_set(0);                  /* no dot timer behind the opaque lock screen */
@@ -220,6 +224,8 @@ static void lock_hide(void) {
     pointer_down = 0;
     shift_down = 0;
     meta_down = alt_down = meta_combo = 0;
+    ui_alt_tab_cancel(&alt_tab);
+    alt_tab_overlay_hide();
     hover_reset();
     kb_focus = NULL;
     update_chrome();
@@ -227,4 +233,3 @@ static void lock_hide(void) {
     fprintf(stderr, "valeos: %s\n", lock_login_mode ? "login ok" : "unlock ok");
     fflush(stderr);
 }
-
