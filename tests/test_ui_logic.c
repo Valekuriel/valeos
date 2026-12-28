@@ -254,6 +254,64 @@ int main(void) {
     CHECK(ui_lockout_fail(NULL, 0) == 0 && ui_lockout_tries_left(NULL, 0) == 0);
     CHECK(ui_lockout_ms_left(NULL, 0) == 0 && !ui_lockout_is_locked(NULL, 0));
 
+    /* ---------- ambient background dots ---------- */
+    UiDot dots[UI_ANIM_DOTS], dots2[UI_ANIM_DOTS];
+    const int AW = 1280, AH = 722, ADOT = 6;
+    ui_anim_init(dots, UI_ANIM_DOTS, AW, AH, ADOT);
+    ui_anim_init(dots2, UI_ANIM_DOTS, AW, AH, ADOT);
+    int dots_ok = 1, dot_moved[UI_ANIM_DOTS] = {0}, dot_flipped[UI_ANIM_DOTS] = {0};
+    int first_dx[UI_ANIM_DOTS];
+    for (int i = 0; i < UI_ANIM_DOTS; i++) {
+        UiDot *d = &dots[i];
+        first_dx[i] = d->dx;
+        if (d != &dots[i]) dots_ok = 0;
+        if (d->x < 0 || d->x > AW - ADOT || d->y < 0 || d->y > AH - ADOT) dots_ok = 0;
+        if (d->dx == 0) dots_ok = 0;
+        if (d->x != dots2[i].x || d->y != dots2[i].y || d->dx != dots2[i].dx || d->dy != dots2[i].dy) dots_ok = 0;
+    }
+    CHECK(dots_ok);
+    /* All dots start at different positions. */
+    for (int i = 0; i < UI_ANIM_DOTS; i++)
+        for (int j = i + 1; j < UI_ANIM_DOTS; j++)
+            CHECK(dots[i].x != dots[j].x || dots[i].y != dots[j].y);
+    /* Dots stay inside the work area on every step and bounce at the edges. */
+    for (int step = 0; step < 3000; step++) {
+        int px[UI_ANIM_DOTS], py[UI_ANIM_DOTS];
+        for (int i = 0; i < UI_ANIM_DOTS; i++) { px[i] = dots[i].x; py[i] = dots[i].y; }
+        ui_anim_step(dots, UI_ANIM_DOTS, AW, AH, ADOT);
+        for (int i = 0; i < UI_ANIM_DOTS; i++) {
+            UiDot *d = &dots[i];
+            if (d->x < 0 || d->x > AW - ADOT || d->y < 0 || d->y > AH - ADOT) dots_ok = 0;
+            if (d->x != px[i] || d->y != py[i]) dot_moved[i] = 1;
+            if (d->dx != first_dx[i] && !dot_flipped[i]) dot_flipped[i] = 1;
+            /* A step moves at most one pixel in each direction (calm motion). */
+            int step_x = d->x - px[i], step_y = d->y - py[i];
+            if (step_x < -1 || step_x > 1 || step_y < -1 || step_y > 1) dots_ok = 0;
+        }
+    }
+    CHECK(dots_ok);
+    int moved_n = 0, flipped_n = 0;
+    for (int i = 0; i < UI_ANIM_DOTS; i++) { moved_n += dot_moved[i]; flipped_n += dot_flipped[i]; }
+    CHECK(moved_n == UI_ANIM_DOTS);
+    CHECK(flipped_n > 0);          /* at least one dot bounced instead of wrapping */
+    /* A dot exactly on the right edge is reflected, not teleported. */
+    UiDot edge = { AW - ADOT, 10, 1, 0 };
+    ui_anim_step(&edge, 1, AW, AH, ADOT);
+    CHECK(edge.x == AW - ADOT && edge.dx == -1);
+    edge.x = 0; edge.dx = -1;
+    ui_anim_step(&edge, 1, AW, AH, ADOT);
+    CHECK(edge.x == 0 && edge.dx == 1);
+    /* Area smaller than a dot: the dot stays at 0,0 and does not crash. */
+    UiDot tiny[UI_ANIM_DOTS];
+    ui_anim_init(tiny, UI_ANIM_DOTS, 3, 3, ADOT);
+    for (int step = 0; step < 10; step++) ui_anim_step(tiny, UI_ANIM_DOTS, 3, 3, ADOT);
+    for (int i = 0; i < UI_ANIM_DOTS; i++) CHECK(tiny[i].x == 0 && tiny[i].y == 0);
+    ui_anim_init(NULL, UI_ANIM_DOTS, AW, AH, ADOT);
+    ui_anim_init(dots, 0, AW, AH, ADOT);
+    ui_anim_step(NULL, UI_ANIM_DOTS, AW, AH, ADOT);
+    ui_anim_step(dots, -1, AW, AH, ADOT);
+    ui_anim_step(dots, UI_ANIM_DOTS, 1280, 722, 0);   /* size 0 treated as 1 */
+
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
         return 1;
