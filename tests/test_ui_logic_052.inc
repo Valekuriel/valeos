@@ -219,7 +219,7 @@
         ui_sel_click(&sel, -1, 1, 0);
         CHECK(ui_sel_count(&sel) == 1 && sel.anchor == 3);
         CHECK(!ui_sel_has(&sel, 99) && !ui_sel_has(&sel, -1));
-        ui_sel_clear(&sel, 5 + 10);
+        ui_sel_clear(&sel, UI_SEL_MAX + 10);
         CHECK(sel.n == UI_SEL_MAX);
         ui_sel_clear(&sel, -3);
         CHECK(sel.n == 0 && ui_sel_count(&sel) == 0);
