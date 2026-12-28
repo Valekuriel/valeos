@@ -38,6 +38,9 @@ if [ ! -e /dev/fb0 ]; then
   while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
 fi
 echo "valeos: fb: $(cat /proc/fb 2>/dev/null | tr '\n' ';') t=$(uptime_s)"
+echo "valeos-dbg: dmesg=$(dmesg 2>/dev/null | grep -iE 'bochs|simple|efifb|efi framebuffer|Console:' | tr '\n' '|' | cut -c1-1800)"
+echo "valeos-dbg: mods=$(lsmod 2>/dev/null | grep -E '^(bochs|simpledrm|efifb|drm)' | tr '\n' ';')"
+echo "valeos-dbg: fbbytes=$(dd if=/dev/fb0 bs=4096 count=1 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
 FB_REAL=""
 for f in /sys/class/graphics/fb*; do
   [ -e "$f" ] || continue

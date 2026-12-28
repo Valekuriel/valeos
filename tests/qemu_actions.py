@@ -130,7 +130,10 @@ def capture(path):
     ppm = path + ".ppm"
     if os.path.exists(ppm): os.unlink(ppm)
     q = QMP()
-    try: q.cmd("screendump", {"filename": os.path.abspath(ppm)})
+    try:
+        args = {"filename": os.path.abspath(ppm)}
+        if DEVICE: args["device"] = DEVICE
+        q.cmd("screendump", args)
     finally: q.close()
     for _ in range(50):
         if os.path.exists(ppm) and os.path.getsize(ppm) > 0: break
