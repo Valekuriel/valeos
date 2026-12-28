@@ -1029,6 +1029,89 @@ static void files_empty_trash(void) {
     files_reload();
 }
 
+/* Bring entries from the trash back to their original place (0.1.0-beta.8).
+ * row >= 0 restores exactly that row (context menu); row < 0 restores the
+ * selected rows (action bar button). The original place comes from the trash
+ * index. Missing parent folders inside the home tree are created again; an
+ * entry that already exists there is not overwritten. */
+static void fl_restore_rows(int row) {
+    if (!files_in_trash()) return;
+    int tried = 0, done = 0, first_err = 0;
+    char errname[UI_FILE_NAME] = "", errmsg[200] = "";
+    char firstrest[UI_FILE_NAME] = "";
+    for (int i = 0; i < fl_count; i++) {
+        if (row >= 0 ? i != row : !ui_sel_has(&fl_sel, i)) continue;
+        tried++;
+        const char *name = fl_entries[i].name;
+        char orig[FL_TRASH_ORIG];
+        long when = 0;
+        if (!fl_trash_meta_lookup(name, orig, sizeof(orig), &when) || !orig[0]) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der ursprüngliche Ort ist nicht bekannt."); }
+            continue;
+        }
+        char srcp[700];
+        if (ui_path_join(files_trash(), name, srcp, sizeof(srcp)) != 0) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der Name ist zu lang."); }
+            continue;
+        }
+        const char *base = ui_path_base(orig);
+        char parent[700];
+        fl_copy(parent, sizeof(parent), orig);
+        char *sl = strrchr(parent, '/');
+        if (!base[0] || !sl) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der Ursprungsort ist ungültig."); }
+            continue;
+        }
+        if (sl == parent) sl[1] = 0; else *sl = 0;
+        if (!ui_files_writable(parent)) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der ursprüngliche Ordner ist geschützt."); }
+            continue;
+        }
+        struct stat st;
+        if (stat(parent, &st) != 0) {
+            if (mkdir(parent, 0755) != 0) {
+                if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der ursprüngliche Ordner fehlt."); }
+                continue;
+            }
+        } else if (!S_ISDIR(st.st_mode)) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der Ursprungsort ist kein Ordner."); }
+            continue;
+        }
+        if (lstat(orig, &st) == 0) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Am ursprünglichen Ort gibt es den Eintrag schon."); }
+            continue;
+        }
+        int ok = rename(srcp, orig) == 0;
+        if (!ok) {
+            int e = errno;
+            if (e == EXDEV && fl_copy_tree(srcp, orig, 0) == 0 && fl_remove_tree(srcp, 0) == 0) ok = 1;
+            else if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), fl_errtext(e)); }
+        }
+        if (ok) {
+            done++;
+            if (!firstrest[0]) fl_copy(firstrest, sizeof(firstrest), name);
+            fl_trash_meta_remove(name);
+        }
+    }
+    fprintf(stderr, "valeos: files trash restore n=%d ok=%d\n", tried, done);
+    fflush(stderr);
+    char body[340];
+    if (first_err && done == 0) {
+        snprintf(body, sizeof(body), "\"%s\": %s", errname, errmsg);
+        fl_say("Wiederherstellen fehlgeschlagen", body, 2);
+    } else if (first_err) {
+        snprintf(body, sizeof(body), "%d Einträge wiederhergestellt, \"%s\" nicht: %s", done, errname, errmsg);
+        fl_say("Teilweise wiederhergestellt", body, 0);
+    } else if (done == 1) {
+        snprintf(body, sizeof(body), "\"%s\" wurde wiederhergestellt.", firstrest);
+        fl_say("Wiederhergestellt", body, 1);
+    } else if (done > 1) {
+        snprintf(body, sizeof(body), "%d Einträge wurden wiederhergestellt.", done);
+        fl_say("Wiederhergestellt", body, 1);
+    }
+    files_reload();
+}
+
 static void files_dialog_ok(void) {
     int mode = fl_dialog_mode;
     if (!mode) return;
