@@ -134,21 +134,21 @@ int main(void) {
                        "show_seconds=0\nsound=1\nvolume=60\ntimeout_min=0\nlang=0\nuser=valeos\n"));
     /* 0.5.1 keys survive a write/read round trip. */
     CHECK(ui_settings_parse("taskbar_top=1\nshow_seconds=1\nsound=0\nvolume=85\n"
-                            "timeout_min=5\nlang=1\nuser=Joris\n", &st) == 0);
+                            "timeout_min=5\nlang=1\nuser=Valekuriel\n", &st) == 0);
     CHECK(st.taskbar_top == 1 && st.show_seconds == 1 && st.sound == 0 && st.volume == 85);
-    CHECK(st.timeout_min == 5 && st.lang == 1 && !strcmp(st.user, "Joris"));
+    CHECK(st.timeout_min == 5 && st.lang == 1 && !strcmp(st.user, "Valekuriel"));
     ui_settings_format(&st, sfmt, sizeof(sfmt));
     UiSettings rt;
     CHECK(ui_settings_parse(sfmt, &rt) == 0);
     CHECK(rt.taskbar_top == 1 && rt.show_seconds == 1 && rt.sound == 0 && rt.volume == 85);
-    CHECK(rt.timeout_min == 5 && rt.lang == 1 && !strcmp(rt.user, "Joris"));
+    CHECK(rt.timeout_min == 5 && rt.lang == 1 && !strcmp(rt.user, "Valekuriel"));
     /* Bad values fall back to the defaults; user names are filtered. */
     CHECK(ui_settings_parse("volume=150\ntimeout_min=7\ntaskbar_top=9\nlang=5\nuser=Jo ris!\n", &st) == 0);
     CHECK(st.volume == 60 && st.timeout_min == 0 && st.taskbar_top == 1 && st.lang == 1);
     CHECK(!strcmp(st.user, "Jo"));
     CHECK(ui_settings_parse("user=\n", &st) == 0 && !strcmp(st.user, "valeos"));
     CHECK(ui_settings_parse("user=abcdefghijklmnopqrstuvwxyz\n", &st) == 0 && strlen(st.user) == UI_USER_MAX);
-    CHECK(ui_user_valid("Joris") && ui_user_valid("a.b-c_1") && ui_user_valid("abcdefghijklmnopqrst"));
+    CHECK(ui_user_valid("Valekuriel") && ui_user_valid("a.b-c_1") && ui_user_valid("abcdefghijklmnopqrst"));
     CHECK(!ui_user_valid("") && !ui_user_valid("abc def") && !ui_user_valid("abcdefghijklmnopqrstu"));
     CHECK(!ui_user_valid("a!b") && !ui_user_valid(NULL));
     CHECK(ui_settings_parse("theme=9\npattern=8\nanim=7\nclock12=0\naccent=zzzzzz\n", &st) == 0);
