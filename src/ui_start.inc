@@ -216,6 +216,20 @@ static void desktop_click_cb(lv_event_t *e) {
 
 static void start_menu_consume_cb(lv_event_t *e) { (void)e; }
 
+/* Context menu of the start search (0.1.0-beta.8): opened by the menu key or
+ * Shift+F10 while the start menu is open. Enter opens the selected hit (or the
+ * first), "Suche leeren" clears the query and shows the tiles again. */
+static int start_ctx_keyboard(void) {
+    if (!start_open || context_is_open || lock_is_active() || !start_menu) return 0;
+    const int acts[2] = { CTX_SEARCH_OPEN, CTX_SEARCH_CLEAR };
+    const char *labs[2] = { "Öffnen", "Suche leeren" };
+    context_popup(START_W - 272, WORK_TOP + 118, acts, labs, 2);
+    ctx_win_id = -1;
+    fprintf(stderr, "valeos: start ctx key items=2\n");
+    fflush(stderr);
+    return 1;
+}
+
 static void start_menu_set_open(int open) {
     if (!start_menu) return;
     context_close();
