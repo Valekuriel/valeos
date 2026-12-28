@@ -94,6 +94,10 @@ printf '\000\001\002\377\376\375ValeOS-Bin\000\020\021\022\023\024\025\026\027' 
 cat > /home/valeos/Downloads/README.txt <<'EOF'
 Hier landen neue Downloads.
 EOF
+# 0.1.0-beta.8: long text file for the text viewer (about 13 KiB, more than
+# the 8 KiB preview limit). It sits in the home folder, not in Dokumente or
+# Downloads, so the fixed row indexes of the other checks stay the same.
+awk 'BEGIN{for(i=1;i<=220;i++) printf "Zeile %03d: ValeOS Langtext zum Scrollen und Lesen langer Dateien.\n", i}' > /home/valeos/Langtext.txt
 # Sample images: every byte stays below 128 so busybox awk (UTF-8 aware) writes
 # exactly one byte per %c; larger values would be encoded as two bytes.
 awk 'BEGIN{printf "P6\n64 40\n255\n"; for(y=0;y<40;y++) for(x=0;x<64;x++) printf "%c%c%c", 40+x, 30+y*2, 50+x }' > /home/valeos/Bilder/Verlauf.ppm
