@@ -106,7 +106,6 @@ python3 tests/qemu_actions.py capture "$D/f19-home-again.png"
 fail_if_same "$D/f18-tmp.png" "$D/f19-home-again.png" "Start button returns to the home folder"
 # Delete Berichte (Dokumente: Berichte row 0) into the trash with confirmation.
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
-python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py click 678 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f20-delete-confirm.png"
