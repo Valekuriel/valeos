@@ -1,4 +1,4 @@
-# ValeOS Performance-Messung (0.4.4 → 0.5.0)
+# ValeOS Performance-Messung (0.4.4 → 0.1.0-beta.1)
 
 Stand: 28.12.2026. Alle Werte sind mit den eingebauten Zählern gemessen;
 keine Schätzung. QEMU läuft ohne Hardwarebeschleunigung (TCG) und ist
@@ -168,7 +168,7 @@ Uhr-/Status-Updates). Beim Ziehen wird pro Zeigerschritt genau einmal neu
 gezeichnet (47 Flushes in 1 s), die Aufweckvorgänge kommen vom 25-ms-Takt.
 
 
-## 0.5.1: Benachrichtigungen und Einstellungen
+## Vor 0.1.0-beta.1: Benachrichtigungen und Einstellungen (0.5.1)
 
 Kein neuer Dauer-Timer: Das Benachrichtigungszentrum wird nur bei Bedarf
 gebaut, der Toast-Timer existiert nur, solange ein Toast sichtbar ist, und
@@ -189,7 +189,7 @@ Die Zahl der gefluteten Pixel im Leerlauf steigt von 72 176 auf 74 736
 Keine Phase ist schlechter als in Lauf 57; die Aufweckungen liegen im
 Rahmen der Lauf-zu-Lauf-Schwankung (17–19 statt fest 18).
 
-## 0.5.2: Dateien-App
+## Vor 0.1.0-beta.1: Dateien-App (0.5.2)
 
 Die Dateien-App bringt keinen neuen Dauer-Timer mit. Sie zeichnet nur bei
 Eingaben neu (Klick, Tippen, Ordnerwechsel) und kostet im Leerlauf nichts,
@@ -213,6 +213,26 @@ belegt, nicht pro Aktion. Flushes und Pixel sind unverändert, die
 Aufweckvorgänge liegen in der bekannten Schwankung von ±2 bis ±4 (Lauf
 60: 19/19 aus, 36/37 an). Keine Phase ist messbar schlechter als in
 Lauf 59.
+
+## 0.1.0-beta.1 (Lauf 66, Commit b15f92e)
+
+Erster Stand der neuen Beta-Reihe (Nummerierung neu, Inhalt wie 0.5.2 plus
+Korrekturen). Host-Benchmark aus Lauf 66 (`ubuntu-24.04`-Runner):
+
+| Phase | Lauf 64 (0.5.2) | Lauf 66 (0.1.0-beta.1) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7376 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7460 kB |
+| Leerlauf, 3 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7460 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7544 kB |
+| Ziehen, 1 s, Animation aus | 39 Aufweckungen, 47 Flushes, 38 Schritte | 41 Aufweckungen, 47 Flushes, 38 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 35 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 35 Aufweckungen, 66 Flushes, 91 566 Pixel | 37 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 47 Aufweckungen, 77 Flushes, 36 Schritte | 48 Aufweckungen, 77 Flushes, 36 Schritte |
+
+Flushes, Pixel und Schrittweiten sind identisch mit Lauf 64, die
+Aufweckvorgänge liegen in der bekannten Schwankung von ±2 bis ±3, der RSS
+im Leerlauf bei 7,4–7,5 MB (Lauf 64: 7,4 MB). Die neuen Knopfabstände und
+die Mehrfachauswahl ändern nichts am Leerlauf; keine Phase ist messbar
+schlechter.
 
 ## Grenzen der Messung
 
