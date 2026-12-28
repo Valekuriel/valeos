@@ -362,7 +362,9 @@ python3 tests/qemu_actions.py key tab; sleep 0.6
 python3 tests/qemu_actions.py key esc; sleep 0.6
 python3 tests/qemu_actions.py keyup alt; sleep 1
 python3 tests/qemu_actions.py capture "$D/w15-alttab-cancelled.png"
-fail_if_same "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" "Esc cancels Alt+Tab without switching"
+# Esc must cancel: the screen after cancelling equals the screen before
+# opening the overview (same active window, no overview), so it must NOT change.
+fail_if_changed "$D/w14-alttab-quick.png" "$D/w15-alttab-cancelled.png" "Esc cancels Alt+Tab without switching"
 
 # Resize by edges: right edge in, left edge in, minimum width, bottom edge up.
 python3 tests/qemu_actions.py drag 1213 400 1113 400; sleep 1
