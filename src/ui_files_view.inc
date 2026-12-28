@@ -550,12 +550,8 @@ static void files_dialog_build(lv_obj_t *c) {
     int input_mode = (fl_dialog_mode == 1 || fl_dialog_mode == 2);
     if (input_mode) {
         make_label(p, msg, 20, 44, 440, 34, C_MUTED, &valeos_font_14);
-        fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_input_focus_cb, NULL);
-        if (fl_dialog_mode == 1) {
-            lv_textarea_set_placeholder_text(fl_input_ta, "Ordnername");
-        } else {
-            lv_textarea_set_text(fl_input_ta, fl_pending);
-        }
+        fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_dialog_mode == 1 ? "Ordnername" : "Neuer Name",
+                                 fl_dialog_mode == 2 ? fl_pending : "", fl_input_focus_cb, NULL);
         if (fl_input_ta) {
             kb_focus = fl_input_ta;
             fl_kb_which = 3;
