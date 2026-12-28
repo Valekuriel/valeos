@@ -152,9 +152,10 @@ fail_if_same "$D/07d2-theme-restored.png" "$D/07p-pattern-blocks.png" "wallpaper
 python3 tests/qemu_actions.py click 176 288; sleep 1
 python3 tests/qemu_actions.py capture "$D/07u0-raster.png"
 fail_if_same "$D/07p-pattern-blocks.png" "$D/07u0-raster.png" "wallpaper pattern raster"
-# Ambient background: off by default. Switch it on, close settings and check
-# that the six dots move; switch it off again and check the desktop stays still.
-python3 tests/qemu_actions.py click 236 460; sleep 1
+# Ambient background: off by default. Switch it on ("An" at 143,441), close
+# settings and check that the six dots move; switch it off again ("Aus" at
+# 280,441) and check the desktop stays still.
+python3 tests/qemu_actions.py click 143 441; sleep 1
 python3 tests/qemu_actions.py capture "$D/07u1-anim-on.png"
 fail_if_same "$D/07u0-raster.png" "$D/07u1-anim-on.png" "animation on button"
 python3 tests/qemu_actions.py click 87 91; sleep 2
@@ -165,7 +166,7 @@ region_changed "$D/07u2-desktop-a.png" "$D/07u3-desktop-b.png" 80 40 1200 400 20
 # Reopen settings from the desktop icon (third icon) and choose "Aus".
 python3 tests/qemu_actions.py click 66 273; sleep 2
 python3 tests/qemu_actions.py capture "$D/07u3b-settings-again.png"
-python3 tests/qemu_actions.py click 368 460; sleep 1
+python3 tests/qemu_actions.py click 280 441; sleep 1
 python3 tests/qemu_actions.py capture "$D/07u4-anim-off.png"
 fail_if_same "$D/07u3b-settings-again.png" "$D/07u4-anim-off.png" "animation off button"
 python3 tests/qemu_actions.py click 87 91; sleep 2
