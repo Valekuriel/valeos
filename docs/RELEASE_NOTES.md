@@ -1,15 +1,46 @@
-# ValeOS 0.1.0-beta.2
+# ValeOS 0.1.0-beta.3
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Zweiter Stand der Beta-Reihe (`0.1.0-beta.1` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.2-amd64.iso` und `.sha256`), dazu
+Dritter Stand der Beta-Reihe (`0.1.0-beta.2` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.3-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.2
+## Neu in 0.1.0-beta.3
+
+- **Zwei Dateien-Fenster gleichzeitig.** Die App kann zweimal offen sein:
+  einmal über Kachel, Desktop-Symbol oder Suche `dateien` geöffnet, öffnet
+  derselbe Weg ein zweites Fenster (`Dateien 2`, kleiner unten rechts),
+  danach wechselt der Aufruf zwischen beiden. Der gesamte Zustand (Pfad,
+  Verlauf, Einträge, Auswahl, Sortierung, Suche, Ansicht, Dialog,
+  Zwischenablage, Text-/Bilddaten, Drag-Zustand) liegt jetzt pro Fenster in
+  `src/ui_files_state.h` (`FilesWin`, zwei Kontexte) statt in globalen
+  Variablen; die Oberfläche setzt den Kontext aus dem Fenster, das das
+  Ereignis auslöst. Tastatur (Adressleiste, Suche, Dialog, Alt+Pfeil, Esc,
+  Kontextmenü) wirkt auf das aktive Dateien-Fenster.
+- **Drag and Drop zwischen den Fenstern.** Eine Zeile oder die ganze
+  Auswahl mit der linken Taste auf das andere Dateien-Fenster ziehen und
+  dort loslassen: ohne Strg wird verschoben, mit Strg kopiert; fällt die
+  Datei auf einen Ordner-Eintrag des Zielfensters, ist dieser Ordner das
+  Ziel, sonst der dort angezeigte Ordner. Gleicher Ordner oder ungültiges
+  Ziel: nichts passiert. Namen, die im Ziel schon existieren, werden nicht
+  überschrieben. Meldungen auf Deutsch („Verschoben“, „Kopiert“,
+  teilweise, Fehler), beide Fenster laden danach neu; der Quellliste
+  scrollt während des Ziehens nicht weg. Die Entscheidung (gleicher Ordner
+  / verschieben / kopieren) steht als `ui_dnd_plan` in
+  `src/ui_logic_files.c` und ist unit-getestet; das Ziehen selbst liegt in
+  `src/ui_files_dnd.inc`.
+- **E2E (BIOS und UEFI):** zweites Fenster öffnen, Verschieben, gleicher
+  Ordner ohne Wirkung, Strg-Kopie in einen Ordner, beide Fenster schließen
+  (Serial: `valeos: files dnd from=... to=... n=1 copy=0 moved=1 failed=0`),
+  neue Screenshots `d00`–`d04`.
+- **Tastatur:** Kopieren/Ausschneiden/Einfügen über die Aktionsleiste und
+  das Kontextmenü funktioniert unverändert weiter.
+
+## Enthalten aus 0.1.0-beta.2
 
 - **PNG-Vorschau im Bildbetrachter.** Der eigene Bild-Dekoder in
   `src/ui_logic_files.c` liest jetzt auch PNG: zlib/DEFLATE selbst
@@ -27,13 +58,13 @@ dieses Releases (`valeos-0.1.0-beta.2-amd64.iso` und `.sha256`), dazu
   erzeugt; der BIOS- und UEFI-E2E öffnen es und prüfen `view=2`.
 - **Unit-Test-Ausgabe** nennt die neue Version.
 
-## Korrekturen in 0.1.0-beta.2
+## Enthalten aus 0.1.0-beta.1 (Korrekturen)
 
 - **Files-E2E:** die Klickpunkte für die Aktionsleiste rechneten den
   Fensterursprung (x = 64) nicht mit und lagen 64 Pixel zu weit links;
   korrigiert, der BIOS-Lauf 66 ist damit grün.
 
-## Enthalten aus 0.1.0-beta.1
+## Enthalten aus 0.1.0-beta.1 (Dateien-App)
 
 - **Dateien-App** als eigenes Fenster (Kachel und Suchtreffer `dateien`,
   fünftes Desktop-Symbol): Seitenleiste (Startordner, Dokumente, Bilder,
@@ -85,9 +116,9 @@ dieses Releases (`valeos-0.1.0-beta.2-amd64.iso` und `.sha256`), dazu
   Installer gewählte Passwort.
 - PNG: nur 8 Bit, nicht verschränkt, Alpha wird ignoriert; Interlaced- und
   16-Bit-PNGs werden mit klarer Meldung abgelehnt.
-- Ziehen und Ablegen von Dateien (Drag and Drop) zwischen Fenstern oder
-  auf Ordner gibt es noch nicht; Dateien werden über Kopieren/Ausschneiden
-  und Einfügen bewegt.
+- Ziehen und Ablegen geht zwischen den beiden Dateien-Fenstern (auf einen
+  Ordner-Eintrag oder in den angezeigten Ordner), nicht auf Desktop-Symbole,
+  die Seitenleiste oder andere Fenster.
 - Das Netzwerkfenster zeigt nur den Status der Anschlüsse aus
   `/sys/class/net`; der App-Store ist noch nicht gebaut
   ([docs/STORE.md](STORE.md)).

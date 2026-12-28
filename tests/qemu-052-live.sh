@@ -1,10 +1,11 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.2): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.3): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
-# with subfolders. Sourced by qemu-install.sh. Starts and ends on the plain
-# desktop (bottom taskbar, default settings, no window open).
+# with subfolders, second Files window and drag and drop between both windows.
+# Sourced by qemu-install.sh. Starts and ends on the plain desktop (bottom
+# taskbar, default settings, no window open).
 # ---- Files app ----
 python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
@@ -151,7 +152,41 @@ python3 tests/qemu_actions.py dblclick 300 308; sleep 2
 python3 tests/qemu_actions.py capture "$D/f30-ppm.png"
 grep -qF 'valeos: files open name="Verlauf.ppm" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
-# Close the Files window: back to the plain desktop.
+# Drag and drop between two Files windows (0.1.0-beta.3). Window 1 shows
+# Bilder (Muster.bmp row 0, Muster.png row 1). Opening Dateien again from the
+# start menu adds a second, smaller window (480,200,736,536) with the home
+# folder: Bilder row 0, Dokumente row 1, Downloads row 2.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py capture "$D/d00-two-windows.png"
+fail_if_same "$D/f30-ppm.png" "$D/d00-two-windows.png" "second Dateien window opens"
+# Move: drag Muster.bmp (row 0 of window 1, visible strip x=320, y=236) onto
+# the empty lower area of window 2 (list below the rows) = home folder.
+python3 tests/qemu_actions.py drag 320 236 900 600; sleep 3
+python3 tests/qemu_actions.py capture "$D/d01-moved.png"
+fail_if_same "$D/d00-two-windows.png" "$D/d01-moved.png" "drag moves the file out of Bilder"
+grep -qF 'valeos: files dnd from="Bilder" to="valeos" n=1 copy=0 moved=1 failed=0' "$D/live-serial.log" || { echo "DRAG MOVE NOT LOGGED"; exit 1; }
+# Same folder: drag Muster.png (row 0 after the move) onto the Bilder row of
+# window 2 (row 0: y=352+14=366); nothing happens and no new log line appears.
+COUNT_BEFORE=$(grep -c 'valeos: files dnd' "$D/live-serial.log")
+python3 tests/qemu_actions.py drag 320 236 800 366; sleep 3
+python3 tests/qemu_actions.py capture "$D/d02-same-folder.png"
+COUNT_AFTER=$(grep -c 'valeos: files dnd' "$D/live-serial.log")
+[ "$COUNT_BEFORE" = "$COUNT_AFTER" ] || { echo "SAME FOLDER DROP DID SOMETHING"; exit 1; }
+# Copy: hold Ctrl and drag the remaining Muster.png onto the Downloads row of
+# window 2 (row 2: y=352+60+14=426).
+python3 tests/qemu_actions.py keydown ctrl; sleep 0.2
+python3 tests/qemu_actions.py drag 320 236 800 426; sleep 3
+python3 tests/qemu_actions.py keyup ctrl; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/d03-copied.png"
+grep -qF 'valeos: files dnd from="Bilder" to="Downloads" n=1 copy=1 moved=1 failed=0' "$D/live-serial.log" || { echo "DRAG COPY NOT LOGGED"; exit 1; }
+# Close window 2 (its close button at 480+16, 200+15), then window 1: back to
+# the plain desktop.
+python3 tests/qemu_actions.py click 500 215; sleep 2
+python3 tests/qemu_actions.py capture "$D/d04-one-window.png"
+fail_if_same "$D/d03-copied.png" "$D/d04-one-window.png" "closing the second Dateien window"
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/f31-closed.png"
-fail_if_same "$D/f30-ppm.png" "$D/f31-closed.png" "close button returns to the desktop"
+fail_if_same "$D/d04-one-window.png" "$D/f31-closed.png" "close button returns to the desktop"

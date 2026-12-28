@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.2)
+# ValeOS testen (0.1.0-beta.3)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.2 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.3 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,8 +127,8 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.2 starten" wählen.
-- Stand 0.1.0-beta.2: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
+- GRUB-Eintrag "ValeOS 0.1.0-beta.3 starten" wählen.
+- Stand 0.1.0-beta.3: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
 - Ursache des früheren Fehlers „CLICK NOT REGISTERED: install tile“: Der Klick
@@ -247,6 +247,15 @@ Der E2E-Lauf prüft auf dem Live-System:
   `Projekte/Rezept.txt`).
 - Bilder: „Muster.bmp“, „Muster.png“ und „Verlauf.ppm“ im Bild-Viewer
   (`view=2`, PNG seit 0.1.0-beta.2), Zurück und Fenster schließen.
+- Zwei Dateien-Fenster und Drag and Drop: „Dateien“ erneut öffnen (zweites
+  Fenster `Dateien 2` unten rechts, zeigt den Startordner), `Muster.bmp` aus
+  Fenster 1 in den freien Bereich von Fenster 2 ziehen (verschoben nach
+  Dateien/Startordner), `Muster.png` auf den Ordner `Bilder` in Fenster 2
+  ziehen (gleicher Ordner, nichts passiert), mit gehaltener Strg auf
+  `Downloads` ziehen (kopiert); Serial jeweils
+  `valeos: files dnd from="Bilder" to="..." n=1 copy=0|1 moved=1 failed=0`,
+  Screenshots `d00-two-windows.png` bis `d04-one-window.png`; danach beide
+  Fenster schließen.
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
