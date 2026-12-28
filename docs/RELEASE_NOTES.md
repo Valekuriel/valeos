@@ -1,18 +1,39 @@
-# ValeOS 0.1.0-beta.1
+# ValeOS 0.1.0-beta.2
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Erster Stand der neuen Beta-Reihe. Die Nummerierung beginnt neu bei
-`0.1.0-beta.1`; danach zählt jede Veröffentlichung genau +1
-(`0.1.0-beta.2`, ..., `0.1.0`, `0.1.1`, ...). Inhaltlich entspricht sie
-der 0.5.2 plus den Korrekturen unten. Die ISO liegt als Asset dieses
-Releases (`valeos-0.1.0-beta.1-amd64.iso` und `.sha256`), dazu
+Zweiter Stand der Beta-Reihe (`0.1.0-beta.1` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.2-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.1
+## Neu in 0.1.0-beta.2
+
+- **PNG-Vorschau im Bildbetrachter.** Der eigene Bild-Dekoder in
+  `src/ui_logic_files.c` liest jetzt auch PNG: zlib/DEFLATE selbst
+  entpackt (gespeicherte, feste und dynamische Huffman-Blöcke), Filter
+  0–4 (None, Sub, Up, Average, Paeth), 8 Bit tief, Farbtypen 0 (Grau),
+  2 (RGB), 3 (Palette mit PLTE), 4 (Grau + Alpha), 6 (RGBA); Alpha wird
+  ignoriert, transparente Pixel werden wie RGB gezeigt. Nicht unterstützt
+  und mit klarer Meldung abgelehnt: verschränkte (Adam7) Bilder, andere
+  Bittiefen, unbekannte Farbtypen, kaputte oder abgeschnittene Dateien,
+  Bilder über 4096 Pixel Kantenlänge oder 24 MB Rohdaten. Keine neue
+  Abhängigkeit, alles in reinem C, unit-getestet mit festen Byte-Folgen
+  (alle fünf Filter, gespeicherter/fester/dynamischer Block, Palette,
+  Grau, RGBA) und sieben Fehlerfällen.
+- **Beispielbild im Live-System:** `Bilder/Muster.png` wird beim ISO-Bau
+  erzeugt; der BIOS- und UEFI-E2E öffnen es und prüfen `view=2`.
+- **Unit-Test-Ausgabe** nennt die neue Version.
+
+## Korrekturen in 0.1.0-beta.2
+
+- **Files-E2E:** die Klickpunkte für die Aktionsleiste rechneten den
+  Fensterursprung (x = 64) nicht mit und lagen 64 Pixel zu weit links;
+  korrigiert, der BIOS-Lauf 66 ist damit grün.
+
+## Enthalten aus 0.1.0-beta.1
 
 - **Dateien-App** als eigenes Fenster (Kachel und Suchtreffer `dateien`,
   fünftes Desktop-Symbol): Seitenleiste (Startordner, Dokumente, Bilder,
@@ -21,12 +42,16 @@ Releases (`valeos-0.1.0-beta.1-amd64.iso` und `.sha256`), dazu
   Zurück/Vor/Start (Knopf, Alt+Pfeil, Alt+Pos1), editierbare Adressleiste,
   Pfad-Krümel, Suche (Groß/Klein egal, Schalter „Unterordner“),
   Text-Viewer (scrollbar, große Dateien nur als Anfang mit Hinweis),
-  Bildanzeige für PPM (P6) und BMP (24/32 Bit, unkomprimiert), PNG mit
-  klarer Meldung, Neuer Ordner, Umbenennen, Kopieren, Ausschneiden,
-  Einfügen, Löschen in den Papierkorb, Papierkorb leeren, Mehrfachauswahl
-  mit Strg/Umschalt, Rechtsklick-Kontextmenü. Systemordner wie `/etc` und
-  `/bin` sind nur lesbar. Die Logik liegt in `src/ui_logic_files.c`
-  (Schnittstelle `src/ui_logic.h`), unit-getestet.
+  Bildanzeige für PPM (P6), BMP (24/32 Bit, unkomprimiert) und PNG,
+  Neuer Ordner, Umbenennen, Kopieren, Ausschneiden, Einfügen, Löschen in
+  den Papierkorb, Papierkorb leeren, Mehrfachauswahl mit Strg/Umschalt,
+  Rechtsklick-Kontextmenü. Kopieren und Ausschneiden gelten für die ganze
+  Auswahl (bis zu 16 Einträge), Einfügen meldet „N verschoben/kopiert“
+  oder teilweise Fehler. Die Knöpfe der Aktionsleiste haben 10 px Abstand.
+  Systemordner wie `/etc` und `/bin` sind nur lesbar; die Logik liegt in
+  `src/ui_logic_files.c` (Schnittstelle `src/ui_logic.h`), unit-getestet.
+- **Anführungszeichen:** alle Texte der Oberfläche nutzen ASCII-Zeichen
+  (die Schrift kennt keine typografischen Anführungszeichen).
 - **Benachrichtigungszentrum** (Klick auf die Uhr: letzte Meldungen,
   einzeln oder alle löschen, „Nicht stören“, Toast unten rechts) und
   **sechs Einstellungsseiten** mit Vorschau, Übernehmen, Zurück und
@@ -34,10 +59,9 @@ Releases (`valeos-0.1.0-beta.1-amd64.iso` und `.sha256`), dazu
   Muster, Animation, Taskleiste unten/oben, Akzent), Uhr & Datum (12/24 h,
   Sekunden), Ton (an/aus, Lautstärke), Bildschirm (Leerlauf-Sperre,
   Sprache), Konto (Benutzername, Passwort ändern) und Standard.
-- **Fenster und Taskleiste:** jede offene App hat eine Schaltfläche mit
-  Symbol und Titel (Klick holt nach vorn, Klick auf die aktive minimiert,
-  Rechtsklick öffnet Minimieren/Wiederherstellen/Schließen, Überfahren
-  zeigt eine Vorschau). Drei Fensterknöpfe, Doppelklick auf die
+- **Fenster und Taskleiste:** Schaltflächen mit Symbol und Titel
+  (Rechtsklick öffnet Minimieren/Wiederherstellen/Schließen, Überfahren
+  zeigt eine Vorschau), drei Fensterknöpfe, Doppelklick auf die
   Titelleiste, Größe an den Rändern ziehen (Mindestgröße 420×260),
   Andocken links/rechts, Maximieren am oberen Rand, Alt+Tab-Übersicht,
   Startmenü-Suche über Anwendungen und Einstellungsseiten.
@@ -51,34 +75,19 @@ Releases (`valeos-0.1.0-beta.1-amd64.iso` und `.sha256`), dazu
 - **Installation** mit Lösch-Bestätigung, Passwortabfrage, Fortschritt,
   GRUB für BIOS und UEFI (GPT/ESP), Start des installierten Systems ohne
   ISO.
-
-## Korrekturen in 0.1.0-beta.1
-
-- **Aktionsleiste der Dateien-App:** die Knöpfe haben jetzt 10 px Abstand
-  statt aneinanderzustoßen.
-- **Mehrfachauswahl:** Kopieren und Ausschneiden gelten für die ganze
-  Auswahl (bis zu 16 Einträge; die Zwischenablage hält absolute Pfade).
-  Einfügen meldet „N verschoben/kopiert“ oder teilweise Fehler; beim
-  Ausschneiden bleiben nicht verschiebbare Einträge in der Zwischenablage.
-  Umbenennen mit mehr als einem ausgewählten Eintrag erklärt, dass nur
-  einer umbenannt werden kann.
-- **Anführungszeichen:** alle Texte der Oberfläche nutzen jetzt einfache
-  ASCII-Anführungszeichen und Bindestriche (die Schrift kennt keine
-  typografischen Zeichen); „Nicht stören“, die Lautstärke-Hilfe und der
-  Vorschau-Hinweis in den Einstellungen zeigten vorher leere Kästchen.
-- **Anonymisierung:** der Vorname des Autors kommt nicht mehr im Repo vor;
+- **Anonymisierung:** der Vorname des Autors kommt nicht im Repo vor;
   Testkonto und Doku-Beispiele heißen `benutzer` bzw. `Valekuriel`.
-- **Release-Bau:** der Workflow kann ein Release auch von Hand auslösen
-  (`release: true`, legt Tag `v<VERSION>` am gebauten Commit an, Beta-Stände
-  als Vorabversion) und weiterhin über einen Tag-Push `v*`.
 
 ## Bekannte Grenzen
 
 - Das Live-System hat das dokumentierte Standardpasswort `valeos` und ist
   damit kein geschützter Betrieb; das installierte System nutzt das im
   Installer gewählte Passwort.
-- PNG-Bilder zeigen im Bildbetrachter noch eine klare Meldung statt des
-  Bildes (PPM und BMP werden angezeigt).
+- PNG: nur 8 Bit, nicht verschränkt, Alpha wird ignoriert; Interlaced- und
+  16-Bit-PNGs werden mit klarer Meldung abgelehnt.
+- Ziehen und Ablegen von Dateien (Drag and Drop) zwischen Fenstern oder
+  auf Ordner gibt es noch nicht; Dateien werden über Kopieren/Ausschneiden
+  und Einfügen bewegt.
 - Das Netzwerkfenster zeigt nur den Status der Anschlüsse aus
   `/sys/class/net`; der App-Store ist noch nicht gebaut
   ([docs/STORE.md](STORE.md)).
