@@ -312,6 +312,313 @@ int main(void) {
     ui_anim_step(dots, -1, AW, AH, ADOT);
     ui_anim_step(dots, UI_ANIM_DOTS, 1280, 722, 0);   /* size 0 treated as 1 */
 
+
+    /* ---------- window manager ---------- */
+    UiWinMan wm;
+    UiRect r0 = { 64, 70, 1152, 642 };
+    UiRect r1 = { 200, 150, 800, 500 };
+    UiRect bad = { 0, 0, 0, 0 };
+    ui_wm_init(&wm);
+    CHECK(wm.active == -1 && wm.nz == 0 && wm.nmru == 0);
+    CHECK(ui_wm_open(&wm, 0, bad) == -1);
+    CHECK(ui_wm_open(&wm, -1, r0) == -1 && ui_wm_open(&wm, UI_WIN_MAX, r0) == -1);
+    CHECK(ui_wm_open(&wm, 0, r0) == 0);
+    CHECK(wm.w[0].exists && !wm.w[0].minimized && !wm.w[0].maximized && wm.w[0].snap == 0);
+    CHECK(wm.active == 0 && wm.nz == 1 && wm.z[0] == 0 && wm.nmru == 1 && wm.mru[0] == 0);
+    CHECK(wm.w[0].cur.x == 64 && wm.w[0].cur.y == 70 && wm.w[0].cur.w == 1152 && wm.w[0].cur.h == 642);
+
+    /* Open front to back: the newest window is active and on top. */
+    CHECK(ui_wm_open(&wm, 1, r1) == 0);
+    CHECK(wm.active == 1 && wm.nz == 2 && wm.z[0] == 0 && wm.z[1] == 1);
+    CHECK(wm.nmru == 2 && wm.mru[0] == 1 && wm.mru[1] == 0);
+    CHECK(ui_wm_open(&wm, 2, r0) == 0);
+    CHECK(wm.active == 2 && wm.nz == 3 && wm.z[2] == 2);
+    CHECK(wm.nmru == 3 && wm.mru[0] == 2 && wm.mru[1] == 1 && wm.mru[2] == 0);
+
+    /* Focus raises to the top of the z-order and the front of the MRU list. */
+    ui_wm_focus(&wm, 0);
+    CHECK(wm.active == 0 && wm.z[0] == 1 && wm.z[1] == 2 && wm.z[2] == 0 && wm.nz == 3);
+    CHECK(wm.mru[0] == 0 && wm.mru[1] == 2 && wm.mru[2] == 1);
+    /* Opening an existing window just focuses it (no duplicate). */
+    CHECK(ui_wm_open(&wm, 1, r1) == 0);
+    CHECK(wm.active == 1 && wm.nz == 3 && wm.z[2] == 1 && wm.nmru == 3);
+    CHECK(wm.w[1].cur.x == 200 && wm.w[1].cur.w == 800);
+    /* Focus on a missing or invalid window changes nothing. */
+    ui_wm_focus(&wm, 5);
+    CHECK(wm.active == 1 && wm.nz == 3);
+    ui_wm_focus(&wm, -1);
+    CHECK(wm.active == 1);
+
+    /* Closing the active window hands focus to the next one below it. */
+    ui_wm_focus(&wm, 2);
+    CHECK(wm.z[2] == 2 && wm.mru[0] == 2);
+    ui_wm_close(&wm, 2);
+    CHECK(!wm.w[2].exists && wm.nz == 2 && wm.nmru == 2);
+    CHECK(wm.active == 1 && wm.mru[0] == 1 && wm.mru[1] == 0);
+    /* Closing a background window keeps the active one. */
+    CHECK(ui_wm_open(&wm, 3, r1) == 0);
+    ui_wm_focus(&wm, 0);
+    ui_wm_close(&wm, 3);
+    CHECK(wm.active == 0 && wm.nz == 2 && wm.nmru == 2);
+    /* Closing a missing window is a no-op. */
+    ui_wm_close(&wm, 3);
+    CHECK(wm.active == 0 && wm.nz == 2);
+
+    /* Minimize the active window: the next open window below becomes active. */
+    CHECK(ui_wm_open(&wm, 2, r0) == 0);   /* z: 1,0,2; mru: 2,0,1 */
+    ui_wm_minimize(&wm, 2);
+    CHECK(wm.w[2].minimized && wm.active == 0 && wm.mru[0] == 0 && wm.mru[1] == 2 && wm.mru[2] == 1);
+    CHECK(wm.nz == 3);
+    /* Minimizing a background window does not change the active one. */
+    ui_wm_minimize(&wm, 2);
+    CHECK(wm.w[2].minimized && wm.active == 0);
+    /* Minimizing the last visible window leaves no active window. */
+    ui_wm_minimize(&wm, 0);
+    CHECK(wm.active == 1);
+    ui_wm_minimize(&wm, 1);
+    CHECK(wm.active == -1 && wm.w[0].minimized && wm.w[1].minimized && wm.w[2].minimized);
+
+    /* Taskbar clicks: minimized -> restore, active -> minimize, other -> focus. */
+    ui_wm_focus(&wm, 2);                       /* z: 1,0,2; active 2 */
+    CHECK(wm.active == 2 && !wm.w[2].minimized);
+    ui_wm_focus(&wm, 1);
+    CHECK(wm.active == 1 && wm.z[2] == 1 && !wm.w[1].minimized);
+    ui_wm_task_click(&wm, 2);                  /* background window: focus */
+    CHECK(wm.active == 2 && wm.z[2] == 2 && wm.mru[0] == 2);
+    ui_wm_task_click(&wm, 2);                  /* active: minimize */
+    CHECK(wm.w[2].minimized && wm.active == 1);
+    CHECK(wm.mru[0] == 1 && wm.mru[1] == 2);
+    ui_wm_task_click(&wm, 2);                  /* minimized: restore */
+    CHECK(!wm.w[2].minimized && wm.active == 2 && wm.z[2] == 2);
+    ui_wm_task_click(&wm, 6);                  /* missing window: no-op */
+    CHECK(wm.active == 2);
+    ui_wm_minimize_all(&wm);
+    CHECK(wm.active == -1 && wm.w[0].minimized && wm.w[1].minimized && wm.w[2].minimized);
+    ui_wm_task_click(&wm, 0);
+    CHECK(wm.active == 0 && !wm.w[0].minimized && wm.w[1].minimized && wm.w[2].minimized);
+
+    /* Snap: left half, right half, maximized, and back to the saved rect. */
+    ui_wm_init(&wm);
+    CHECK(ui_wm_open(&wm, 0, r0) == 0);
+    ui_wm_snap(&wm, 0, UI_SNAP_LEFT, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 0 && wm.w[0].cur.y == 30 && wm.w[0].cur.w == 640 && wm.w[0].cur.h == 722);
+    CHECK(wm.w[0].snap == UI_SNAP_LEFT && !wm.w[0].maximized);
+    CHECK(wm.w[0].restore.x == 64 && wm.w[0].restore.w == 1152);
+    ui_wm_snap(&wm, 0, UI_SNAP_RIGHT, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 640 && wm.w[0].cur.w == 640 && wm.w[0].snap == UI_SNAP_RIGHT);
+    CHECK(wm.w[0].restore.x == 64 && wm.w[0].restore.w == 1152);
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 0 && wm.w[0].cur.y == 30 && wm.w[0].cur.w == 1280 && wm.w[0].cur.h == 722);
+    CHECK(wm.w[0].maximized && wm.w[0].snap == 0);
+    ui_wm_snap(&wm, 0, UI_SNAP_NONE, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 64 && wm.w[0].cur.y == 70 && wm.w[0].cur.w == 1152 && wm.w[0].cur.h == 642);
+    CHECK(!wm.w[0].maximized && wm.w[0].snap == 0);
+    /* Restore without a previous snap changes nothing. */
+    ui_wm_snap(&wm, 0, UI_SNAP_NONE, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 64 && wm.w[0].cur.w == 1152);
+    /* Maximize directly, then restore. */
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    CHECK(wm.w[0].maximized && wm.w[0].cur.w == 1280);
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    CHECK(wm.w[0].maximized && wm.w[0].cur.w == 1280 && wm.w[0].restore.w == 1152);
+    ui_wm_snap(&wm, 0, UI_SNAP_NONE, 1280, 800, 30, 48);
+    CHECK(!wm.w[0].maximized && wm.w[0].cur.w == 1152);
+    /* A restore rect that no longer fits the screen is clamped. */
+    ui_wm_init(&wm);
+    UiRect off = { 900, 500, 500, 400 };
+    CHECK(ui_wm_open(&wm, 0, off) == 0);
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    ui_wm_snap(&wm, 0, UI_SNAP_NONE, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 780 && wm.w[0].cur.y == 352 && wm.w[0].cur.w == 500 && wm.w[0].cur.h == 400);
+    /* Unknown edges and missing windows do not change anything. */
+    ui_wm_snap(&wm, 0, 99, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 780 && !wm.w[0].maximized);
+    ui_wm_snap(&wm, 4, UI_SNAP_MAX, 1280, 800, 30, 48);
+    CHECK(!wm.w[4].exists);
+
+    /* Dragging: stays inside the work area (never under the taskbar). */
+    ui_wm_init(&wm);
+    CHECK(ui_wm_open(&wm, 0, r0) == 0);
+    ui_wm_move(&wm, 0, 40, 20, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 104 && wm.w[0].cur.y == 90);
+    ui_wm_move(&wm, 0, -500, -500, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 0 && wm.w[0].cur.y == 30);
+    ui_wm_move(&wm, 0, 5000, 5000, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 128 && wm.w[0].cur.y == 110);
+    /* Snapped or maximized windows do not move. */
+    ui_wm_snap(&wm, 0, UI_SNAP_RIGHT, 1280, 800, 30, 48);
+    ui_wm_move(&wm, 0, -100, 50, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 640 && wm.w[0].cur.y == 30);
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    ui_wm_move(&wm, 0, -100, 50, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 0 && wm.w[0].cur.y == 30);
+
+    /* Resize from each edge and corner, with minimum and maximum limits. */
+    ui_wm_init(&wm);
+    CHECK(ui_wm_open(&wm, 0, r0) == 0);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, -100, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 64 && wm.w[0].cur.y == 70 && wm.w[0].cur.w == 1052 && wm.w[0].cur.h == 642);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, 500, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.w == 1216);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, -2000, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.w == 420 && wm.w[0].cur.x == 64);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, 732, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.w == 1152);
+    ui_wm_resize(&wm, 0, UI_RESIZE_LEFT, 100, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 164 && wm.w[0].cur.w == 1052);
+    ui_wm_resize(&wm, 0, UI_RESIZE_LEFT, 2000, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 796 && wm.w[0].cur.w == 420);   /* right edge stays at 1216 */
+    ui_wm_resize(&wm, 0, UI_RESIZE_LEFT, -100, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 696 && wm.w[0].cur.w == 520);
+    ui_wm_resize(&wm, 0, UI_RESIZE_LEFT, -5000, 0, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 0 && wm.w[0].cur.w == 1216);
+    ui_wm_resize(&wm, 0, UI_RESIZE_BOTTOM, 0, -500, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.h == 260 && wm.w[0].cur.y == 70);
+    ui_wm_resize(&wm, 0, UI_RESIZE_BOTTOM, 0, 5000, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.h == 682);   /* 800 - 48 - 70: stops above the taskbar */
+    /* Bottom edge is now at 70 + 682 = 752 (right above the taskbar). */
+    ui_wm_resize(&wm, 0, UI_RESIZE_TOP, 0, 100, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.y == 170 && wm.w[0].cur.h == 582);   /* bottom edge stays */
+    ui_wm_resize(&wm, 0, UI_RESIZE_TOP, 0, 2000, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.y == 492 && wm.w[0].cur.h == 260);
+    ui_wm_resize(&wm, 0, UI_RESIZE_TOP, 0, -5000, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.y == 30 && wm.w[0].cur.h == 722);    /* stops below the top bar */
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT | UI_RESIZE_BOTTOM, -2000, -2000, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.w == 420 && wm.w[0].cur.h == 260);
+    /* Zero delta, no edges, snapped window: no change. */
+    int rx = wm.w[0].cur.x, ry = wm.w[0].cur.y, rw2 = wm.w[0].cur.w, rh2 = wm.w[0].cur.h;
+    ui_wm_resize(&wm, 0, 0, 50, 50, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == rx && wm.w[0].cur.y == ry && wm.w[0].cur.w == rw2 && wm.w[0].cur.h == rh2);
+    ui_wm_snap(&wm, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT | UI_RESIZE_BOTTOM, -200, -200, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.w == 1280 && wm.w[0].cur.h == 722);
+    /* Snap regions when a title-bar drag is released. */
+    CHECK(ui_wm_drop_edge(0, 300, 1280, 30) == UI_SNAP_LEFT);
+    CHECK(ui_wm_drop_edge(6, 300, 1280, 30) == UI_SNAP_LEFT);
+    CHECK(ui_wm_drop_edge(7, 300, 1280, 30) == UI_SNAP_NONE);
+    CHECK(ui_wm_drop_edge(1273, 300, 1280, 30) == UI_SNAP_RIGHT);
+    CHECK(ui_wm_drop_edge(1272, 300, 1280, 30) == UI_SNAP_NONE);
+    CHECK(ui_wm_drop_edge(640, 30, 1280, 30) == UI_SNAP_MAX);
+    CHECK(ui_wm_drop_edge(640, 32, 1280, 30) == UI_SNAP_MAX);
+    CHECK(ui_wm_drop_edge(640, 33, 1280, 30) == UI_SNAP_NONE);
+    CHECK(ui_wm_drop_edge(2, 31, 1280, 30) == UI_SNAP_LEFT);   /* left edge wins in the corner */
+
+    /* Alt+Tab: MRU order, hold and tap, quick tap, Esc cancel. */
+    ui_wm_init(&wm);
+    CHECK(ui_wm_open(&wm, 0, r0) == 0 && ui_wm_open(&wm, 1, r1) == 0 && ui_wm_open(&wm, 2, r0) == 0);
+    CHECK(wm.active == 2 && wm.mru[0] == 2 && wm.mru[1] == 1 && wm.mru[2] == 0);
+    UiAltTab at;
+    /* MRU is [2, 1, 0], active 2. The first Tab selects the previous window. */
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(at.open && ui_alt_tab_selected(&wm, &at) == 1);
+    ui_alt_tab_next(&wm, &at, 1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 0);
+    ui_alt_tab_next(&wm, &at, 1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 2);
+    ui_alt_tab_next(&wm, &at, 1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 1);                 /* wraps around */
+    ui_alt_tab_next(&wm, &at, -1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 2);
+    ui_alt_tab_next(&wm, &at, -1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 0);                 /* Shift+Tab goes back */
+    CHECK(ui_alt_tab_commit(&wm, &at) == 0);
+    CHECK(!at.open && wm.active == 0 && wm.z[2] == 0);
+    CHECK(wm.mru[0] == 0 && wm.mru[1] == 2 && wm.mru[2] == 1);
+    /* Quick tap: one Tab and release switches to the previous window. */
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 2);
+    CHECK(ui_alt_tab_commit(&wm, &at) == 2);
+    CHECK(wm.active == 2 && wm.z[2] == 2);
+    CHECK(wm.mru[0] == 2 && wm.mru[1] == 0 && wm.mru[2] == 1);
+    /* Hold and tap twice: second previous window, then commit. */
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 0);
+    ui_alt_tab_next(&wm, &at, 1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 1);
+    CHECK(ui_alt_tab_commit(&wm, &at) == 1);
+    CHECK(wm.active == 1 && wm.z[2] == 1 && wm.mru[0] == 1 && wm.mru[1] == 2 && wm.mru[2] == 0);
+    /* Esc cancels: selection is discarded and nothing is focused. */
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 2);
+    ui_alt_tab_cancel(&at);
+    CHECK(!at.open && ui_alt_tab_selected(&wm, &at) == -1);
+    CHECK(wm.active == 1 && wm.mru[0] == 1 && wm.z[2] == 1);
+    /* Minimized windows stay in the Alt+Tab list and come back when chosen. */
+    ui_wm_minimize(&wm, 0);
+    ui_alt_tab_begin(&wm, &at);
+    ui_alt_tab_next(&wm, &at, 1);
+    CHECK(ui_alt_tab_selected(&wm, &at) == 0);
+    CHECK(ui_alt_tab_commit(&wm, &at) == 0);
+    CHECK(wm.active == 0 && !wm.w[0].minimized && wm.z[2] == 0);
+    /* All minimized (no active window): the first Tab picks the most recent. */
+    ui_wm_minimize(&wm, 0);
+    ui_wm_minimize(&wm, 1);
+    ui_wm_minimize(&wm, 2);
+    CHECK(wm.active == -1 && wm.nmru == 3);
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(at.open && ui_alt_tab_selected(&wm, &at) == wm.mru[0]);
+    CHECK(ui_alt_tab_commit(&wm, &at) == wm.mru[0]);
+    /* Empty manager and NULL arguments are safe. */
+    ui_wm_init(&wm);
+    ui_alt_tab_begin(&wm, &at);
+    CHECK(!at.open && ui_alt_tab_commit(&wm, &at) == -1);
+    ui_alt_tab_next(&wm, &at, 1);
+    ui_alt_tab_cancel(NULL);
+    ui_alt_tab_next(NULL, NULL, 1);
+    CHECK(ui_alt_tab_selected(NULL, NULL) == -1);
+    ui_wm_init(NULL);
+    ui_wm_open(NULL, 0, r0);
+    ui_wm_close(NULL, 0);
+    ui_wm_focus(NULL, 0);
+    ui_wm_minimize(NULL, 0);
+    ui_wm_minimize_all(NULL);
+    ui_wm_task_click(NULL, 0);
+    ui_wm_snap(NULL, 0, UI_SNAP_MAX, 1280, 800, 30, 48);
+    ui_wm_move(NULL, 0, 1, 1, 800, 600, 30, 48);
+    ui_wm_resize(NULL, 0, UI_RESIZE_RIGHT, 1, 1, 800, 600, 30, 48);
+    ui_alt_tab_begin(NULL, &at);
+    ui_wm_init(&wm);
+    ui_wm_open(&wm, 0, r0);
+    ui_wm_move(&wm, 0, 10, 10, 1280, 800, 30, 48);
+    ui_wm_resize(&wm, 0, UI_RESIZE_RIGHT, 10, 10, 1280, 800, 30, 48);
+    CHECK(wm.w[0].cur.x == 74 && wm.w[0].cur.w == 1162);
+
+    /* ---------- start menu search over apps and settings pages ---------- */
+    static const UiSearchItem sitems[] = {
+        {"Installieren", "installation partition loeschen löschen festplatte disk"},
+        {"Laufwerke", "laufwerke platten partitionen pruefen disks"},
+        {"System", "version kernel speicher firmware info"},
+        {"Einstellungen", "hintergrund uhrzeit akzent"},
+        {"Netzwerk", "netz lan internet verbindung status"},
+        {"App-Store", "store flathub apps"},
+        {"Hilfe", "hilfe shortcuts tastatur maus"},
+        {"Sperren", "lock bildschirm"},
+        {"Ton", "einstellungen hintergrund-ton dunkelgrau anthrazit warm"},
+        {"Hintergrund", "einstellungen hintergrundbild raster streifen bloecke ruhig"},
+        {"Uhrzeit", "einstellungen uhrzeit-format 24 12 stunden"},
+        {"Animation", "einstellungen bewegter hintergrund punkte dots"},
+        {"Akzentfarbe", "einstellungen akzent rgb palette bernstein"},
+    };
+    const int SI = (int)(sizeof(sitems) / sizeof(sitems[0]));
+    int so[16];
+    CHECK(ui_filter_items(sitems, SI, "netzwerk", so) == 1 && so[0] == 4);
+    CHECK(ui_filter_items(sitems, SI, "Netz", so) == 1 && so[0] == 4);
+    CHECK(ui_filter_items(sitems, SI, "ton", so) == 1 && so[0] == 8);
+    CHECK(ui_filter_items(sitems, SI, "sperren", so) == 1 && so[0] == 7);
+    CHECK(ui_filter_items(sitems, SI, "hintergrund", so) == 4);
+    CHECK(so[0] == 3 && so[1] == 8 && so[2] == 9 && so[3] == 11);
+    CHECK(ui_filter_items(sitems, SI, "uhr", so) == 2 && so[0] == 3 && so[1] == 10);
+    CHECK(ui_filter_items(sitems, SI, "AKZENT", so) == 2 && so[0] == 3 && so[1] == 12);
+    CHECK(ui_filter_items(sitems, SI, "loeschen", so) == 1 && so[0] == 0);
+    CHECK(ui_filter_items(sitems, SI, "löschen", so) == 1 && so[0] == 0);
+    CHECK(ui_filter_items(sitems, SI, "loschen", so) == 1 && so[0] == 0);
+    CHECK(ui_filter_items(sitems, SI, "xyz", so) == 0);
+    CHECK(ui_filter_items(sitems, SI, "", so) == SI);
+    CHECK(ui_filter_items(sitems, SI, "store", so) == 1 && so[0] == 5);
+    CHECK(ui_filter_items(NULL, SI, "ton", so) == 0);
+    CHECK(ui_filter_items(sitems, SI, "ton", NULL) == 0);
+    CHECK(ui_filter_items(sitems, 0, "ton", so) == 0);
+
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
         return 1;
