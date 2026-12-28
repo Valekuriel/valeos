@@ -40,12 +40,12 @@ python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f02-dokumente.png"
 fail_if_same "$D/f01f-context-closed.png" "$D/f02-dokumente.png" "double click opens the folder Dokumente"
-grep -q 'valeos: files open dir=\"Dokumente\"' "$D/live-serial.log" || { echo "FOLDER OPEN NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files open dir="Dokumente"' "$D/live-serial.log" || { echo "FOLDER OPEN NOT LOGGED"; exit 1; }
 # Rows: Projekte (0), Daten.bin (1), Notizen.txt (2), Willkommen.txt (3).
 python3 tests/qemu_actions.py dblclick 300 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/f03-text-viewer.png"
 fail_if_same "$D/f02-dokumente.png" "$D/f03-text-viewer.png" "double click opens the text viewer"
-grep -q 'valeos: files open name=\"Willkommen.txt\" view=1' "$D/live-serial.log" || { echo "TEXT VIEW NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files open name="Willkommen.txt" view=1' "$D/live-serial.log" || { echo "TEXT VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/f04-back-list.png"
 fail_if_same "$D/f03-text-viewer.png" "$D/f04-back-list.png" "viewer back returns to the list"
@@ -53,7 +53,7 @@ fail_if_same "$D/f03-text-viewer.png" "$D/f04-back-list.png" "viewer back return
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f05-unknown-type.png"
 fail_if_same "$D/f04-back-list.png" "$D/f05-unknown-type.png" "unknown file type message"
-grep -q 'valeos: files open name=\"Daten.bin\" view=3' "$D/live-serial.log" || { echo "UNKNOWN TYPE NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files open name="Daten.bin" view=3' "$D/live-serial.log" || { echo "UNKNOWN TYPE NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 # New folder through the dialog (keyboard focus is in the name field).
 python3 tests/qemu_actions.py click 134 692; sleep 1
@@ -64,7 +64,7 @@ fail_if_same "$D/f06-new-dialog.png" "$D/f07-new-typed.png" "typing into the new
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/f08-folder-created.png"
 fail_if_same "$D/f07-new-typed.png" "$D/f08-folder-created.png" "new folder is created"
-grep -q 'valeos: notify app=\"Dateien\" kind=1' "$D/live-serial.log" || { echo "NEW FOLDER NOT NOTIFIED"; exit 1; }
+grep -qF 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log" || { echo "NEW FOLDER NOT NOTIFIED"; exit 1; }
 # Rows now: Projekte (0), Testordner (1), Daten.bin (2), Notizen.txt (3), Willkommen.txt (4).
 python3 tests/qemu_actions.py click 300 278; sleep 1
 python3 tests/qemu_actions.py click 258 692; sleep 1
@@ -106,6 +106,7 @@ python3 tests/qemu_actions.py capture "$D/f19-home-again.png"
 fail_if_same "$D/f18-tmp.png" "$D/f19-home-again.png" "Start button returns to the home folder"
 # Delete Berichte (Dokumente: Berichte row 0) into the trash with confirmation.
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
+python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py click 678 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f20-delete-confirm.png"
@@ -140,11 +141,11 @@ python3 tests/qemu_actions.py capture "$D/f28-bilder.png"
 python3 tests/qemu_actions.py dblclick 300 248; sleep 2
 python3 tests/qemu_actions.py capture "$D/f29-bmp.png"
 fail_if_same "$D/f28-bilder.png" "$D/f29-bmp.png" "BMP opens in the image viewer"
-grep -q 'valeos: files open name=\"Muster.bmp\" view=2' "$D/live-serial.log" || { echo "BMP VIEW NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files open name="Muster.bmp" view=2' "$D/live-serial.log" || { echo "BMP VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f30-ppm.png"
-grep -q 'valeos: files open name=\"Verlauf.ppm\" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
+grep -qF 'valeos: files open name="Verlauf.ppm" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 # Close the Files window: back to the plain desktop.
 python3 tests/qemu_actions.py click 87 91; sleep 2
