@@ -1,9 +1,11 @@
 #!/bin/bash
-# ValeOS live-system checks for the Files app (0.1.0-beta.3): open from the start
+# ValeOS live-system checks for the Files app (0.1.0-beta.4): open from the start
 # menu, open folders, view a text file and images, unknown type message,
 # new folder, rename, copy/paste, back/forward (button, Alt+arrow, address
 # bar), multi-selection, context menu, delete to trash, empty trash, search
-# with subfolders, second Files window and drag and drop between both windows.
+# with subfolders, second Files window, drag and drop between both windows,
+# undo of copy and move (Ctrl+Z), selection range/toggle and selection kept
+# across a reload.
 # Sourced by qemu-install.sh. Starts and ends on the plain desktop (bottom
 # taskbar, default settings, no window open).
 # ---- Files app ----
@@ -182,6 +184,38 @@ python3 tests/qemu_actions.py drag 320 236 800 426; sleep 3
 python3 tests/qemu_actions.py keyup ctrl; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/d03-copied.png"
 grep -qF 'valeos: files dnd from="Bilder" to="Downloads" n=1 copy=1 moved=1 failed=0' "$D/live-serial.log" || { echo "DRAG COPY NOT LOGGED"; exit 1; }
+# Undo (0.1.0-beta.4): Ctrl+Z takes back the last copy, a second Ctrl+Z the
+# move. Window 1 is active after the drag; its list is Bilder again with
+# Muster.bmp (row 0) and Muster.png (row 1).
+python3 tests/qemu_actions.py combo ctrl z; sleep 3
+python3 tests/qemu_actions.py capture "$D/u01-undo-copy.png"
+grep -qF 'valeos: files undo kind=copy n=1 ok=1 failed=0' "$D/live-serial.log" || { echo "UNDO COPY NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py combo ctrl z; sleep 3
+python3 tests/qemu_actions.py capture "$D/u02-undo-move.png"
+grep -qF 'valeos: files undo kind=move n=1 ok=1 failed=0' "$D/live-serial.log" || { echo "UNDO MOVE NOT LOGGED"; exit 1; }
+fail_if_same "$D/u01-undo-copy.png" "$D/u02-undo-move.png" "undo of the move changes the list"
+# Selection (0.1.0-beta.4): plain click selects one row, Shift+click the
+# range, Ctrl+click toggles exactly that row. Each click logs the result.
+python3 tests/qemu_actions.py click 320 236; sleep 1
+python3 tests/qemu_actions.py capture "$D/u03-select-row.png"
+grep -qF 'valeos: files sel count=1 anchor=0' "$D/live-serial.log" || { echo "PLAIN SELECT NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py click 320 266; sleep 0.5
+python3 tests/qemu_actions.py keyup shift; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/u04-shift-range.png"
+fail_if_same "$D/u03-select-row.png" "$D/u04-shift-range.png" "Shift+click extends the selection"
+grep -qF 'valeos: files sel count=2 anchor=0' "$D/live-serial.log" || { echo "SHIFT RANGE NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown ctrl; sleep 0.2
+python3 tests/qemu_actions.py click 320 266; sleep 0.5
+python3 tests/qemu_actions.py keyup ctrl; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/u05-ctrl-toggle.png"
+grep -qF 'valeos: files sel count=1 anchor=1' "$D/live-serial.log" || { echo "CTRL TOGGLE NOT LOGGED"; exit 1; }
+# The selection survives a reload: Kopieren + Einfuegen in the same folder
+# fails (name exists) but reloads the list; Muster.bmp stays selected.
+python3 tests/qemu_actions.py click 372 692; sleep 1
+python3 tests/qemu_actions.py click 600 692; sleep 2
+python3 tests/qemu_actions.py capture "$D/u06-selection-kept.png"
+grep -qF 'valeos: files sel restored count=1' "$D/live-serial.log" || { echo "SELECTION NOT KEPT ON RELOAD"; exit 1; }
 # Close window 2 (its close button at 480+16, 200+15), then window 1: back to
 # the plain desktop.
 python3 tests/qemu_actions.py click 500 215; sleep 2
