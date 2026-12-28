@@ -44,7 +44,8 @@ static char key_to_char(uint32_t code, int shift) {
 static void keyboard_apply_text(void) {
     if (!kb_focus) return;
     if (kb_focus == search_ta) start_update_filter();
-    else if (kb_focus == confirm_text) confirm_state_from_text();
+    else if (kb_focus == confirm_text || kb_focus == confirm_pw) confirm_state_from_text();
+    else if (kb_focus == lock_ta) lock_typed();
 }
 
 static void keyboard_key(uint32_t code, int shift) {
@@ -76,7 +77,7 @@ static void keyboard_key(uint32_t code, int shift) {
     const char *cur = lv_textarea_get_text(kb_focus);
     char buf[128];
     snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
-    if (strlen(buf) < 31) {
+    if (strlen(buf) < UI_PW_MAX - 1) {
         size_t n = strlen(buf);
         buf[n] = c;
         buf[n + 1] = 0;
@@ -333,6 +334,10 @@ int main(int argc, char **argv) {
     clock_update_cb(NULL);
     cursor_update();
     start_menu_set_open(1);
+    /* Installed system (and live ISO with its default password): the login
+     * screen appears before the desktop is released. */
+    if (access("/etc/valeos/login.conf", F_OK) == 0) lock_show_login();
+    else fprintf(stderr, "valeos: no login.conf, login skipped\n");
     fprintf(stderr, "valeos-shell: ready setup_ms=%ld rss_kb=%ld\n", perf_now_ms(), perf_rss_kb());
 
     for (;;) {
