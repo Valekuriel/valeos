@@ -1,0 +1,39 @@
+name: Apply prepared patch
+
+# Temporary helper: applies a unified diff prepared offline and pushes it to main.
+# Only users with write access can dispatch workflows. Removed after 0.1.0-beta.3.
+on:
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: base64 encoded unified diff
+        required: true
+      message:
+        description: commit message
+        required: false
+        default: Apply prepared change
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch and push
+        env:
+          PATCH_B64: ${{ inputs.patch }}
+          PATCH_MSG: ${{ inputs.message }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "Valekuriel"
+          git config user.email "Valekuriel@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          printf '%s' "$PATCH_B64" | base64 -d > /tmp/change.patch
+          git apply --index --whitespace=nowarn /tmp/change.patch
+          git commit -m "$PATCH_MSG"
+          git push origin HEAD:main
