@@ -295,6 +295,27 @@ Animationsbilder (91 566 zu 93 249 Pixel, 66 zu 72 Flushes) wie in
 frueheren Laeufen; das ist die Animationsphase, nicht die Dateien-App.
 Keine Phase ist gegenueber 0.1.0-beta.3 messbar schlechter.
 
+## 0.1.0-beta.5 (Lauf 72, Commit b18e9d7)
+
+Neu: Rueckgaengig auch fuer Loeschen in den Papierkorb (Strg+Z holt zurueck),
+Bestaetigung fuers Leeren des Papierkorbs, relative Pfade fuer Treffer der
+rekursiven Suche und Rechtsklick auf das oberste Fenster unter dem Zeiger.
+Kein neuer Timer, keine Aenderung am Leerlauf. Host-Benchmark aus Lauf 72:
+
+| Phase | Lauf 70 (0.1.0-beta.4) | Lauf 72 (0.1.0-beta.5) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7296 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7272 kB |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7380 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7356 kB |
+| Ziehen, 1 s, Animation aus | 39 Aufweckungen, 47 Flushes, 37 Schritte | 39 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 32 Aufweckungen, 66 Flushes, 91 566 Pixel | 33 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 36 Aufweckungen, 72 Flushes, 93 249 Pixel | 32 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 45 Aufweckungen, 77 Flushes, 35 Schritte | 47 Aufweckungen, 77 Flushes, 35 Schritte |
+
+Leerlauf mit 1 Fenster: Flushes und Pixel sind identisch mit Lauf 70, die
+Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
+7,27-7,36 MB. Auch Ziehen und die Animationsphasen liegen in der Schwankung
+frueherer Laeufe. Keine Phase ist gegenueber 0.1.0-beta.4 messbar schlechter.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
