@@ -468,3 +468,66 @@ python3 tests/qemu_actions.py click 874 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/x18-desktop.png"
 fail_if_same "$D/x17-narrow-ctx.png" "$D/x18-desktop.png" "close button closes the narrow window"
 # Settings: context menu by keyboard (Uebernehmen, Vorschau verwerfen,
+# Schliessen). Open with a double click on the desktop icon.
+python3 tests/qemu_actions.py dblclick 66 273; sleep 2
+python3 tests/qemu_actions.py capture "$D/x19-settings.png"
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x20-settings-ctx.png"
+grep -qF 'valeos: win ctx key win=3 items=3' "$D/live-serial.log" || { echo "SETTINGS CTX NOT LOGGED"; exit 1; }
+# Down selects "Vorschau verwerfen", Enter runs it.
+python3 tests/qemu_actions.py key down; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 1
+grep -qF 'valeos: settings revert' "$D/live-serial.log" || { echo "SETTINGS REVERT NOT LOGGED"; exit 1; }
+# Narrow settings window at the right screen edge: the menu is clamped.
+python3 tests/qemu_actions.py drag 1213 400 490 400; sleep 2
+python3 tests/qemu_actions.py drag 300 90 1100 90; sleep 2
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x21-settings-narrow-ctx.png"
+CTX=$(grep 'valeos: ctx popup' "$D/live-serial.log" | tail -1)
+echo "$CTX" | grep -q 'n=3 ' || { echo "SETTINGS NARROW CTX NOT LOGGED"; exit 1; }
+RT=$(echo "$CTX" | sed -n 's/.*right=\([0-9]*\).*/\1/p')
+BT=$(echo "$CTX" | sed -n 's/.*bottom=\([0-9]*\).*/\1/p')
+[ -n "$RT" ] && [ "$RT" -le 1272 ] || { echo "SETTINGS CTX CUT OFF RIGHT"; exit 1; }
+[ -n "$BT" ] && [ "$BT" -le 744 ] || { echo "SETTINGS CTX CUT OFF BOTTOM"; exit 1; }
+# Home, Enter runs "Uebernehmen": the settings are saved.
+SET_BEFORE=$(grep -c 'valeos: settings saved to' "$D/live-serial.log")
+python3 tests/qemu_actions.py key home; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+SET_AFTER=$(grep -c 'valeos: settings saved to' "$D/live-serial.log")
+[ "$SET_AFTER" -gt "$SET_BEFORE" ] || { echo "SETTINGS APPLY VIA MENU NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py capture "$D/x22-settings-applied.png"
+# Shift+F10, Ende selects "Schliessen", Enter closes the window.
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py key end; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/x23-settings-closed.png"
+grep 'valeos: ctx key run' "$D/live-serial.log" | tail -1 | grep -qF 'item=2' || { echo "SETTINGS CLOSE VIA MENU NOT LOGGED"; exit 1; }
+# Network: open from the start menu search, context menu by keyboard
+# (Aktualisieren, Schliessen).
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type netzwerk; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/x24-network.png"
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/x25-network-ctx.png"
+grep -qF 'valeos: win ctx key win=5 items=2' "$D/live-serial.log" || { echo "NETWORK CTX NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key ret; sleep 1
+grep 'valeos: ctx key run' "$D/live-serial.log" | tail -1 | grep -qF 'item=0' || { echo "NETWORK REFRESH VIA MENU NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py key end; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/x26-network-closed.png"
+grep 'valeos: ctx key run' "$D/live-serial.log" | tail -1 | grep -qF 'item=1' || { echo "NETWORK CLOSE VIA MENU NOT LOGGED"; exit 1; }
+fail_if_same "$D/x25-network-ctx.png" "$D/x26-network-closed.png" "Schliessen via menu closes the network window"
+# Start menu search: no hits (xyz), empty query (tiles), many hits (e) and the
