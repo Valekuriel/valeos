@@ -649,6 +649,7 @@ int main(void) {
 #include "test_ui_logic_054.inc"
 #include "test_ui_logic_055.inc"
 #include "test_ui_logic_056.inc"
+#include "test_ui_logic_057.inc"
 
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
