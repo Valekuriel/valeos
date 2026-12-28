@@ -376,7 +376,7 @@ static void fl_do_copy_or_cut(int cut) {
     fl_copy(fl_clip, sizeof(fl_clip), path);
     fl_clip_cut = cut;
     char m[240];
-    snprintf(m, sizeof(m), "„%s“ %s. Jetzt Zielordner öffnen und „Einfügen“ wählen.", fl_entries[idx].name,
+    snprintf(m, sizeof(m), "\"%s\" %s. Jetzt Zielordner öffnen und \"Einfügen\" wählen.", fl_entries[idx].name,
              cut ? "ausgeschnitten" : "kopiert");
     fl_say(cut ? "Ausgeschnitten" : "Kopiert", m, 0);
     fl_redraw();
@@ -502,18 +502,18 @@ static void files_dialog_build(lv_obj_t *c) {
     const char *fn = first >= 0 ? fl_entries[first].name : "";
     if (fl_dialog_mode == 1) {
         title = "Neuer Ordner";
-        snprintf(msg, sizeof(msg), "Name des neuen Ordners in „%s“:", ui_path_base(fl_path));
+        snprintf(msg, sizeof(msg), "Name des neuen Ordners in \"%s\":", ui_path_base(fl_path));
     } else if (fl_dialog_mode == 2) {
         title = "Umbenennen";
-        snprintf(msg, sizeof(msg), "Neuer Name für „%s“:", fl_pending);
+        snprintf(msg, sizeof(msg), "Neuer Name für \"%s\":", fl_pending);
     } else if (fl_dialog_mode == 3) {
         if (files_in_trash()) {
             title = "Endgültig löschen";
-            if (sel == 1) snprintf(msg, sizeof(msg), "„%s“ endgültig löschen? Das lässt sich nicht rückgängig machen.", fn);
+            if (sel == 1) snprintf(msg, sizeof(msg), "\"%s\" endgültig löschen? Das lässt sich nicht rückgängig machen.", fn);
             else snprintf(msg, sizeof(msg), "%d Einträge endgültig löschen? Das lässt sich nicht rückgängig machen.", sel);
         } else {
             title = "In den Papierkorb";
-            if (sel == 1) snprintf(msg, sizeof(msg), "„%s“ in den Papierkorb verschieben?", fn);
+            if (sel == 1) snprintf(msg, sizeof(msg), "\"%s\" in den Papierkorb verschieben?", fn);
             else snprintf(msg, sizeof(msg), "%d Einträge in den Papierkorb verschieben?", sel);
         }
     } else {
@@ -583,11 +583,11 @@ static void files_delete_selected(void) {
     }
     char body[300];
     if (first_err[0]) {
-        snprintf(body, sizeof(body), "„%s“: %s", ename, first_err);
+        snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
         fl_say(trash_mode ? "Löschen fehlgeschlagen" : "Verschieben fehlgeschlagen", body, 2);
     } else if (sel <= 1) {
-        if (trash_mode) snprintf(body, sizeof(body), "„%s“ wurde endgültig gelöscht.", selname);
-        else snprintf(body, sizeof(body), "„%s“ wurde in den Papierkorb verschoben.", selname);
+        if (trash_mode) snprintf(body, sizeof(body), "\"%s\" wurde endgültig gelöscht.", selname);
+        else snprintf(body, sizeof(body), "\"%s\" wurde in den Papierkorb verschoben.", selname);
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     } else {
         snprintf(body, sizeof(body), "%d Einträge %s.", done,
@@ -609,7 +609,7 @@ static void files_empty_trash(void) {
     }
     char body[300];
     if (first_err[0]) {
-        snprintf(body, sizeof(body), "„%s“: %s", ename, first_err);
+        snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
         fl_say("Papierkorb nicht ganz geleert", body, 2);
     } else {
         snprintf(body, sizeof(body), "%d %s endgültig gelöscht.", removed,
@@ -646,17 +646,17 @@ static void files_dialog_ok(void) {
     }
     struct stat st;
     if (stat(dst, &st) == 0) {
-        snprintf(body, sizeof(body), "„%s“ gibt es hier schon.", name);
+        snprintf(body, sizeof(body), "\"%s\" gibt es hier schon.", name);
         fl_say("Schon vorhanden", body, 2);
         files_reload();
         return;
     }
     if (mode == 1) {
         if (mkdir(dst, 0755) == 0) {
-            snprintf(body, sizeof(body), "„%s“ wurde angelegt.", name);
+            snprintf(body, sizeof(body), "\"%s\" wurde angelegt.", name);
             fl_say("Ordner angelegt", body, 1);
         } else {
-            snprintf(body, sizeof(body), "„%s“ konnte nicht angelegt werden: %s", name, fl_errtext(errno));
+            snprintf(body, sizeof(body), "\"%s\" konnte nicht angelegt werden: %s", name, fl_errtext(errno));
             fl_say("Anlegen fehlgeschlagen", body, 2);
         }
     } else {
@@ -667,10 +667,10 @@ static void files_dialog_ok(void) {
             return;
         }
         if (rename(src, dst) == 0) {
-            snprintf(body, sizeof(body), "„%s“ heißt jetzt „%s“.", fl_pending, name);
+            snprintf(body, sizeof(body), "\"%s\" heißt jetzt \"%s\".", fl_pending, name);
             fl_say("Umbenannt", body, 1);
         } else {
-            snprintf(body, sizeof(body), "„%s“ konnte nicht umbenannt werden: %s", fl_pending, fl_errtext(errno));
+            snprintf(body, sizeof(body), "\"%s\" konnte nicht umbenannt werden: %s", fl_pending, fl_errtext(errno));
             fl_say("Umbenennen fehlgeschlagen", body, 2);
         }
     }
@@ -698,7 +698,7 @@ static void files_paste(void) {
     }
     struct stat st;
     if (lstat(dst, &st) == 0) {
-        snprintf(body, sizeof(body), "„%s“ existiert hier bereits.", base);
+        snprintf(body, sizeof(body), "\"%s\" existiert hier bereits.", base);
         fl_say("Schon vorhanden", body, 2);
         fl_redraw();
         return;
@@ -711,23 +711,23 @@ static void files_paste(void) {
             else e = errno;
         }
         if (!ok) {
-            snprintf(body, sizeof(body), "„%s“ konnte nicht verschoben werden: %s", base, fl_errtext(e));
+            snprintf(body, sizeof(body), "\"%s\" konnte nicht verschoben werden: %s", base, fl_errtext(e));
             fl_say("Verschieben fehlgeschlagen", body, 2);
             fl_redraw();
             return;
         }
         fl_clip[0] = 0;
         fl_clip_cut = 0;
-        snprintf(body, sizeof(body), "„%s“ wurde hierher verschoben.", base);
+        snprintf(body, sizeof(body), "\"%s\" wurde hierher verschoben.", base);
         fl_say("Verschoben", body, 1);
     } else {
         if (fl_copy_tree(fl_clip, dst, 0) != 0) {
-            snprintf(body, sizeof(body), "„%s“ konnte nicht kopiert werden: %s", base, fl_errtext(errno));
+            snprintf(body, sizeof(body), "\"%s\" konnte nicht kopiert werden: %s", base, fl_errtext(errno));
             fl_say("Kopieren fehlgeschlagen", body, 2);
             fl_redraw();
             return;
         }
-        snprintf(body, sizeof(body), "„%s“ wurde hierher kopiert.", base);
+        snprintf(body, sizeof(body), "\"%s\" wurde hierher kopiert.", base);
         fl_say("Kopiert", body, 1);
     }
     files_reload();
