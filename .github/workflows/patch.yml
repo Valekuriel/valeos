@@ -25,8 +25,7 @@ jobs:
           printf '%s' "$PATCH_B64" | base64 -d | gunzip > /tmp/p.diff
           git apply --whitespace=nowarn /tmp/p.diff
           git config user.name Valekuriel
-          git config user.email Valekuri@users.noreply.github.com
+          git config user.email Valekuriel@users.noreply.github.com
           git add -A
           git commit -m "$MSG"
           git push
-
