@@ -427,9 +427,9 @@
         CHECK(img.w == 3 && img.h == 2 && img.rgb != NULL);
         CHECK(img.rgb[0] == 0xff && img.rgb[1] == 0 && img.rgb[2] == 0);
         CHECK(img.rgb[3] == 0xfa && img.rgb[4] == 0x0a && img.rgb[5] == 0x14);
-        CHECK(img.rgb[6] == 0x00 && img.rgb[7] == 0x00 && img.rgb[8] == 0x00);
-        CHECK(img.rgb[9] == 0x00 && img.rgb[10] == 0x00 && img.rgb[11] == 0x00);
-        CHECK(img.rgb[12] == 0xfa && img.rgb[13] == 0xfa && img.rgb[14] == 0xfa);
+        CHECK(img.rgb[6] == 0 && img.rgb[7] == 0 && img.rgb[8] == 0xff);
+        CHECK(img.rgb[9] == 0 && img.rgb[10] == 0xff && img.rgb[11] == 0);
+        CHECK(img.rgb[12] == 0x0a && img.rgb[13] == 0xfa && img.rgb[14] == 0x14);
         CHECK(img.rgb[15] == 0xff && img.rgb[16] == 0xff && img.rgb[17] == 0xff);
         ui_image_free(&img);
         /* 2x2 RGBA in a stored (uncompressed) block; alpha is ignored. */
@@ -443,8 +443,8 @@
         /* 2x1 palette image: index 1 (green), index 0 (red). */
         CHECK(ui_image_decode(p3, sizeof(p3), &img) == 0);
         CHECK(img.w == 2 && img.h == 1);
-        CHECK(img.rgb[0] == 0 && img.rgb[1] == 255 && img.rgb[2] == 0);
-        CHECK(img.rgb[3] == 255 && img.rgb[4] == 0 && img.rgb[5] == 0);
+        CHECK(img.rgb[0] == 0 && img.rgb[1] == 0xff && img.rgb[2] == 0);
+        CHECK(img.rgb[3] == 0xff && img.rgb[4] == 0 && img.rgb[5] == 0);
         ui_image_free(&img);
         /* 1x2 grey with Paeth (row 0) and Average (row 1). */
         CHECK(ui_image_decode(p4, sizeof(p4), &img) == 0);
