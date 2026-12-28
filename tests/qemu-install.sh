@@ -174,8 +174,10 @@ python3 tests/qemu_actions.py capture "$D/07u5-desktop-c.png"
 sleep 1.5
 python3 tests/qemu_actions.py capture "$D/07u6-desktop-d.png"
 region_static "$D/07u5-desktop-c.png" "$D/07u6-desktop-d.png" 80 40 1200 400 20 "desktop still with animation off"
-# Settings was reopened from the desktop at the same default position, so the
-# accent steps below keep their coordinates.
+# Reopen settings from the desktop at the same default position for the
+# accent steps below.
+python3 tests/qemu_actions.py click 66 273; sleep 2
+python3 tests/qemu_actions.py capture "$D/07u6b-settings-accent.png"
 python3 tests/qemu_actions.py click 194 514; sleep 1
 python3 tests/qemu_actions.py capture "$D/07q-accent-green.png"
 fail_if_same "$D/07p-pattern-blocks.png" "$D/07q-accent-green.png" "accent colour green"
