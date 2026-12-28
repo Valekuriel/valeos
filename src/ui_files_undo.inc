@@ -85,6 +85,7 @@ static void files_undo(void) {
             }
             if (good) {
                 ok++;
+                if (trash) fl_trash_meta_remove(base);
                 if (!one[0]) fl_copy(one, sizeof(one), base);
             } else {
                 failed++;

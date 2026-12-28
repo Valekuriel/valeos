@@ -33,6 +33,8 @@ static void fl_undo_push(FilesWin *w, int copy, char from[][700], char to[][700]
 static void files_undo(void);
 static int files_undo_key(void);
 static void files_reload_all(void);
+static void fl_trash_meta_fill(int n);
+static int files_ctx_keyboard(int id);
 
 /* ---------- two-window contexts (0.1.0-beta.3) ---------- */
 static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
@@ -216,6 +218,8 @@ static void files_load(int keep) {
     /* Keyboard cursor: drop it on a folder change or when the row is gone;
      * after a reload it keeps its index while that row still exists. */
     if (!keep || fl_kb_cur >= fl_count) fl_kb_cur = -1;
+    /* Trash view: read the original place and deletion time per row. */
+    if (files_in_trash()) fl_trash_meta_fill(fl_count);
 }
 
 static void fl_redraw_async(void *p) {
@@ -604,10 +608,20 @@ static void files_draw_sidebar(lv_obj_t *c) {
 }
 
 static void files_draw_list(lv_obj_t *c) {
-    fl_head_btn(c, "Name", UI_SORT_NAME, FL_SIDE_W + 8, 560, 0);
-    fl_head_btn(c, "Größe", UI_SORT_SIZE, 752, 130, 1);
-    fl_head_btn(c, "Geändert", UI_SORT_DATE, 890, 210, 0);
     int lw = CW - FL_SIDE_W - 22;
+    int rw = lw - 12;
+    int trash = files_in_trash();
+    /* Trash view (0.1.0-beta.7): name, original place and deletion time. */
+    if (trash) {
+        int tx = rw - 186 < 470 ? 470 : rw - 186;
+        make_label(c, "Name", FL_SIDE_W + 8 + 32, FL_LIST_Y - 24, 200, 0, C_MUTED, &valeos_font_14);
+        make_label(c, "Ursprünglicher Ort", FL_SIDE_W + 8 + 250, FL_LIST_Y - 24, 220, 0, C_MUTED, &valeos_font_14);
+        make_label(c, "Gelöscht am", FL_SIDE_W + 8 + tx, FL_LIST_Y - 24, 180, 0, C_MUTED, &valeos_font_14);
+    } else {
+        fl_head_btn(c, "Name", UI_SORT_NAME, FL_SIDE_W + 8, 560, 0);
+        fl_head_btn(c, "Größe", UI_SORT_SIZE, 752, 130, 1);
+        fl_head_btn(c, "Geändert", UI_SORT_DATE, 890, 210, 0);
+    }
     int lh = (CH - FL_BAR_H - 4) - FL_LIST_Y;
     fl_list = lv_obj_create(c);
     lv_obj_set_pos(fl_list, FL_SIDE_W + 8, FL_LIST_Y);
@@ -621,7 +635,6 @@ static void files_draw_list(lv_obj_t *c) {
     lv_obj_set_style_bg_opa(fl_list, LV_OPA_COVER, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(fl_list, 6, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(fl_list, 0, LV_PART_SCROLLBAR);
-    int rw = lw - 12;
     if (fl_err[0]) {
         make_label(fl_list, fl_err, 12, 12, rw - 24, 0, C_RED, &valeos_font_16);
     } else if (fl_count == 0) {
@@ -644,6 +657,17 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_add_event_cb(row, fl_row_released_cb, LV_EVENT_RELEASED, (void *)(intptr_t)i);
         lv_obj_add_event_cb(row, fl_row_presslost_cb, LV_EVENT_PRESS_LOST, (void *)(intptr_t)i);
         fl_entry_icon(row, e->is_dir);
+        if (trash) {
+            int tx = rw - 186 < 470 ? 470 : rw - 186;
+            lv_obj_t *nm = make_label(row, e->name, 32, 7, 212, 0, C_TEXT, &valeos_font_14);
+            lv_label_set_long_mode(nm, LV_LABEL_LONG_CLIP);
+            const char *orig = i < FL_TRASH_META_MAX && fl_trash_orig[i][0] ? fl_trash_orig[i] : "-";
+            const char *when = i < FL_TRASH_META_MAX && fl_trash_when[i][0] ? fl_trash_when[i] : "-";
+            lv_obj_t *ol = make_label(row, orig, 250, 7, tx - 258, 0, C_MUTED, &valeos_font_14);
+            lv_label_set_long_mode(ol, LV_LABEL_LONG_CLIP);
+            make_label(row, when, tx, 7, 178, 0, C_MUTED, &valeos_font_14);
+            continue;
+        }
         lv_obj_t *nm = make_label(row, e->name, 32, 7, 518, 0, C_TEXT, &valeos_font_14);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_CLIP);
         char sz[32] = "-", tm[40] = "-";
