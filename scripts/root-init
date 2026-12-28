@@ -20,9 +20,10 @@ echo "valeos: root init starting: $(cat /proc/cmdline) t=$(uptime_s)"
 for m in evdev usbhid hid_generic i8042 psmouse e1000 virtio_net r8169 iwlwifi virtio_pci virtio_blk virtio_scsi sd_mod ahci libahci nvme nvme_core usb_storage xhci_pci ehci_pci uhci_hcd ohci_hcd; do
   modprobe "$m" 2>/dev/null || true
 done
-# Graphics: prefer a real DRM/KMS framebuffer (bochs, virtio_gpu, ...). The UEFI
-# simple-framebuffer (simpledrm) is only a shadow buffer and shows a frozen screen.
-if grep -qw nomodeset /proc/cmdline; then
+# Graphics: on UEFI the firmware GOP framebuffer (efifb) is the visible scanout;
+# QEMU bochs-drm's fbdev stays invisible under OVMF (frozen boot screen). On BIOS
+# use the real DRM/KMS framebuffer (bochs for QEMU stdvga, virtio_gpu, ...).
+if grep -qw nomodeset /proc/cmdline || [ -d /sys/firmware/efi ]; then
   for m in efifb vesafb; do modprobe "$m" 2>/dev/null || true; done
 else
   for m in efifb vesafb drm bochs virtio_gpu vmwgfx vboxvideo i915 amdgpu nouveau radeon; do modprobe "$m" 2>/dev/null || true; done
@@ -32,15 +33,16 @@ i=0
 while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
 if [ ! -e /dev/fb0 ]; then
   echo "valeos: no fb yet, fallback to DRM"
-  for m in drm simpledrm bochs virtio_gpu vmwgfx; do modprobe "$m" 2>/dev/null || true; done
+  for m in drm bochs virtio_gpu vmwgfx i915 amdgpu nouveau radeon; do modprobe "$m" 2>/dev/null || true; done
   mdev -s 2>/dev/null || true
   i=0
   while [ ! -e /dev/fb0 ] && [ $i -lt 15 ]; do sleep 0.4; mdev -s 2>/dev/null || true; i=$((i+1)); done
 fi
 echo "valeos: fb: $(cat /proc/fb 2>/dev/null | tr '\n' ';') t=$(uptime_s)"
-echo "valeos-dbg: dmesg=$(dmesg 2>/dev/null | grep -iE 'bochs|simple|efifb|efi framebuffer|Console:' | tr '\n' '|' | cut -c1-1800)"
+echo "valeos-dbg: dmesg=$(dmesg 2>/dev/null | grep -iE 'bochs-drm|fbcon|fb0:|Console:|simpledrm|efifb|simple-framebuffer|VGA compatible' | tail -14 | tr '\n' '|' | cut -c1-1900)"
 echo "valeos-dbg: mods=$(lsmod 2>/dev/null | grep -E '^(bochs|simpledrm|efifb|drm)' | tr '\n' ';')"
 echo "valeos-dbg: fbbytes=$(dd if=/dev/fb0 bs=4096 count=1 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)"
+echo "valeos-dbg: fbhead=$(dd if=/dev/fb0 bs=16 count=1 2>/dev/null | od -An -tx4 2>/dev/null | tr -s ' ')"
 FB_REAL=""
 for f in /sys/class/graphics/fb*; do
   [ -e "$f" ] || continue
