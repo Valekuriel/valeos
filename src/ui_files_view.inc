@@ -1,0 +1,785 @@
+/* ---------- files app: actions, dialogs, viewer, context menu ----------
+ * Included from ui_files.inc. Every filesystem change goes through the write
+ * guard (ui_files_writable) and reports its result as a notification. */
+#define FL_TEXT_VIEW_MAX 8192
+#define FL_FILE_READ_MAX (8u * 1024u * 1024u)
+
+static UiImage fl_img;
+static int fl_img_valid;
+static char *fl_text;
+static int fl_text_trunc;
+static size_t fl_text_bytes;
+
+static void files_free_image(void) {
+    if (fl_img_obj) {
+        lv_obj_del(fl_img_obj);
+        fl_img_obj = NULL;
+    }
+    free(fl_img_buf);
+    fl_img_buf = NULL;
+    ui_image_free(&fl_img);
+    fl_img_valid = 0;
+    free(fl_text);
+    fl_text = NULL;
+    fl_text_trunc = 0;
+    fl_text_bytes = 0;
+}
+
+static const char *fl_errtext(int e) {
+    switch (e) {
+        case EACCES:
+        case EPERM: return "Keine Berechtigung.";
+        case ENOENT: return "Datei oder Ordner ist nicht mehr da.";
+        case EEXIST: return "Ein Eintrag mit diesem Namen existiert schon.";
+        case EROFS: return "Der Ordner ist schreibgeschützt (Systemordner).";
+        case ENOSPC: return "Kein Speicherplatz mehr frei.";
+        case ENOTEMPTY: return "Der Ordner ist nicht leer.";
+        case EXDEV: return "Verschieben über Laufwerksgrenzen geht nicht.";
+        case ENAMETOOLONG: return "Der Name ist zu lang.";
+        default: return "Der Zugriff ist fehlgeschlagen.";
+    }
+}
+
+/* Refuse any write action in a read-only or system folder. */
+static int fl_write_guard(void) {
+    if (ui_files_writable(fl_path)) return 1;
+    fl_say("Geschützter Ordner",
+           "Dieser Ordner ist schreibgeschützt (Systemordner). Bitte in Startordner, Dokumente, Bilder, Downloads oder auf einem Laufwerk arbeiten.", 2);
+    return 0;
+}
+
+static int fl_ext_is(const char *name, const char *ext) {
+    size_t n = strlen(name), m = strlen(ext);
+    if (n < m) return 0;
+    for (size_t i = 0; i < m; i++)
+        if (tolower((unsigned char)name[n - m + i]) != tolower((unsigned char)ext[i])) return 0;
+    return 1;
+}
+
+static int fl_sel_first(void) {
+    for (int i = 0; i < fl_count && i < fl_sel.n; i++)
+        if (ui_sel_has(&fl_sel, i)) return i;
+    return -1;
+}
+
+/* ---------- small filesystem helpers ---------- */
+static int fl_read_all(const char *path, unsigned char **out, size_t *out_len, size_t cap) {
+    *out = NULL;
+    *out_len = 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return -1;
+    size_t size = 0, alloc = 65536;
+    unsigned char *buf = malloc(alloc);
+    if (!buf) { close(fd); errno = ENOMEM; return -1; }
+    for (;;) {
+        if (size == alloc) {
+            if (alloc >= cap) break;
+            alloc *= 2;
+            if (alloc > cap) alloc = cap;
+            unsigned char *nb = realloc(buf, alloc);
+            if (!nb) { free(buf); close(fd); errno = ENOMEM; return -1; }
+            buf = nb;
+        }
+        ssize_t n = read(fd, buf + size, alloc - size);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            free(buf);
+            close(fd);
+            return -1;
+        }
+        if (n == 0) break;
+        size += (size_t)n;
+    }
+    close(fd);
+    *out = buf;
+    *out_len = size;
+    return 0;
+}
+
+static int fl_copy_file(const char *src, const char *dst) {
+    int in = open(src, O_RDONLY);
+    if (in < 0) return -1;
+    int outfd = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (outfd < 0) { int e = errno; close(in); errno = e; return -1; }
+    char buf[8192];
+    int rc = 0;
+    for (;;) {
+        ssize_t n = read(in, buf, sizeof(buf));
+        if (n < 0) { if (errno == EINTR) continue; rc = -1; break; }
+        if (n == 0) break;
+        ssize_t off = 0;
+        while (off < n) {
+            ssize_t w = write(outfd, buf + off, (size_t)(n - off));
+            if (w < 0) { if (errno == EINTR) continue; rc = -1; break; }
+            off += w;
+        }
+        if (rc != 0) break;
+    }
+    int e = errno;
+    close(in);
+    if (close(outfd) != 0 && rc == 0) { rc = -1; e = errno; }
+    if (rc != 0) { errno = e; unlink(dst); }
+    return rc;
+}
+
+static int fl_copy_tree(const char *src, const char *dst, int depth) {
+    struct stat st;
+    if (lstat(src, &st) != 0) return -1;
+    if (S_ISDIR(st.st_mode)) {
+        if (depth > 16) { errno = ELOOP; return -1; }
+        if (mkdir(dst, st.st_mode & 0777) != 0) return -1;
+        DIR *d = opendir(src);
+        if (!d) return -1;
+        struct dirent *de;
+        int rc = 0;
+        while (rc == 0 && (de = readdir(d)) != NULL) {
+            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            char s2[700], d2[700];
+            if (snprintf(s2, sizeof(s2), "%s/%s", src, de->d_name) >= (int)sizeof(s2) ||
+                snprintf(d2, sizeof(d2), "%s/%s", dst, de->d_name) >= (int)sizeof(d2)) {
+                errno = ENAMETOOLONG;
+                rc = -1;
+                break;
+            }
+            rc = fl_copy_tree(s2, d2, depth + 1);
+        }
+        closedir(d);
+        return rc;
+    }
+    return fl_copy_file(src, dst);
+}
+
+static int fl_remove_tree(const char *path, int depth) {
+    struct stat st;
+    if (lstat(path, &st) != 0) return -1;
+    if (S_ISDIR(st.st_mode)) {
+        if (depth > 16) { errno = ELOOP; return -1; }
+        DIR *d = opendir(path);
+        if (!d) return -1;
+        struct dirent *de;
+        int rc = 0;
+        while (rc == 0 && (de = readdir(d)) != NULL) {
+            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            char sub[700];
+            if (snprintf(sub, sizeof(sub), "%s/%s", path, de->d_name) >= (int)sizeof(sub)) {
+                errno = ENAMETOOLONG;
+                rc = -1;
+                break;
+            }
+            rc = fl_remove_tree(sub, depth + 1);
+        }
+        int e = errno;
+        closedir(d);
+        if (rc != 0) { errno = e; return -1; }
+        return rmdir(path);
+    }
+    return unlink(path);
+}
+
+/* Names currently in the trash, for picking a free trash name. */
+static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
+    int nt = 0;
+    DIR *d = opendir(files_trash());
+    if (!d) return 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && nt < 64) {
+        if (de->d_name[0] == '.') continue;
+        fl_copy(buf[nt], UI_FILE_NAME, de->d_name);
+        taken[nt] = buf[nt];
+        nt++;
+    }
+    closedir(d);
+    return nt;
+}
+
+/* ---------- viewer ---------- */
+static void files_open_row(int idx) {
+    if (idx < 0 || idx >= fl_count) return;
+    char path[700];
+    if (ui_path_join(fl_path, fl_entries[idx].name, path, sizeof(path)) != 0) return;
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        fl_say("Datei weg", "Die Datei oder der Ordner ist nicht mehr da.", 2);
+        files_reload();
+        return;
+    }
+    fl_click_row = -1;
+    if (S_ISDIR(st.st_mode)) {
+        fprintf(stderr, "valeos: files open dir=\"%s\"\n", fl_entries[idx].name);
+        fflush(stderr);
+        files_go(path, 1);
+        return;
+    }
+    fl_view = 3;
+    fl_kb_which = 0;
+    fl_view_name[0] = 0;
+    fl_view_msg[0] = 0;
+    files_free_image();
+    fl_copy(fl_view_name, sizeof(fl_view_name), fl_entries[idx].name);
+    if ((unsigned long long)st.st_size > FL_FILE_READ_MAX) {
+        char sz[32];
+        ui_files_size((long long)st.st_size, sz, sizeof(sz));
+        snprintf(fl_view_msg, sizeof(fl_view_msg), "Die Datei ist zu groß für die Vorschau (%s).", sz);
+        fl_redraw();
+        return;
+    }
+    unsigned char *buf = NULL;
+    size_t len = 0;
+    if (fl_read_all(path, &buf, &len, FL_FILE_READ_MAX) != 0) {
+        int e = errno;
+        snprintf(fl_view_msg, sizeof(fl_view_msg), "Die Datei konnte nicht gelesen werden: %s", fl_errtext(e));
+        fl_say("Datei nicht lesbar", fl_view_msg, 2);
+        fl_redraw();
+        return;
+    }
+    if (len >= 8 && memcmp(buf, "\x89PNG\r\n\x1a\n", 8) == 0) {
+        snprintf(fl_view_msg, sizeof(fl_view_msg),
+                 "PNG-Bilder kann ValeOS noch nicht anzeigen. Unterstützt werden PPM und BMP.");
+    } else if (fl_ext_is(fl_view_name, ".ppm") || fl_ext_is(fl_view_name, ".bmp")) {
+        /* Image extensions win over the text heuristic: pixel data can look
+         * like printable bytes and must not open in the text viewer. */
+        UiImage img;
+        memset(&img, 0, sizeof(img));
+        if (ui_image_decode(buf, len, &img) == 0) {
+            UiImage fit;
+            int mw = CW - 40, mh = CH - 96;
+            if (ui_image_fit(&img, mw, mh, &fit) == 0) {
+                ui_image_free(&img);
+                fl_img = fit;
+                fl_img_valid = 1;
+                fl_view = 2;
+            } else {
+                snprintf(fl_view_msg, sizeof(fl_view_msg), "Das Bild konnte nicht dargestellt werden.");
+            }
+        } else {
+            snprintf(fl_view_msg, sizeof(fl_view_msg),
+                     "Das Bild konnte nicht gelesen werden. Unterstützt werden PPM und unkomprimiertes BMP.");
+        }
+        ui_image_free(&img);
+    } else if (ui_files_is_text(buf, len)) {
+        size_t cap = FL_TEXT_VIEW_MAX + 1;
+        fl_text = malloc(cap);
+        if (fl_text) {
+            ui_text_clip((const char *)buf, len, fl_text, cap, FL_TEXT_VIEW_MAX, &fl_text_trunc);
+            fl_text_bytes = len;
+            fl_view = 1;
+        }
+    } else {
+        snprintf(fl_view_msg, sizeof(fl_view_msg), "Dieser Dateityp kann nicht angezeigt werden: %s", fl_view_name);
+    }
+    free(buf);
+    if (fl_view == 3 && fl_view_msg[0]) fl_say("Vorschau nicht möglich", fl_view_msg, 0);
+    else fl_status[0] = 0;
+    fprintf(stderr, "valeos: files open name=\"%s\" view=%d\n", fl_view_name, fl_view);
+    fflush(stderr);
+    fl_redraw();
+}
+
+static void files_view_page(lv_obj_t *c) {
+    make_btn(c, "Zurück", 8, 8, 96, 38, 0, fl_view_back_cb, NULL);
+    char head[240];
+    if (fl_view == 2) snprintf(head, sizeof(head), "%s  ·  %d × %d Pixel", fl_view_name, fl_img.w, fl_img.h);
+    else snprintf(head, sizeof(head), "%s", fl_view_name);
+    lv_obj_t *hl = make_label(c, head, 116, 17, CW - 128, 0, C_TEXT, &valeos_font_16);
+    lv_label_set_long_mode(hl, LV_LABEL_LONG_CLIP);
+    if (fl_view == 1) {
+        lv_obj_t *box = lv_obj_create(c);
+        lv_obj_set_pos(box, 8, 54);
+        lv_obj_set_size(box, CW - 16, CH - 92);
+        set_style(box, C_PANEL, C_LINE, 1);
+        lv_obj_set_style_pad_all(box, 0, 0);
+        lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLL_ELASTIC);
+        lv_obj_set_scroll_dir(box, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_set_style_bg_color(box, lv_color_hex(C_LINE), LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_opa(box, LV_OPA_COVER, LV_PART_SCROLLBAR);
+        lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
+        lv_obj_set_style_radius(box, 0, LV_PART_SCROLLBAR);
+        make_label(box, fl_text ? fl_text : "", 14, 10, CW - 54, 0, C_TEXT, &valeos_font_14);
+        if (fl_text_trunc) {
+            char sz1[32], sz2[32], hint[160];
+            ui_files_size((long long)FL_TEXT_VIEW_MAX, sz1, sizeof(sz1));
+            ui_files_size((long long)fl_text_bytes, sz2, sizeof(sz2));
+            snprintf(hint, sizeof(hint), "Nur der Anfang der Datei wird angezeigt (%s von %s).", sz1, sz2);
+            make_label(c, hint, 8, CH - 32, CW - 16, 0, C_AMBER, &valeos_font_14);
+        }
+    } else if (fl_view == 2 && fl_img_valid) {
+        lv_obj_t *box = lv_obj_create(c);
+        lv_obj_set_pos(box, 8, 54);
+        lv_obj_set_size(box, CW - 16, CH - 62);
+        set_style(box, C_PANEL, C_LINE, 1);
+        lv_obj_set_style_pad_all(box, 0, 0);
+        lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLL_ELASTIC);
+        lv_obj_set_scroll_dir(box, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_set_style_bg_color(box, lv_color_hex(C_LINE), LV_PART_SCROLLBAR);
+        lv_obj_set_style_bg_opa(box, LV_OPA_COVER, LV_PART_SCROLLBAR);
+        lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
+        lv_obj_set_style_radius(box, 0, LV_PART_SCROLLBAR);
+        size_t px = (size_t)fl_img.w * (size_t)fl_img.h;
+        fl_img_buf = malloc(px * sizeof(lv_color_t));
+        if (fl_img_buf) {
+            for (size_t i = 0; i < px; i++)
+                fl_img_buf[i] = lv_color_make(fl_img.rgb[i * 3], fl_img.rgb[i * 3 + 1], fl_img.rgb[i * 3 + 2]);
+            memset(&fl_img_dsc, 0, sizeof(fl_img_dsc));
+            fl_img_dsc.header.cf = LV_IMG_CF_TRUE_COLOR;
+            fl_img_dsc.header.always_zero = 0;
+            fl_img_dsc.header.w = (uint32_t)fl_img.w;
+            fl_img_dsc.header.h = (uint32_t)fl_img.h;
+            fl_img_dsc.data_size = (uint32_t)(px * sizeof(lv_color_t));
+            fl_img_dsc.data = (const uint8_t *)fl_img_buf;
+            fl_img_obj = lv_img_create(box);
+            lv_img_set_src(fl_img_obj, &fl_img_dsc);
+            lv_obj_set_pos(fl_img_obj, 8, 8);
+            lv_obj_clear_flag(fl_img_obj, LV_OBJ_FLAG_CLICKABLE);
+        }
+    } else {
+        make_label(c, fl_view_msg[0] ? fl_view_msg : "Keine Vorschau möglich.", 24, 70, CW - 48, 0,
+                   C_TEXT, &valeos_font_16);
+    }
+}
+
+/* ---------- actions ---------- */
+static void files_paste(void);
+
+static void fl_do_new(void) {
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    fl_dialog_mode = 1;
+    fl_pending[0] = 0;
+    fl_redraw();
+}
+
+static void fl_do_rename(void) {
+    int n = ui_sel_count(&fl_sel);
+    int idx = fl_sel_first();
+    if (n != 1 || idx < 0) {
+        fl_say("Nichts ausgewählt", "Bitte genau eine Datei oder einen Ordner auswählen.", 0);
+        fl_redraw();
+        return;
+    }
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    fl_copy(fl_pending, sizeof(fl_pending), fl_entries[idx].name);
+    fl_dialog_mode = 2;
+    fl_redraw();
+}
+
+static void fl_do_copy_or_cut(int cut) {
+    int n = ui_sel_count(&fl_sel);
+    int idx = fl_sel_first();
+    if (n != 1 || idx < 0) {
+        fl_say("Nichts ausgewählt", "Bitte genau eine Datei oder einen Ordner auswählen.", 0);
+        fl_redraw();
+        return;
+    }
+    char path[700];
+    if (ui_path_join(fl_path, fl_entries[idx].name, path, sizeof(path)) != 0) return;
+    fl_copy(fl_clip, sizeof(fl_clip), path);
+    fl_clip_cut = cut;
+    char m[240];
+    snprintf(m, sizeof(m), "„%s“ %s. Jetzt Zielordner öffnen und „Einfügen“ wählen.", fl_entries[idx].name,
+             cut ? "ausgeschnitten" : "kopiert");
+    fl_say(cut ? "Ausgeschnitten" : "Kopiert", m, 0);
+    fl_redraw();
+}
+
+static void fl_do_delete(void) {
+    if (ui_sel_count(&fl_sel) < 1) {
+        fl_say("Nichts ausgewählt", "Bitte zuerst eine Datei oder einen Ordner auswählen.", 0);
+        fl_redraw();
+        return;
+    }
+    if (!files_in_trash() && !fl_write_guard()) { fl_redraw(); return; }
+    fl_dialog_mode = 3;
+    fl_redraw();
+}
+
+static void fl_do_empty(void) {
+    if (fl_count < 1) {
+        fl_say("Papierkorb leer", "Der Papierkorb ist bereits leer.", 0);
+        fl_redraw();
+        return;
+    }
+    fl_dialog_mode = 4;
+    fl_redraw();
+}
+
+static void fl_do_paste(void) {
+    if (!fl_clip[0]) {
+        fl_say("Zwischenablage leer", "Bitte zuerst etwas kopieren oder ausschneiden.", 0);
+        fl_redraw();
+        return;
+    }
+    files_paste();
+}
+
+static void fl_do_refresh(void) {
+    fl_status[0] = 0;
+    files_reload();
+}
+
+static void fl_act_new_cb(lv_event_t *e) { (void)e; context_close(); fl_do_new(); }
+static void fl_act_rename_cb(lv_event_t *e) { (void)e; context_close(); fl_do_rename(); }
+static void fl_act_copy_cb(lv_event_t *e) { (void)e; context_close(); fl_do_copy_or_cut(0); }
+static void fl_act_cut_cb(lv_event_t *e) { (void)e; context_close(); fl_do_copy_or_cut(1); }
+static void fl_act_paste_cb(lv_event_t *e) { (void)e; context_close(); fl_do_paste(); }
+static void fl_act_delete_cb(lv_event_t *e) { (void)e; context_close(); fl_do_delete(); }
+static void fl_act_empty_cb(lv_event_t *e) { (void)e; context_close(); fl_do_empty(); }
+static void fl_act_open_cb(lv_event_t *e) {
+    (void)e;
+    int idx = fl_sel_first();
+    if (idx >= 0) files_open_row(idx);
+}
+
+static void files_actions_bar(lv_obj_t *c) {
+    int y = CH - FL_BAR_H + 2;
+    int x = 8;
+    if (files_in_trash()) {
+        make_btn(c, "Papierkorb leeren", x, y, 150, 36, 0, fl_act_empty_cb, NULL);
+        x += 156;
+        make_btn(c, "Öffnen", x, y, 76, 36, 0, fl_act_open_cb, NULL);
+        x += 82;
+        make_btn(c, "Umbenennen", x, y, 100, 36, 0, fl_act_rename_cb, NULL);
+        x += 106;
+        make_btn(c, "Löschen", x, y, 84, 36, 0, fl_act_delete_cb, NULL);
+        x += 90;
+    } else {
+        make_btn(c, "Neuer Ordner", x, y, 118, 36, 0, fl_act_new_cb, NULL);
+        x += 124;
+        make_btn(c, "Umbenennen", x, y, 100, 36, 0, fl_act_rename_cb, NULL);
+        x += 106;
+        make_btn(c, "Kopieren", x, y, 84, 36, 0, fl_act_copy_cb, NULL);
+        x += 90;
+        make_btn(c, "Ausschneiden", x, y, 108, 36, 0, fl_act_cut_cb, NULL);
+        x += 114;
+        make_btn(c, "Einfügen", x, y, 84, 36, 0, fl_act_paste_cb, NULL);
+        x += 90;
+        make_btn(c, "Löschen", x, y, 84, 36, 0, fl_act_delete_cb, NULL);
+        x += 90;
+    }
+    char st[240];
+    int kind = 0;
+    if (fl_status[0]) {
+        snprintf(st, sizeof(st), "%s", fl_status);
+        kind = fl_status_kind;
+    } else if (fl_err[0]) {
+        snprintf(st, sizeof(st), "%s", fl_err);
+        kind = 2;
+    } else if (fl_search[0]) {
+        snprintf(st, sizeof(st), "%d Treffer für \"%s\"", fl_count, fl_search);
+    } else {
+        int sel = ui_sel_count(&fl_sel);
+        if (sel > 0) snprintf(st, sizeof(st), "%d %s · %d ausgewählt", fl_count, fl_count == 1 ? "Eintrag" : "Einträge", sel);
+        else snprintf(st, sizeof(st), "%d %s", fl_count, fl_count == 1 ? "Eintrag" : "Einträge");
+    }
+    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, CW - x - 18, 0,
+                              kind == 1 ? C_GREEN : (kind == 2 ? C_RED : C_MUTED), &valeos_font_14);
+    lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
+}
+
+/* ---------- dialog (new folder, rename, confirm delete / empty trash) ---------- */
+static void files_dialog_build(lv_obj_t *c) {
+    if (!fl_dialog_mode) return;
+    fl_input_ta = NULL;
+    fl_dialog = lv_obj_create(c);
+    lv_obj_set_pos(fl_dialog, 0, 0);
+    lv_obj_set_size(fl_dialog, CW, CH);
+    set_style(fl_dialog, C_BG, C_BG, 0);
+    lv_obj_set_style_bg_opa(fl_dialog, LV_OPA_80, 0);
+    lv_obj_clear_flag(fl_dialog, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(fl_dialog, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *p = lv_obj_create(fl_dialog);
+    lv_obj_set_pos(p, (CW - 480) / 2, (CH - 184) / 2);
+    lv_obj_set_size(p, 480, 184);
+    set_style(p, C_PANEL, C_AMBER, 1);
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    const char *title = "";
+    char msg[320];
+    msg[0] = 0;
+    int sel = ui_sel_count(&fl_sel);
+    int first = fl_sel_first();
+    const char *fn = first >= 0 ? fl_entries[first].name : "";
+    if (fl_dialog_mode == 1) {
+        title = "Neuer Ordner";
+        snprintf(msg, sizeof(msg), "Name des neuen Ordners in „%s“:", ui_path_base(fl_path));
+    } else if (fl_dialog_mode == 2) {
+        title = "Umbenennen";
+        snprintf(msg, sizeof(msg), "Neuer Name für „%s“:", fl_pending);
+    } else if (fl_dialog_mode == 3) {
+        if (files_in_trash()) {
+            title = "Endgültig löschen";
+            if (sel == 1) snprintf(msg, sizeof(msg), "„%s“ endgültig löschen? Das lässt sich nicht rückgängig machen.", fn);
+            else snprintf(msg, sizeof(msg), "%d Einträge endgültig löschen? Das lässt sich nicht rückgängig machen.", sel);
+        } else {
+            title = "In den Papierkorb";
+            if (sel == 1) snprintf(msg, sizeof(msg), "„%s“ in den Papierkorb verschieben?", fn);
+            else snprintf(msg, sizeof(msg), "%d Einträge in den Papierkorb verschieben?", sel);
+        }
+    } else {
+        title = "Papierkorb leeren";
+        snprintf(msg, sizeof(msg), "Papierkorb leeren? %d %s endgültig gelöscht.", fl_count,
+                 fl_count == 1 ? "Eintrag wird" : "Einträge werden");
+    }
+    make_label(p, title, 20, 14, 440, 0, C_TEXT, &valeos_font_20);
+    int input_mode = (fl_dialog_mode == 1 || fl_dialog_mode == 2);
+    if (input_mode) {
+        make_label(p, msg, 20, 44, 440, 34, C_MUTED, &valeos_font_14);
+        fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_dialog_mode == 1 ? "Ordnername" : "Neuer Name",
+                                 fl_dialog_mode == 2 ? fl_pending : "", fl_input_focus_cb, NULL);
+        if (fl_input_ta) {
+            kb_focus = fl_input_ta;
+            fl_kb_which = 3;
+        }
+    } else {
+        make_label(p, msg, 20, 56, 440, 60, C_TEXT, &valeos_font_16);
+    }
+    make_btn(p, input_mode ? (fl_dialog_mode == 1 ? "Anlegen" : "Umbenennen") : (fl_dialog_mode == 3 ? "Ja, löschen" : "Ja, leeren"),
+             20, 128, 180, 38, 1, fl_dlg_ok_cb, NULL);
+    make_btn(p, "Abbrechen", 208, 128, 150, 38, 0, fl_dlg_cancel_cb, NULL);
+}
+
+static void files_dialog_cancel(void) {
+    fl_dialog_mode = 0;
+    fl_input_ta = NULL;
+    fl_kb_which = 0;
+    kb_focus = NULL;
+    fl_redraw();
+}
+
+static void files_delete_selected(void) {
+    int trash_mode = files_in_trash();
+    int done = 0;
+    char first_err[200] = "";
+    char ename[UI_FILE_NAME] = "";
+    char selname[UI_FILE_NAME] = "";
+    int sel = ui_sel_count(&fl_sel);
+    for (int i = 0; i < fl_count; i++) {
+        if (!ui_sel_has(&fl_sel, i)) continue;
+        if (!selname[0]) fl_copy(selname, sizeof(selname), fl_entries[i].name);
+        char src[700];
+        if (ui_path_join(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
+        if (trash_mode) {
+            if (fl_remove_tree(src, 0) == 0) done++;
+            else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            continue;
+        }
+        const char *taken[64];
+        static char tbuf[64][UI_FILE_NAME];
+        int nt = fl_trash_list(taken, tbuf);
+        char tname[UI_FILE_NAME], dst[700];
+        ui_trash_name(fl_entries[i].name, taken, nt, tname, sizeof(tname));
+        if (ui_path_join(files_trash(), tname, dst, sizeof(dst)) != 0) {
+            if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Der Name ist zu lang."); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            continue;
+        }
+        if (rename(src, dst) == 0) {
+            done++;
+        } else {
+            int e = errno;
+            if (e == EXDEV && fl_copy_tree(src, dst, 0) == 0 && fl_remove_tree(src, 0) == 0) done++;
+            else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(e)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+        }
+    }
+    char body[300];
+    if (first_err[0]) {
+        snprintf(body, sizeof(body), "„%s“: %s", ename, first_err);
+        fl_say(trash_mode ? "Löschen fehlgeschlagen" : "Verschieben fehlgeschlagen", body, 2);
+    } else if (sel <= 1) {
+        if (trash_mode) snprintf(body, sizeof(body), "„%s“ wurde endgültig gelöscht.", selname);
+        else snprintf(body, sizeof(body), "„%s“ wurde in den Papierkorb verschoben.", selname);
+        fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
+    } else {
+        snprintf(body, sizeof(body), "%d Einträge %s.", done,
+                 trash_mode ? "wurden endgültig gelöscht" : "wurden in den Papierkorb verschoben");
+        fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
+    }
+    files_reload();
+}
+
+static void files_empty_trash(void) {
+    int removed = 0;
+    char first_err[200] = "";
+    char ename[UI_FILE_NAME] = "";
+    for (int i = 0; i < fl_count; i++) {
+        char src[700];
+        if (ui_path_join(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
+        if (fl_remove_tree(src, 0) == 0) removed++;
+        else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+    }
+    char body[300];
+    if (first_err[0]) {
+        snprintf(body, sizeof(body), "„%s“: %s", ename, first_err);
+        fl_say("Papierkorb nicht ganz geleert", body, 2);
+    } else {
+        snprintf(body, sizeof(body), "%d %s endgültig gelöscht.", removed,
+                 removed == 1 ? "Eintrag wurde" : "Einträge wurden");
+        fl_say("Papierkorb geleert", body, 1);
+    }
+    files_reload();
+}
+
+static void files_dialog_ok(void) {
+    int mode = fl_dialog_mode;
+    if (!mode) return;
+    char name[UI_FILE_NAME];
+    name[0] = 0;
+    if ((mode == 1 || mode == 2) && fl_input_ta)
+        snprintf(name, sizeof(name), "%s", lv_textarea_get_text(fl_input_ta));
+    fl_dialog_mode = 0;
+    fl_kb_which = 0;
+    kb_focus = NULL;
+    fl_input_ta = NULL;
+    if (mode == 3) { files_delete_selected(); return; }
+    if (mode == 4) { files_empty_trash(); return; }
+    if (!ui_name_valid(name)) {
+        fl_say("Name ungültig", "Bitte einen Namen ohne / eingeben (nicht \".\" oder \"..\").", 2);
+        files_reload();
+        return;
+    }
+    if (!fl_write_guard()) { files_reload(); return; }
+    char dst[700], body[300];
+    if (ui_path_join(fl_path, name, dst, sizeof(dst)) != 0) {
+        fl_say("Name ungültig", "Der Name ist zu lang.", 2);
+        files_reload();
+        return;
+    }
+    struct stat st;
+    if (stat(dst, &st) == 0) {
+        snprintf(body, sizeof(body), "„%s“ gibt es hier schon.", name);
+        fl_say("Schon vorhanden", body, 2);
+        files_reload();
+        return;
+    }
+    if (mode == 1) {
+        if (mkdir(dst, 0755) == 0) {
+            snprintf(body, sizeof(body), "„%s“ wurde angelegt.", name);
+            fl_say("Ordner angelegt", body, 1);
+        } else {
+            snprintf(body, sizeof(body), "„%s“ konnte nicht angelegt werden: %s", name, fl_errtext(errno));
+            fl_say("Anlegen fehlgeschlagen", body, 2);
+        }
+    } else {
+        char src[700];
+        if (ui_path_join(fl_path, fl_pending, src, sizeof(src)) != 0) {
+            fl_say("Fehler", "Der alte Name ist ungültig.", 2);
+            files_reload();
+            return;
+        }
+        if (rename(src, dst) == 0) {
+            snprintf(body, sizeof(body), "„%s“ heißt jetzt „%s“.", fl_pending, name);
+            fl_say("Umbenannt", body, 1);
+        } else {
+            snprintf(body, sizeof(body), "„%s“ konnte nicht umbenannt werden: %s", fl_pending, fl_errtext(errno));
+            fl_say("Umbenennen fehlgeschlagen", body, 2);
+        }
+    }
+    files_reload();
+}
+
+static void files_paste(void) {
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    if (!ui_files_writable(fl_clip)) {
+        fl_say("Geschützte Quelle", "Aus einem Systemordner kann nicht kopiert oder verschoben werden.", 2);
+        fl_redraw();
+        return;
+    }
+    const char *base = ui_path_base(fl_clip);
+    char dst[700], body[300];
+    if (!base[0] || ui_path_join(fl_path, base, dst, sizeof(dst)) != 0) {
+        fl_say("Fehler", "Der Name der Quelle ist ungültig.", 2);
+        fl_redraw();
+        return;
+    }
+    if (!strcmp(fl_clip, dst)) {
+        fl_say("Gleicher Ordner", "Die Quelle liegt schon in diesem Ordner.", 0);
+        fl_redraw();
+        return;
+    }
+    struct stat st;
+    if (lstat(dst, &st) == 0) {
+        snprintf(body, sizeof(body), "„%s“ existiert hier bereits.", base);
+        fl_say("Schon vorhanden", body, 2);
+        fl_redraw();
+        return;
+    }
+    if (fl_clip_cut) {
+        int ok = rename(fl_clip, dst) == 0;
+        int e = errno;
+        if (!ok && e == EXDEV) {
+            if (fl_copy_tree(fl_clip, dst, 0) == 0 && fl_remove_tree(fl_clip, 0) == 0) ok = 1;
+            else e = errno;
+        }
+        if (!ok) {
+            snprintf(body, sizeof(body), "„%s“ konnte nicht verschoben werden: %s", base, fl_errtext(e));
+            fl_say("Verschieben fehlgeschlagen", body, 2);
+            fl_redraw();
+            return;
+        }
+        fl_clip[0] = 0;
+        fl_clip_cut = 0;
+        snprintf(body, sizeof(body), "„%s“ wurde hierher verschoben.", base);
+        fl_say("Verschoben", body, 1);
+    } else {
+        if (fl_copy_tree(fl_clip, dst, 0) != 0) {
+            snprintf(body, sizeof(body), "„%s“ konnte nicht kopiert werden: %s", base, fl_errtext(errno));
+            fl_say("Kopieren fehlgeschlagen", body, 2);
+            fl_redraw();
+            return;
+        }
+        snprintf(body, sizeof(body), "„%s“ wurde hierher kopiert.", base);
+        fl_say("Kopiert", body, 1);
+    }
+    files_reload();
+}
+
+/* ---------- right-click menu inside the list ---------- */
+static void files_ctx_action(int action) {
+    int row = fl_ctx_row;
+    fl_ctx_row = -1;
+    if (action == CTX_FILE_OPEN) {
+        if (row >= 0 && row < fl_count) files_open_row(row);
+    } else if (action == CTX_FILE_RENAME) fl_do_rename();
+    else if (action == CTX_FILE_COPY) fl_do_copy_or_cut(0);
+    else if (action == CTX_FILE_CUT) fl_do_copy_or_cut(1);
+    else if (action == CTX_FILE_PASTE) fl_do_paste();
+    else if (action == CTX_FILE_DELETE) fl_do_delete();
+    else if (action == CTX_FILE_NEW) fl_do_new();
+    else if (action == CTX_FILE_REFRESH) fl_do_refresh();
+}
+
+/* Called from the pointer handler for a right button press. Returns 1 when
+ * the Files window handled it (its own menu opened or swallowed). */
+static int files_right_click(int px, int py) {
+    if (!wm.w[WIN_FILES].exists || wm.active != WIN_FILES || wm.w[WIN_FILES].minimized) return 0;
+    if (fl_view != 0 || fl_dialog_mode != 0) {
+        if (context_is_open) context_close();
+        return 1;
+    }
+    UiRect r = wm.w[WIN_FILES].cur;
+    int lx = px - r.x;
+    int ly = py - r.y - TITLE_H;
+    if (lx < FL_SIDE_W + 8 || lx >= CW - 14 || ly < FL_LIST_Y || ly >= CH - FL_BAR_H - 4) return 0;
+    int idx = -1;
+    if (fl_list) {
+        int sy = (int)lv_obj_get_scroll_y(fl_list);
+        int rel = ly - FL_LIST_Y + sy;
+        int row = rel / FL_ROW_H;
+        if (row >= 0 && row < fl_count && rel - row * FL_ROW_H < FL_ROW_H - 2) idx = row;
+    }
+    if (context_is_open) context_close();
+    fl_ctx_row = idx;
+    if (idx >= 0) {
+        if (!ui_sel_has(&fl_sel, idx)) {
+            ui_sel_click(&fl_sel, idx, 0, 0);
+            fl_redraw();
+        }
+        const int acts[6] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE };
+        const char *labs[6] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen" };
+        context_popup(px, py, acts, labs, 6);
+    } else {
+        const int acts[3] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE };
+        const char *labs[3] = { "Aktualisieren", "Neuer Ordner", "Einfügen" };
+        context_popup(px, py, acts, labs, 3);
+    }
+    return 1;
+}
