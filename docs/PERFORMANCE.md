@@ -167,6 +167,28 @@ Leerlauf keine zusätzlichen Aufweckungen (6 Flushes in 2 s, davon 2
 Uhr-/Status-Updates). Beim Ziehen wird pro Zeigerschritt genau einmal neu
 gezeichnet (47 Flushes in 1 s), die Aufweckvorgänge kommen vom 25-ms-Takt.
 
+
+## 0.5.1: Benachrichtigungen und Einstellungen
+
+Kein neuer Dauer-Timer: Das Benachrichtigungszentrum wird nur bei Bedarf
+gebaut, der Toast-Timer existiert nur, solange ein Toast sichtbar ist, und
+die Uhr prüft Netzstatus und Leerlauf-Sperre im vorhandenen 1-s-Takt.
+Lautsprecherton ist ein einzelner Schreibvorgang auf `/dev/tty1`.
+Host-Benchmark nach der Änderung (gleiche Maschine wie 0.5.0, Median aus
+drei Läufen, Abweichung ±1 Aufweckung durch die 150-ms-Poll-Grenze):
+
+| Phase | Animation aus | Animation an | Lauf 57 (0.5.0) |
+|---|---|---|---|
+| Leerlauf, 1 Fenster | 18 Aufweckungen, 6 Flushes | 34–36 Aufweckungen | 18 / 36 |
+| Leerlauf, 3 Fenster | 17–19 Aufweckungen | 34–36 Aufweckungen | 18 / 34 |
+| Ziehen, 1 s | 38–40 Aufweckungen | 46–47 Aufweckungen | 41 / 46 |
+
+RSS im Leerlauf 7,3 MB, während des Ziehens 7,4 MB (Lauf 57: 7,3/7,4 MB).
+Die Zahl der gefluteten Pixel im Leerlauf steigt von 72 176 auf 74 736
+(längere Datums-/Uhrzeile in der Statusleiste), die Flushes bleiben bei 6.
+Keine Phase ist schlechter als in Lauf 57; die Aufweckungen liegen im
+Rahmen der Lauf-zu-Lauf-Schwankung (17–19 statt fest 18).
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
