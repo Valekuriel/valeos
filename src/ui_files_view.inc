@@ -433,28 +433,29 @@ static void fl_act_open_cb(lv_event_t *e) {
 static void files_actions_bar(lv_obj_t *c) {
     int y = CH - FL_BAR_H + 2;
     int x = 8;
+    /* Button widths leave room for the 16 px labels so no label is clipped. */
     if (files_in_trash()) {
-        make_btn(c, "Papierkorb leeren", x, y, 150, 36, 0, fl_act_empty_cb, NULL);
-        x += 156;
-        make_btn(c, "Öffnen", x, y, 76, 36, 0, fl_act_open_cb, NULL);
-        x += 82;
-        make_btn(c, "Umbenennen", x, y, 100, 36, 0, fl_act_rename_cb, NULL);
-        x += 106;
-        make_btn(c, "Löschen", x, y, 84, 36, 0, fl_act_delete_cb, NULL);
-        x += 90;
+        make_btn(c, "Papierkorb leeren", x, y, 168, 36, 0, fl_act_empty_cb, NULL);
+        x += 174;
+        make_btn(c, "Öffnen", x, y, 88, 36, 0, fl_act_open_cb, NULL);
+        x += 94;
+        make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
+        x += 118;
+        make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
+        x += 94;
     } else {
-        make_btn(c, "Neuer Ordner", x, y, 118, 36, 0, fl_act_new_cb, NULL);
-        x += 124;
-        make_btn(c, "Umbenennen", x, y, 100, 36, 0, fl_act_rename_cb, NULL);
-        x += 106;
-        make_btn(c, "Kopieren", x, y, 84, 36, 0, fl_act_copy_cb, NULL);
-        x += 90;
-        make_btn(c, "Ausschneiden", x, y, 108, 36, 0, fl_act_cut_cb, NULL);
-        x += 114;
-        make_btn(c, "Einfügen", x, y, 84, 36, 0, fl_act_paste_cb, NULL);
-        x += 90;
-        make_btn(c, "Löschen", x, y, 84, 36, 0, fl_act_delete_cb, NULL);
-        x += 90;
+        make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
+        x += 130;
+        make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
+        x += 118;
+        make_btn(c, "Kopieren", x, y, 88, 36, 0, fl_act_copy_cb, NULL);
+        x += 94;
+        make_btn(c, "Ausschneiden", x, y, 120, 36, 0, fl_act_cut_cb, NULL);
+        x += 126;
+        make_btn(c, "Einfügen", x, y, 88, 36, 0, fl_act_paste_cb, NULL);
+        x += 94;
+        make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
+        x += 94;
     }
     char st[240];
     int kind = 0;
@@ -471,7 +472,7 @@ static void files_actions_bar(lv_obj_t *c) {
         if (sel > 0) snprintf(st, sizeof(st), "%d %s · %d ausgewählt", fl_count, fl_count == 1 ? "Eintrag" : "Einträge", sel);
         else snprintf(st, sizeof(st), "%d %s", fl_count, fl_count == 1 ? "Eintrag" : "Einträge");
     }
-    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, CW - x - 18, 0,
+    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, CW - x - 34, 0,
                               kind == 1 ? C_GREEN : (kind == 2 ? C_RED : C_MUTED), &valeos_font_14);
     lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
