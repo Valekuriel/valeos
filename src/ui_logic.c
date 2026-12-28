@@ -277,6 +277,42 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
              theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu);
 }
 
+/* ---------- ambient background dots ---------- */
+void ui_anim_init(UiDot *dots, int count, int width, int height, int size) {
+    static const int dxs[UI_ANIM_DOTS] = { 1, -1, 1, -1, 1, -1 };
+    static const int dys[UI_ANIM_DOTS] = { 0, 1, 0, -1, 1, 0 };
+    if (!dots || count <= 0) return;
+    if (size < 1) size = 1;
+    if (width < size) width = size;
+    if (height < size) height = size;
+    int span_x = width - size, span_y = height - size;
+    for (int i = 0; i < count; i++) {
+        /* x spreads evenly; y uses a different stride so the dots do not sit
+         * on one diagonal line. */
+        dots[i].x = span_x * (i + 1) / (count + 1);
+        dots[i].y = span_y * (i * 5 + 2) / (6 * count);
+        dots[i].dx = dxs[i % UI_ANIM_DOTS];
+        dots[i].dy = dys[i % UI_ANIM_DOTS];
+    }
+}
+
+void ui_anim_step(UiDot *dots, int count, int width, int height, int size) {
+    if (!dots || count <= 0) return;
+    if (size < 1) size = 1;
+    if (width < size) width = size;
+    if (height < size) height = size;
+    int span_x = width - size, span_y = height - size;
+    for (int i = 0; i < count; i++) {
+        UiDot *d = &dots[i];
+        d->x += d->dx;
+        d->y += d->dy;
+        if (d->x < 0) { d->x = 0; d->dx = -d->dx; }
+        else if (d->x > span_x) { d->x = span_x; d->dx = -d->dx; }
+        if (d->y < 0) { d->y = 0; d->dy = -d->dy; }
+        else if (d->y > span_y) { d->y = span_y; d->dy = -d->dy; }
+    }
+}
+
 /* ---------- SHA-256 (FIPS 180-4), self-contained for password hashes ---------- */
 typedef struct {
     unsigned h[8];
