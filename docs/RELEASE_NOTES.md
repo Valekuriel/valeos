@@ -24,6 +24,38 @@ dieses Releases (`valeos-0.1.0-beta.8-amd64.iso` und `.sha256`), dazu
     · 14,2 KiB belegt" oder "Papierkorb leer". Log
     `valeos: files trash size n=... bytes=...`. Die reine Textregel
     `ui_trash_size_text` ist unit-getestet (`tests/test_ui_logic_057.inc`).
+- **Kontextmenue per Tastatur an mehr Stellen.** Menuestaste,
+  Kompositionstaste oder Umschalt+F10 oeffnen das Menue auch in den
+  Einstellungen ("Uebernehmen", "Vorschau verwerfen", "Schliessen"), im
+  Netzwerk-Fenster ("Aktualisieren", "Schliessen") und in der
+  Startmenue-Suche ("Oeffnen", "Suche leeren"); in Einstellungen und
+  Netzwerk gibt es dasselbe Menue zusaetzlich per Rechtsklick. Im Suchfeld
+  der Dateien oeffnet die Menuestaste das Listenmenue fuer den ersten
+  Treffer (bzw. die Hintergrund-Punkte ohne Treffer).
+- **Bug-Sweep Datei-Ansicht und Suche.**
+  - Bildbetrachter: neue Knoepfe "Vergroessern", "Verkleinern", "Drehen"
+    und "Naechstes Bild"; Zoom in Stufen von 25 bis 400 Prozent,
+    Drehung in 90-Grad-Schritten, grosse Bilder werden in den Rahmen
+    eingepasst. Tastatur: "+"/"=", "-", "R" und Pfeil rechts. Die reine
+    Bildlogik `ui_image_render` (Drehen, Zoomen, Einpassen,
+    Nearest-Neighbour) ist unit-getestet.
+  - Textbetrachter: lange Dateien (ueber 8 KiB) zeigen weiterhin den Anfang
+    mit Hinweis und lassen sich jetzt per Bild auf/ab, Pfeiltasten,
+    Pos1/Ende und Mausrad scrollen (Log `valeos: files view scroll y=...`).
+    Esc verlaesst jede Ansicht (Text, Bild, Meldung) und fuehrt zur Liste
+    zurueck.
+  - Suche: leere Eingabe, keine Treffer und viele Treffer in Startmenue und
+    Dateien sind geprueft; der Fokus auf dem aktiven Textfeld geht beim
+    Neuaufbau der Fenster nicht mehr verloren (alte Widget-Zeiger werden
+    vor dem Aufraeumen fallen gelassen), die Dateien-Suche protokolliert
+    `valeos: files search q="..." hits=...`.
+- **Kontextmenues bleiben im Bild.** Alle Menues werden ueber die reine
+  Regel `ui_ctx_place` platziert, die auch bei schmalem Fenster am rechten
+  oder unteren Bildschirmrand den kompletten Menue-Rahmen im Arbeitsbereich
+  haelt (Log `valeos: ctx popup n=... x=... y=... w=... h=... right=...
+  bottom=...`). Geprueft mit einem schmalen Dateien- und
+  Einstellungs-Fenster am rechten Rand.
+
 ## Enthalten aus 0.1.0-beta.7
 
 - **Papierkorb aufgeraeumt.**
