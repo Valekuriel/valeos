@@ -1,4 +1,4 @@
-# ValeOS Performance-Messung (0.4.4 → 0.1.0-beta.6)
+# ValeOS Performance-Messung (0.4.4 → 0.1.0-beta.7)
 
 Stand: 28.12.2026. Alle Werte sind mit den eingebauten Zählern gemessen;
 keine Schätzung. QEMU läuft ohne Hardwarebeschleunigung (TCG) und ist
