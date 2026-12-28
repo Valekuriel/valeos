@@ -832,9 +832,13 @@ static void files_empty_trash(void) {
     for (int i = 0; i < fl_count; i++) {
         char src[700];
         if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
-        if (fl_remove_tree(src, 0) == 0) removed++;
-        else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+        if (fl_remove_tree(src, 0) == 0) {
+            removed++;
+            fl_trash_meta_remove(fl_entries[i].name);
+        } else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
     }
+    fprintf(stderr, "valeos: files trash empty n=%d ok=%d\n", fl_count, removed);
+    fflush(stderr);
     char body[300];
     if (first_err[0]) {
         snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
@@ -997,6 +1001,7 @@ static void files_ctx_action(int action, int wid) {
     else if (action == CTX_FILE_CUT) fl_do_copy_or_cut(1);
     else if (action == CTX_FILE_PASTE) fl_do_paste();
     else if (action == CTX_FILE_DELETE) fl_do_delete();
+    else if (action == CTX_FILE_EMPTY) fl_do_empty();
     else if (action == CTX_FILE_NEW) fl_do_new();
     else if (action == CTX_FILE_REFRESH) fl_do_refresh();
     else if (action == CTX_FILE_UNDO) files_undo();
