@@ -118,15 +118,37 @@ int main(void) {
     CHECK(ui_grid_move(0, 1, 0, 0) == -1);
 
     UiSettings st;
-    char sfmt[160];
+    char sfmt[384];
     ui_settings_default(&st);
     CHECK(st.theme == 0 && st.pattern == 0 && st.anim == 0 && st.clock12 == 0);
     CHECK(st.accent == UI_ACCENT_DEFAULT);
+    CHECK(st.taskbar_top == 0 && st.show_seconds == 0 && st.sound == 1 && st.volume == 60);
+    CHECK(st.timeout_min == 0 && st.lang == 0 && !strcmp(st.user, "valeos"));
     CHECK(ui_settings_parse("theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\n", &st) == 0);
     CHECK(st.theme == 2 && st.pattern == 2 && st.anim == 1 && st.clock12 == 1);
     CHECK(st.accent == 0x6f9fc8u);
     ui_settings_format(&st, sfmt, sizeof(sfmt));
-    CHECK(!strcmp(sfmt, "theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\n"));
+    CHECK(!strcmp(sfmt, "theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\ntaskbar_top=0\n"
+                       "show_seconds=0\nsound=1\nvolume=60\ntimeout_min=0\nlang=0\nuser=valeos\n"));
+    /* 0.5.1 keys survive a write/read round trip. */
+    CHECK(ui_settings_parse("taskbar_top=1\nshow_seconds=1\nsound=0\nvolume=85\n"
+                            "timeout_min=5\nlang=1\nuser=Joris\n", &st) == 0);
+    CHECK(st.taskbar_top == 1 && st.show_seconds == 1 && st.sound == 0 && st.volume == 85);
+    CHECK(st.timeout_min == 5 && st.lang == 1 && !strcmp(st.user, "Joris"));
+    ui_settings_format(&st, sfmt, sizeof(sfmt));
+    UiSettings rt;
+    CHECK(ui_settings_parse(sfmt, &rt) == 0);
+    CHECK(rt.taskbar_top == 1 && rt.show_seconds == 1 && rt.sound == 0 && rt.volume == 85);
+    CHECK(rt.timeout_min == 5 && rt.lang == 1 && !strcmp(rt.user, "Joris"));
+    /* Bad values fall back to the defaults; user names are filtered. */
+    CHECK(ui_settings_parse("volume=150\ntimeout_min=7\ntaskbar_top=9\nlang=5\nuser=Jo ris!\n", &st) == 0);
+    CHECK(st.volume == 60 && st.timeout_min == 0 && st.taskbar_top == 1 && st.lang == 1);
+    CHECK(!strcmp(st.user, "Jo"));
+    CHECK(ui_settings_parse("user=\n", &st) == 0 && !strcmp(st.user, "valeos"));
+    CHECK(ui_settings_parse("user=abcdefghijklmnopqrstuvwxyz\n", &st) == 0 && strlen(st.user) == UI_USER_MAX);
+    CHECK(ui_user_valid("Joris") && ui_user_valid("a.b-c_1") && ui_user_valid("abcdefghijklmnopqrst"));
+    CHECK(!ui_user_valid("") && !ui_user_valid("abc def") && !ui_user_valid("abcdefghijklmnopqrstu"));
+    CHECK(!ui_user_valid("a!b") && !ui_user_valid(NULL));
     CHECK(ui_settings_parse("theme=9\npattern=8\nanim=7\nclock12=0\naccent=zzzzzz\n", &st) == 0);
     CHECK(st.theme == 0 && st.pattern == 0 && st.anim == 1 && st.clock12 == 0);
     CHECK(st.accent == UI_ACCENT_DEFAULT);
@@ -618,6 +640,8 @@ int main(void) {
     CHECK(ui_filter_items(NULL, SI, "ton", so) == 0);
     CHECK(ui_filter_items(sitems, SI, "ton", NULL) == 0);
     CHECK(ui_filter_items(sitems, 0, "ton", so) == 0);
+
+#include "test_ui_logic_051.inc"
 
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
