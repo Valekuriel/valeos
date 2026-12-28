@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       patch:
-        description: base64 encoded unified diff
+        description: base64 encoded gzip of a unified diff
         required: true
       message:
         description: commit message
@@ -33,7 +33,7 @@ jobs:
           git config user.name "Valekuriel"
           git config user.email "Valekuriel@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          printf '%s' "$PATCH_B64" | base64 -d > /tmp/change.patch
+          printf '%s' "$PATCH_B64" | base64 -d | gunzip > /tmp/change.patch
           git apply --index --whitespace=nowarn /tmp/change.patch
           git commit -m "$PATCH_MSG"
           git push origin HEAD:main
