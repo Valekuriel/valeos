@@ -234,6 +234,24 @@ im Leerlauf bei 7,4–7,5 MB (Lauf 64: 7,4 MB). Die neuen Knopfabstände und
 die Mehrfachauswahl ändern nichts am Leerlauf; keine Phase ist messbar
 schlechter.
 
+## 0.1.0-beta.2 (Lauf 67, Commit f4e5711)
+
+Neu: PNG-Dekoder in der Dateien-App (nur beim Öffnen eines Bildes aktiv, kein
+Dauer-Timer, keine Änderung am Leerlauf). Host-Benchmark aus Lauf 67:
+
+| Phase | Lauf 66 (0.1.0-beta.1) | Lauf 67 (0.1.0-beta.2) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7460 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7420 kB |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7544 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7504 kB |
+| Ziehen, 1 s, Animation aus | 41 Aufweckungen, 47 Flushes, 38 Schritte | 40 Aufweckungen, 47 Flushes, 38 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 37 Aufweckungen, 66 Flushes, 91 566 Pixel | 37 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 48 Aufweckungen, 77 Flushes, 36 Schritte | 48 Aufweckungen, 77 Flushes, 36 Schritte |
+
+Flushes, Pixel und Schrittweiten sind identisch mit Lauf 66; die Aufweckungen
+liegen in der Schwankung von ±1 bis ±2, der RSS im Leerlauf bei 7,4–7,5 MB.
+Die PNG-Änderung kostet im Leerlauf nichts und verändert keine Phase messbar.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
