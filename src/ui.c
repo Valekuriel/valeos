@@ -56,6 +56,10 @@ static uint32_t accent_hover_rgb = UI_ACCENT_LIGHT_DEFAULT;
 #define TILE_H 96
 #define APP_GROUP_COUNT 2
 
+/* Work-area top and taskbar top follow the "Taskleiste oben/unten" setting. */
+#define WORK_TOP (TOP_H + (settings.taskbar_top ? TASK_H : 0))
+#define TASK_Y (settings.taskbar_top ? 0 : H - TASK_H)
+
 #include "cursor_map.h"
 #define CURSOR_W 12
 #define CURSOR_H 18
@@ -96,6 +100,7 @@ static int shift_down = 0;
 static lv_obj_t *topbar, *taskbar, *start_menu;
 static lv_obj_t *top_title_lbl, *top_status_lbl;
 static lv_obj_t *task_clock_lbl, *task_status_lbl;
+static lv_obj_t *notif_badge, *notif_badge_lbl, *start_btn_lbl, *start_menu_title;
 static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
 
@@ -136,11 +141,17 @@ static const StartItem start_items[] = {
     { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
     { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
     { "Sperren", "Sperrt die Oberfläche", "sperren lock bildschirm", APP_LOCK, -1 },
-    { "Ton", "Einstellungen · Hintergrund-Ton", "ton hintergrund-ton dunkelgrau anthrazit warm theme", -1, 0 },
-    { "Hintergrund", "Einstellungen · Hintergrundbild", "hintergrund bild muster raster streifen blöcke bloecke ruhig wallpaper", -1, 1 },
-    { "Uhrzeit", "Einstellungen · Uhrzeit-Format", "uhrzeit uhr format 24 12 stunden clock zeit", -1, 2 },
-    { "Animation", "Einstellungen · Bewegter Hintergrund", "animation bewegter hintergrund punkte dots", -1, 3 },
-    { "Akzentfarbe", "Einstellungen · Akzent", "akzent akzentfarbe farbe rgb palette bernstein", -1, 4 },
+    { "Ton", "Einstellungen · Benachrichtigungston", "ton signalton lautstärke lautstaerke glocke benachrichtigung", -1, 2 },
+    { "Hintergrund", "Einstellungen · Hintergrundbild", "hintergrund bild muster raster streifen blöcke bloecke ruhig wallpaper", -1, 0 },
+    { "Uhrzeit", "Einstellungen · Uhrzeit-Format", "uhrzeit uhr format 24 12 stunden clock zeit", -1, 1 },
+    { "Sekunden", "Einstellungen · Uhr mit Sekunden", "sekunden uhrzeit datum anzeige", -1, 1 },
+    { "Animation", "Einstellungen · Bewegter Hintergrund", "animation bewegter punkte dots", -1, 0 },
+    { "Akzentfarbe", "Einstellungen · Akzent", "akzent akzentfarbe farbe rgb palette bernstein", -1, 0 },
+    { "Taskleiste", "Einstellungen · Position der Leiste", "taskleiste leiste position oben unten aufgabenleiste", -1, 0 },
+    { "Bildschirm", "Einstellungen · Sperre und Sprache", "bildschirm sperre timeout sprache englisch english display", -1, 3 },
+    { "Benutzername", "Einstellungen · Konto", "benutzername benutzer name konto anmeldung", -1, 4 },
+    { "Passwort", "Einstellungen · Passwort ändern", "passwort kennwort aendern ändern konto anmeldung", -1, 4 },
+    { "Benachrichtigungen", "Uhr in der Taskleiste öffnet das Zentrum", "benachrichtigungen mitteilungen nicht stoeren stören glocke uhr", -1, 2 },
 };
 #define START_ITEM_COUNT ((int)(sizeof(start_items) / sizeof(start_items[0])))
 static UiSearchItem start_search_items[START_ITEM_COUNT];
@@ -154,11 +165,25 @@ static int start_visible[START_ITEM_COUNT];
 static int start_visible_n = 0;
 
 /* Shell extras (ui_shell.inc). */
-static lv_obj_t *win_preview, *toast_obj, *ctx_backdrop, *ctx_menu;
+static lv_obj_t *win_preview, *ctx_backdrop, *ctx_menu;
 static lv_obj_t *key_focus;
 static int context_is_open = 0;
 static UiSettings settings;
 static UiAltTab alt_tab = { 0, 0 };
+/* Last user input (monotonic ms) and last network state (-1 = not sampled yet). */
+static long last_activity_ms = 0;
+static int last_net_up = -1;
+static int notif_is_open = 0;
+/* Settings editor state: shared by the window code (ui_desktop.inc) and the
+ * settings pages (ui_theme.inc). `saved_settings` is what is on disk. */
+static UiSettings saved_settings;
+static int settings_tab = 0;
+static int settings_dirty = 0;
+static int reset_armed = 0;
+static char settings_status[128] = "";
+
+/* Pick the German or the English UI text (language setting). */
+static const char *L(const char *de, const char *en) { return settings.lang ? en : de; }
 
 /* ---------- windows ----------
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
@@ -333,8 +358,9 @@ static void wallpaper_draw(void);
 static void accent_apply(unsigned rgb);
 static void settings_load(void);
 static void settings_apply(void);
-static void settings_save(void);
+static int settings_save(void);
 static void settings_page(lv_obj_t *c);
+static void toast_close(void);
 static void help_page(lv_obj_t *c);
 static void lock_show(void);
 static void lock_show_login(void);
@@ -348,6 +374,11 @@ static void context_open(int x, int y);
 static void context_close(void);
 static void desktop_icons_build(void);
 static void toast_show(const char *msg, int ok);
+static void notify_push(const char *app, const char *title, const char *body, int kind);
+static void notif_toggle(void);
+static void notif_close(void);
+static void settings_revert(void);
+static void chrome_layout_apply(void);
 static void anim_set(int on);
 static int shell_key_event(uint32_t code, int value);
 static void focus_set(lv_obj_t *o);
@@ -366,9 +397,12 @@ static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int 
 static void icon_recolor(lv_obj_t *box, uint32_t color);
 static void alt_tab_overlay_hide(void);
 static void render_network(lv_obj_t *c);
+static void clock_update_cb(lv_timer_t *t);
+static int read_network_status(char *out, size_t n);
 
 #include "ui_pages.inc"
 #include "ui_desktop.inc"
 #include "ui_shell.inc"
+#include "ui_notify.inc"
 #include "ui_login.inc"
 #include "ui_runtime.inc"
