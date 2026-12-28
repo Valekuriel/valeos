@@ -27,6 +27,8 @@ static void render_window(int id) {
     hover_reset();
     lv_obj_clean(w->content);
     confirm_text = confirm_btn = confirm_hint = NULL;
+    confirm_pw = confirm_pw_hint = NULL;
+    confirm_active = 0;
     CW = w->w;
     CH = w->h - TITLE_H;
     if (id == WIN_INSTALL) render_install(w->content);
@@ -359,6 +361,7 @@ static void close_window(int id) {
         install_async_cancel();
         install_page = IPAGE_DISKS;
         confirm_text = confirm_btn = confirm_hint = NULL;
+        confirm_pw = confirm_pw_hint = NULL;
     }
     preview_hide();
     update_chrome();
@@ -366,14 +369,14 @@ static void close_window(int id) {
 }
 
 static void update_focus_for_input(void) {
-    if (lock_is_active()) { kb_focus = NULL; return; }
+    if (lock_is_active()) { lock_update_focus(); return; }
     if (start_open) {
         kb_focus = search_ta;
         return;
     }
     if (wins[WIN_INSTALL].exists && !wins[WIN_INSTALL].minimized &&
         active_win == WIN_INSTALL && install_page == IPAGE_CONFIRM && confirm_text) {
-        kb_focus = confirm_text;
+        kb_focus = (confirm_active && confirm_pw) ? confirm_pw : confirm_text;
         return;
     }
     kb_focus = NULL;
