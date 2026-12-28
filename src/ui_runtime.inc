@@ -144,15 +144,17 @@ static void read_evdev(void) {
             } else if (ev.type == EV_REL) {
                 if (ev.code == REL_X) pointer_x += ev.value;
                 else if (ev.code == REL_Y) pointer_y += ev.value;
-                else if (ev.code == REL_WHEEL && start_open && start_scroll) {
-                    lv_obj_scroll_by(start_scroll, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
+                else if (ev.code == REL_WHEEL) {
+                    if (start_open && start_scroll) lv_obj_scroll_by(start_scroll, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
+                    else files_view_wheel(ev.value > 0 ? -1 : 1);
                 }
             } else if (ev.type == EV_KEY) {
                 if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) {
                     pointer_down = ev.value ? 1 : 0;
                 } else if (ev.code == BTN_RIGHT) {
                     if (ev.value == 1) {
-                        if (!files_right_click(pointer_x, pointer_y)) context_open(pointer_x, pointer_y);
+                        if (!files_right_click(pointer_x, pointer_y) && !window_right_click(pointer_x, pointer_y))
+                            context_open(pointer_x, pointer_y);
                     }
                 } else if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
                     shift_down = ev.value ? 1 : 0;
