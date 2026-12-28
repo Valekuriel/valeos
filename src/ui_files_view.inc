@@ -415,16 +415,17 @@ static void files_open_row(int idx) {
         UiImage img;
         memset(&img, 0, sizeof(img));
         if (ui_image_decode(buf, len, &img) == 0) {
-            UiImage fit;
-            int mw = CW - 40, mh = CH - 96;
-            if (ui_image_fit(&img, mw, mh, &fit) == 0) {
-                ui_image_free(&img);
-                fl_img = fit;
-                fl_img_valid = 1;
-                fl_view = 2;
-            } else {
-                snprintf(fl_view_msg, sizeof(fl_view_msg), "Das Bild konnte nicht dargestellt werden.");
-            }
+            /* The viewer keeps the decoded source and renders zoom and rotation
+             * from it (0.1.0-beta.8). */
+            fl_img_src = img;
+            fl_img_src_valid = 1;
+            memset(&img, 0, sizeof(img));
+            fl_img_zoom = 100;
+            fl_img_rot = 0;
+            fl_view = 2;
+            fl_view_idx = idx;
+            fl_image_build();
+            if (!fl_img_valid) snprintf(fl_view_msg, sizeof(fl_view_msg), "Das Bild konnte nicht dargestellt werden.");
         } else {
             snprintf(fl_view_msg, sizeof(fl_view_msg),
                      "Das Bild konnte nicht gelesen werden. Unterstützt werden PPM, BMP und PNG.");
@@ -437,6 +438,8 @@ static void files_open_row(int idx) {
             ui_text_clip((const char *)buf, len, fl_text, cap, FL_TEXT_VIEW_MAX, &fl_text_trunc);
             fl_text_bytes = len;
             fl_view = 1;
+            fprintf(stderr, "valeos: files text name=\"%s\" bytes=%zu trunc=%d\n", fl_view_name, fl_text_bytes, fl_text_trunc);
+            fflush(stderr);
         }
     } else {
         snprintf(fl_view_msg, sizeof(fl_view_msg), "Dieser Dateityp kann nicht angezeigt werden: %s", fl_view_name);
@@ -444,20 +447,37 @@ static void files_open_row(int idx) {
     free(buf);
     if (fl_view == 3 && fl_view_msg[0]) fl_say("Vorschau nicht möglich", fl_view_msg, 0);
     else fl_status[0] = 0;
-    fprintf(stderr, "valeos: files open name=\"%s\" view=%d\n", fl_view_name, fl_view);
+    if (fl_view == 2)
+        fprintf(stderr, "valeos: files open name=\"%s\" view=2 zoom=%d rot=%d\n", fl_view_name, fl_img_zoom, fl_img_rot);
+    else
+        fprintf(stderr, "valeos: files open name=\"%s\" view=%d\n", fl_view_name, fl_view);
     fflush(stderr);
     fl_redraw();
 }
 
 static void files_view_page(lv_obj_t *c) {
+    fl_text_box = NULL;
     make_btn(c, "Zurück", 8, 8, 96, 38, 0, fl_view_back_cb, NULL);
     char head[240];
-    if (fl_view == 2) snprintf(head, sizeof(head), "%s  ·  %d × %d Pixel", fl_view_name, fl_img.w, fl_img.h);
-    else snprintf(head, sizeof(head), "%s", fl_view_name);
-    lv_obj_t *hl = make_label(c, head, 116, 17, CW - 128, 0, C_TEXT, &valeos_font_16);
+    int tools = fl_view == 2 && fl_img_valid;
+    if (tools) {
+        /* Image tools (0.1.0-beta.8): zoom, rotate and open the next image. */
+        make_btn(c, "Vergrößern", 112, 8, 116, 38, 0, fl_zoom_in_cb, NULL);
+        make_btn(c, "Verkleinern", 234, 8, 118, 38, 0, fl_zoom_out_cb, NULL);
+        make_btn(c, "Drehen", 358, 8, 84, 38, 0, fl_rot_cb, NULL);
+        make_btn(c, "Nächstes Bild", 448, 8, 132, 38, 0, fl_next_img_cb, NULL);
+        snprintf(head, sizeof(head), "%s  ·  Zoom %d %%  ·  %d°  ·  %d × %d Pixel", fl_view_name, fl_img_zoom,
+                 fl_img_rot, fl_img.w, fl_img.h);
+    } else {
+        snprintf(head, sizeof(head), "%s", fl_view_name);
+    }
+    int hx = tools ? 588 : 116, hw = tools ? CW - 600 : CW - 128;
+    if (hw < 80) hw = 80;
+    lv_obj_t *hl = make_label(c, head, hx, 17, hw, 0, C_TEXT, &valeos_font_16);
     lv_label_set_long_mode(hl, LV_LABEL_LONG_CLIP);
     if (fl_view == 1) {
         lv_obj_t *box = lv_obj_create(c);
+        fl_text_box = box;
         lv_obj_set_pos(box, 8, 54);
         lv_obj_set_size(box, CW - 16, CH - 92);
         set_style(box, C_PANEL, C_LINE, 1);
@@ -599,8 +619,10 @@ static void fl_do_delete(void) {
  * with the arrow keys, runs the item with Enter and closes the menu with Esc. */
 static int files_ctx_keyboard(int id) {
     fl_use_ctx(files_ctx_of_window(id));
-    if (start_open || fl_view != 0 || fl_dialog_mode != 0 || kb_focus) return 0;
+    if (start_open || fl_view != 0 || fl_dialog_mode != 0) return 0;
     int row = fl_kb_cur >= 0 && fl_kb_cur < fl_count ? fl_kb_cur : fl_sel.anchor;
+    /* In a search with hits, open the menu for the first hit (0.1.0-beta.8). */
+    if ((row < 0 || row >= fl_count) && fl_search[0] && fl_count > 0) row = 0;
     if (row < 0 || row >= fl_count) row = -1;
     if (row >= 0 && !ui_sel_has(&fl_sel, row)) {
         fl_kb_cur = row;
@@ -618,10 +640,10 @@ static int files_ctx_keyboard(int id) {
     int n;
     if (files_in_trash()) {
         if (row >= 0) {
-            const int acts[3] = { CTX_FILE_OPEN, CTX_FILE_DELETE, CTX_FILE_UNDO };
-            const char *labs[3] = { "Öffnen", "Endgültig löschen", "Rückgängig" };
-            context_popup(px, py, acts, labs, 3);
-            n = 3;
+            const int acts[4] = { CTX_FILE_OPEN, CTX_FILE_RESTORE, CTX_FILE_DELETE, CTX_FILE_UNDO };
+            const char *labs[4] = { "Öffnen", "Wiederherstellen", "Endgültig löschen", "Rückgängig" };
+            context_popup(px, py, acts, labs, 4);
+            n = 4;
         } else {
             const int acts[3] = { CTX_FILE_REFRESH, CTX_FILE_EMPTY, CTX_FILE_UNDO };
             const char *labs[3] = { "Aktualisieren", "Papierkorb leeren", "Rückgängig" };
