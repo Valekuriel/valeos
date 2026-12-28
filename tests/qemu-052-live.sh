@@ -40,12 +40,12 @@ python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f02-dokumente.png"
 fail_if_same "$D/f01f-context-closed.png" "$D/f02-dokumente.png" "double click opens the folder Dokumente"
-grep -q 'valeos: files open dir="Dokumente"' "$D/live-serial.log" || { echo "FOLDER OPEN NOT LOGGED"; exit 1; }
+grep -q 'valeos: files open dir=\"Dokumente\"' "$D/live-serial.log" || { echo "FOLDER OPEN NOT LOGGED"; exit 1; }
 # Rows: Projekte (0), Daten.bin (1), Notizen.txt (2), Willkommen.txt (3).
 python3 tests/qemu_actions.py dblclick 300 338; sleep 2
 python3 tests/qemu_actions.py capture "$D/f03-text-viewer.png"
 fail_if_same "$D/f02-dokumente.png" "$D/f03-text-viewer.png" "double click opens the text viewer"
-grep -q 'valeos: files open name="Willkommen.txt" view=1' "$D/live-serial.log" || { echo "TEXT VIEW NOT LOGGED"; exit 1; }
+grep -q 'valeos: files open name=\"Willkommen.txt\" view=1' "$D/live-serial.log" || { echo "TEXT VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py capture "$D/f04-back-list.png"
 fail_if_same "$D/f03-text-viewer.png" "$D/f04-back-list.png" "viewer back returns to the list"
@@ -53,10 +53,10 @@ fail_if_same "$D/f03-text-viewer.png" "$D/f04-back-list.png" "viewer back return
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f05-unknown-type.png"
 fail_if_same "$D/f04-back-list.png" "$D/f05-unknown-type.png" "unknown file type message"
-grep -q 'valeos: files open name="Daten.bin" view=3' "$D/live-serial.log" || { echo "UNKNOWN TYPE NOT LOGGED"; exit 1; }
+grep -q 'valeos: files open name=\"Daten.bin\" view=3' "$D/live-serial.log" || { echo "UNKNOWN TYPE NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 # New folder through the dialog (keyboard focus is in the name field).
-python3 tests/qemu_actions.py click 131 692; sleep 1
+python3 tests/qemu_actions.py click 134 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f06-new-dialog.png"
 python3 tests/qemu_actions.py type Testordner; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/f07-new-typed.png"
@@ -64,10 +64,10 @@ fail_if_same "$D/f06-new-dialog.png" "$D/f07-new-typed.png" "typing into the new
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/f08-folder-created.png"
 fail_if_same "$D/f07-new-typed.png" "$D/f08-folder-created.png" "new folder is created"
-grep -q 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log" || { echo "NEW FOLDER NOT NOTIFIED"; exit 1; }
+grep -q 'valeos: notify app=\"Dateien\" kind=1' "$D/live-serial.log" || { echo "NEW FOLDER NOT NOTIFIED"; exit 1; }
 # Rows now: Projekte (0), Testordner (1), Daten.bin (2), Notizen.txt (3), Willkommen.txt (4).
 python3 tests/qemu_actions.py click 300 278; sleep 1
-python3 tests/qemu_actions.py click 246 692; sleep 1
+python3 tests/qemu_actions.py click 258 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f09-rename-dialog.png"
 for i in 1 2 3 4 5 6 7 8 9 10; do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
 python3 tests/qemu_actions.py type Berichte; sleep 0.5
@@ -76,11 +76,11 @@ python3 tests/qemu_actions.py capture "$D/f10-renamed.png"
 fail_if_same "$D/f09-rename-dialog.png" "$D/f10-renamed.png" "rename closes the dialog and shows the new name"
 # Rows now: Berichte (0), Projekte (1), Daten.bin (2), Notizen.txt (3), Willkommen.txt (4).
 python3 tests/qemu_actions.py click 300 248; sleep 1
-python3 tests/qemu_actions.py click 344 692; sleep 1
+python3 tests/qemu_actions.py click 364 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f11-copied.png"
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f12-projekte.png"
-python3 tests/qemu_actions.py click 548 692; sleep 2
+python3 tests/qemu_actions.py click 584 692; sleep 2
 python3 tests/qemu_actions.py capture "$D/f13-pasted.png"
 fail_if_same "$D/f12-projekte.png" "$D/f13-pasted.png" "paste copies the folder into Projekte"
 # Alt+Left back to Dokumente, Alt+Right forward, toolbar Zurueck again.
@@ -107,7 +107,7 @@ fail_if_same "$D/f18-tmp.png" "$D/f19-home-again.png" "Start button returns to t
 # Delete Berichte (Dokumente: Berichte row 0) into the trash with confirmation.
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py click 300 248; sleep 1
-python3 tests/qemu_actions.py click 638 692; sleep 1
+python3 tests/qemu_actions.py click 678 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f20-delete-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/f21-deleted.png"
@@ -115,7 +115,7 @@ fail_if_same "$D/f20-delete-confirm.png" "$D/f21-deleted.png" "confirmed delete 
 # Sidebar: Papierkorb shows Berichte; empty it with confirmation.
 python3 tests/qemu_actions.py click 148 373; sleep 2
 python3 tests/qemu_actions.py capture "$D/f22-trash.png"
-python3 tests/qemu_actions.py click 147 692; sleep 1
+python3 tests/qemu_actions.py click 156 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/f23-empty-confirm.png"
 python3 tests/qemu_actions.py click 510 467; sleep 2
 python3 tests/qemu_actions.py capture "$D/f24-trash-empty.png"
@@ -124,13 +124,13 @@ fail_if_same "$D/f23-empty-confirm.png" "$D/f24-trash-empty.png" "Papierkorb lee
 # Projekte/Rezept.txt.
 python3 tests/qemu_actions.py click 148 229; sleep 2
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
-python3 tests/qemu_actions.py click 979 139; sleep 1
+python3 tests/qemu_actions.py click 952 139; sleep 1
 python3 tests/qemu_actions.py type rezept; sleep 1
 python3 tests/qemu_actions.py capture "$D/f25-search-none.png"
-python3 tests/qemu_actions.py click 1144 139; sleep 1
+python3 tests/qemu_actions.py click 1128 139; sleep 1
 python3 tests/qemu_actions.py capture "$D/f26-search-recursive.png"
 fail_if_same "$D/f25-search-none.png" "$D/f26-search-recursive.png" "Unterordner switch finds Projekte/Rezept.txt"
-python3 tests/qemu_actions.py click 979 139; sleep 1
+python3 tests/qemu_actions.py click 952 139; sleep 1
 for i in 1 2 3 4 5 6; do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
 sleep 1
 python3 tests/qemu_actions.py capture "$D/f27-search-cleared.png"
@@ -140,11 +140,11 @@ python3 tests/qemu_actions.py capture "$D/f28-bilder.png"
 python3 tests/qemu_actions.py dblclick 300 248; sleep 2
 python3 tests/qemu_actions.py capture "$D/f29-bmp.png"
 fail_if_same "$D/f28-bilder.png" "$D/f29-bmp.png" "BMP opens in the image viewer"
-grep -q 'valeos: files open name="Muster.bmp" view=2' "$D/live-serial.log" || { echo "BMP VIEW NOT LOGGED"; exit 1; }
+grep -q 'valeos: files open name=\"Muster.bmp\" view=2' "$D/live-serial.log" || { echo "BMP VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 python3 tests/qemu_actions.py dblclick 300 278; sleep 2
 python3 tests/qemu_actions.py capture "$D/f30-ppm.png"
-grep -q 'valeos: files open name="Verlauf.ppm" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
+grep -q 'valeos: files open name=\"Verlauf.ppm\" view=2' "$D/live-serial.log" || { echo "PPM VIEW NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py click 120 139; sleep 2
 # Close the Files window: back to the plain desktop.
 python3 tests/qemu_actions.py click 87 91; sleep 2
