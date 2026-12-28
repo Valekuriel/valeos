@@ -4,8 +4,10 @@
 #define FL_TEXT_VIEW_MAX FL_VIEW_MAX
 
 static void files_free_image(void) {
+    /* The widget tree may already be gone (window close, redraw): only touch
+     * an image object that LVGL still knows. */
     if (fl_img_obj) {
-        lv_obj_del(fl_img_obj);
+        if (lv_obj_is_valid(fl_img_obj)) lv_obj_del(fl_img_obj);
         fl_img_obj = NULL;
     }
     free(fl_img_buf);
@@ -700,10 +702,12 @@ static void files_dialog_ok(void) {
 static void files_paste(void) {
     if (!fl_write_guard()) { fl_redraw(); return; }
     int cut = fl_clip_cut;
-    int done = 0, failed = 0, left = 0;
+    int done = 0, failed = 0, left = 0, undo_n = 0;
     char err[240];
     char one[240];
     char keep[FL_CLIP_MAX][700];
+    static char undo_from[FL_UNDO_MAX][700];
+    static char undo_to[FL_UNDO_MAX][700];
     err[0] = 0;
     one[0] = 0;
     for (int k = 0; k < fl_clip_n; k++) {
@@ -714,6 +718,7 @@ static void files_paste(void) {
         int moved = 0;
         if (!ui_files_writable(srcp)) why = "Geschützter Ordner";
         else if (!base[0] || ui_path_join(fl_path, base, dst, sizeof(dst)) != 0) why = "Ungültiger Name";
+        else if (cut && ui_move_into_self(srcp, fl_path)) why = "Ein Ordner kann nicht in sich selbst verschoben werden";
         else if (!strcmp(srcp, dst)) why = "Liegt schon in diesem Ordner";
         else {
             struct stat st;
@@ -738,6 +743,11 @@ static void files_paste(void) {
         if (moved) {
             done++;
             if (!one[0]) snprintf(one, sizeof(one), "\"%s\"", base);
+            if (undo_n < FL_UNDO_MAX) {
+                fl_copy(undo_from[undo_n], sizeof(undo_from[0]), srcp);
+                fl_copy(undo_to[undo_n], sizeof(undo_to[0]), dst);
+                undo_n++;
+            }
         } else {
             failed++;
             if (!err[0]) snprintf(err, sizeof(err), "%s: \"%s\"", why ? why : "Fehler", base);
@@ -747,6 +757,7 @@ static void files_paste(void) {
             }
         }
     }
+    if (undo_n > 0) fl_undo_push(F, cut ? 0 : 1, undo_from, undo_to, undo_n);
     char body[340];
     if (cut) {
         for (int k = 0; k < left; k++) fl_copy(fl_clip[k], sizeof(fl_clip[0]), keep[k]);
@@ -780,6 +791,7 @@ static void files_ctx_action(int action, int wid) {
     else if (action == CTX_FILE_DELETE) fl_do_delete();
     else if (action == CTX_FILE_NEW) fl_do_new();
     else if (action == CTX_FILE_REFRESH) fl_do_refresh();
+    else if (action == CTX_FILE_UNDO) files_undo();
 }
 
 /* Called from the pointer handler for a right button press. Returns 1 when
@@ -811,13 +823,13 @@ static int files_right_click(int px, int py) {
             ui_sel_click(&fl_sel, idx, 0, 0);
             fl_redraw();
         }
-        const int acts[6] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE };
-        const char *labs[6] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen" };
-        context_popup(px, py, acts, labs, 6);
+        const int acts[7] = { CTX_FILE_OPEN, CTX_FILE_RENAME, CTX_FILE_COPY, CTX_FILE_CUT, CTX_FILE_PASTE, CTX_FILE_DELETE, CTX_FILE_UNDO };
+        const char *labs[7] = { "Öffnen", "Umbenennen", "Kopieren", "Ausschneiden", "Einfügen", "Löschen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 7);
     } else {
-        const int acts[3] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE };
-        const char *labs[3] = { "Aktualisieren", "Neuer Ordner", "Einfügen" };
-        context_popup(px, py, acts, labs, 3);
+        const int acts[4] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE, CTX_FILE_UNDO };
+        const char *labs[4] = { "Aktualisieren", "Neuer Ordner", "Einfügen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 4);
     }
     return 1;
 }
