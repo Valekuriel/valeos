@@ -422,6 +422,35 @@ Flush vor der Messung (`lv_refr_now`) raeumt offene Neuzeichnen-Arbeit aus der
 Phase davor ab. Kein neuer Timer, keine Aenderung an der Leerlaufschleife.
 Keine Phase ist gegenueber 0.1.0-beta.8 messbar schlechter.
 
+## 0.1.0-beta.10 (Lauf 95, Commit 83a56ac)
+
+Neu: Tastatureingabe tippt Umlaute und scharfes S als UTF-8, Dateiliste zeigt
+einen Sortierbalken unter der aktiven Spalte und hoechstens 512 Zeilen mit
+Hinweis darunter, Fenster zeigen beim Ziehen an den Rand einen Einrast-Rahmen,
+die Statuszeile hebt eine gefuellte Zwischenablage in Bernstein hervor, Dialoge
+reagieren auf Esc und Enter, Papierkorb mit Unterordnern und langer Namen,
+Hover-Zustand wird beim Loeschen des Objekts zurueckgesetzt (Absturz nach dem
+Neuaufbau des Benachrichtigungszentrums). Der Host-Benchmark wurde nicht
+umgebaut; es gibt keine neuen Timer. Host-Benchmark aus Lauf 95:
+
+| Phase | Lauf 87 (0.1.0-beta.9) | Lauf 95 (0.1.0-beta.10) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7344 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7340 kB |
+| Leerlauf, 3 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7428 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7424 kB |
+| Ziehen, 1 s, Animation aus | 39 Aufweckungen, 47 Flushes, 37 Schritte | 38 Aufweckungen, 47 Flushes, 36 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 46 Aufweckungen, 72 Flushes, 35 Schritte | 45 Aufweckungen, 77 Flushes, 36 Schritte |
+
+Flushes und Pixel im Leerlauf sind in allen vier Leerlaufphasen identisch mit
+Lauf 87; die Aufweckungen liegen in der bekannten Schwankung (18-19 bzw.
+unveraendert 36), der RSS bei 7,34-7,46 MB. Die Zieh-Phasen liegen im Rahmen
+der frueheren Laeufe (Aufweckungen 38-46, Flushes 47 bzw. 72-77, Schritte
+35-37); die neuen Oberflaechen-Elemente (Sortierbalken, Einrast-Rahmen,
+Statuszeile) werden nur bei Ereignissen neu gezeichnet und laufen im
+Leerlauf nicht mit. Kein neuer Timer, keine Aenderung an der Leerlaufschleife.
+Keine Phase ist gegenueber 0.1.0-beta.9 messbar schlechter.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
