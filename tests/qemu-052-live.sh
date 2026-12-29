@@ -637,9 +637,14 @@ python3 tests/qemu_actions.py keyup shift; sleep 0.3
 python3 tests/qemu_actions.py capture "$D/y07-start-ctx-empty.png"
 python3 tests/qemu_actions.py key ret; sleep 1
 python3 tests/qemu_actions.py capture "$D/y08-start-stays.png"
-fail_if_same "$D/y06-start-tiles.png" "$D/y08-start-stays.png" "Oeffnen without a search hit keeps the start menu"
+# Compare only the start menu area: the clock in the top bar may tick between
+# the two captures.
+if python3 tests/qemu_actions.py region_changed "$D/y06-start-tiles.png" "$D/y08-start-stays.png" 0 0 510 745 50; then
+  echo "CLICK NOT REGISTERED: Oeffnen without a search hit keeps the start menu"; exit 1
+fi
 python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/y09-desktop.png"
+python3 tests/qemu_actions.py region_changed "$D/y08-start-stays.png" "$D/y09-desktop.png" 0 0 510 745 50 || { echo "ESC DID NOT CLOSE THE START MENU"; exit 1; }
 # Files: a hit of the recursive search is renamed inside its subfolder.
 # Home: Bilder (0), Dokumente (1), Downloads (2), Langtext.txt (3).
 python3 tests/qemu_actions.py click 48 776; sleep 2
