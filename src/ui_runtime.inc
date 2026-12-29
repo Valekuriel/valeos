@@ -103,13 +103,22 @@ static void keyboard_key(uint32_t code, int shift) {
     }
     char c = key_to_char(code, shift);
     if (!c) return;
+    /* LVGL text is UTF-8: umlauts and sharp s (Latin-1 bytes above 0x7f from
+     * key_to_char) become two bytes each (0.1.0-beta.10 fix: they showed as
+     * missing glyphs and the folder name lost them). */
+    char enc[3];
+    size_t el;
+    unsigned char uc = (unsigned char)c;
+    if (uc < 0x80) { enc[0] = c; el = 1; }
+    else { enc[0] = (char)(0xC0 | (uc >> 6)); enc[1] = (char)(0x80 | (uc & 0x3F)); el = 2; }
     const char *cur = lv_textarea_get_text(kb_focus);
     char buf[128];
     snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
-    if (strlen(buf) < UI_PW_MAX - 1) {
-        size_t n = strlen(buf);
-        buf[n] = c;
-        buf[n + 1] = 0;
+    size_t n = strlen(buf);
+    /* Names may be up to 99 bytes; passwords are checked where they are used. */
+    if (n + el < 100 && n + el < sizeof(buf)) {
+        memcpy(buf + n, enc, el);
+        buf[n + el] = 0;
         lv_textarea_set_text(kb_focus, buf);
         keyboard_apply_text();
     }
