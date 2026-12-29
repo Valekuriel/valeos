@@ -664,7 +664,7 @@ python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py click 262 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/y11-rename-dialog.png"
 for i in $(seq 1 14); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
-python3 tests/qemu_actions.py type Notiz.txt; sleep 0.5
+python3 tests/qemu_actions.py type Brief.txt; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/y12-rename-typed.png"
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/y13-renamed.png"
@@ -676,8 +676,8 @@ sleep 1.5
 python3 tests/qemu_actions.py capture "$D/y14-search-cleared.png"
 grep 'valeos: files search q=""' "$D/live-serial.log" | tail -1 | grep -qF 'hits=4' || { echo "HOME LIST CHANGED AFTER RENAME"; exit 1; }
 # The new name is found in the same folder.
-python3 tests/qemu_actions.py type notiz; sleep 1.5
-python3 tests/qemu_actions.py capture "$D/y14b-search-notiz.png"
-grep 'valeos: files search q="notiz"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RENAMED FILE NOT FOUND BY SEARCH"; exit 1; }
+python3 tests/qemu_actions.py type brief; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/y14b-search-brief.png"
+grep 'valeos: files search q="brief"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RENAMED FILE NOT FOUND BY SEARCH"; exit 1; }
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/y15-desktop.png"
