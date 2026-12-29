@@ -534,6 +534,49 @@ Sekunde nur Dateizugriffe auf `/sys/class/net` und `/proc/net/wireless` sowie
 ein Wireless-Ioctl hinzu; es entstehen keine neuen Prozesse und keine neuen
 Timer.
 
+## 0.1.0-beta.13 (Lauf 100, Commit df0d64d)
+
+Neu: Die Taskleiste bekommt eine Fenster-Vorschau beim Drueberfahren
+(Miniatur, Titel, Zustand; gruppierte Liste bei zwei Dateien-Fenstern), ein
+Rechtsklick-Menue je Fensterschaltflaeche (Oeffnen, Minimieren, Maximieren,
+Schliessen), ein Rechtsklick-Menue auf der freien Taskleiste (Task-Manager,
+Taskleisten-Einstellungen, Hinweis zum Anheften), einen flachen
+Zustandsbalken je Schaltflaeche (Bernstein/Grau) und ein Task-Manager-Fenster.
+Die Vorschau wird nur beim Ueberfahren gebaut und gezeichnet; sie hat keinen
+eigenen Timer. Der Host-Benchmark misst zusaetzlich den Leerlauf mit offener
+Vorschau (Zeiger ruht auf der System-Schaltflaeche; der Hover-Uebergang der
+Schaltflaeche ist vor der Messung abgewartet). Werte aus Lauf 100:
+
+| Phase | Lauf 99 (0.1.0-beta.12) | Lauf 100 (0.1.0-beta.13) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7528 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7504 kB |
+| Leerlauf, 3 Fenster, Animation aus | 16 Aufweckungen, 0 Flushes, 0 Pixel, 7624 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7600 kB |
+| Ziehen, 1 s, Animation aus | 39 Aufweckungen, 44 Flushes, 37 Schritte | 40 Aufweckungen, 44 Flushes, 37 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7656 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7632 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7660 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7632 kB |
+| Leerlauf, Schnellzugriff offen, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7684 kB | 16 Aufweckungen, 0 Flushes, 0 Pixel, 7656 kB |
+| Leerlauf, Kalender offen, Animation aus | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7688 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7664 kB |
+| Leerlauf, Taskbar-Vorschau offen, Animation aus | - | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7664 kB |
+| Leerlauf, 1 Fenster, Animation an | 34 Aufweckungen, 66 Flushes, 18 513 Pixel, 7492 kB | 31 Aufweckungen, 60 Flushes, 16 830 Pixel, 7540 kB |
+| Leerlauf, 3 Fenster, Animation an | 32 Aufweckungen, 60 Flushes, 16 830 Pixel, 7588 kB | 31 Aufweckungen, 60 Flushes, 16 830 Pixel, 7636 kB |
+| Ziehen, 1 s, Animation an | 44 Aufweckungen, 74 Flushes, 35 Schritte | 44 Aufweckungen, 74 Flushes, 36 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation an | 33 Aufweckungen, 60 Flushes, 16 830 Pixel, 7620 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7668 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation an | 35 Aufweckungen, 60 Flushes, 16 830 Pixel, 7620 kB | 35 Aufweckungen, 60 Flushes, 16 830 Pixel, 7668 kB |
+| Leerlauf, Schnellzugriff offen, Animation an | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7644 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7688 kB |
+| Leerlauf, Kalender offen, Animation an | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7652 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7696 kB |
+| Leerlauf, Taskbar-Vorschau offen, Animation an | - | 35 Aufweckungen, 66 Flushes, 18 513 Pixel, 7696 kB |
+
+Ergebnis: Mit Animation aus zeichnet auch die offene Vorschau im Leerlauf
+nichts (19 Aufweckungen, 0 Flushes, 0 Pixel in 2 s); die Vorschau wird nur
+beim Ueberfahren und beim Klick neu gebaut, nicht im Timer. Mit Animation an
+liegen die Werte der Vorschauphase bei 35 Aufweckungen, 66 Flushes und 18 513
+Pixeln: die 16 830 Pixel der sechs Hintergrundpunkte plus 1 683 Pixel eines
+kurzen Hover-Uebergangs der Schaltflaeche (die uebrigen 60 Flushes sind die
+Punkte). Die uebrigen Phasen liegen im Rahmen von Lauf 99 (Aufweckungen 16-19
+aus, 31-35 an; Ziehen 40/44/37 bzw. 44/74/36); der RSS bleibt bei 7,50-7,70 MB.
+Es gibt keine neuen Timer und keine neuen Prozesse; Rechtsklick-Menue,
+Task-Manager und Einstellungs-Reiter zeichnen nur bei Ereignissen.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
