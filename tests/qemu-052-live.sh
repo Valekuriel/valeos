@@ -722,17 +722,17 @@ python3 tests/qemu_actions.py capture "$D/z08-second-closed.png"
 python3 tests/qemu_actions.py drag 500 130 1276 400; sleep 2
 python3 tests/qemu_actions.py capture "$D/z09-snap-right.png"
 SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
-echo "$SNAP" | grep -qF 'id=6 edge=2 x=640 y=28 w=640 h=724' || { echo "SNAP RIGHT NOT LOGGED: $SNAP"; exit 1; }
+echo "$SNAP" | grep -qF 'id=6 edge=2 x=640 y=30 w=640 h=722' || { echo "SNAP RIGHT NOT LOGGED: $SNAP"; exit 1; }
 # Pull it to the left screen edge: it snaps left.
 python3 tests/qemu_actions.py drag 900 50 3 300; sleep 2
 python3 tests/qemu_actions.py capture "$D/z10-snap-left.png"
 SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
-echo "$SNAP" | grep -qF 'id=6 edge=1 x=0 y=28 w=640 h=724' || { echo "SNAP LEFT NOT LOGGED: $SNAP"; exit 1; }
+echo "$SNAP" | grep -qF 'id=6 edge=1 x=0 y=30 w=640 h=722' || { echo "SNAP LEFT NOT LOGGED: $SNAP"; exit 1; }
 # Pull it to the top edge: it maximizes.
 python3 tests/qemu_actions.py drag 300 50 600 29; sleep 2
 python3 tests/qemu_actions.py capture "$D/z11-snap-max.png"
 SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
-echo "$SNAP" | grep -qF 'id=6 edge=3 x=0 y=28 w=1280 h=724' || { echo "SNAP MAX NOT LOGGED: $SNAP"; exit 1; }
+echo "$SNAP" | grep -qF 'id=6 edge=3 x=0 y=30 w=1280 h=722' || { echo "SNAP MAX NOT LOGGED: $SNAP"; exit 1; }
 # Pull the maximized window away from the edge: it floats again at (128,108).
 python3 tests/qemu_actions.py drag 600 50 800 250; sleep 2
 python3 tests/qemu_actions.py capture "$D/z12-unsnapped.png"

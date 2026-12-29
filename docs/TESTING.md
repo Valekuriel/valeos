@@ -382,9 +382,9 @@ Der E2E-Lauf prüft auf dem Live-System:
   Fenster nach (544,40) ziehen (`z06-second-right.png`) und das erste nach
   (128,108) (`z07-first-moved.png`); `Dateien 2` schliessen
   (`z08-second-closed.png`). Dann das Fenster an den rechten Rand ziehen
-  (`valeos: win snap id=6 edge=2 x=640 y=28 w=640 h=724`, `z09-snap-right.png`),
+  (`valeos: win snap id=6 edge=2 x=640 y=30 w=640 h=722`, `z09-snap-right.png`),
   an den linken Rand (`edge=1 x=0 ... w=640`, `z10-snap-left.png`), an den
-  oberen Rand (`edge=3 x=0 y=28 w=1280 h=724`, `z11-snap-max.png`) und wieder
+  oberen Rand (`edge=3 x=0 y=30 w=1280 h=722`, `z11-snap-max.png`) und wieder
   wegziehen (`z12-unsnapped.png`), schliessen (`z13-desktop-clean.png`). In
   einem frischen Fenster: `Brief.txt` loeschen, Dialog mit Esc schliessen
   (`valeos: files dialog cancel mode=3`, `z15`/`z16`), erneut oeffnen und mit
