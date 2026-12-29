@@ -132,7 +132,8 @@ int main(void) {
     ui_settings_format(&st, sfmt, sizeof(sfmt));
     CHECK(!strcmp(sfmt, "theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\ntaskbar_top=0\n"
                        "taskbar_size=1\nnotify_allowed=1\n"
-                       "show_seconds=0\nsound=1\nvolume=60\ntimeout_min=0\nlang=0\nuser=valeos\n"));
+                       "show_seconds=0\nsound=1\nvolume=60\nmuted=0\nnet_on=1\n"
+                       "timeout_min=0\nlang=0\nuser=valeos\n"));
     /* 0.5.1 keys survive a write/read round trip. */
     CHECK(ui_settings_parse("taskbar_top=1\nshow_seconds=1\nsound=0\nvolume=85\n"
                             "timeout_min=5\nlang=1\nuser=Valekuriel\n", &st) == 0);
@@ -659,6 +660,7 @@ int main(void) {
 #include "test_ui_logic_058.inc"
 #include "test_ui_logic_059.inc"
 #include "test_ui_logic_060.inc"
+#include "test_ui_logic_061.inc"
     printf("UI logic tests: OK\n");
     return 0;
 }

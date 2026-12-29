@@ -144,7 +144,31 @@ static void bench_hook(void) {
                 bench_report("idle_seconds=2 windows=3 docked=1 alttab=1", "");
                 ui_alt_tab_cancel(&alt_tab);
                 alt_tab_overlay_hide();
+                /* 0.1.0-beta.12: idle with the quick panel open, then with the
+                 * month calendar open. */
+                quick_toggle();
+                lv_refr_now(NULL);
+                bench_reset_counters();
+                t_mark = t;
                 phase = 7;
+            }
+            break;
+        case 7:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 quick=1", "");
+                quick_close();
+                cal_toggle();
+                lv_refr_now(NULL);
+                bench_reset_counters();
+                t_mark = t;
+                phase = 8;
+            }
+            break;
+        case 8:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 calendar=1", "");
+                cal_close();
+                phase = 9;
                 _exit(0);
             }
             break;

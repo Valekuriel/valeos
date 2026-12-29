@@ -19,8 +19,9 @@ static uint32_t notify_kind_color(int kind) {
  * gated by the sound switch and the volume (0 = silent). The QEMU test VM has
  * no speaker, so the serial log line is the observable proof of the gate. */
 static void notify_sound(void) {
-    if (!settings.sound || settings.volume <= 0) {
-        fprintf(stderr, "valeos: sound off (sound=%d volume=%d)\n", settings.sound, settings.volume);
+    int vol = ui_volume_effective(settings.volume, settings.muted);
+    if (!settings.sound || vol <= 0) {
+        fprintf(stderr, "valeos: sound off (sound=%d volume=%d muted=%d)\n", settings.sound, vol, settings.muted);
         fflush(stderr);
         return;
     }
@@ -29,7 +30,7 @@ static void notify_sound(void) {
         (void)!write(fd, "\a", 1);
         close(fd);
     }
-    fprintf(stderr, "valeos: sound beep volume=%d\n", settings.volume);
+    fprintf(stderr, "valeos: sound beep volume=%d\n", vol);
     fflush(stderr);
 }
 
@@ -231,6 +232,7 @@ static void notif_build(void) {
     if (lock_is_active()) return;
     if (context_is_open) context_close();
     if (start_open) start_menu_set_open(0);
+    top_panels_close();
     preview_hide();
     int work_y, work_h;
     ui_work_area(H, settings.taskbar_top, TOP_H, TASK_H, &work_y, &work_h);

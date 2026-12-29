@@ -290,6 +290,8 @@ void ui_settings_default(UiSettings *s) {
     s->show_seconds = 0;
     s->sound = 1;
     s->volume = 60;
+    s->muted = 0;
+    s->net_on = 1;
     s->timeout_min = 0;
     s->lang = 0;
     snprintf(s->user, sizeof(s->user), "valeos");
@@ -374,6 +376,8 @@ int ui_settings_parse(const char *text, UiSettings *s) {
         else if (sscanf(line, "show_seconds=%d", &v) == 1) s->show_seconds = v ? 1 : 0;
         else if (sscanf(line, "sound=%d", &v) == 1) s->sound = v ? 1 : 0;
         else if (sscanf(line, "volume=%d", &v) == 1 && v >= 0 && v <= 100) s->volume = v;
+        else if (sscanf(line, "muted=%d", &v) == 1) s->muted = v ? 1 : 0;
+        else if (sscanf(line, "net_on=%d", &v) == 1) s->net_on = v ? 1 : 0;
         else if (sscanf(line, "timeout_min=%d", &v) == 1 && (v == 0 || v == 1 || v == 5 || v == 15))
             s->timeout_min = v;
         else if (sscanf(line, "lang=%d", &v) == 1) s->lang = v ? 1 : 0;
@@ -396,10 +400,10 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     snprintf(out, out_size,
              "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n"
              "taskbar_top=%d\ntaskbar_size=%d\nnotify_allowed=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
-             "timeout_min=%d\nlang=%d\nuser=%s\n",
+             "muted=%d\nnet_on=%d\ntimeout_min=%d\nlang=%d\nuser=%s\n",
              theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu,
              s->taskbar_top ? 1 : 0, tsz, s->notify_allowed ? 1 : 0, s->show_seconds ? 1 : 0,
-             s->sound ? 1 : 0, vol, tmo, s->lang ? 1 : 0, user);
+             s->sound ? 1 : 0, vol, s->muted ? 1 : 0, s->net_on ? 1 : 0, tmo, s->lang ? 1 : 0, user);
 }
 
 int ui_fmt_clock_ex(int hour, int minute, int second, int use12h, int with_seconds,
@@ -459,6 +463,98 @@ int ui_net_transition(int was_up, int is_up) {
     if (was_up < 0) return 0;              /* first sample: nothing to report */
     if (was_up == is_up) return 0;
     return is_up ? 1 : -1;
+}
+
+/* ---------- 0.1.0-beta.12: network text, volume, calendar ---------- */
+int ui_net_signal_bars(int quality) {
+    if (quality <= 0) return 0;
+    if (quality < 25) return 1;
+    if (quality < 50) return 2;
+    if (quality < 75) return 3;
+    return 4;
+}
+
+void ui_net_line(const UiNetInfo *n, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    if (!n || n->kind == UI_NET_NONE) {
+        snprintf(out, out_size, "%s", lang ? "No network" : "Kein Netz");
+        return;
+    }
+    if (!n->enabled) {
+        snprintf(out, out_size, "%s", lang ? "Network off" : "Netz aus");
+        return;
+    }
+    if (n->kind == UI_NET_WIFI) {
+        if (!n->up) {
+            snprintf(out, out_size, "%s", lang ? "Wi-Fi disconnected" : "WLAN getrennt");
+            return;
+        }
+        int sig = n->signal < 0 ? 0 : (n->signal > 100 ? 100 : n->signal);
+        if (n->ssid[0]) snprintf(out, out_size, "WLAN %s %d%%", n->ssid, sig);
+        else snprintf(out, out_size, "WLAN %d%%", sig);
+        return;
+    }
+    if (n->up) snprintf(out, out_size, "%s", lang ? "LAN connected" : "LAN verbunden");
+    else snprintf(out, out_size, "%s", lang ? "LAN disconnected" : "LAN getrennt");
+}
+
+void ui_net_hint(const UiNetInfo *n, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    if (!n || n->kind == UI_NET_NONE) {
+        snprintf(out, out_size, "%s", lang ? "No network interface found" : "Kein Netzwerkanschluss gefunden");
+        return;
+    }
+    if (!n->enabled) {
+        snprintf(out, out_size, "%s", lang ? "Connection is switched off." : "Verbindung ist ausgeschaltet.");
+        return;
+    }
+    if (n->kind == UI_NET_WIFI) {
+        if (!n->up) { snprintf(out, out_size, "%s", lang ? "Not connected" : "Nicht verbunden"); return; }
+        int sig = n->signal < 0 ? 0 : (n->signal > 100 ? 100 : n->signal);
+        snprintf(out, out_size, "%s %d%%", lang ? "Signal" : "Signal", sig);
+        return;
+    }
+    if (!n->up) snprintf(out, out_size, "%s", lang ? "No cable connected" : "Kein Kabel angeschlossen");
+}
+
+int ui_volume_effective(int volume, int muted) {
+    if (muted) return 0;
+    if (volume < 0) return 0;
+    if (volume > 100) return 100;
+    return volume;
+}
+
+static int cal_leap(int year) {
+    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+int ui_cal_days_in_month(int year, int month) {
+    static const int days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month < 1 || month > 12) return 0;
+    if (month == 2 && cal_leap(year)) return 29;
+    return days[month - 1];
+}
+
+int ui_cal_first_weekday(int year, int month) {
+    /* Sakamoto: day 1 of the month, 0 = Sunday; result shifted to Monday = 0. */
+    static const int t[12] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    if (month < 1 || month > 12) return 0;
+    int y = year;
+    if (month < 3) y -= 1;
+    int w = (y + y / 4 - y / 100 + y / 400 + t[month - 1] + 1) % 7;
+    if (w < 0) w += 7;
+    return (w + 6) % 7;
+}
+
+const char *ui_month_name(int month, int lang) {
+    static const char *de[12] = { "Januar", "Februar", "März", "April", "Mai", "Juni",
+                                  "Juli", "August", "September", "Oktober", "November", "Dezember" };
+    static const char *en[12] = { "January", "February", "March", "April", "May", "June",
+                                  "July", "August", "September", "October", "November", "December" };
+    if (month < 1 || month > 12) return "";
+    return lang ? en[month - 1] : de[month - 1];
 }
 
 int ui_update_notice(const char *old_version, const char *new_version, char *out, size_t out_size) {

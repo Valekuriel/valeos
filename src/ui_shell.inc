@@ -47,6 +47,8 @@ static void settings_load(void) {
         }
     }
     if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
+    settings.muted = settings.muted ? 1 : 0;
+    settings.net_on = settings.net_on ? 1 : 0;
     saved_settings = settings;
 }
 
@@ -63,8 +65,9 @@ static int settings_save(void) {
     size_t w = fwrite(buf, 1, len, f);
     int bad = fclose(f) != 0;
     if (w != len || bad) return -1;
-    fprintf(stderr, "valeos: settings saved to %s theme=%d taskbar_size=%d notify=%d\n", p,
-            saved_settings.theme, saved_settings.taskbar_size, saved_settings.notify_allowed);
+    fprintf(stderr, "valeos: settings saved to %s theme=%d taskbar_size=%d notify=%d volume=%d muted=%d net=%d\n", p,
+            saved_settings.theme, saved_settings.taskbar_size, saved_settings.notify_allowed,
+            saved_settings.volume, saved_settings.muted, saved_settings.net_on);
     fflush(stderr);
     return 0;
 }
@@ -100,6 +103,14 @@ static void chrome_layout_apply(void) {
     if (notif_is_open) {
         notif_close();
         notif_toggle();
+    }
+    if (quick_is_open) {
+        quick_close();
+        quick_build();
+    }
+    if (cal_is_open) {
+        cal_close();
+        cal_build();
     }
     update_chrome();
 }
@@ -485,6 +496,7 @@ static int taskbar_hit(int px, int py) {
 static void context_open(int x, int y) {
     if (lock_is_active()) return;
     if (notif_is_open) notif_close();
+    top_panels_close();
     if (ctx_backdrop) {
         lv_obj_del(ctx_backdrop);
         ctx_backdrop = NULL;
@@ -700,6 +712,8 @@ static int shell_key_event(uint32_t code, int value) {
     }
     if (code == KEY_TAB) { focus_next(shift_down ? -1 : 1); return 1; }
     if (code == KEY_ESC) {
+        if (quick_is_open) { quick_close(); return 1; }
+        if (cal_is_open) { cal_close(); return 1; }
         if (notif_is_open) { notif_close(); return 1; }
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }

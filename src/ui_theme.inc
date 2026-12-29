@@ -142,6 +142,8 @@ static void settings_apply(void) {
     settings.notify_allowed = settings.notify_allowed ? 1 : 0;
     if (settings.volume < 0) settings.volume = 0;
     if (settings.volume > 100) settings.volume = 100;
+    settings.muted = settings.muted ? 1 : 0;
+    settings.net_on = settings.net_on ? 1 : 0;
     if (settings.timeout_min != 0 && settings.timeout_min != 1 && settings.timeout_min != 5 &&
         settings.timeout_min != 15) settings.timeout_min = 0;
     task_h = ui_taskbar_height(settings.taskbar_size);
@@ -196,8 +198,8 @@ static void remap_colors(lv_obj_t *o, const uint32_t *from, const uint32_t *to, 
     if (!o) return;
     static const uint32_t states[6] = { LV_STATE_DEFAULT, LV_STATE_CHECKED, LV_STATE_FOCUSED,
                                         LV_STATE_HOVERED, LV_STATE_PRESSED, LV_STATE_DISABLED };
-    static const uint32_t parts[2] = { LV_PART_MAIN, LV_PART_INDICATOR };
-    for (int pi = 0; pi < 2; pi++) {
+    static const uint32_t parts[3] = { LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB };
+    for (int pi = 0; pi < 3; pi++) {
         for (int si = 0; si < 6; si++) {
             lv_style_selector_t sel = (lv_style_selector_t)(parts[pi] | states[si]);
             remap_prop(o, LV_STYLE_BG_COLOR, sel, from, to, n);
@@ -400,6 +402,7 @@ static void settings_volume_cb(lv_event_t *e) {
     else settings.volume = code;
     if (settings.volume < 0) settings.volume = 0;
     if (settings.volume > 100) settings.volume = 100;
+    settings.muted = 0; /* changing the volume also unmutes */
     settings_preview_done();
 }
 
@@ -752,10 +755,10 @@ static void tab_sound(lv_obj_t *c) {
     make_btn(c, L("Aus", "Off"), 156, 314, 120, 36, !settings.notify_allowed, settings_notify_cb, (void *)(intptr_t)0);
     make_label(c, L("Aus: keine neuen Benachrichtigungen und keine Einblendungen.\n"
                     "Kurzer Signalton bei neuen Benachrichtigungen (nicht bei \"Nicht stören\").\n"
-                    "Lautstärke 0 ist stumm. Bei aus bleibt die Oberfläche still.",
+                    "Lautstärke 0 ist stumm. Stumm schalten: Lautsprechersymbol in der oberen Leiste.",
                     "Off: no new notifications and no pop-ups.\n"
                     "Short tone for new notifications (not with \"Do not disturb\").\n"
-                    "Volume 0 is silent. When off, the desktop stays quiet."),
+                    "Volume 0 is silent. To mute: speaker symbol in the top bar."),
                24, 362, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
 

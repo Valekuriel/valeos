@@ -44,6 +44,16 @@ python3 tests/qemu_actions.py capture "$D/19b-password-changed.png"
 grep -q "valeos: password changed" "$D/installed-serial.log" || { echo "PASSWORD CHANGE NOT LOGGED"; stop_vm; exit 1; }
 python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/20-account-applied.png"
+# 0.1.0-beta.12: set volume and mute in the quick panel (top bar sits under
+# the top taskbar, y 48..78); both must survive the power cycle.
+python3 tests/qemu_actions.py click 720 63; sleep 1
+python3 tests/qemu_actions.py capture "$D/20b-quick-before-reboot.png"
+grep -qF 'valeos: quick open' "$D/installed-serial.log" || { echo "QUICK PANEL NOT OPENED (INSTALLED)"; stop_vm; exit 1; }
+for i in 1 2 3; do python3 tests/qemu_actions.py click 928 372; sleep 0.6; done
+python3 tests/qemu_actions.py click 1102 372; sleep 1
+python3 tests/qemu_actions.py capture "$D/20c-quick-muted.png"
+grep 'valeos: settings saved to' "$D/installed-serial.log" | tail -1 | grep -qF 'volume=70 muted=1' || { echo "QUICK VOLUME/MUTE NOT SAVED"; stop_vm; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py click 87 91; sleep 3
 python3 tests/qemu_actions.py capture "$D/21-desktop-before-reboot.png"
 
@@ -71,6 +81,11 @@ python3 tests/qemu_actions.py capture "$D/23b-clock-a.png"
 sleep 1.2
 python3 tests/qemu_actions.py capture "$D/23c-clock-b.png"
 region_changed "$D/23b-clock-a.png" "$D/23c-clock-b.png" 1152 4 1276 44 10 "clock shows seconds after reboot"
+# 0.1.0-beta.12: volume and mute from the quick panel came through the reboot.
+python3 tests/qemu_actions.py click 720 63; sleep 1
+python3 tests/qemu_actions.py capture "$D/23e-persist-quick.png"
+grep 'valeos: quick open' "$D/installed2-serial.log" | tail -1 | grep -qF 'volume=70 muted=1' || { echo "QUICK VOLUME/MUTE LOST AFTER REBOOT"; stop_vm; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
 # Close the start menu that opens with the login, then open it again from the
 # Start button at the TOP left (persisted taskbar position).
 python3 tests/qemu_actions.py key esc; sleep 1

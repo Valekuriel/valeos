@@ -985,3 +985,69 @@ grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=1' ||
 python3 tests/qemu_actions.py click 23 412; sleep 2
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/z62-desktop.png"
+
+# ---- 0.1.0-beta.12: top bar (network, volume, mute), quick panel, calendar ----
+# Defaults are back (dark, taskbar bottom, 48 px). The network area of the top
+# bar opens the quick panel: network status, volume, theme, notifications.
+python3 tests/qemu_actions.py click 720 15; sleep 1
+python3 tests/qemu_actions.py capture "$D/z63-quick-dark.png"
+fail_if_same "$D/z62-desktop.png" "$D/z63-quick-dark.png" "top bar opens quick panel"
+grep -qF 'valeos: quick open net=' "$D/live-serial.log" || { echo "QUICK PANEL NOT LOGGED"; exit 1; }
+# Volume + twice: 60 -> 80, saved each time.
+python3 tests/qemu_actions.py click 992 324; sleep 0.8
+python3 tests/qemu_actions.py click 992 324; sleep 0.8
+python3 tests/qemu_actions.py capture "$D/z64-quick-volume.png"
+grep -qF 'valeos: volume 80 muted=0' "$D/live-serial.log" || { echo "QUICK VOLUME NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'volume=80 muted=0' || { echo "QUICK VOLUME NOT SAVED"; exit 1; }
+# Mute with the speaker button in the top bar.
+python3 tests/qemu_actions.py click 980 15; sleep 1
+python3 tests/qemu_actions.py capture "$D/z65-muted.png"
+grep -qF 'valeos: muted=1 volume=80' "$D/live-serial.log" || { echo "MUTE NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'muted=1' || { echo "MUTE NOT SAVED"; exit 1; }
+# Theme switch in the quick panel: light, no settings app involved.
+python3 tests/qemu_actions.py click 1076 406; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z66-quick-light.png"
+grep -qF 'valeos: theme light=1 mode=1' "$D/live-serial.log" || { echo "QUICK THEME NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'theme=1' || { echo "QUICK THEME NOT SAVED"; exit 1; }
+# Notifications off and on again in the quick panel.
+python3 tests/qemu_actions.py click 1076 488; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z67-quick-notify-off.png"
+grep -qF 'valeos: notify allowed=0' "$D/live-serial.log" || { echo "QUICK NOTIFY OFF NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'notify=0' || { echo "QUICK NOTIFY OFF NOT SAVED"; exit 1; }
+python3 tests/qemu_actions.py click 956 488; sleep 1.5
+grep -qF 'valeos: notify allowed=1' "$D/live-serial.log" || { echo "QUICK NOTIFY ON NOT LOGGED"; exit 1; }
+# Network off and on again: the interface is really brought down and up.
+python3 tests/qemu_actions.py click 1200 184; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z68-net-off.png"
+grep -qF 'valeos: net on=0' "$D/live-serial.log" || { echo "NET OFF NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'net=0' || { echo "NET OFF NOT SAVED"; exit 1; }
+python3 tests/qemu_actions.py click 1104 184; sleep 1.5
+grep -qF 'valeos: net on=1' "$D/live-serial.log" || { echo "NET ON NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z69-quick-closed.png"
+fail_if_same "$D/z68-net-off.png" "$D/z69-quick-closed.png" "Esc closes quick panel"
+# The volume bar directly in the top bar: a click sets the value and unmutes.
+python3 tests/qemu_actions.py click 928 15; sleep 1
+python3 tests/qemu_actions.py capture "$D/z70-topbar-volume.png"
+grep -Eq 'valeos: volume [0-9]+ muted=0' "$D/live-serial.log" || { echo "TOPBAR VOLUME NOT LOGGED"; exit 1; }
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'muted=0' || { echo "TOPBAR VOLUME NOT SAVED"; exit 1; }
+# Calendar: taskbar clock, then the top bar clock and date; Esc closes.
+python3 tests/qemu_actions.py click 1214 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/z71-calendar.png"
+fail_if_same "$D/z70-topbar-volume.png" "$D/z71-calendar.png" "taskbar clock opens calendar"
+grep -qF 'valeos: calendar open year=' "$D/live-serial.log" || { echo "CALENDAR NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z72-calendar-closed.png"
+python3 tests/qemu_actions.py click 1160 15; sleep 1
+python3 tests/qemu_actions.py capture "$D/z73-calendar-top.png"
+fail_if_same "$D/z72-calendar-closed.png" "$D/z73-calendar-top.png" "top bar clock opens calendar"
+python3 tests/qemu_actions.py key esc; sleep 1
+# Light theme desktop with the new bars, then back to dark and check no leftover.
+python3 tests/qemu_actions.py click 720 15; sleep 1
+python3 tests/qemu_actions.py click 1076 406; sleep 1.5
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z74-desktop-light.png"
+python3 tests/qemu_actions.py click 720 15; sleep 1
+python3 tests/qemu_actions.py click 956 406; sleep 1.5
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z75-desktop-dark.png"

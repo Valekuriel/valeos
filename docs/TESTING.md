@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.11)
+# ValeOS testen (0.1.0-beta.12)
 
 Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.11 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.12 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,7 +127,7 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.11 starten" wählen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.12 starten" wählen.
 - Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
@@ -438,6 +438,30 @@ Der E2E-Lauf prüft auf dem Live-System:
   `/etc/valeos/settings.conf`; der Neustart-Test des installierten Systems
   (`tests/qemu-051-installed.sh`) aendert Werte vor dem Stromaus-/-ein und
   prueft sie danach in der Oberflaeche.
+- Obere Leiste, Schnellzugriff und Kalender (0.1.0-beta.12): Klick auf den
+  Netzwerkbereich der Leiste oeffnet den Schnellzugriff
+  (`valeos: quick open net=...`, `z63-quick-dark.png`), Lautstaerke zweimal
+  `+` (`valeos: volume 80 muted=0`, gespeichert `volume=80 muted=0`,
+  `z64-quick-volume.png`), Stumm ueber das Lautsprecher-Symbol in der Leiste
+  (`valeos: muted=1 volume=80`, `z65-muted.png`), Theme `Hell` im Panel
+  (`valeos: theme light=1 mode=1`, `z66-quick-light.png`),
+  Benachrichtigungen `Aus` und wieder `An` (`valeos: notify allowed=0/1`,
+  `z67-quick-notify-off.png`), Netzwerk `Aus` und wieder `An`
+  (`valeos: net on=0/1`, gespeichert `net=0`, `z68-net-off.png`), Esc
+  schliesst (`z69-quick-closed.png`). Klick auf den Regler in der Leiste
+  setzt die Lautstaerke und hebt Stumm auf (`valeos: volume ... muted=0`,
+  `z70-topbar-volume.png`). Klick auf die Taskleisten-Uhr und auf Uhr/Datum
+  in der Leiste oeffnet den Kalender (`valeos: calendar open year=...
+  month=... today=... first=... days=... rows=...`, `z71-calendar.png`,
+  `z73-calendar-top.png`), Esc schliesst (`z72-calendar-closed.png`).
+  Desktop im hellen Theme (`z74-desktop-light.png`) und wieder dunkel
+  (`z75-desktop-dark.png`). Auf dem installierten System setzt der
+  Neustart-Test Lautstaerke 70 und Stumm im Schnellzugriff, prueft
+  `volume=70 muted=1` in der gespeicherten Datei und nach dem Stromaus-/-ein
+  im Schnellzugriff (`23e-persist-quick.png`). Dazu die Unit-Tests in
+  `tests/test_ui_logic_061.inc` und der Host-Benchmark mit offenem
+  Schnellzugriff und offenem Kalender (`docs/PERFORMANCE.md`). Die Glocke
+  neben der Taskleisten-Uhr oeffnet das Benachrichtigungszentrum.
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.

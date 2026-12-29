@@ -8,6 +8,7 @@
 #include <glob.h>
 #include <linux/fb.h>
 #include <linux/input.h>
+#include <linux/wireless.h>
 #include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -130,8 +131,13 @@ static int ctrl_down = 0;
 
 /* Desktop widgets (on the top layer, above all windows). */
 static lv_obj_t *topbar, *taskbar, *start_menu;
-static lv_obj_t *top_title_lbl, *top_status_lbl;
+static lv_obj_t *top_title_lbl;
 static lv_obj_t *task_clock_lbl, *task_status_lbl;
+/* Top bar controls (0.1.0-beta.12): network, volume, bell, clock. */
+static lv_obj_t *top_net_btn, *top_net_lbl, *top_net_dot;
+static lv_obj_t *top_clock_btn, *top_clock_lbl, *top_bell_btn, *top_mute_btn;
+static lv_obj_t *task_bell_btn;
+static int quick_is_open = 0, cal_is_open = 0;
 static lv_obj_t *notif_badge, *notif_badge_lbl, *start_btn_lbl, *start_menu_title;
 static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
@@ -463,6 +469,31 @@ static void taskbar_apply_size(void);
 static void render_network(lv_obj_t *c);
 static void clock_update_cb(lv_timer_t *t);
 static int read_network_status(char *out, size_t n);
+static void topbar_update(void);
+static void net_read_hw(UiNetInfo *out);
+static void quick_build(void);
+static void quick_close(void);
+static void quick_toggle(void);
+static void cal_build(void);
+static void cal_close(void);
+static void cal_toggle(void);
+static void top_panels_close(void);
+static void volume_ui_sync(void);
+static void mute_icon_apply(void);
+/* Volume bar (flat: track, fill and square knob) and top-bar panel state. */
+typedef struct {
+    lv_obj_t *box, *track, *fill, *knob;
+    int w, h, last_val;
+} UiVolBar;
+static void top_net_cb(lv_event_t *e);
+static void top_clock_cb(lv_event_t *e);
+static void mute_btn_cb(lv_event_t *e);
+static void volbar_build(UiVolBar *b, lv_obj_t *parent, int x, int y, int w, int h);
+static void volbar_event_cb(lv_event_t *e);
+static UiNetInfo net_info;
+static UiVolBar top_volbar, quick_volbar;
+static lv_obj_t *mute_blocks[3], *mute_slash;
+static int quick_vol_lbl = 0;
 static lv_obj_t *icon_part(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color);
 static void files_enter_window(int id);
 static void files_nav_back(void);
@@ -477,5 +508,6 @@ static int files_view_wheel(int dir);
 #include "ui_desktop.inc"
 #include "ui_shell.inc"
 #include "ui_notify.inc"
+#include "ui_topbar.inc"
 #include "ui_login.inc"
 #include "ui_runtime.inc"

@@ -1,4 +1,62 @@
-# ValeOS 0.1.0-beta.11
+# ValeOS 0.1.0-beta.12
+
+Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
+dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
+fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
+`LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
+
+Zwoelfter Stand der Beta-Reihe (`0.1.0-beta.11` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.12-amd64.iso` und `.sha256`), dazu
+`TESTING.md`.
+
+## Neu in 0.1.0-beta.12
+
+- **Obere Leiste fertig: Status und Eingriff an einem Ort.** Sie bleibt
+  flach, kantig und dicht im dunklen Grau #1c1b19 / #232120 mit Bernstein
+  #d9a441; die helle Variante zieht mit.
+  - **Netzwerkstatus echt.** Die Leiste liest die Anschluesse aus
+    `/sys/class/net`, die Signalguete aus `/proc/net/wireless` und den
+    WLAN-Namen per Wireless-Extensions-Ioctl (kein neues Paket, kein
+    Hilfsprozess). Angezeigt werden ein Statuspunkt, `LAN verbunden`,
+    `WLAN <Name> <Signal>%` oder `Kein Netz`; bei fehlender Verbindung
+    zusaetzlich der Hinweis `Kein Kabel angeschlossen` bzw. `Nicht
+    verbunden` (im Schnellzugriff). Ein Wechsel an/aus loest wie bisher eine
+    Benachrichtigung aus.
+  - **Lautstaerke.** Regler direkt in der Leiste (flache Spur, Bernstein-
+    Fuellung, eckiger Knopf) mit +/- und Stummschalter (Lautsprecher-Symbol,
+    bei Stumm rot durchgestrichen). Der Wert liegt als `volume=` bzw.
+    `muted=` in `/etc/valeos/settings.conf` und uebersteht den Neustart.
+    Bei Stumm bleibt der Ton aus (`valeos: sound off (..., muted=1)`).
+  - **Schnellzugriff.** Klick auf den Netzwerkbereich der Leiste oeffnet ein
+    kleines Panel, ohne die Einstellungen-App zu starten: Netzwerk An/Aus
+    (schaltet den Anschluss wirklich per `ip link`-Ioctl ab und wieder an,
+    `valeos: net on=...`), Lautstaerke mit -/+/Stumm, Theme Dunkel/Hell/
+    Automatisch und Benachrichtigungen An/Aus. Jede Aenderung wird sofort
+    gespeichert; das Panel traegt den Titel `Schnellzugriff`.
+  - **Uhr, Datum und Kalender.** Uhr und Datum stehen rechts in der Leiste
+    (und die Uhr weiter in der Taskleiste). Ein Klick darauf oeffnet einen
+    kleinen Kalender des aktuellen Monats (Montag zuerst, heutiger Tag
+    bernsteinfarben hervorgehoben). Die Glocke mit Zaehler oeffnet das
+    Benachrichtigungszentrum; Esc oder ein Klick daneben schliesst Panel und
+    Kalender.
+  - **Keine neuen Timer.** Netzstatus und Leiste werden im vorhandenen
+    1-s-Uhrtakt aktualisiert, Texte nur bei Aenderung geschrieben. Der
+    Host-Benchmark misst den Leerlauf jetzt zusaetzlich mit offenem
+    Schnellzugriff und offenem Kalender: gleiche Aufweckungen und Flushes
+    wie der Leerlauf ohne Panel (Details in `docs/PERFORMANCE.md`), die
+    Leerlauf-Flushes sinken sogar, weil die Leiste nicht mehr jede Sekunde
+    neu gezeichnet wird.
+  - **Tests.** Neue Unit-Tests in `tests/test_ui_logic_061.inc` (Netztext
+    und Hinweis, Signalbalken, Lautstaerke mit Stumm, Monatslaengen,
+    Schaltjahre, erster Wochentag, Monatsnamen, neue Schluessel im
+    Datei-Rundlauf). E2E-Block `0.1.0-beta.12` (`z63`-`z75`) in
+    `tests/qemu-052-live.sh`; der installierte Neustart-Test setzt Lautstaerke
+    70 und Stumm und prueft beides nach dem Stromaus-/-ein im Schnellzugriff.
+    Die Glocke in der Taskleiste ersetzt die Uhr als Zugang zum
+    Benachrichtigungszentrum (`tests/qemu-051-live.sh` angepasst).
+
+## Enthalten aus 0.1.0-beta.11
+
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz

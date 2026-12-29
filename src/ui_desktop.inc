@@ -466,6 +466,8 @@ static void update_chrome(void) {
     if (start_open) tt = L("Start", "Start");
     else if (lock_is_active()) tt = L("Gesperrt", "Locked");
     else if (alt_tab.open) tt = L("Fensterwechsel", "Window switch");
+    else if (quick_is_open) tt = L("Schnellzugriff", "Quick access");
+    else if (cal_is_open) tt = L("Kalender", "Calendar");
     else if (context_is_open) tt = L("Menü", "Menu");
     else if (wm.active >= 0 && wm.w[wm.active].exists) {
         win_title_for(wm.active, title, sizeof(title));
@@ -593,6 +595,7 @@ static void update_focus_for_input(void) {
 
 static void open_app(int app) {
     if (app == APP_LOCK) { lock_show(); return; }
+    top_panels_close();
     if (app >= 0 && app < APP_COUNT) {
         recent_count = ui_recent_push(recent_apps, recent_count, UI_RECENT_MAX, app);
         fprintf(stderr, "valeos: recent app=%d top=%d count=%d\n", app, recent_apps[0], recent_count);

@@ -14,10 +14,10 @@ python3 tests/qemu_actions.py capture "$D/s02-clock12-preview.png"
 fail_if_same "$D/s01-clock-page.png" "$D/s02-clock12-preview.png" "12h preview"
 python3 tests/qemu_actions.py click 148 308; sleep 1
 python3 tests/qemu_actions.py capture "$D/s03-seconds-preview.png"
-region_changed "$D/s02-clock12-preview.png" "$D/s03-seconds-preview.png" 40 0 1120 30 20 "top bar shows seconds in preview"
+region_changed "$D/s02-clock12-preview.png" "$D/s03-seconds-preview.png" 1000 0 1280 30 20 "top bar shows seconds in preview"
 python3 tests/qemu_actions.py click 1104 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/s04-back.png"
-region_changed "$D/s03-seconds-preview.png" "$D/s04-back.png" 40 0 1120 30 20 "Zurück discards the preview"
+region_changed "$D/s03-seconds-preview.png" "$D/s04-back.png" 1000 0 1280 30 20 "Zurück discards the preview"
 if grep -q "valeos: settings saved to" "$D/live-serial.log"; then echo "ZURUECK SAVED SETTINGS"; exit 1; fi
 # Apply 12h + seconds.
 python3 tests/qemu_actions.py click 364 246; sleep 1
@@ -44,9 +44,10 @@ python3 tests/qemu_actions.py capture "$D/s09-desktop-top.png"
 fail_if_same "$D/s08-look-applied.png" "$D/s09-desktop-top.png" "settings closed with top taskbar"
 
 # ---- 0.5.1 notification centre and toast (taskbar on top) ----
-python3 tests/qemu_actions.py click 1214 24; sleep 1
+# 0.1.0-beta.12: the bell button next to the taskbar clock opens the centre.
+python3 tests/qemu_actions.py click 1128 24; sleep 1
 python3 tests/qemu_actions.py capture "$D/s10-notif-open.png"
-fail_if_same "$D/s09-desktop-top.png" "$D/s10-notif-open.png" "clock opens notification centre"
+fail_if_same "$D/s09-desktop-top.png" "$D/s10-notif-open.png" "bell opens notification centre"
 # First entry: click marks it read.
 python3 tests/qemu_actions.py click 1076 270; sleep 1
 python3 tests/qemu_actions.py capture "$D/s11-notif-read.png"
@@ -72,7 +73,7 @@ python3 tests/qemu_actions.py click 115 139; sleep 1
 python3 tests/qemu_actions.py capture "$D/s16-dnd-collected.png"
 grep -q 'valeos: notify app="Fenster" kind=0 toast=0 dnd=1' "$D/live-serial.log" || { echo "DND DID NOT COLLECT"; exit 1; }
 # The collected entry is in the centre and unread.
-python3 tests/qemu_actions.py click 1214 24; sleep 1
+python3 tests/qemu_actions.py click 1128 24; sleep 1
 python3 tests/qemu_actions.py capture "$D/s17-dnd-entry.png"
 fail_if_same "$D/s16-dnd-collected.png" "$D/s17-dnd-entry.png" "centre shows collected entry"
 # Do Not Disturb off again, then "Alle löschen".

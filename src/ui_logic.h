@@ -67,6 +67,8 @@ typedef struct {
     int show_seconds;  /* clock shows seconds */
     int sound;         /* notification tone on/off */
     int volume;        /* tone volume 0..100 */
+    int muted;         /* 1 = muted in the top bar (volume value is kept) */
+    int net_on;        /* 1 = network connection on (quick panel switch) */
     int timeout_min;   /* lock the screen after this many idle minutes; 0 = off */
     int lang;          /* 0 German, 1 English */
     char user[UI_USER_MAX + 1]; /* display user name */
@@ -493,5 +495,35 @@ void ui_ctx_place(int x, int y, int w, int h, int screen_w, int task_y, int work
  * into max_w x max_h with nearest-neighbour sampling. Returns 0 and fills out
  * (rgb = malloc), or -1 for invalid input or too many pixels. */
 int ui_image_render(const UiImage *src, int rot, int zoom_pct, int max_w, int max_h, UiImage *out);
+
+/* ---------- 0.1.0-beta.12: top bar, quick panel, calendar ---------- */
+
+/* Network snapshot for the top bar. The shell fills it from /sys, /proc and
+ * wireless ioctls; the formatting helpers below are pure and unit-tested. */
+enum { UI_NET_NONE = 0, UI_NET_LAN = 1, UI_NET_WIFI = 2 };
+typedef struct {
+    int kind;       /* UI_NET_NONE, UI_NET_LAN or UI_NET_WIFI */
+    int enabled;    /* 0 = switched off in the quick panel */
+    int up;         /* link or connection is up */
+    char iface[16]; /* interface name, e.g. "eth0" or "wlan0" */
+    char ssid[33];  /* Wi-Fi network name when known */
+    int signal;     /* 0..100 for Wi-Fi, -1 when unknown or LAN */
+} UiNetInfo;
+
+/* Signal bars 0..4 for a quality value 0..100. */
+int ui_net_signal_bars(int quality);
+/* One-line network status: "WLAN Heimat 80%", "LAN verbunden", "LAN getrennt",
+ * "WLAN getrennt", "Netz aus" or "Kein Netz" (English variants for lang=1). */
+void ui_net_line(const UiNetInfo *n, int lang, char *out, size_t out_size);
+/* Short second line: "Signal 80%", "Kein Kabel angeschlossen",
+ * "Nicht verbunden", "Kein Netzwerkanschluss gefunden" or "" for LAN up. */
+void ui_net_hint(const UiNetInfo *n, int lang, char *out, size_t out_size);
+/* Effective volume: 0 when muted, else volume clamped to 0..100. */
+int ui_volume_effective(int volume, int muted);
+
+/* Calendar month math, Monday = first column (0..6). */
+int ui_cal_days_in_month(int year, int month);
+int ui_cal_first_weekday(int year, int month);
+const char *ui_month_name(int month, int lang);
 
 #endif

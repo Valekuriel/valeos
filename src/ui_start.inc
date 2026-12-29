@@ -394,21 +394,10 @@ static void build_start_menu(void) {
 
 /* ---------- top bar and taskbar ---------- */
 static int read_network_status(char *out, size_t n) {
-    glob_t g;
-    int up = 0;
-    if (glob("/sys/class/net/*/operstate", 0, NULL, &g) == 0) {
-        for (size_t i = 0; i < g.gl_pathc; i++) {
-            if (strstr(g.gl_pathv[i], "/lo/")) continue;
-            FILE *f = fopen(g.gl_pathv[i], "r");
-            if (!f) continue;
-            char st[32] = {0};
-            if (fgets(st, sizeof(st), f) && !strncmp(st, "up", 2)) up = 1;
-            fclose(f);
-        }
-        globfree(&g);
-    }
-    snprintf(out, n, "%s", up ? L("Netz: an", "Net: on") : L("Netz: aus", "Net: off"));
-    return up;
+    UiNetInfo ni;
+    net_read_hw(&ni);
+    if (out && n) ui_net_line(&ni, settings.lang, out, n);
+    return ni.kind != UI_NET_NONE && ni.enabled && ni.up;
 }
 
 static void clock_update_cb(lv_timer_t *t) {
@@ -417,19 +406,19 @@ static void clock_update_cb(lv_timer_t *t) {
     struct tm tm;
     localtime_r(&now, &tm);
     theme_auto_tick(tm.tm_hour);
-    char hm[32], line[256], net[32], dt[48];
+    net_read_hw(&net_info);
+    char hm[32];
     if (ui_fmt_clock_ex(tm.tm_hour, tm.tm_min, tm.tm_sec, settings.clock12, settings.show_seconds, hm, sizeof(hm)) != 0)
         snprintf(hm, sizeof(hm), "--:--");
-    if (ui_fmt_date(tm.tm_wday, tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900, settings.lang, dt, sizeof(dt)) != 0)
-        snprintf(dt, sizeof(dt), "--.--.----");
-    const char *fw = access("/sys/firmware/efi", F_OK) == 0 ? "UEFI" : "BIOS";
-    snprintf(line, sizeof(line), "%s   %s   |   %s   |   %s", dt, hm, fw, mode_text);
-    if (top_status_lbl) lv_label_set_text(top_status_lbl, line);
-    if (task_clock_lbl) lv_label_set_text(task_clock_lbl, hm);
-    int up = read_network_status(net, sizeof(net));
-    if (task_status_lbl) lv_label_set_text(task_status_lbl, net);
-    /* A real network state change (operstate of a non-loopback port) becomes a
-     * notification; the first sample only sets the reference value. */
+    static char last_hm[32] = "";
+    if (task_clock_lbl && strcmp(hm, last_hm) != 0) {
+        snprintf(last_hm, sizeof(last_hm), "%s", hm);
+        lv_label_set_text(task_clock_lbl, hm);
+    }
+    topbar_update();
+    int up = net_info.kind != UI_NET_NONE && net_info.enabled && net_info.up;
+    /* A real network state change (link or connection of the selected port)
+     * becomes a notification; the first sample only sets the reference value. */
     int tr = ui_net_transition(last_net_up, up);
     if (tr != 0) {
         char body[128];
@@ -449,11 +438,21 @@ static void clock_update_cb(lv_timer_t *t) {
     lock_update_clock();
 }
 
+/* Click on the taskbar clock: month calendar (0.1.0-beta.12). */
 static void clock_btn_cb(lv_event_t *e) {
     (void)e;
     toast_close();
-    /* The start menu and the notification centre never stay open together. */
     if (start_open) start_menu_set_open(0);
+    cal_toggle();
+}
+
+/* Click on a bell: notification centre. The start menu, the quick panel and
+ * the calendar never stay open together with it. */
+static void bell_btn_cb(lv_event_t *e) {
+    (void)e;
+    toast_close();
+    if (start_open) start_menu_set_open(0);
+    top_panels_close();
     notif_toggle();
 }
 
@@ -467,9 +466,76 @@ static void build_chrome(void) {
     make_label(topbar, "VALEOS", 16, 7, 0, 0, C_AMBER, &valeos_font_16);
     top_title_lbl = make_label(topbar, "Start", 104, 8, W - 780 > 100 ? W - 780 : 120, 0,
                                C_MUTED, &valeos_font_14);
-    top_status_lbl = make_label(topbar, "", W - 670 > 360 ? W - 670 : 360, 8, 654, 0,
-                                C_MUTED, &valeos_font_14);
-    lv_obj_set_style_text_align(top_status_lbl, LV_TEXT_ALIGN_RIGHT, 0);
+    /* Network status: a flat dot, the text and a click for the quick panel. */
+    top_net_btn = lv_btn_create(topbar);
+    lv_obj_set_pos(top_net_btn, W - 668, 3);
+    lv_obj_set_size(top_net_btn, 226, 24);
+    style_button(top_net_btn, C_PANEL, C_PANEL, C_HOVER);
+    lv_obj_add_event_cb(top_net_btn, top_net_cb, LV_EVENT_CLICKED, NULL);
+    top_net_dot = lv_obj_create(top_net_btn);
+    lv_obj_set_pos(top_net_dot, 8, 8);
+    lv_obj_set_size(top_net_dot, 8, 8);
+    set_style(top_net_dot, C_MUTED, C_MUTED, 0);
+    lv_obj_clear_flag(top_net_dot, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(top_net_dot, LV_OBJ_FLAG_SCROLLABLE);
+    top_net_lbl = make_label(top_net_btn, "", 24, 4, 194, 0, C_TEXT, &valeos_font_14);
+
+    /* Volume bar with square knob, then the mute button. */
+    memset(&top_volbar, 0, sizeof(top_volbar));
+    volbar_build(&top_volbar, topbar, W - 430, 5, 104, 20);
+    lv_obj_add_event_cb(top_volbar.box, volbar_event_cb, LV_EVENT_PRESSED, &top_volbar);
+    lv_obj_add_event_cb(top_volbar.box, volbar_event_cb, LV_EVENT_PRESSING, &top_volbar);
+    lv_obj_add_event_cb(top_volbar.box, volbar_event_cb, LV_EVENT_RELEASED, &top_volbar);
+    top_mute_btn = lv_btn_create(topbar);
+    lv_obj_set_pos(top_mute_btn, W - 318, 3);
+    lv_obj_set_size(top_mute_btn, 36, 24);
+    style_button(top_mute_btn, C_PANEL, C_PANEL, C_HOVER);
+    lv_obj_add_event_cb(top_mute_btn, mute_btn_cb, LV_EVENT_CLICKED, NULL);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *mb = lv_obj_create(top_mute_btn);
+        static const int mx[3] = { 8, 14, 19 }, my[3] = { 5, 2, 0 }, mw[3] = { 6, 5, 5 }, mh[3] = { 6, 12, 16 };
+        lv_obj_set_pos(mb, mx[i], my[i]);
+        lv_obj_set_size(mb, mw[i], mh[i]);
+        set_style(mb, C_TEXT, C_TEXT, 0);
+        lv_obj_clear_flag(mb, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(mb, LV_OBJ_FLAG_SCROLLABLE);
+        mute_blocks[i] = mb;
+    }
+    mute_slash = lv_obj_create(top_mute_btn);
+    lv_obj_set_pos(mute_slash, 8, 10);
+    lv_obj_set_size(mute_slash, 20, 3);
+    set_style(mute_slash, C_RED, C_RED, 0);
+    lv_obj_clear_flag(mute_slash, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(mute_slash, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(mute_slash, LV_OBJ_FLAG_HIDDEN);
+
+    /* Bell: opens the notification centre. */
+    top_bell_btn = lv_btn_create(topbar);
+    lv_obj_set_pos(top_bell_btn, W - 278, 3);
+    lv_obj_set_size(top_bell_btn, 36, 24);
+    style_button(top_bell_btn, C_PANEL, C_PANEL, C_HOVER);
+    lv_obj_add_event_cb(top_bell_btn, bell_btn_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *bb = lv_obj_create(top_bell_btn);
+    lv_obj_set_pos(bb, 13, 4);
+    lv_obj_set_size(bb, 10, 11);
+    set_style(bb, C_MUTED, C_MUTED, 0);
+    lv_obj_clear_flag(bb, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(bb, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *bb2 = lv_obj_create(top_bell_btn);
+    lv_obj_set_pos(bb2, 9, 15);
+    lv_obj_set_size(bb2, 18, 4);
+    set_style(bb2, C_MUTED, C_MUTED, 0);
+    lv_obj_clear_flag(bb2, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(bb2, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* Clock and date: a click opens the month calendar. */
+    top_clock_btn = lv_btn_create(topbar);
+    lv_obj_set_pos(top_clock_btn, W - 238, 0);
+    lv_obj_set_size(top_clock_btn, 234, TOP_H);
+    style_button(top_clock_btn, C_PANEL, C_PANEL, C_HOVER);
+    lv_obj_add_event_cb(top_clock_btn, top_clock_cb, LV_EVENT_CLICKED, NULL);
+    top_clock_lbl = make_label(top_clock_btn, "", 4, 7, 226, 0, C_TEXT, &valeos_font_14);
+    lv_obj_set_style_text_align(top_clock_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 
     taskbar = lv_obj_create(lv_layer_top());
     lv_obj_set_pos(taskbar, 0, TASK_Y);
@@ -497,10 +563,40 @@ static void build_chrome(void) {
     lv_obj_align(sl, LV_ALIGN_LEFT_MID, 34, 0);
     lv_obj_add_event_cb(start_btn, start_btn_cb, LV_EVENT_CLICKED, NULL);
 
-    task_status_lbl = make_label(taskbar, L("Netz: aus", "Net: off"), W - 400, (TASK_H - 18) / 2, 220, 0, C_MUTED, &valeos_font_14);
+    task_status_lbl = make_label(taskbar, "", W - 420, (TASK_H - 18) / 2, 230, 0, C_MUTED, &valeos_font_14);
     lv_obj_set_style_text_align(task_status_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 
-    /* The clock is a button: it opens the notification centre. */
+    /* Bell with the unread badge: opens the notification centre. The badge is
+     * a child of the button so a click on it reaches the button too. */
+    task_bell_btn = lv_btn_create(taskbar);
+    lv_obj_set_pos(task_bell_btn, W - 172, (TASK_H - 40) / 2);
+    lv_obj_set_size(task_bell_btn, 40, 40);
+    style_button(task_bell_btn, C_PANEL, C_PANEL, C_HOVER);
+    lv_obj_add_event_cb(task_bell_btn, bell_btn_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *tb1 = lv_obj_create(task_bell_btn);
+    lv_obj_set_pos(tb1, 15, 9);
+    lv_obj_set_size(tb1, 10, 11);
+    set_style(tb1, C_MUTED, C_MUTED, 0);
+    lv_obj_clear_flag(tb1, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(tb1, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *tb2 = lv_obj_create(task_bell_btn);
+    lv_obj_set_pos(tb2, 11, 20);
+    lv_obj_set_size(tb2, 18, 4);
+    set_style(tb2, C_MUTED, C_MUTED, 0);
+    lv_obj_clear_flag(tb2, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(tb2, LV_OBJ_FLAG_SCROLLABLE);
+    notif_badge = lv_obj_create(task_bell_btn);
+    lv_obj_set_pos(notif_badge, 24, 0);
+    lv_obj_set_size(notif_badge, 16, 16);
+    set_style(notif_badge, C_AMBER, C_AMBER, 0);
+    lv_obj_clear_flag(notif_badge, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(notif_badge, LV_OBJ_FLAG_SCROLLABLE);
+    notif_badge_lbl = make_label(notif_badge, "1", 0, 0, 16, 16, C_DARK, &valeos_font_14);
+    lv_obj_set_style_text_align(notif_badge_lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(notif_badge_lbl);
+    lv_obj_add_flag(notif_badge, LV_OBJ_FLAG_HIDDEN);
+
+    /* The clock is a button: it opens the month calendar. */
     lv_obj_t *cbtn = lv_btn_create(taskbar);
     task_clock_btn = cbtn;
     lv_obj_set_pos(cbtn, W - 128, (TASK_H - 40) / 2);
@@ -509,16 +605,6 @@ static void build_chrome(void) {
     lv_obj_add_event_cb(cbtn, clock_btn_cb, LV_EVENT_CLICKED, NULL);
     task_clock_lbl = make_label(cbtn, "--:--", 2, 8, 116, 0, C_TEXT, &valeos_font_16);
     lv_obj_set_style_text_align(task_clock_lbl, LV_TEXT_ALIGN_RIGHT, 0);
-
-    notif_badge = lv_obj_create(taskbar);
-    lv_obj_set_pos(notif_badge, W - 146, (TASK_H - 18) / 2);
-    lv_obj_set_size(notif_badge, 18, 18);
-    set_style(notif_badge, C_AMBER, C_AMBER, 0);
-    lv_obj_clear_flag(notif_badge, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(notif_badge, LV_OBJ_FLAG_SCROLLABLE);
-    notif_badge_lbl = make_label(notif_badge, "1", 0, 2, 18, 0, C_DARK, &valeos_font_14);
-    lv_obj_set_style_text_align(notif_badge_lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_add_flag(notif_badge, LV_OBJ_FLAG_HIDDEN);
 
     if (start_menu_title) lv_label_set_text(start_menu_title, L("Start", "Start"));
 
@@ -544,7 +630,7 @@ static void taskbar_apply_size(void) {
     lv_obj_set_size(taskbar, W, TASK_H);
     if (start_btn) lv_obj_set_pos(start_btn, 4, (TASK_H - 36) / 2);
     if (task_clock_btn) lv_obj_set_pos(task_clock_btn, W - 128, (TASK_H - 40) / 2);
-    if (notif_badge) lv_obj_set_pos(notif_badge, W - 146, (TASK_H - 18) / 2);
-    if (task_status_lbl) lv_obj_set_pos(task_status_lbl, W - 400, (TASK_H - 18) / 2);
+    if (task_bell_btn) lv_obj_set_pos(task_bell_btn, W - 172, (TASK_H - 40) / 2);
+    if (task_status_lbl) lv_obj_set_pos(task_status_lbl, W - 420, (TASK_H - 18) / 2);
     update_chrome();
 }

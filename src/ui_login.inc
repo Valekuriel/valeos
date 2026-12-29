@@ -141,6 +141,7 @@ static void lock_show_mode(int login) {
         alt_tab_overlay_hide();
     }
     if (notif_is_open) notif_close();
+    top_panels_close();
     toast_close();
     lock_login_mode = login ? 1 : 0;
     lock_active_flag = 1;
