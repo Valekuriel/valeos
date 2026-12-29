@@ -1,0 +1,31 @@
+name: Temp patch
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "patch url"
+        required: true
+        type: string
+      message:
+        description: "commit message"
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        env:
+          PATCH_URL: ${{ inputs.url }}
+          PATCH_MSG: ${{ inputs.message }}
+        run: |
+          curl -fsSL "$PATCH_URL" -o /tmp/p.diff
+          git apply --whitespace=nowarn /tmp/p.diff
+          git add -A
+          git -c user.name=Valekuriel -c user.email=Valekuriel@users.noreply.github.com commit -m "$PATCH_MSG"
+          git push
