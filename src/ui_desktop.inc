@@ -519,12 +519,9 @@ static void taskbar_btn_cb(lv_event_t *e) {
 
 static void focus_window(int id) {
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
-    int changed = wm.active != id;
     ui_wm_focus(&wm, id);
-    if (changed) {
-        fprintf(stderr, "valeos: win focus id=%d\n", id);
-        fflush(stderr);
-    }
+    fprintf(stderr, "valeos: win focus id=%d\n", id);
+    fflush(stderr);
     if (start_open) start_menu_set_open(0);
     hover_reset();
     preview_hide();
