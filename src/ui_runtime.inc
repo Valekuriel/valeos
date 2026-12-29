@@ -1,9 +1,22 @@
 /* ---------- hover, keyboard, pointer ---------- */
-static void hover_reset(void) {
+/* The hovered object can be deleted while the pointer rests on it (a rebuilt
+ * notification centre, a closed dialog, a removed row). Without this hook the
+ * next hover move touched freed memory and could crash the shell
+ * (0.1.0-beta.10: crash after toggling "Nicht stoeren"). */
+static void hover_deleted_cb(lv_event_t *e) {
+    if (lv_event_get_target(e) == hover_obj) hover_obj = NULL;
+}
+
+static void hover_clear(void) {
     if (hover_obj) {
+        lv_obj_remove_event_cb(hover_obj, hover_deleted_cb);
         lv_obj_clear_state(hover_obj, LV_STATE_HOVERED);
         hover_obj = NULL;
     }
+}
+
+static void hover_reset(void) {
+    hover_clear();
 }
 
 static void hover_update(void) {
@@ -16,9 +29,12 @@ static void hover_update(void) {
     if (!hit) hit = lv_indev_search_obj(desktop, &p);
     if (hit == desktop) hit = NULL;
     if (hit != hover_obj) {
-        if (hover_obj) lv_obj_clear_state(hover_obj, LV_STATE_HOVERED);
+        hover_clear();
         hover_obj = hit;
-        if (hover_obj) lv_obj_add_state(hover_obj, LV_STATE_HOVERED);
+        if (hover_obj) {
+            lv_obj_add_event_cb(hover_obj, hover_deleted_cb, LV_EVENT_DELETE, NULL);
+            lv_obj_add_state(hover_obj, LV_STATE_HOVERED);
+        }
     }
     preview_update();
 }
