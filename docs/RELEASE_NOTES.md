@@ -1,13 +1,57 @@
-# ValeOS 0.1.0-beta.8
+# ValeOS 0.1.0-beta.9
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Achter Stand der Beta-Reihe (`0.1.0-beta.7` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.8-amd64.iso` und `.sha256`), dazu
+Neunter Stand der Beta-Reihe (`0.1.0-beta.8` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.9-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
+
+## Neu in 0.1.0-beta.9
+
+- **Bug-Sweep ueber die neuen Stellen.**
+  - Kontextmenues bei Taskleiste oben: Das Menue rutschte an den oberen Rand
+    des Arbeitsbereichs, weil die Untergrenze die obere Leiste war. Jetzt
+    bleibt der Anker erhalten (Mausposition bzw. Fenster); Unit-Test in
+    `tests/test_ui_logic_058.inc`, E2E `y02`.
+  - Bildbetrachter: Der Pixelpuffer der Vorschau wird bei jedem Neuaufbau
+    (Zoomen, Drehen, Groessenaenderung) vorher freigegeben; vorher ging bei
+    jedem Schritt Speicher verloren.
+  - Umbenennen eines Suchtreffers: Ein Treffer der rekursiven Suche heisst
+    `Projekte/Datei`. Der Dialog schlug den vollen Namen vor (wegen `/`
+    abgelehnt), und ein neuer Name verschob die Datei in den Startordner.
+    Jetzt bleibt die Datei im Unterordner; reine Regel `ui_rename_target`
+    (Unit-getestet), E2E `y10`-`y14`.
+  - Wiederherstellen aus dem Papierkorb legt jetzt auch mehrere fehlende
+    Ordner-Ebenen wieder an (vorher nur eine).
+  - Einstellungen: Nach einem Klick in ein Textfeld (Benutzername, Passwort)
+    oeffnet die Menuestaste wieder das Kontextmenue, und nur ein Feld zeigt
+    den Fokusrahmen.
+  - Suchfeld der Dateien: Nach dem Schliessen des Kontextmenues tippt die
+    Tastatur wieder im Suchfeld (vorher ging der Fokus verloren). Im
+    Startmenue startet `Oeffnen` ohne Suchtreffer nichts mehr, und waehrend
+    ein Kontextmenue offen ist, aendern Tastendruecke den Suchtext nicht.
+  - Mausrad im Startmenue scrollt bei einer Suche die Trefferliste (vorher
+    die ausgeblendete Kachelflaeche).
+  - Dateien-Suche: jede Taste loest nur noch einen Suchlauf aus, und das
+    Suchfeld nutzt bis zu 120 Zeichen.
+- **Kleine Verbesserungen der Oberflaeche.**
+  - Aktives Fenster: Die Titelleiste ist heller und traegt einen Rand in der
+    Akzentfarbe; inaktive Fenster sind gedaempft.
+  - Dateiliste: Zeilen wechseln zwischen zwei warmen Dunkelgrautoenen
+    (Zebra); die Auswahl bleibt bernsteinfarben.
+  - Startmenue-Suche: ueber der Trefferliste steht die Anzahl der Treffer;
+    die Dateien-Suche gibt ohne Treffer einen Tipp auf `Unterordner: An`.
+- **Benchmark.** Die auffaellige Phase "Leerlauf, 3 Fenster, Animation an"
+  aus Lauf 82 (69 Flushes, 128 934 Pixel) ist kein Rueckschritt der
+  Oberflaeche: derselbe Code liefert im Host-Benchmark reproduzierbar 66
+  Flushes und 91 566 Pixel. Der Harness flusht jetzt vor Beginn der
+  Leerlaufmessung offene Neuzeichnungen des Fensteraufbaus, damit ein
+  langsamer Runner keine Aufbau-Pixel in die Messung traegt.
+
+## Enthalten aus 0.1.0-beta.8
 
 ## Neu in 0.1.0-beta.8
 
