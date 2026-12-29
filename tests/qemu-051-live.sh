@@ -88,6 +88,9 @@ python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/s20-panel-closed.png"
 # Restore System from the taskbar button (top taskbar) and close it: toast.
 python3 tests/qemu_actions.py click 196 24; sleep 2
+# Move off the taskbar first: the hover preview sits below the top taskbar
+# (over the window corner) and would take the click on the close button.
+python3 tests/qemu_actions.py move 700 400; sleep 1
 python3 tests/qemu_actions.py click 87 139; sleep 1
 python3 tests/qemu_actions.py capture "$D/s21-toast.png"
 fail_if_same "$D/s20-panel-closed.png" "$D/s21-toast.png" "close window shows toast"
