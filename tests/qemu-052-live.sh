@@ -645,6 +645,10 @@ fi
 python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/y09-desktop.png"
 python3 tests/qemu_actions.py region_changed "$D/y08-start-stays.png" "$D/y09-desktop.png" 0 0 510 745 50 || { echo "ESC DID NOT CLOSE THE START MENU"; exit 1; }
+# Close the Files window left over from the earlier checks: the steps below use
+# exactly one fresh window at the default place.
+python3 tests/qemu_actions.py click 504 222; sleep 2
+python3 tests/qemu_actions.py capture "$D/y09b-desktop-clean.png"
 # Files: a hit of the recursive search is renamed inside its subfolder.
 # Home: Bilder (0), Dokumente (1), Downloads (2), Langtext.txt (3).
 python3 tests/qemu_actions.py click 48 776; sleep 2

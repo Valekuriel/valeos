@@ -346,9 +346,10 @@ static void fl_crumb_cb(lv_event_t *e) { fl_event_use(e);
 }
 
 static void fl_recursive_cb(lv_event_t *e) { fl_event_use(e);
-    (void)e;
     fl_recursive = !fl_recursive;
     files_load(1);
+    fprintf(stderr, "valeos: files search q=\"%s\" hits=%d\n", fl_search, fl_count);
+    fflush(stderr);
     fl_redraw();
 }
 
@@ -382,7 +383,6 @@ static void fl_input_focus_cb(lv_event_t *e) { fl_event_use(e);
 }
 
 static void fl_search_changed_cb(lv_event_t *e) { fl_event_use(e);
-    (void)e;
     if (!fl_ta_search) return;
     snprintf(fl_search, sizeof(fl_search), "%s", lv_textarea_get_text(fl_ta_search));
     kb_focus = fl_ta_search;
