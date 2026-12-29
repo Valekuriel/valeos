@@ -374,39 +374,40 @@ Der E2E-Lauf prüft auf dem Live-System:
   sichtbaren Aenderungen (aktive Titelleiste, Zebra-Zeilen, Trefferzaehler).
 - Neue Ecken und Oberflaeche (0.1.0-beta.10): In `Dateien` (frisches
   Standardfenster, Startordner) ein zweites Fenster ueber `Start` ->
-  `Dateien` oeffnen (`Dateien 2` bei 480,200, Log `valeos: win focus id=7`,
-  `z02-two-windows.png`), Titelleiste des ersten Fensters anklicken
-  (`valeos: win focus id=6`, `z03-first-on-top.png`), es nach (464,308)
-  ziehen (`z04-first-moved.png`) und das zweite nach (480,100)
-  (`z05-both-stacked.png`); `Dateien 2` schliessen (`z06-second-closed.png`).
-  Dann das Fenster an den rechten Rand ziehen (`valeos: win snap id=6 edge=2
-  x=640 y=28 w=640 h=724`, `z07-snap-right.png`), an den linken Rand
-  (`edge=1 x=0 ... w=640`, `z08-snap-left.png`), an den oberen Rand
-  (`edge=3 x=0 y=28 w=1280 h=724`, `z09-snap-max.png`) und wieder wegziehen
-  (`z10-unsnapped.png`), schliessen (`z11-desktop-clean.png`). In einem
-  frischen Fenster: `Brief.txt` loeschen, Dialog mit Esc schliessen
-  (`valeos: files dialog cancel mode=3`, `z13`/`z14`), erneut oeffnen und mit
-  Enter bestaetigen (`z15-deleted.png`); im Papierkorb `Brief.txt` mit
-  Ursprungsort (`z16-trash.png`) und `Wiederherstellen` (`n=1 ok=1`,
-  `z17-restored.png`). Papierkorb mit Unterordnern: `Kiste` -> `Innen`
-  anlegen, `Innen` und dann `Kiste` loeschen (`z22-trash-two.png`: `Innen`
+  `Dateien` oeffnen (`Dateien 2` bei 480,200 im Vordergrund, Log
+  `valeos: win focus id=7`, `z02-two-windows.png`), es per Titelleiste nach
+  (0,100) ziehen (`z03-second-moved.png`), ueber die Taskleiste `Dateien`
+  nach vorn holen (`valeos: win focus id=6`, `z04-first-front.png`) und
+  `Dateien 2` wieder nach vorn (`id=7`, `z05-second-front.png`), das zweite
+  Fenster nach (544,40) ziehen (`z06-second-right.png`) und das erste nach
+  (128,108) (`z07-first-moved.png`); `Dateien 2` schliessen
+  (`z08-second-closed.png`). Dann das Fenster an den rechten Rand ziehen
+  (`valeos: win snap id=6 edge=2 x=640 y=28 w=640 h=724`, `z09-snap-right.png`),
+  an den linken Rand (`edge=1 x=0 ... w=640`, `z10-snap-left.png`), an den
+  oberen Rand (`edge=3 x=0 y=28 w=1280 h=724`, `z11-snap-max.png`) und wieder
+  wegziehen (`z12-unsnapped.png`), schliessen (`z13-desktop-clean.png`). In
+  einem frischen Fenster: `Brief.txt` loeschen, Dialog mit Esc schliessen
+  (`valeos: files dialog cancel mode=3`, `z15`/`z16`), erneut oeffnen und mit
+  Enter bestaetigen (`z17-deleted.png`); im Papierkorb `Brief.txt` mit
+  Ursprungsort (`z18-trash.png`) und `Wiederherstellen` (`n=1 ok=1`,
+  `z19-restored.png`). Papierkorb mit Unterordnern: `Kiste` -> `Innen`
+  anlegen, `Innen` und dann `Kiste` loeschen (`z24-trash-two.png`: `Innen`
   mit `orig="/home/valeos/Kiste/Innen"`), `Innen` wiederherstellen legt
-  `Kiste` neu an (`z23`-`z25`), `Kiste` erneut loeschen, `Papierkorb leeren`
+  `Kiste` neu an (`z25`-`z27`), `Kiste` erneut loeschen, `Papierkorb leeren`
   mit Esc abbrechen (`mode=4`) und mit Enter leeren (`n=2 ok=2`,
-  `z29-trash-empty.png`). `Kopieren` (`z31-copied.png`, Status in Bernstein),
-  Esc bricht ab (`valeos: files clip clear cut=0`, `z32-copy-cancelled.png`),
-  `Einfuegen` meldet die leere Zwischenablage (`z33-paste-empty.png`).
-  Langer Ordner `Übung (Größe) mit einem sehr langen Namen für die Ablage`
-  anlegen (`z35-long-folder.png`), Suche `ung (` (`hits=1`,
-  `z36-search-special.png`), Suche leeren (`q="" hits=5`), Ordner oeffnen
-  (`z38-long-open.png`), in den Papierkorb (`z39-trash-long.png`) und leeren.
-  Sehr viele Eintraege: ein Systemordner mit mehr als 512 Eintraegen (z. B.
-  `/usr/lib`; `valeos: files list n=512 trunc=1`, Hinweis unter der Liste,
-  `z41-many-files.png`), `Ende` springt ans
-  Listenende (`z42-many-files-end.png`), `Start`, Fenster schliessen
-  (`z44-desktop.png`). Dazu die Unit-Tests in `tests/test_ui_logic_059.inc`
-  und die sichtbaren Aenderungen (Sortierbalken, Einrast-Rahmen,
-  Bernstein-Status der Zwischenablage).
+  `z31-trash-empty.png`). `Kopieren` (`z33-copied.png`), Esc bricht ab
+  (`valeos: files clip clear cut=0`, `z34-copy-cancelled.png`), `Einfuegen`
+  meldet die leere Zwischenablage (`z35-paste-empty.png`). Langer Ordner
+  `Übung (Größe) mit einem sehr langen Namen für die Ablage` anlegen
+  (`z37-long-folder.png`), Suche `ung (` (`hits=1`, `z38-search-special.png`),
+  Suche leeren (`q="" hits=5`), Ordner oeffnen (`z40-long-open.png`), in den
+  Papierkorb (`z41-trash-long.png`) und leeren. Sehr viele Eintraege: ein
+  Systemordner mit mehr als 512 Eintraegen (z. B. `/usr/lib`; `valeos: files
+  list n=512 trunc=1`, Hinweis unter der Liste, `z43-many-files.png`), `Ende`
+  springt ans Listenende (`z44-many-files-end.png`), `Start`, Fenster
+  schliessen (`z46-desktop.png`). Dazu die Unit-Tests in
+  `tests/test_ui_logic_059.inc` und die sichtbaren Aenderungen (Sortierbalken,
+  Einrast-Rahmen, Bernstein-Status der Zwischenablage).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.

@@ -35,7 +35,7 @@ dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
   - Fenster: fokussieren, verschieben und stapeln mehrerer Fenster sowie
     Ziehen an den linken, rechten und oberen Rand sind jetzt mit Logs
     (`valeos: win focus id=...`, `valeos: win snap id=... edge=...`) und E2E
-    `z02`-`z11` abgesichert.
+    `z02`-`z13` abgesichert.
 - **Kleine Verbesserungen der Oberflaeche.**
   - Dateiliste: Die Spalte, nach der sortiert wird, traegt einen flachen
     bernsteinfarbenen Balken unter der Beschriftung.
@@ -47,7 +47,7 @@ dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
 - **Tests.** Unit-Tests in `tests/test_ui_logic_059.inc` (Namen mit Umlauten,
   Papierkorb-Namen mit Kollisionen, Fokus/Stapeln/Verschieben mehrerer
   Fenster, Einrasten an den Raendern, rekursiver Suchfilter); E2E-Block
-  `0.1.0-beta.10` (`z01`-`z44`) in `tests/qemu-052-live.sh`; die
+  `0.1.0-beta.10` (`z01`-`z46`) in `tests/qemu-052-live.sh`; die
   Tastaturhilfe `tests/qemu_actions.py` tippt Umlaute und Klammern.
 
 ## Enthalten aus 0.1.0-beta.9
