@@ -121,9 +121,36 @@ static void render_window(int id) {
     preview_hide();
 }
 
+/* Amber outline of the area a dragged window would snap to (0.1.0-beta.10).
+ * Shown while the title bar is dragged close to a screen edge. */
+static lv_obj_t *snap_hint;
+
+static void snap_hint_show(int edge) {
+    if (edge == UI_SNAP_NONE) {
+        if (snap_hint) lv_obj_add_flag(snap_hint, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    if (!snap_hint) {
+        snap_hint = lv_obj_create(lv_layer_top());
+        lv_obj_clear_flag(snap_hint, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(snap_hint, LV_OBJ_FLAG_SCROLLABLE);
+        set_style(snap_hint, C_AMBER, C_AMBER, 2);
+        lv_obj_set_style_bg_opa(snap_hint, LV_OPA_20, 0);
+    }
+    int x = 0, y = 0, w = 0, h = 0;
+    ui_snap_rect(edge, W, H, WORK_TOP, TASK_H, &x, &y, &w, &h);
+    lv_obj_set_pos(snap_hint, (lv_coord_t)x, (lv_coord_t)y);
+    lv_obj_set_size(snap_hint, (lv_coord_t)w, (lv_coord_t)h);
+    lv_obj_clear_flag(snap_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(snap_hint);
+}
+
 static void window_snap(int id, int edge) {
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
     ui_wm_snap(&wm, id, edge, W, H, WORK_TOP, TASK_H);
+    UiRect *r = &wm.w[id].cur;
+    fprintf(stderr, "valeos: win snap id=%d edge=%d x=%d y=%d w=%d h=%d\n", id, edge, r->x, r->y, r->w, r->h);
+    fflush(stderr);
     hover_reset();
     wm_apply_rect(id);
     windows_sync();
@@ -197,7 +224,9 @@ static void titlebar_event_cb(lv_event_t *e) {
         if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         ui_wm_move(&wm, id, v.x, v.y, W, H, WORK_TOP, TASK_H);
         lv_obj_set_pos(w->win, (lv_coord_t)wm.w[id].cur.x, (lv_coord_t)wm.w[id].cur.y);
+        snap_hint_show(ui_wm_drop_edge(pointer_x, pointer_y, W, WORK_TOP));
     } else if (code == LV_EVENT_RELEASED) {
+        snap_hint_show(UI_SNAP_NONE);
         if (w->drag_suppress) { w->drag_suppress = 0; return; }
         if (wm.w[id].maximized || wm.w[id].snap != 0) return;
         int edge = ui_wm_drop_edge(pointer_x, pointer_y, W, WORK_TOP);
@@ -490,7 +519,12 @@ static void taskbar_btn_cb(lv_event_t *e) {
 
 static void focus_window(int id) {
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    int changed = wm.active != id;
     ui_wm_focus(&wm, id);
+    if (changed) {
+        fprintf(stderr, "valeos: win focus id=%d\n", id);
+        fflush(stderr);
+    }
     if (start_open) start_menu_set_open(0);
     hover_reset();
     preview_hide();

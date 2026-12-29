@@ -50,6 +50,7 @@ typedef struct {
     int nfwd;
     UiFileEntry entries[UI_FILE_MAX];
     int count;
+    int trunc; /* folder has more entries than UI_FILE_MAX (0.1.0-beta.10) */
     UiSelection sel;
     int sort_key;
     int sort_desc;
@@ -120,6 +121,7 @@ static int fl_drives_n;
 #define fl_nfwd (F->nfwd)
 #define fl_entries (F->entries)
 #define fl_count (F->count)
+#define fl_trunc (F->trunc)
 #define fl_sel (F->sel)
 #define fl_sort_key (F->sort_key)
 #define fl_sort_desc (F->sort_desc)

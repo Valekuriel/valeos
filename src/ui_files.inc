@@ -196,6 +196,12 @@ static void files_load(int keep) {
             closedir(d);
         }
     }
+    /* Too many entries for the list: remember it so the list can say so. */
+    fl_trunc = raw_n >= UI_FILE_MAX ? 1 : 0;
+    if (fl_trunc) {
+        fprintf(stderr, "valeos: files trunc n=%d\n", raw_n);
+        fflush(stderr);
+    }
     int n;
     if (fl_search[0]) n = ui_files_filter(raw, raw_n, fl_search, fl_recursive, fl_entries, UI_FILE_MAX);
     else {
@@ -204,6 +210,8 @@ static void files_load(int keep) {
     }
     ui_files_sort(fl_entries, n, fl_sort_key, fl_sort_desc);
     fl_count = n;
+    fprintf(stderr, "valeos: files list n=%d trunc=%d\n", fl_count, fl_trunc);
+    fflush(stderr);
     fl_click_row = -1;
     fl_ctx_row = -1;
     if (keep) {
@@ -450,6 +458,18 @@ static int files_key_esc(void) {
         fl_redraw();
         return 1;
     }
+    /* Esc with a filled clipboard cancels the pending copy or cut
+     * (0.1.0-beta.10). */
+    if (fl_clip_n > 0) {
+        int cut = fl_clip_cut;
+        fl_clip_n = 0;
+        fl_clip_cut = 0;
+        fprintf(stderr, "valeos: files clip clear cut=%d\n", cut);
+        fflush(stderr);
+        fl_say(cut ? "Ausschneiden abgebrochen" : "Kopieren abgebrochen", "Die Zwischenablage ist leer.", 0);
+        fl_redraw();
+        return 1;
+    }
     return 0;
 }
 
@@ -526,6 +546,15 @@ static void fl_head_btn(lv_obj_t *c, const char *base, int key, int x, int w, in
     style_button(b, C_PANEL, 0x232120, C_HOVER);
     lv_obj_t *l = make_label(b, txt, 8, 7, w - 14, 0, fl_sort_key == key ? C_AMBER : C_MUTED, &valeos_font_14);
     if (align_right) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    /* Flat amber bar under the column that the list is sorted by (0.1.0-beta.10). */
+    if (fl_sort_key == key) {
+        lv_obj_t *bar = lv_obj_create(b);
+        lv_obj_set_pos(bar, 6, 25);
+        lv_obj_set_size(bar, w - 12, 2);
+        set_style(bar, C_AMBER, C_AMBER, 0);
+        lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    }
     lv_obj_add_event_cb(b, fl_sort_cb, LV_EVENT_CLICKED, (void *)(intptr_t)key);
 }
 
@@ -657,7 +686,8 @@ static void files_draw_list(lv_obj_t *c) {
     if (fl_err[0]) {
         make_label(fl_list, fl_err, 12, 12, rw - 24, 0, C_RED, &valeos_font_16);
     } else if (fl_count == 0) {
-        make_label(fl_list, fl_search[0] ? "Keine Treffer für die Suche." : "Dieser Ordner ist leer.",
+        make_label(fl_list, fl_search[0] ? "Keine Treffer für die Suche."
+                                         : (trash ? "Der Papierkorb ist leer." : "Dieser Ordner ist leer."),
                    12, 12, rw - 24, 0, C_MUTED, &valeos_font_16);
         if (fl_search[0] && !fl_recursive)
             make_label(fl_list, "Tipp: \"Unterordner: An\" durchsucht auch alle Unterordner.",
@@ -701,6 +731,10 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
         make_label(row, tm, 698, 7, 200, 0, C_MUTED, &valeos_font_14);
     }
+    /* Folders with more entries than the list can hold say so (0.1.0-beta.10). */
+    if (fl_trunc && !trash)
+        make_label(fl_list, "Nur die ersten 512 Einträge werden angezeigt.", 12, fl_count * FL_ROW_H + 8, rw - 24, 0,
+                   C_MUTED, &valeos_font_14);
     /* Keyboard navigation: scroll the row under the keyboard cursor into view. */
     if (fl_kb_cur >= 0 && fl_kb_cur < fl_count) {
         int bot = (fl_kb_cur + 1) * FL_ROW_H;

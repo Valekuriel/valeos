@@ -39,7 +39,13 @@ static char key_to_char(uint32_t code, int shift) {
     else if (code == KEY_DOT) c = '.';
     else if (code == KEY_SLASH) c = '/';
     else if (code == KEY_COMMA) c = ',';
-    if (c && shift) c = (char)toupper((unsigned char)c);
+    /* German umlauts and sharp s (0.1.0-beta.10): they sit on keys that the
+     * plain letter/digit rows above leave open. */
+    else if (code == KEY_APOSTROPHE) c = shift ? (char)0xC4 : (char)0xE4;   /* ä / Ä */
+    else if (code == KEY_SEMICOLON) c = shift ? (char)0xD6 : (char)0xF6;    /* ö / Ö */
+    else if (code == KEY_LEFTBRACE) c = shift ? (char)0xDC : (char)0xFC;    /* ü / Ü */
+    else if (code == KEY_BACKSLASH) c = (char)0xDF;                          /* ß */
+    if (c && shift && (unsigned char)c < 0x80) c = (char)toupper((unsigned char)c);
     return c;
 }
 
@@ -156,7 +162,10 @@ static void read_evdev(void) {
                         else if (start_scroll) sc = start_scroll;
                     }
                     if (sc) lv_obj_scroll_by(sc, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
-                    else files_view_wheel(ev.value > 0 ? -1 : 1);
+                    else {
+                        int wd = ev.value > 0 ? -1 : 1;
+                        if (!files_view_wheel(wd)) files_list_wheel(wd);
+                    }
                 }
             } else if (ev.type == EV_KEY) {
                 if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) {
@@ -186,6 +195,38 @@ static void read_evdev(void) {
     if (any) last_activity_ms = ui_mono_ms();
     cursor_update();
     if (!pointer_down) hover_update();
+}
+
+/* While a long file operation runs the main loop cannot read input. This
+ * drains the pending events so pointer and buttons stay current and reports
+ * a press of Esc as a cancel request (0.1.0-beta.10). Letters typed during
+ * the operation are dropped. */
+static int ui_cancel_poll(void) {
+    if (nev == 0) scan_evdev();
+    int cancel = 0;
+    for (int i = 0; i < nev; i++) {
+        struct input_event ev;
+        while (read(evfds[i], &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+            if (ev.type == EV_ABS) {
+                if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X)
+                    pointer_x = (int)((long)ev.value * W / 32767);
+                else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y)
+                    pointer_y = (int)((long)ev.value * H / 32767);
+            } else if (ev.type == EV_REL) {
+                if (ev.code == REL_X) pointer_x += ev.value;
+                else if (ev.code == REL_Y) pointer_y += ev.value;
+            } else if (ev.type == EV_KEY) {
+                if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) pointer_down = ev.value ? 1 : 0;
+                else if (ev.code == KEY_ESC && ev.value == 1) cancel = 1;
+            } else if (ev.type == EV_SYN) {
+                if (pointer_x < 0) pointer_x = 0;
+                if (pointer_x >= W) pointer_x = W - 1;
+                if (pointer_y < 0) pointer_y = 0;
+                if (pointer_y >= H) pointer_y = H - 1;
+            }
+        }
+    }
+    return cancel;
 }
 
 static void pointer_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {

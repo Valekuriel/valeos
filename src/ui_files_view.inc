@@ -97,6 +97,10 @@ static int fl_read_all(const char *path, unsigned char **out, size_t *out_len, s
     return 0;
 }
 
+/* Set by fl_copy_file when Esc aborts a running copy (0.1.0-beta.10). */
+static int fl_op_canceled;
+static int ui_cancel_poll(void);
+
 static int fl_copy_file(const char *src, const char *dst) {
     int in = open(src, O_RDONLY);
     if (in < 0) return -1;
@@ -105,6 +109,7 @@ static int fl_copy_file(const char *src, const char *dst) {
     char buf[8192];
     int rc = 0;
     for (;;) {
+        if (ui_cancel_poll()) { fl_op_canceled = 1; errno = EINTR; rc = -1; break; }
         ssize_t n = read(in, buf, sizeof(buf));
         if (n < 0) { if (errno == EINTR) continue; rc = -1; break; }
         if (n == 0) break;
@@ -769,6 +774,20 @@ static int files_view_wheel(int dir) {
     return 1;
 }
 
+/* Mouse wheel in the list view scrolls the rows (0.1.0-beta.10). */
+static int files_list_wheel(int dir) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (start_open || context_is_open) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 0 || fl_dialog_mode != 0 || !fl_list) return 0;
+    lv_obj_scroll_by(fl_list, 0, dir > 0 ? 90 : -90, LV_ANIM_OFF);
+    { int sy = (int)lv_obj_get_scroll_y(fl_list); if (sy < 0) sy = -sy;
+      fprintf(stderr, "valeos: files list scroll y=%d\n", sy); }
+    fflush(stderr);
+    return 1;
+}
+
 static void fl_do_empty(void) {
     if (fl_count < 1) {
         fl_say("Papierkorb leer", "Der Papierkorb ist bereits leer.", 0);
@@ -864,9 +883,16 @@ static void files_actions_bar(lv_obj_t *c) {
         int sel = ui_sel_count(&fl_sel);
         if (sel > 0) snprintf(st, sizeof(st), "%d %s · %d ausgewählt", fl_count, fl_count == 1 ? "Eintrag" : "Einträge", sel);
         else snprintf(st, sizeof(st), "%d %s", fl_count, fl_count == 1 ? "Eintrag" : "Einträge");
+        /* A filled clipboard shows in amber next to the count (0.1.0-beta.10). */
+        if (fl_clip_n > 0) {
+            char more[48];
+            snprintf(more, sizeof(more), " · %d %s", fl_clip_n, fl_clip_cut ? "ausgeschnitten" : "kopiert");
+            if (strlen(st) + strlen(more) < sizeof(st) - 1) strcat(st, more);
+            kind = 3;
+        }
     }
     lv_obj_t *sl = make_label(c, st, x + 6, y + 10, CW - x - 34, 0,
-                              kind == 1 ? C_GREEN : (kind == 2 ? C_RED : C_MUTED), &valeos_font_14);
+                              kind == 1 ? C_GREEN : (kind == 2 ? C_RED : (kind == 3 ? C_AMBER : C_MUTED)), &valeos_font_14);
     lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
 }
@@ -933,11 +959,25 @@ static void files_dialog_build(lv_obj_t *c) {
 }
 
 static void files_dialog_cancel(void) {
+    int mode = fl_dialog_mode;
     fl_dialog_mode = 0;
     fl_input_ta = NULL;
     fl_kb_which = 0;
     kb_focus = NULL;
+    fprintf(stderr, "valeos: files dialog cancel mode=%d\n", mode);
+    fflush(stderr);
     fl_redraw();
+}
+
+/* Enter in a confirm dialog without a text field runs the primary button
+ * ("Ja, loeschen" / "Ja, leeren"); Esc stays the way out (0.1.0-beta.10). */
+static int files_dialog_enter(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 0 || !fl_dialog_mode || !fl_dialog || fl_input_ta) return 0;
+    files_dialog_ok();
+    return 1;
 }
 
 static void files_delete_selected(void) {
@@ -1147,6 +1187,11 @@ static void files_dialog_ok(void) {
     fl_input_ta = NULL;
     if (mode == 3) { files_delete_selected(); return; }
     if (mode == 4) { files_empty_trash(); return; }
+    if (strlen(name) > 99) {
+        fl_say("Name zu lang", "Ein Name darf höchstens 99 Zeichen lang sein.", 2);
+        files_reload();
+        return;
+    }
     if (!ui_name_valid(name)) {
         fl_say("Name ungültig", "Bitte einen Namen ohne / eingeben (nicht \".\" oder \"..\").", 2);
         files_reload();
@@ -1175,6 +1220,12 @@ static void files_dialog_ok(void) {
         return;
     }
     struct stat st;
+    /* Renaming to the unchanged name is not a name clash (0.1.0-beta.10). */
+    if (mode == 2 && !strcmp(src, dst)) {
+        fl_status[0] = 0;
+        files_reload();
+        return;
+    }
     if (stat(dst, &st) == 0) {
         snprintf(body, sizeof(body), "\"%s\" gibt es hier schon.", name);
         fl_say("Schon vorhanden", body, 2);
@@ -1207,6 +1258,7 @@ static void files_paste(void) {
     if (!fl_write_guard()) { fl_redraw(); return; }
     int cut = fl_clip_cut;
     int done = 0, failed = 0, left = 0, undo_n = 0;
+    int canceled = 0, stop_at = -1;
     char err[240];
     char one[240];
     char keep[FL_CLIP_MAX][700];
@@ -1214,7 +1266,10 @@ static void files_paste(void) {
     static char undo_to[FL_UNDO_MAX][700];
     err[0] = 0;
     one[0] = 0;
+    fl_op_canceled = 0;
     for (int k = 0; k < fl_clip_n; k++) {
+        /* Esc cancels the operation before the next entry (0.1.0-beta.10). */
+        if (ui_cancel_poll()) { canceled = 1; stop_at = k; break; }
         const char *srcp = fl_clip[k];
         const char *base = ui_path_base(srcp);
         char dst[700];
@@ -1234,12 +1289,18 @@ static void files_paste(void) {
                 int e = errno;
                 if (!ok && e == EXDEV) {
                     if (fl_copy_tree(srcp, dst, 0) == 0 && fl_remove_tree(srcp, 0) == 0) ok = 1;
-                    else e = errno;
+                    else e = fl_op_canceled ? EINTR : errno;
                 }
                 if (ok) moved = 1;
+                else if (fl_op_canceled) { fl_remove_tree(dst, 0); canceled = 1; stop_at = k; }
                 else if (!err[0]) snprintf(err, sizeof(err), "\"%s\" konnte nicht verschoben werden: %s", base, fl_errtext(e));
             } else if (fl_copy_tree(srcp, dst, 0) == 0) {
                 moved = 1;
+            } else if (fl_op_canceled) {
+                /* Drop the partial copy; the clipboard keeps its entries. */
+                fl_remove_tree(dst, 0);
+                canceled = 1;
+                stop_at = k;
             } else if (!err[0]) {
                 snprintf(err, sizeof(err), "\"%s\" konnte nicht kopiert werden: %s", base, fl_errtext(errno));
             }
@@ -1264,9 +1325,26 @@ static void files_paste(void) {
     if (undo_n > 0) fl_undo_push(F, cut ? 0 : 1, undo_from, undo_to, undo_n);
     char body[340];
     if (cut) {
+        /* Entries not handled yet when Esc cancelled stay on the clipboard. */
+        if (canceled) {
+            for (int k = stop_at; k >= 0 && k < fl_clip_n && left < FL_CLIP_MAX; k++)
+                fl_copy(keep[left++], sizeof(keep[0]), fl_clip[k]);
+        }
         for (int k = 0; k < left; k++) fl_copy(fl_clip[k], sizeof(fl_clip[0]), keep[k]);
         fl_clip_n = left;
         if (left == 0) fl_clip_cut = 0;
+    }
+    if (canceled) {
+        if (done == 0)
+            snprintf(body, sizeof(body), "Mit Esc abgebrochen, nichts wurde %s.", cut ? "verschoben" : "kopiert");
+        else
+            snprintf(body, sizeof(body), "Mit Esc abgebrochen, %d %s %s.", done,
+                     done == 1 ? "Eintrag wurde" : "Einträge wurden", cut ? "verschoben" : "kopiert");
+        fl_say(cut ? "Verschieben abgebrochen" : "Kopieren abgebrochen", body, 0);
+        fprintf(stderr, "valeos: files paste cancel cut=%d done=%d\n", cut, done);
+        fflush(stderr);
+        files_reload();
+        return;
     }
     if (failed == 0) {
         if (done == 1) snprintf(body, sizeof(body), "%s wurde hierher %s.", one, cut ? "verschoben" : "kopiert");

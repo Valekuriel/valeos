@@ -656,6 +656,7 @@ int main(void) {
         return 1;
     }
 #include "test_ui_logic_058.inc"
+#include "test_ui_logic_059.inc"
     printf("UI logic tests: OK\n");
     return 0;
 }

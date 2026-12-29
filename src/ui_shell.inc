@@ -686,6 +686,10 @@ static int shell_key_event(uint32_t code, int value) {
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
     }
+    /* Enter in a confirm dialog of the Files app runs "Ja, ..." (0.1.0-beta.10). */
+    if (code == KEY_ENTER || code == KEY_KPENTER) {
+        if (files_dialog_enter()) return 1;
+    }
     /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, Ctrl+A;
      * menu key, compose key or Shift+F10 opens the context menu (0.1.0-beta.7). */
     if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END ||
