@@ -69,7 +69,9 @@ def drag(x1, y1, x2, y2, steps=10):
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
     time.sleep(0.35)
 
-QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "shift-minus", "/": "slash", ",": "comma"}
+QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "minus", "/": "slash", ",": "comma",
+          "(": "9", ")": "0",
+          "ä": "apostrophe", "ö": "semicolon", "ü": "bracket_left", "ß": "backslash"}
 def qcode(ch):
     if ch in QCODES: return QCODES[ch]
     return ch.lower()
@@ -80,8 +82,8 @@ def type_text(text):
     q = QMP()
     try:
         for ch in text:
-            shift = ch.isupper() or ch == "_"
-            code = qcode(ch)
+            shift = ch.isupper() or ch in "_()"
+            code = qcode(ch.lower() if ch.isupper() else ch)
             events = []
             if shift: events.append({"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "shift"}}})
             events += [

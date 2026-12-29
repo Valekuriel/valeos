@@ -681,3 +681,202 @@ python3 tests/qemu_actions.py capture "$D/y14b-search-brief.png"
 grep 'valeos: files search q="brief"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RENAMED FILE NOT FOUND BY SEARCH"; exit 1; }
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/y15-desktop.png"
+
+# ==== 0.1.0-beta.10 ====
+# Plain desktop, home with Bilder (0), Dokumente (1), Downloads (2),
+# Brief.txt (3), empty trash. Open Dateien in a fresh default window.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/z01-home.png"
+# Start -> Dateien again opens the second Files window at (480,200).
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py capture "$D/z02-two-windows.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=7' || { echo "SECOND FILES WINDOW NOT FOCUSED"; exit 1; }
+# Clicking the title bar of the first window brings it to the front.
+python3 tests/qemu_actions.py click 300 90; sleep 1
+python3 tests/qemu_actions.py capture "$D/z03-first-on-top.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=6' || { echo "FIRST WINDOW NOT FOCUSED"; exit 1; }
+# Move the first window to (464,308): it overlaps the second one.
+python3 tests/qemu_actions.py drag 300 90 700 330; sleep 1
+python3 tests/qemu_actions.py capture "$D/z04-first-moved.png"
+# Move the second window up to (480,100) as well; it takes the focus.
+python3 tests/qemu_actions.py drag 900 220 900 120; sleep 1
+python3 tests/qemu_actions.py capture "$D/z05-both-stacked.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=7' || { echo "SECOND WINDOW NOT FOCUSED BY DRAG"; exit 1; }
+# Close "Dateien 2": its close button is now at (503,123).
+python3 tests/qemu_actions.py click 503 123; sleep 2
+python3 tests/qemu_actions.py capture "$D/z06-second-closed.png"
+# Pull the remaining window to the right screen edge: it snaps right.
+python3 tests/qemu_actions.py drag 700 330 1276 400; sleep 2
+python3 tests/qemu_actions.py capture "$D/z07-snap-right.png"
+SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
+echo "$SNAP" | grep -qF 'id=6 edge=2 x=640 y=28 w=640 h=724' || { echo "SNAP RIGHT NOT LOGGED: $SNAP"; exit 1; }
+# Pull it to the left screen edge: it snaps left.
+python3 tests/qemu_actions.py drag 900 50 3 300; sleep 2
+python3 tests/qemu_actions.py capture "$D/z08-snap-left.png"
+SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
+echo "$SNAP" | grep -qF 'id=6 edge=1 x=0 y=28 w=640 h=724' || { echo "SNAP LEFT NOT LOGGED: $SNAP"; exit 1; }
+# Pull it to the top edge: it maximizes.
+python3 tests/qemu_actions.py drag 300 50 600 29; sleep 2
+python3 tests/qemu_actions.py capture "$D/z09-snap-max.png"
+SNAP=$(grep 'valeos: win snap' "$D/live-serial.log" | tail -1)
+echo "$SNAP" | grep -qF 'id=6 edge=3 x=0 y=28 w=1280 h=724' || { echo "SNAP MAX NOT LOGGED: $SNAP"; exit 1; }
+# Pull the maximized window away from the edge: it floats again at (128,108).
+python3 tests/qemu_actions.py drag 600 50 800 250; sleep 2
+python3 tests/qemu_actions.py capture "$D/z10-unsnapped.png"
+# Close it at its new place (128+23, 108+23).
+python3 tests/qemu_actions.py click 151 131; sleep 2
+python3 tests/qemu_actions.py capture "$D/z11-desktop-clean.png"
+# Fresh default window, home folder.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/z12-home.png"
+# Delete dialog: Esc closes it without deleting; Enter confirms "Ja, loeschen".
+python3 tests/qemu_actions.py click 300 338; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py capture "$D/z13-delete-dialog.png"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z14-delete-cancel.png"
+fail_if_same "$D/z13-delete-dialog.png" "$D/z14-delete-cancel.png" "Esc closes the delete dialog"
+grep -qF 'valeos: files dialog cancel mode=3' "$D/live-serial.log" || { echo "DIALOG CANCEL NOT LOGGED"; exit 1; }
+NOTE_BEFORE=$(grep -c 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log")
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z15-deleted.png"
+NOTE_AFTER=$(grep -c 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log")
+[ "$NOTE_AFTER" -gt "$NOTE_BEFORE" ] || { echo "DELETE WITH ENTER NOT NOTIFIED"; exit 1; }
+# Papierkorb: Brief.txt keeps its original place; Wiederherstellen brings it back.
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/z16-trash.png"
+TRASH_LINE=$(grep 'valeos: files trash row=0' "$D/live-serial.log" | tail -1)
+echo "$TRASH_LINE" | grep -qF 'name="Brief.txt"' || { echo "TRASH META NAME MISSING: $TRASH_LINE"; exit 1; }
+echo "$TRASH_LINE" | grep -qF 'orig="/home/valeos/Brief.txt"' || { echo "TRASH META ORIG MISSING: $TRASH_LINE"; exit 1; }
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 556 692; sleep 2
+python3 tests/qemu_actions.py capture "$D/z17-restored.png"
+grep 'valeos: files trash restore' "$D/live-serial.log" | tail -1 | grep -qF 'n=1 ok=1' || { echo "RESTORE BRIEF NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 244 139; sleep 2
+# Trash with subfolders: Kiste -> Innen, delete Innen, then delete Kiste.
+# Restoring Innen first recreates the missing folder Kiste.
+python3 tests/qemu_actions.py click 134 692; sleep 1
+python3 tests/qemu_actions.py type Kiste; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z18-kiste-created.png"
+python3 tests/qemu_actions.py dblclick 300 338; sleep 2
+python3 tests/qemu_actions.py capture "$D/z19-kiste-open.png"
+grep 'valeos: files open dir=' "$D/live-serial.log" | tail -1 | grep -qF 'dir="Kiste"' || { echo "KISTE NOT OPENED"; exit 1; }
+python3 tests/qemu_actions.py click 134 692; sleep 1
+python3 tests/qemu_actions.py type Innen; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z20-innen-deleted.png"
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 300 338; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z21-kiste-deleted.png"
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/z22-trash-two.png"
+TRASH_LINE=$(grep 'valeos: files trash row=0' "$D/live-serial.log" | tail -1)
+echo "$TRASH_LINE" | grep -qF 'name="Innen"' || { echo "TRASH INNEN ROW MISSING: $TRASH_LINE"; exit 1; }
+echo "$TRASH_LINE" | grep -qF 'orig="/home/valeos/Kiste/Innen"' || { echo "TRASH INNEN ORIG MISSING: $TRASH_LINE"; exit 1; }
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 556 692; sleep 2
+python3 tests/qemu_actions.py capture "$D/z23-innen-restored.png"
+grep 'valeos: files trash restore' "$D/live-serial.log" | tail -1 | grep -qF 'n=1 ok=1' || { echo "RESTORE INNEN NOT LOGGED"; exit 1; }
+# Home: Kiste is back; opening it shows the restored Innen.
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/z24-home-kiste-back.png"
+python3 tests/qemu_actions.py dblclick 300 338; sleep 2
+python3 tests/qemu_actions.py capture "$D/z25-kiste-recreated.png"
+grep 'valeos: files open dir=' "$D/live-serial.log" | tail -1 | grep -qF 'dir="Kiste"' || { echo "KISTE NOT RECREATED"; exit 1; }
+# Back home, delete Kiste (now with Innen inside) again; the trash then holds
+# the old empty "Kiste" and "Kiste (2)".
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 300 338; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/z26-trash-two-kiste.png"
+# Papierkorb leeren: Esc closes the question, Enter confirms it.
+python3 tests/qemu_actions.py click 92 692; sleep 1
+python3 tests/qemu_actions.py capture "$D/z27-empty-confirm.png"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z28-empty-cancel.png"
+fail_if_same "$D/z27-empty-confirm.png" "$D/z28-empty-cancel.png" "Esc closes the empty trash question"
+grep -qF 'valeos: files dialog cancel mode=4' "$D/live-serial.log" || { echo "EMPTY DIALOG CANCEL NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 92 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z29-trash-empty.png"
+grep 'valeos: files trash empty' "$D/live-serial.log" | tail -1 | grep -qF 'n=2 ok=2' || { echo "TRASH EMPTY NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py capture "$D/z30-home-clean.png"
+# Clipboard: Kopieren shows "1 kopiert" in amber; Esc cancels the pending
+# copy; Einfuegen then reports the empty clipboard.
+python3 tests/qemu_actions.py click 300 338; sleep 1
+python3 tests/qemu_actions.py click 372 692; sleep 1
+python3 tests/qemu_actions.py capture "$D/z31-copied.png"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/z32-copy-cancelled.png"
+fail_if_same "$D/z31-copied.png" "$D/z32-copy-cancelled.png" "Esc cancels the pending copy"
+grep -qF 'valeos: files clip clear cut=0' "$D/live-serial.log" || { echo "CLIP CLEAR NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 600 692; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z33-paste-empty.png"
+# Long folder name with umlauts, spaces and brackets: create, search, open,
+# delete to the trash and empty it again.
+python3 tests/qemu_actions.py click 134 692; sleep 1
+python3 tests/qemu_actions.py type "Übung (Größe) mit einem sehr langen Namen für die Ablage"; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/z34-long-typed.png"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z35-long-folder.png"
+python3 tests/qemu_actions.py click 952 139; sleep 1
+python3 tests/qemu_actions.py type "ung ("; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z36-search-special.png"
+grep 'valeos: files search q="ung ("' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "SPECIAL SEARCH NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 952 139; sleep 0.8
+for i in $(seq 1 5); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
+sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z37-search-cleared.png"
+grep 'valeos: files search q=""' "$D/live-serial.log" | tail -1 | grep -qF 'hits=5' || { echo "HOME ENTRIES AFTER LONG FOLDER WRONG"; exit 1; }
+python3 tests/qemu_actions.py dblclick 300 338; sleep 2
+python3 tests/qemu_actions.py capture "$D/z38-long-open.png"
+grep 'valeos: files open dir=' "$D/live-serial.log" | tail -1 | grep -qF 'dir="Übung (Größe) mit einem sehr langen Namen für die Ablage"' || { echo "LONG FOLDER NOT OPENED"; exit 1; }
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 300 338; sleep 1
+python3 tests/qemu_actions.py click 698 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 148 373; sleep 2
+python3 tests/qemu_actions.py capture "$D/z39-trash-long.png"
+TRASH_LINE=$(grep 'valeos: files trash row=0' "$D/live-serial.log" | tail -1)
+echo "$TRASH_LINE" | grep -qF 'Übung (Größe) mit' || { echo "LONG TRASH NAME MISSING: $TRASH_LINE"; exit 1; }
+python3 tests/qemu_actions.py click 92 692; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z40-trash-empty-again.png"
+python3 tests/qemu_actions.py click 244 139; sleep 2
+# Very many entries: /usr/lib has more than the 512 rows the list holds.
+# The list says so and End jumps to the last row (zebra rows at the bottom).
+python3 tests/qemu_actions.py click 580 139; sleep 1
+for i in $(seq 1 16); do python3 tests/qemu_actions.py key backspace; sleep 0.06; done
+python3 tests/qemu_actions.py type /usr/lib; sleep 0.5
+python3 tests/qemu_actions.py key ret; sleep 4
+python3 tests/qemu_actions.py capture "$D/z41-many-files.png"
+LIST=$(grep 'valeos: files list' "$D/live-serial.log" | tail -1)
+echo "$LIST" | grep -qF 'n=512 trunc=1' || { echo "LIST TRUNCATION NOT LOGGED: $LIST"; exit 1; }
+python3 tests/qemu_actions.py key end; sleep 3
+python3 tests/qemu_actions.py capture "$D/z42-many-files-end.png"
+fail_if_same "$D/z41-many-files.png" "$D/z42-many-files-end.png" "End jumps to the last row of a long list"
+python3 tests/qemu_actions.py click 244 139; sleep 3
+python3 tests/qemu_actions.py capture "$D/z43-home-again.png"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/z44-desktop.png"
