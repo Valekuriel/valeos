@@ -27,10 +27,19 @@ void ui_window_rect(int screen_w, int screen_h, int top_bar, int task_bar_height
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 
-/* Window snap edges. */
-enum { UI_SNAP_NONE = 0, UI_SNAP_LEFT = 1, UI_SNAP_RIGHT = 2, UI_SNAP_MAX = 3 };
+/* Window snap edges. The four quarter edges fill one corner of the work area
+ * (0.1.0-beta.11). */
+enum {
+    UI_SNAP_NONE = 0, UI_SNAP_LEFT = 1, UI_SNAP_RIGHT = 2, UI_SNAP_MAX = 3,
+    UI_SNAP_TL = 4, UI_SNAP_TR = 5, UI_SNAP_BL = 6, UI_SNAP_BR = 7
+};
 
-/* Snap a window rect to the left half, right half or full work area. */
+/* 1 when edge is one of the quarter snaps. */
+int ui_snap_is_quarter(int edge);
+/* Short German name of a snap target for the drag preview ("Links", "Viertel oben links", ...). */
+const char *ui_snap_name(int edge);
+
+/* Snap a window rect to the left half, right half, full work area or a quarter. */
 void ui_snap_rect(int edge, int screen_w, int screen_h, int top_bar, int task_bar_height,
                   int *x, int *y, int *w, int *h);
 
@@ -53,6 +62,8 @@ typedef struct {
     int clock12;
     unsigned accent;
     int taskbar_top;   /* 0 taskbar at the bottom, 1 taskbar at the top */
+    int taskbar_size;  /* 0 small (40 px), 1 medium (48 px), 2 large (60 px) */
+    int notify_allowed; /* 1 notifications and toasts are allowed, 0 they are dropped */
     int show_seconds;  /* clock shows seconds */
     int sound;         /* notification tone on/off */
     int volume;        /* tone volume 0..100 */
@@ -74,6 +85,18 @@ int ui_accent_luma(unsigned rgb);
 /* Make an RGB accent bright enough for dark text on top (keeps hue, mixes
  * toward white when needed). Always returns a readable accent. */
 unsigned ui_accent_readable(unsigned rgb);
+
+/* Theme mode: 0 dark, 1 light, 2 automatic by the clock. Returns 1 when the
+ * theme is light at the given hour (7..18 light, 19..6 dark in auto mode). */
+int ui_theme_light(int theme, int hour);
+
+/* Taskbar height in pixels for the taskbar size setting (0/1/2 -> 40/48/60). */
+int ui_taskbar_height(int size);
+
+/* Recent apps list: move app to the front (MRU) and cap the list at max.
+ * Returns the new count. */
+#define UI_RECENT_MAX 3
+int ui_recent_push(int *list, int count, int max, int app);
 
 /* 1 when name is 1..UI_USER_MAX characters: letters, digits, dot, dash, underscore. */
 int ui_user_valid(const char *name);
@@ -278,6 +301,10 @@ void ui_wm_resize(UiWinMan *m, int id, int edges, int dx, int dy, int screen_w, 
                   int top_bar, int task_bar_height);
 /* Snap edge for a title-bar drag released at pointer position, or UI_SNAP_NONE. */
 int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar);
+/* Same with the full screen and taskbar geometry: near a screen corner the
+ * quarters win over the edge halves (0.1.0-beta.11). */
+int ui_wm_drop_edge_ex(int pointer_x, int pointer_y, int screen_w, int screen_h, int top_bar,
+                       int task_bar_height);
 /* Topmost visible window under (x, y), walking the z-order from top to bottom.
  * Returns the window id, or -1 when no window is there. */
 int ui_wm_top_at(const UiWinMan *m, int x, int y);

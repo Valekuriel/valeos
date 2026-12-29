@@ -123,7 +123,7 @@ static void render_window(int id) {
 
 /* Amber outline of the area a dragged window would snap to (0.1.0-beta.10).
  * Shown while the title bar is dragged close to a screen edge. */
-static lv_obj_t *snap_hint;
+static lv_obj_t *snap_hint, *snap_hint_lbl;
 
 static void snap_hint_show(int edge) {
     if (edge == UI_SNAP_NONE) {
@@ -136,11 +136,16 @@ static void snap_hint_show(int edge) {
         lv_obj_clear_flag(snap_hint, LV_OBJ_FLAG_SCROLLABLE);
         set_style(snap_hint, C_AMBER, C_AMBER, 2);
         lv_obj_set_style_bg_opa(snap_hint, LV_OPA_20, 0);
+        snap_hint_lbl = lv_label_create(snap_hint);
+        lv_obj_set_style_text_color(snap_hint_lbl, lv_color_hex(C_TEXT), 0);
+        lv_obj_set_style_text_font(snap_hint_lbl, &valeos_font_20, 0);
+        lv_obj_center(snap_hint_lbl);
     }
     int x = 0, y = 0, w = 0, h = 0;
     ui_snap_rect(edge, W, H, WORK_TOP, TASK_H, &x, &y, &w, &h);
     lv_obj_set_pos(snap_hint, (lv_coord_t)x, (lv_coord_t)y);
     lv_obj_set_size(snap_hint, (lv_coord_t)w, (lv_coord_t)h);
+    if (snap_hint_lbl) lv_label_set_text(snap_hint_lbl, ui_snap_name(edge));
     lv_obj_clear_flag(snap_hint, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(snap_hint);
 }
@@ -224,12 +229,12 @@ static void titlebar_event_cb(lv_event_t *e) {
         if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         ui_wm_move(&wm, id, v.x, v.y, W, H, WORK_TOP, TASK_H);
         lv_obj_set_pos(w->win, (lv_coord_t)wm.w[id].cur.x, (lv_coord_t)wm.w[id].cur.y);
-        snap_hint_show(ui_wm_drop_edge(pointer_x, pointer_y, W, WORK_TOP));
+        snap_hint_show(ui_wm_drop_edge_ex(pointer_x, pointer_y, W, H, WORK_TOP, TASK_H));
     } else if (code == LV_EVENT_RELEASED) {
         snap_hint_show(UI_SNAP_NONE);
         if (w->drag_suppress) { w->drag_suppress = 0; return; }
         if (wm.w[id].maximized || wm.w[id].snap != 0) return;
-        int edge = ui_wm_drop_edge(pointer_x, pointer_y, W, WORK_TOP);
+        int edge = ui_wm_drop_edge_ex(pointer_x, pointer_y, W, H, WORK_TOP, TASK_H);
         if (edge != UI_SNAP_NONE) window_snap(id, edge);
     }
 }
@@ -347,7 +352,7 @@ static void create_window(int id) {
 
     w->title = lv_obj_create(w->win);
     lv_obj_set_pos(w->title, 0, 0);
-    set_style(w->title, 0x2a2826, C_LINE, 1);
+    set_style(w->title, PAL_TITLE, C_LINE, 1);
     lv_obj_set_style_border_side(w->title, LV_BORDER_SIDE_BOTTOM | LV_BORDER_SIDE_TOP |
                                               LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_clear_flag(w->title, LV_OBJ_FLAG_SCROLLABLE);
@@ -391,7 +396,7 @@ static void create_window(int id) {
     /* Taskbar button: app icon and title. */
     w->task_btn = lv_btn_create(taskbar);
     lv_obj_set_size(w->task_btn, TASK_BTN_W, 36);
-    style_button(w->task_btn, C_BG, C_LINE, 0x3f3b35);
+    style_button(w->task_btn, C_BG, C_LINE, PAL_TASK_HOVER);
     lv_obj_add_event_cb(w->task_btn, taskbar_btn_cb, LV_EVENT_CLICKED, (void *)(intptr_t)id);
     w->task_icon = make_app_icon_obj(w->task_btn, win_app_id(id), 8, 8, 20, C_MUTED);
     w->task_lbl = make_label(w->task_btn, "", 36, 9, TASK_BTN_W - 44, 0, C_TEXT, &valeos_font_14);
@@ -404,15 +409,15 @@ static void style_taskbar_btn(int id) {
     AppWin *w = &wins[id];
     int act = wm.active == id;
     int min = wm.w[id].minimized;
-    uint32_t base = act ? 0x34312d : (min ? C_PANEL : C_BG);
-    uint32_t txt = act ? C_TEXT : (min ? 0x7d766b : C_TEXT);
-    uint32_t ico = act ? C_AMBER : (min ? 0x6e675d : C_MUTED);
+    uint32_t base = act ? PAL_TASK_ACT : (min ? C_PANEL : C_BG);
+    uint32_t txt = act ? C_TEXT : (min ? PAL_MUTED_MIN : C_TEXT);
+    uint32_t ico = act ? C_AMBER : (min ? PAL_ICON_MIN : C_MUTED);
     lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(base), 0);
     lv_obj_set_style_border_color(w->task_btn, lv_color_hex(act ? C_AMBER : C_LINE), 0);
     lv_obj_set_style_border_width(w->task_btn, act ? 2 : 1, 0);
-    lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(0x3f3b35), LV_STATE_HOVERED);
+    lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(PAL_TASK_HOVER), LV_STATE_HOVERED);
     lv_obj_set_style_border_color(w->task_btn, lv_color_hex(C_AMBER), LV_STATE_HOVERED);
-    lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(0x45413a), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(PAL_TASK_PRESS), LV_STATE_PRESSED);
     if (w->task_lbl) lv_obj_set_style_text_color(w->task_lbl, lv_color_hex(txt), 0);
     if (w->task_icon) icon_recolor(w->task_icon, ico);
 }
@@ -423,9 +428,9 @@ static void style_titlebar(int id) {
     AppWin *w = &wins[id];
     if (!w->title) return;
     int act = wm.active == id;
-    lv_obj_set_style_bg_color(w->title, lv_color_hex(act ? 0x322f2b : 0x252321), 0);
+    lv_obj_set_style_bg_color(w->title, lv_color_hex(act ? PAL_TITLE_ACT : PAL_TITLE_INACT), 0);
     lv_obj_set_style_border_color(w->title, lv_color_hex(act ? C_AMBER : C_LINE), 0);
-    if (w->title_lbl) lv_obj_set_style_text_color(w->title_lbl, lv_color_hex(act ? C_TEXT : 0x8a8275), 0);
+    if (w->title_lbl) lv_obj_set_style_text_color(w->title_lbl, lv_color_hex(act ? C_TEXT : PAL_TITLE_INACT_TXT), 0);
 }
 
 static void update_chrome(void) {
@@ -443,7 +448,7 @@ static void update_chrome(void) {
     for (int id = 0; id < WIN_COUNT; id++) {
         if (!wm.w[id].exists || !wins[id].task_btn) continue;
         AppWin *w = &wins[id];
-        lv_obj_set_pos(w->task_btn, 96 + slot * (bw + TASK_BTN_GAP), 6);
+        lv_obj_set_pos(w->task_btn, 96 + slot * (bw + TASK_BTN_GAP), (TASK_H - 36) / 2);
         lv_obj_set_size(w->task_btn, (lv_coord_t)bw, 36);
         lv_obj_clear_flag(w->task_btn, LV_OBJ_FLAG_HIDDEN);
         if (w->task_lbl) lv_obj_set_width(w->task_lbl, bw - 44 > 20 ? bw - 44 : 20);
@@ -588,6 +593,11 @@ static void update_focus_for_input(void) {
 
 static void open_app(int app) {
     if (app == APP_LOCK) { lock_show(); return; }
+    if (app >= 0 && app < APP_COUNT) {
+        recent_count = ui_recent_push(recent_apps, recent_count, UI_RECENT_MAX, app);
+        fprintf(stderr, "valeos: recent app=%d top=%d count=%d\n", app, recent_apps[0], recent_count);
+        fflush(stderr);
+    }
     if (app == APP_INSTALL || app == APP_DISKS) {
         snprintf(install_title, sizeof(install_title), "%s", app == APP_INSTALL ? "Installation" : "Laufwerke");
         if (!wm.w[WIN_INSTALL].exists) create_window(WIN_INSTALL);
@@ -656,33 +666,65 @@ static void alt_tab_overlay_show(void) {
         lv_obj_clear_flag(attab_panel, LV_OBJ_FLAG_CLICKABLE);
     }
     lv_obj_clean(attab_panel);
+    /* Preview of the open windows (0.1.0-beta.11): every row carries a small
+     * map of the screen with the window rectangle drawn in, so halves,
+     * quarters and maximized windows are visible at a glance. */
     int sel = ui_alt_tab_selected(&wm, &alt_tab);
     int n = wm.nmru;
     if (n > UI_WIN_MAX) n = UI_WIN_MAX;
     if (n > WIN_COUNT) n = WIN_COUNT;
-    const int row_h = 52;
+    const int row_w = 560, row_h = 68, thumb_w = 168, thumb_h = 48;
     int shown = 0;
     for (int i = 0; i < n; i++) {
         int id = wm.mru[i];
         if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) continue;
         int active = id == sel;
         lv_obj_t *row = lv_obj_create(attab_panel);
-        lv_obj_set_pos(row, 8, 8 + shown * (row_h + 6));
-        lv_obj_set_size(row, 400, row_h);
-        set_style(row, active ? 0x34312d : C_BG, active ? C_AMBER : C_LINE, active ? 2 : 1);
+        lv_obj_set_pos(row, 10, 10 + shown * (row_h + 6));
+        lv_obj_set_size(row, row_w, row_h);
+        set_style(row, active ? PAL_TASK_ACT : C_BG, active ? C_AMBER : C_LINE, active ? 2 : 1);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
-        make_app_icon_obj(row, win_app_id(id), 14, 12, 28, active ? C_AMBER : C_MUTED);
+        lv_obj_t *frame = lv_obj_create(row);
+        lv_obj_set_pos(frame, 12, 9);
+        lv_obj_set_size(frame, thumb_w, thumb_h);
+        set_style(frame, C_PANEL, C_LINE, 1);
+        lv_obj_clear_flag(frame, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(frame, LV_OBJ_FLAG_CLICKABLE);
+        UiRect *r = &wm.w[id].cur;
+        int mx = r->x * (thumb_w - 2) / (W > 0 ? W : 1);
+        int my = r->y * (thumb_h - 2) / (H > 0 ? H : 1);
+        int mw = r->w * (thumb_w - 2) / (W > 0 ? W : 1);
+        int mh = r->h * (thumb_h - 2) / (H > 0 ? H : 1);
+        if (mw < 6) mw = 6;
+        if (mh < 4) mh = 4;
+        if (mx + mw > thumb_w - 2) mx = thumb_w - 2 - mw;
+        if (my + mh > thumb_h - 2) my = thumb_h - 2 - mh;
+        if (mx < 0) mx = 0;
+        if (my < 0) my = 0;
+        lv_obj_t *mini = lv_obj_create(frame);
+        lv_obj_set_pos(mini, mx, my);
+        lv_obj_set_size(mini, mw, mh);
+        set_style(mini, active ? C_AMBER : C_LINE, active ? C_AMBER : C_MUTED, 1);
+        lv_obj_set_style_bg_opa(mini, active ? LV_OPA_60 : LV_OPA_40, 0);
+        lv_obj_clear_flag(mini, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(mini, LV_OBJ_FLAG_CLICKABLE);
+        make_app_icon_obj(row, win_app_id(id), 196, 20, 28, active ? C_AMBER : C_MUTED);
         char title[48];
         win_title_for(id, title, sizeof(title));
-        make_label(row, title, 56, 8, 260, 0, active ? C_TEXT : C_MUTED, &valeos_font_16);
-        make_label(row, wm.w[id].minimized ? "minimiert" : (id == wm.active ? "aktiv" : "offen"),
-                   56, 28, 260, 0, C_MUTED, &valeos_font_14);
+        make_label(row, title, 238, 12, 310, 0, active ? C_TEXT : C_MUTED, &valeos_font_16);
+        const char *state = wm.w[id].minimized ? "minimiert" : (id == wm.active ? "aktiv" : "offen");
+        char info[96];
+        if (!wm.w[id].minimized && wm.w[id].snap != 0)
+            snprintf(info, sizeof(info), "%s  ·  %s", state, ui_snap_name(wm.w[id].snap));
+        else
+            snprintf(info, sizeof(info), "%s", state);
+        make_label(row, info, 238, 34, 310, 0, C_MUTED, &valeos_font_14);
         shown++;
     }
-    int ph = 16 + shown * (row_h + 6) - 6;
-    lv_obj_set_size(attab_panel, 416, (lv_coord_t)ph);
-    lv_obj_set_pos(attab_panel, (W - 416) / 2, WORK_TOP + 48);
+    int ph = 20 + shown * (row_h + 6) - 6;
+    lv_obj_set_size(attab_panel, row_w + 20, (lv_coord_t)ph);
+    lv_obj_set_pos(attab_panel, (W - (row_w + 20)) / 2, WORK_TOP + 40);
     lv_obj_clear_flag(attab_panel, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(attab_panel);
     update_chrome();

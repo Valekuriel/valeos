@@ -1,6 +1,17 @@
 /* ---------- start menu, top bar and taskbar ----------
  * Included from ui.c directly after ui_desktop.inc. */
 /* ---------- start menu ---------- */
+static lv_obj_t *start_recent_lbl, *start_recent_btns[UI_RECENT_MAX];
+static lv_obj_t *task_clock_btn;
+
+static void start_recent_cb(lv_event_t *e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (idx < 0 || idx >= recent_count) return;
+    int app = recent_apps[idx];
+    start_menu_set_open(0);
+    open_app(app);
+}
+
 static void start_tile_cb(lv_event_t *e) {
     int app = (int)(intptr_t)lv_event_get_user_data(e);
     start_menu_set_open(0);
@@ -89,6 +100,29 @@ static void start_layout_tiles(void) {
             if (start_group_lbl[g]) lv_obj_add_flag(start_group_lbl[g], LV_OBJ_FLAG_HIDDEN);
         }
         int y = 0;
+        /* Recently used apps on top (0.1.0-beta.11). */
+        if (start_recent_lbl) {
+            if (recent_count > 0) {
+                lv_obj_set_pos(start_recent_lbl, 24, 0);
+                lv_obj_clear_flag(start_recent_lbl, LV_OBJ_FLAG_HIDDEN);
+                y = 82;
+            } else {
+                lv_obj_add_flag(start_recent_lbl, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        for (int i = 0; i < UI_RECENT_MAX; i++) {
+            lv_obj_t *b = start_recent_btns[i];
+            if (!b) continue;
+            if (i < recent_count) {
+                int app = recent_apps[i];
+                lv_obj_t *l = lv_obj_get_child(b, 0);
+                if (l) lv_label_set_text(l, (app >= 0 && app < APP_COUNT) ? app_names[app] : "");
+                lv_obj_set_pos(b, 24 + i * 160, 26);
+                lv_obj_clear_flag(b, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
         for (int g = 0; g < APP_GROUP_COUNT; g++) {
             int any = 0;
             for (int k = 0; k < n; k++) {
@@ -318,6 +352,16 @@ static void build_start_menu(void) {
     int menu_h = H - TOP_H - TASK_H;
     start_scroll = make_scroll_area(start_menu, 124, menu_h - 124 - 76);
 
+    /* Recently used apps (0.1.0-beta.11): label and up to three buttons. */
+    start_recent_lbl = make_label(start_scroll, L("ZULETZT BENUTZT", "RECENTLY USED"), 24, 0, 300, 0,
+                                  C_MUTED, &valeos_font_14);
+    lv_obj_add_flag(start_recent_lbl, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < UI_RECENT_MAX; i++) {
+        start_recent_btns[i] = make_btn(start_scroll, "", 24, 26, 152, 42, 0, start_recent_cb,
+                                        (void *)(intptr_t)i);
+        lv_obj_add_flag(start_recent_btns[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
     for (int g = 0; g < APP_GROUP_COUNT; g++) {
         start_group_lbl[g] = make_label(start_scroll, group_names[g], 24, 0, 300, 0, C_MUTED, &valeos_font_14);
     }
@@ -372,6 +416,7 @@ static void clock_update_cb(lv_timer_t *t) {
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
+    theme_auto_tick(tm.tm_hour);
     char hm[32], line[256], net[32], dt[48];
     if (ui_fmt_clock_ex(tm.tm_hour, tm.tm_min, tm.tm_sec, settings.clock12, settings.show_seconds, hm, sizeof(hm)) != 0)
         snprintf(hm, sizeof(hm), "--:--");
@@ -434,7 +479,7 @@ static void build_chrome(void) {
     lv_obj_clear_flag(taskbar, LV_OBJ_FLAG_SCROLLABLE);
 
     start_btn = lv_btn_create(taskbar);
-    lv_obj_set_pos(start_btn, 4, 6);
+    lv_obj_set_pos(start_btn, 4, (TASK_H - 36) / 2);
     lv_obj_set_size(start_btn, 88, 36);
     style_button(start_btn, C_PANEL, C_PANEL, C_HOVER);
     for (int i = 0; i < 4; i++) {
@@ -452,12 +497,13 @@ static void build_chrome(void) {
     lv_obj_align(sl, LV_ALIGN_LEFT_MID, 34, 0);
     lv_obj_add_event_cb(start_btn, start_btn_cb, LV_EVENT_CLICKED, NULL);
 
-    task_status_lbl = make_label(taskbar, L("Netz: aus", "Net: off"), W - 400, 15, 220, 0, C_MUTED, &valeos_font_14);
+    task_status_lbl = make_label(taskbar, L("Netz: aus", "Net: off"), W - 400, (TASK_H - 18) / 2, 220, 0, C_MUTED, &valeos_font_14);
     lv_obj_set_style_text_align(task_status_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 
     /* The clock is a button: it opens the notification centre. */
     lv_obj_t *cbtn = lv_btn_create(taskbar);
-    lv_obj_set_pos(cbtn, W - 128, 4);
+    task_clock_btn = cbtn;
+    lv_obj_set_pos(cbtn, W - 128, (TASK_H - 40) / 2);
     lv_obj_set_size(cbtn, 124, 40);
     style_button(cbtn, C_PANEL, C_PANEL, C_HOVER);
     lv_obj_add_event_cb(cbtn, clock_btn_cb, LV_EVENT_CLICKED, NULL);
@@ -465,7 +511,7 @@ static void build_chrome(void) {
     lv_obj_set_style_text_align(task_clock_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 
     notif_badge = lv_obj_create(taskbar);
-    lv_obj_set_pos(notif_badge, W - 146, 15);
+    lv_obj_set_pos(notif_badge, W - 146, (TASK_H - 18) / 2);
     lv_obj_set_size(notif_badge, 18, 18);
     set_style(notif_badge, C_AMBER, C_AMBER, 0);
     lv_obj_clear_flag(notif_badge, LV_OBJ_FLAG_CLICKABLE);
@@ -484,4 +530,21 @@ static void build_chrome(void) {
     lv_obj_clear_flag(win_preview, LV_OBJ_FLAG_CLICKABLE);
     preview_lbl = make_label(win_preview, "", 12, 8, 224, 0, C_TEXT, &valeos_font_14);
     lv_obj_add_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Apply the taskbar size setting: bar height and the fixed widgets on it. */
+static void taskbar_apply_size(void) {
+    static int last_h = 48;
+    if (!taskbar) return;
+    if (TASK_H != last_h) {
+        fprintf(stderr, "valeos: taskbar h=%d\n", TASK_H);
+        fflush(stderr);
+        last_h = TASK_H;
+    }
+    lv_obj_set_size(taskbar, W, TASK_H);
+    if (start_btn) lv_obj_set_pos(start_btn, 4, (TASK_H - 36) / 2);
+    if (task_clock_btn) lv_obj_set_pos(task_clock_btn, W - 128, (TASK_H - 40) / 2);
+    if (notif_badge) lv_obj_set_pos(notif_badge, W - 146, (TASK_H - 18) / 2);
+    if (task_status_lbl) lv_obj_set_pos(task_status_lbl, W - 400, (TASK_H - 18) / 2);
+    update_chrome();
 }

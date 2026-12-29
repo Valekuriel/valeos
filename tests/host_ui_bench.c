@@ -114,11 +114,40 @@ static void bench_hook(void) {
                 char ex[48];
                 snprintf(ex, sizeof(ex), "moves=%d", moves);
                 bench_report("drag_seconds=1 windows=3", ex);
+                /* 0.1.0-beta.11: dock three windows (left half, right half,
+                 * top-left quarter) and measure idle again, then hold the
+                 * Alt+Tab switcher open with the previews and measure idle. */
+                window_snap(WIN_SYSTEM, UI_SNAP_LEFT);
+                window_snap(WIN_SETTINGS, UI_SNAP_RIGHT);
+                window_snap(WIN_HELP, UI_SNAP_TL);
+                lv_refr_now(NULL);
+                bench_poll_cap = 150;
+                bench_reset_counters();
+                t_mark = t;
                 phase = 5;
-                _exit(0);
             }
             break;
         }
+        case 5:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 windows=3 docked=1", "");
+                ui_alt_tab_begin(&wm, &alt_tab);
+                alt_tab_overlay_show();
+                lv_refr_now(NULL);
+                bench_reset_counters();
+                t_mark = t;
+                phase = 6;
+            }
+            break;
+        case 6:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 windows=3 docked=1 alttab=1", "");
+                ui_alt_tab_cancel(&alt_tab);
+                alt_tab_overlay_hide();
+                phase = 7;
+                _exit(0);
+            }
+            break;
         default:
             break;
     }

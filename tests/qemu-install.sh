@@ -126,7 +126,7 @@ python3 tests/qemu_actions.py capture "$D/01i-start-for-install.png"
 fail_if_same "$D/01h-settings-section.png" "$D/01i-start-for-install.png" "start menu reopen"
 
 # Open installer from the start-menu tile: window appears, menu closes.
-python3 tests/qemu_actions.py click 136 238; sleep 3
+python3 tests/qemu_actions.py click 136 318; sleep 3
 python3 tests/qemu_actions.py capture "$D/02-disks.png"
 fail_if_same "$D/01-startmenu.png" "$D/02-disks.png" "install tile"
 
@@ -351,7 +351,7 @@ fail_if_same "$D/w24-clamped.png" "$D/w25-all-closed.png" "close buttons close a
 python3 tests/qemu_actions.py click 48 776; sleep 2
 
 # Open installer again at default geometry and install.
-python3 tests/qemu_actions.py click 136 238; sleep 3
+python3 tests/qemu_actions.py click 136 318; sleep 3
 python3 tests/qemu_actions.py capture "$D/08-disks.png"
 fail_if_same "$D/07-start-again.png" "$D/08-disks.png" "install tile again"
 python3 tests/qemu_actions.py click 1098 240; sleep 3

@@ -644,7 +644,7 @@ static void files_draw_sidebar(lv_obj_t *c) {
     make_label(side, "Laufwerke", 12, y, FL_SIDE_W - 24, 0, C_MUTED, &valeos_font_14);
     y += 24;
     if (fl_drives_n == 0) {
-        make_label(side, "Keine eingehängt", 12, y, FL_SIDE_W - 24, 0, 0x7d766b, &valeos_font_14);
+        make_label(side, "Keine eingehängt", 12, y, FL_SIDE_W - 24, 0, PAL_MUTED_MIN, &valeos_font_14);
     }
     for (int i = 0; i < fl_drives_n && i < 12; i++) {
         if (y + 36 > CH - FL_SIDE_Y - FL_BAR_H - 4) break;
@@ -703,7 +703,7 @@ static void files_draw_list(lv_obj_t *c) {
          * Selected rows use a warm amber-brown fill and an amber border so the
          * selection stays visible even while the pointer hovers the row. */
         uint32_t rowbg = (i & 1) ? C_PANEL : C_BG;
-        style_button(row, sel ? 0x4a3c20 : rowbg, sel ? C_AMBER : rowbg, sel ? 0x5a4826 : C_HOVER);
+        style_button(row, sel ? PAL_SEL : rowbg, sel ? C_AMBER : rowbg, sel ? PAL_SEL_HOVER : C_HOVER);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, fl_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         lv_obj_add_event_cb(row, fl_row_pressed_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);

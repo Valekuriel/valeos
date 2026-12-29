@@ -8,9 +8,6 @@ static int lock_active_flag = 0;
 static int meta_down = 0, alt_down = 0, meta_combo = 0;
 static int anim_tick = 0;
 
-static const uint32_t theme_bg[3] = { 0x1c1b19, 0x15171a, 0x211c17 };
-static const uint32_t theme_line[3] = { 0x272522, 0x22262c, 0x30271e };
-static const uint32_t theme_block[3] = { 0x262320, 0x1d2127, 0x2c241c };
 static const uint32_t accent_palette[8] = {
     0xd9a441, 0xc4553d, 0x8fa36a, 0x6f9fc8, 0xa58ac9, 0xd98a41, 0x59b3a6, 0xc9c2b6
 };
@@ -49,6 +46,7 @@ static void settings_load(void) {
             if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
         }
     }
+    if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
     saved_settings = settings;
 }
 
@@ -65,7 +63,8 @@ static int settings_save(void) {
     size_t w = fwrite(buf, 1, len, f);
     int bad = fclose(f) != 0;
     if (w != len || bad) return -1;
-    fprintf(stderr, "valeos: settings saved to %s\n", p);
+    fprintf(stderr, "valeos: settings saved to %s theme=%d taskbar_size=%d notify=%d\n", p,
+            saved_settings.theme, saved_settings.taskbar_size, saved_settings.notify_allowed);
     fflush(stderr);
     return 0;
 }
@@ -75,6 +74,7 @@ static int settings_save(void) {
 static void chrome_layout_apply(void) {
     int work_y, work_h;
     ui_work_area(H, settings.taskbar_top, TOP_H, TASK_H, &work_y, &work_h);
+    taskbar_apply_size();
     if (topbar) lv_obj_set_pos(topbar, 0, settings.taskbar_top ? TASK_H : 0);
     if (taskbar) lv_obj_set_pos(taskbar, 0, TASK_Y);
     if (wallpaper) {
@@ -325,7 +325,7 @@ static void ctx_highlight(void) {
         lv_obj_t *b = lv_obj_get_child(ctx_menu, (uint32_t)i);
         if (!b) continue;
         int on = i == ctx_sel;
-        lv_obj_set_style_bg_color(b, lv_color_hex(on ? 0x4a3c20 : C_PANEL), 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(on ? PAL_ROW_SEL : C_PANEL), 0);
         lv_obj_set_style_border_color(b, lv_color_hex(on ? C_AMBER : C_PANEL), 0);
         lv_obj_set_style_border_width(b, on ? 2 : 1, 0);
     }

@@ -37,6 +37,12 @@ static void notif_update_badge(void);
 
 /* Add one notification and show the toast unless "Do not disturb" is on. */
 static void notify_push(const char *app, const char *title, const char *body, int kind) {
+    if (!settings.notify_allowed) {
+        /* Notifications switched off in Settings (0.1.0-beta.11). */
+        fprintf(stderr, "valeos: notify blocked app=\"%s\"\n", app ? app : "");
+        fflush(stderr);
+        return;
+    }
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
@@ -297,7 +303,7 @@ static void notif_build(void) {
         lv_obj_set_pos(row, 8, i * (row_h + 4));
         lv_obj_set_size(row, row_w, row_h);
         uint32_t kc = notify_kind_color(n->kind);
-        style_button(row, C_BG, n->unread ? 0x4a4034 : C_LINE, C_HOVER);
+        style_button(row, C_BG, n->unread ? PAL_UNREAD : C_LINE, C_HOVER);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, notif_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         if (n->unread) {

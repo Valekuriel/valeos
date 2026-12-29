@@ -31,7 +31,7 @@ static void lock_clear_msg(void) {
 static void lock_set_msg(const char *msg, int error) {
     if (!lock_msg_box || !lock_msg_lbl) return;
     if (!msg || !msg[0]) { lock_clear_msg(); return; }
-    set_style(lock_msg_box, error ? 0x3a221d : C_PANEL, error ? C_RED : C_AMBER, 2);
+    set_style(lock_msg_box, error ? PAL_ERR_BG : C_PANEL, error ? C_RED : C_AMBER, 2);
     lv_label_set_text(lock_msg_lbl, msg);
     lv_obj_clear_flag(lock_msg_box, LV_OBJ_FLAG_HIDDEN);
 }
@@ -92,7 +92,7 @@ static void lock_build(void) {
     lock_msg_box = lv_obj_create(lock_overlay);
     lv_obj_set_pos(lock_msg_box, W / 2 - 280, H / 2 + 36);
     lv_obj_set_size(lock_msg_box, 560, 44);
-    set_style(lock_msg_box, 0x3a221d, C_RED, 2);
+    set_style(lock_msg_box, PAL_ERR_BG, C_RED, 2);
     lv_obj_clear_flag(lock_msg_box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(lock_msg_box, LV_OBJ_FLAG_CLICKABLE);
     lock_msg_lbl = make_label(lock_msg_box, "", 14, 11, 532, 0, C_TEXT, &valeos_font_16);

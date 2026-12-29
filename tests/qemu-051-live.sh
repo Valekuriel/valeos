@@ -2,7 +2,7 @@
 # ValeOS 0.5.1 live-system checks: settings preview/apply/back, notification
 # centre, toast, Do Not Disturb, reset. Sourced by qemu-install.sh.
 # ---- 0.5.1 settings: live preview, apply, back, six pages ----
-python3 tests/qemu_actions.py click 376 338; sleep 2
+python3 tests/qemu_actions.py click 376 420; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
 # Clock page: 12h and seconds preview live in the top bar; "Zurueck" reverts.
@@ -27,7 +27,8 @@ python3 tests/qemu_actions.py capture "$D/s05-applied.png"
 if ! grep -q "valeos: settings saved to" "$D/live-serial.log"; then echo "SETTINGS NOT SAVED"; exit 1; fi
 # Look page: theme, pattern, animation, accent and taskbar position preview live.
 python3 tests/qemu_actions.py click 163 172; sleep 1
-python3 tests/qemu_actions.py click 364 246; sleep 1
+python3 tests/qemu_actions.py click 325 240; sleep 1
+python3 tests/qemu_actions.py click 163 240; sleep 1
 python3 tests/qemu_actions.py click 364 308; sleep 1
 python3 tests/qemu_actions.py click 148 368; sleep 1
 python3 tests/qemu_actions.py click 194 486; sleep 1

@@ -125,12 +125,31 @@ int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_si
     return (n > 0 && (size_t)n < out_size) ? 0 : -1;
 }
 
+int ui_snap_is_quarter(int edge) {
+    return edge >= UI_SNAP_TL && edge <= UI_SNAP_BR;
+}
+
+const char *ui_snap_name(int edge) {
+    switch (edge) {
+        case UI_SNAP_LEFT: return "Links";
+        case UI_SNAP_RIGHT: return "Rechts";
+        case UI_SNAP_MAX: return "Maximiert";
+        case UI_SNAP_TL: return "Viertel oben links";
+        case UI_SNAP_TR: return "Viertel oben rechts";
+        case UI_SNAP_BL: return "Viertel unten links";
+        case UI_SNAP_BR: return "Viertel unten rechts";
+        default: return "";
+    }
+}
+
 void ui_snap_rect(int edge, int screen_w, int screen_h, int top_bar, int task_bar_height,
                   int *x, int *y, int *w, int *h) {
     int work_h = screen_h - top_bar - task_bar_height;
     int half = screen_w / 2;
+    int half_h = work_h / 2;
     if (work_h < 1) work_h = 1;
     if (half < 1) half = 1;
+    if (half_h < 1) half_h = 1;
     int nx = 0, ny = top_bar, nw = half, nh = work_h;
     switch (edge) {
         case UI_SNAP_LEFT:
@@ -140,6 +159,26 @@ void ui_snap_rect(int edge, int screen_w, int screen_h, int top_bar, int task_ba
             break;
         case UI_SNAP_MAX:
             nw = screen_w;
+            break;
+        case UI_SNAP_TL:
+            nw = half;
+            nh = half_h;
+            break;
+        case UI_SNAP_TR:
+            nx = screen_w - half;
+            nw = half;
+            nh = half_h;
+            break;
+        case UI_SNAP_BL:
+            ny = top_bar + work_h - half_h;
+            nw = half;
+            nh = work_h - half_h;
+            break;
+        case UI_SNAP_BR:
+            nx = screen_w - half;
+            ny = top_bar + work_h - half_h;
+            nw = half;
+            nh = work_h - half_h;
             break;
         default:
             return;
@@ -246,12 +285,42 @@ void ui_settings_default(UiSettings *s) {
     s->clock12 = 0;
     s->accent = UI_ACCENT_DEFAULT;
     s->taskbar_top = 0;
+    s->taskbar_size = 1;
+    s->notify_allowed = 1;
     s->show_seconds = 0;
     s->sound = 1;
     s->volume = 60;
     s->timeout_min = 0;
     s->lang = 0;
     snprintf(s->user, sizeof(s->user), "valeos");
+}
+
+int ui_theme_light(int theme, int hour) {
+    if (theme == 1) return 1;
+    if (theme == 2) return hour >= 7 && hour < 19;
+    return 0;
+}
+
+int ui_taskbar_height(int size) {
+    if (size == 0) return 40;
+    if (size == 2) return 60;
+    return 48;
+}
+
+int ui_recent_push(int *list, int count, int max, int app) {
+    if (!list || max <= 0) return count < 0 ? 0 : count;
+    if (count < 0) count = 0;
+    if (count > max) count = max;
+    int at = -1;
+    for (int i = 0; i < count; i++) {
+        if (list[i] == app) { at = i; break; }
+    }
+    if (at == 0) return count;
+    int n = at >= 0 ? count : (count < max ? count + 1 : count);
+    int start = at >= 0 ? at : (count < max ? count : max - 1);
+    for (int i = start; i > 0; i--) list[i] = list[i - 1];
+    list[0] = app;
+    return n;
 }
 
 int ui_user_valid(const char *name) {
@@ -300,6 +369,8 @@ int ui_settings_parse(const char *text, UiSettings *s) {
         else if (!strncmp(line, "accent=", 7) && strlen(line) == 13 &&
                  hex6_value(line + 7, &u) == 0) s->accent = u;
         else if (sscanf(line, "taskbar_top=%d", &v) == 1) s->taskbar_top = v ? 1 : 0;
+        else if (sscanf(line, "taskbar_size=%d", &v) == 1 && v >= 0 && v <= 2) s->taskbar_size = v;
+        else if (sscanf(line, "notify_allowed=%d", &v) == 1) s->notify_allowed = v ? 1 : 0;
         else if (sscanf(line, "show_seconds=%d", &v) == 1) s->show_seconds = v ? 1 : 0;
         else if (sscanf(line, "sound=%d", &v) == 1) s->sound = v ? 1 : 0;
         else if (sscanf(line, "volume=%d", &v) == 1 && v >= 0 && v <= 100) s->volume = v;
@@ -319,15 +390,16 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     int pattern = s->pattern < 0 ? 0 : (s->pattern > 3 ? 3 : s->pattern);
     int vol = s->volume < 0 ? 0 : (s->volume > 100 ? 100 : s->volume);
     int tmo = (s->timeout_min == 1 || s->timeout_min == 5 || s->timeout_min == 15) ? s->timeout_min : 0;
+    int tsz = s->taskbar_size < 0 ? 0 : (s->taskbar_size > 2 ? 2 : s->taskbar_size);
     char user[UI_USER_MAX + 1];
     copy_user(user, sizeof(user), s->user);
     snprintf(out, out_size,
              "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n"
-             "taskbar_top=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
+             "taskbar_top=%d\ntaskbar_size=%d\nnotify_allowed=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
              "timeout_min=%d\nlang=%d\nuser=%s\n",
              theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu,
-             s->taskbar_top ? 1 : 0, s->show_seconds ? 1 : 0, s->sound ? 1 : 0, vol,
-             tmo, s->lang ? 1 : 0, user);
+             s->taskbar_top ? 1 : 0, tsz, s->notify_allowed ? 1 : 0, s->show_seconds ? 1 : 0,
+             s->sound ? 1 : 0, vol, tmo, s->lang ? 1 : 0, user);
 }
 
 int ui_fmt_clock_ex(int hour, int minute, int second, int use12h, int with_seconds,
@@ -843,13 +915,14 @@ void ui_wm_snap(UiWinMan *m, int id, int edge, int screen_w, int screen_h,
         w->snap = 0;
         return;
     }
-    if (edge != UI_SNAP_MAX && edge != UI_SNAP_LEFT && edge != UI_SNAP_RIGHT) return;
+    if (edge != UI_SNAP_MAX && edge != UI_SNAP_LEFT && edge != UI_SNAP_RIGHT &&
+        !ui_snap_is_quarter(edge)) return;
     if (!special) w->restore = w->cur;
     UiRect nr = w->cur;
     ui_snap_rect(edge, screen_w, screen_h, top_bar, task_bar_height, &nr.x, &nr.y, &nr.w, &nr.h);
     w->cur = nr;
     w->maximized = edge == UI_SNAP_MAX ? 1 : 0;
-    w->snap = edge == UI_SNAP_LEFT || edge == UI_SNAP_RIGHT ? edge : 0;
+    w->snap = (edge == UI_SNAP_LEFT || edge == UI_SNAP_RIGHT || ui_snap_is_quarter(edge)) ? edge : 0;
 }
 
 void ui_wm_move(UiWinMan *m, int id, int dx, int dy, int screen_w, int screen_h,
@@ -911,6 +984,18 @@ int ui_wm_drop_edge(int pointer_x, int pointer_y, int screen_w, int top_bar) {
     if (pointer_x >= screen_w - 7) return UI_SNAP_RIGHT;
     if (pointer_y <= top_bar + 2) return UI_SNAP_MAX;
     return UI_SNAP_NONE;
+}
+
+int ui_wm_drop_edge_ex(int pointer_x, int pointer_y, int screen_w, int screen_h, int top_bar,
+                       int task_bar_height) {
+    const int zone = 96;
+    int near_l = pointer_x <= zone, near_r = pointer_x >= screen_w - zone - 1;
+    int near_t = pointer_y <= top_bar + zone, near_b = pointer_y >= screen_h - task_bar_height - zone - 1;
+    if (near_l && near_t) return UI_SNAP_TL;
+    if (near_r && near_t) return UI_SNAP_TR;
+    if (near_l && near_b) return UI_SNAP_BL;
+    if (near_r && near_b) return UI_SNAP_BR;
+    return ui_wm_drop_edge(pointer_x, pointer_y, screen_w, top_bar);
 }
 
 int ui_wm_top_at(const UiWinMan *m, int x, int y) {

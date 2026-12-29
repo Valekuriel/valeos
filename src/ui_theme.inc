@@ -36,13 +36,12 @@ static void anim_set(int on) {
 }
 
 static void wallpaper_set(int theme) {
-    if (theme < 0 || theme > 2) theme = 0;
-    uint32_t bg = theme_bg[theme];
-    if (desktop) lv_obj_set_style_bg_color(desktop, lv_color_hex(bg), 0);
-    if (wallpaper) lv_obj_set_style_bg_color(wallpaper, lv_color_hex(bg), 0);
+    (void)theme;
+    if (desktop) lv_obj_set_style_bg_color(desktop, lv_color_hex(C_BG), 0);
+    if (wallpaper) lv_obj_set_style_bg_color(wallpaper, lv_color_hex(C_BG), 0);
     for (int i = 0; i < wall_deco_n; i++) {
         if (!wall_deco[i]) continue;
-        uint32_t c = wall_deco_kind[i] == 0 ? theme_line[theme] : theme_block[theme];
+        uint32_t c = wall_deco_kind[i] == 0 ? PAL_WALL_LINE : PAL_WALL_BLOCK;
         lv_obj_set_style_bg_color(wall_deco[i], lv_color_hex(c), 0);
         lv_obj_set_style_border_color(wall_deco[i], lv_color_hex(c), 0);
     }
@@ -68,13 +67,12 @@ static void wallpaper_draw(void) {
     wall_deco_n = 0;
     for (int i = 0; i < 6; i++) wall_dots[i] = NULL;
     int work_h = H - TOP_H - TASK_H;
-    int bg = settings.theme < 0 || settings.theme > 2 ? 0 : settings.theme;
     int pat = settings.pattern;
     if (pat == 1) {
         /* Streifen: broad vertical bars plus two accent edges. */
-        wall_deco_add(W / 8, 0, W / 8, work_h, 1, theme_block[bg]);
-        wall_deco_add(W * 5 / 8, 0, W / 16, work_h, 1, theme_block[bg]);
-        wall_deco_add(W * 7 / 8, 0, W / 16, work_h, 1, theme_block[bg]);
+        wall_deco_add(W / 8, 0, W / 8, work_h, 1, PAL_WALL_BLOCK);
+        wall_deco_add(W * 5 / 8, 0, W / 16, work_h, 1, PAL_WALL_BLOCK);
+        wall_deco_add(W * 7 / 8, 0, W / 16, work_h, 1, PAL_WALL_BLOCK);
         wall_deco_add(W / 8, 0, 2, work_h, 2, C_AMBER);
         wall_deco_add(W * 13 / 16, 0, 2, work_h, 2, C_AMBER);
     } else if (pat == 2) {
@@ -90,7 +88,7 @@ static void wallpaper_draw(void) {
             { W * 3 / 4, work_h / 12, W / 12, work_h / 7 },
         };
         for (int i = 0; i < 8; i++) {
-            wall_deco_add(b[i].x, b[i].y, b[i].w, b[i].h, 1, theme_block[bg]);
+            wall_deco_add(b[i].x, b[i].y, b[i].w, b[i].h, 1, PAL_WALL_BLOCK);
         }
         for (int i = 0; i < 4; i++) {
             wall_deco_add(b[i].x, b[i].y, 22, 3, 2, C_AMBER);
@@ -98,10 +96,10 @@ static void wallpaper_draw(void) {
     } else if (pat == 0) {
         /* Raster: fine vertical and horizontal lines. */
         for (int i = 0; i < 7; i++) {
-            wall_deco_add((i + 1) * W / 8, 0, 1, work_h, 0, theme_line[bg]);
+            wall_deco_add((i + 1) * W / 8, 0, 1, work_h, 0, PAL_WALL_LINE);
         }
         for (int i = 0; i < 5; i++) {
-            wall_deco_add(0, (i + 1) * work_h / 6, W, 1, 0, theme_line[bg]);
+            wall_deco_add(0, (i + 1) * work_h / 6, W, 1, 0, PAL_WALL_LINE);
         }
     }
     ui_anim_init(wall_dot_state, UI_ANIM_DOTS, W, work_h > 0 ? work_h : 1, WALL_DOT_SIZE);
@@ -122,21 +120,32 @@ static void wallpaper_build(void) {
     wallpaper = lv_obj_create(desktop);
     lv_obj_set_pos(wallpaper, 0, WORK_TOP);
     lv_obj_set_size(wallpaper, W, H - TOP_H - TASK_H);
-    set_style(wallpaper, theme_bg[0], theme_bg[0], 0);
+    set_style(wallpaper, C_BG, C_BG, 0);
     lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_CLICKABLE);
     wallpaper_draw();
 }
 
 /* Apply every look setting to the live desktop (no file access). */
+static int local_hour(void) {
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    return tm.tm_hour;
+}
+
 static void settings_apply(void) {
     if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
     if (settings.pattern < 0 || settings.pattern > 3) settings.pattern = 0;
     if (settings.lang < 0 || settings.lang > 1) settings.lang = 0;
+    if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
+    settings.notify_allowed = settings.notify_allowed ? 1 : 0;
     if (settings.volume < 0) settings.volume = 0;
     if (settings.volume > 100) settings.volume = 100;
     if (settings.timeout_min != 0 && settings.timeout_min != 1 && settings.timeout_min != 5 &&
         settings.timeout_min != 15) settings.timeout_min = 0;
+    task_h = ui_taskbar_height(settings.taskbar_size);
+    palette_apply(ui_theme_light(settings.theme, local_hour()), settings.theme);
     accent_apply(settings.accent);
     wallpaper_set(settings.theme);
     anim_set(settings.anim && !lock_is_active());
@@ -145,10 +154,32 @@ static void settings_apply(void) {
     if (lock_overlay) lock_update_clock();
 }
 
-/* ---------- accent colour ---------- */
+/* Automatic theme (0.1.0-beta.11): called once a second from the clock; flips
+ * between light (7..18) and dark when the hour crosses the boundary. */
+static void theme_auto_tick(int hour) {
+    if (settings.theme != 2) return;
+    int light = ui_theme_light(settings.theme, hour);
+    if (light == theme_light_now) return;
+    palette_apply(light, settings.theme);
+    accent_apply(settings.accent);
+    wallpaper_draw();
+    chrome_layout_apply();
+    update_chrome();
+}
+
+/* ---------- accent colour and theme palette ---------- */
 static int color_eq(uint32_t a, uint32_t b) { return (a & 0xffffffu) == (b & 0xffffffu); }
 
-static void remap_tree(lv_obj_t *o, uint32_t old_a, uint32_t old_l, uint32_t new_a, uint32_t new_l) {
+/* Find a colour in the from list and return the matching to entry, or -1. */
+static int color_map(uint32_t c, const uint32_t *from, const uint32_t *to, int n) {
+    for (int i = 0; i < n; i++) {
+        if (color_eq(c, from[i])) return (int)to[i];
+    }
+    return -1;
+}
+
+/* Rewrite bg, border and text colours of one widget for all common states. */
+static void remap_colors(lv_obj_t *o, const uint32_t *from, const uint32_t *to, int n) {
     if (!o) return;
     static const uint32_t states[6] = { LV_STATE_DEFAULT, LV_STATE_CHECKED, LV_STATE_FOCUSED,
                                         LV_STATE_HOVERED, LV_STATE_PRESSED, LV_STATE_DISABLED };
@@ -156,19 +187,25 @@ static void remap_tree(lv_obj_t *o, uint32_t old_a, uint32_t old_l, uint32_t new
     for (int pi = 0; pi < 2; pi++) {
         for (int si = 0; si < 6; si++) {
             uint32_t sel = parts[pi] | states[si];
-            lv_color_t c = lv_obj_get_style_bg_color(o, sel);
-            if (color_eq(lv_color_to32(c), old_a)) lv_obj_set_style_bg_color(o, lv_color_hex(new_a), sel);
-            else if (color_eq(lv_color_to32(c), old_l)) lv_obj_set_style_bg_color(o, lv_color_hex(new_l), sel);
-            c = lv_obj_get_style_border_color(o, sel);
-            if (color_eq(lv_color_to32(c), old_a)) lv_obj_set_style_border_color(o, lv_color_hex(new_a), sel);
-            else if (color_eq(lv_color_to32(c), old_l)) lv_obj_set_style_border_color(o, lv_color_hex(new_l), sel);
-            c = lv_obj_get_style_text_color(o, sel);
-            if (color_eq(lv_color_to32(c), old_a)) lv_obj_set_style_text_color(o, lv_color_hex(new_a), sel);
-            else if (color_eq(lv_color_to32(c), old_l)) lv_obj_set_style_text_color(o, lv_color_hex(new_l), sel);
+            uint32_t c = lv_color_to32(lv_obj_get_style_bg_color(o, sel));
+            int m = color_map(c, from, to, n);
+            if (m >= 0) lv_obj_set_style_bg_color(o, lv_color_hex((uint32_t)m), sel);
+            c = lv_color_to32(lv_obj_get_style_border_color(o, sel));
+            m = color_map(c, from, to, n);
+            if (m >= 0) lv_obj_set_style_border_color(o, lv_color_hex((uint32_t)m), sel);
+            c = lv_color_to32(lv_obj_get_style_text_color(o, sel));
+            m = color_map(c, from, to, n);
+            if (m >= 0) lv_obj_set_style_text_color(o, lv_color_hex((uint32_t)m), sel);
         }
     }
     uint32_t cnt = lv_obj_get_child_cnt(o);
-    for (uint32_t i = 0; i < cnt; i++) remap_tree(lv_obj_get_child(o, i), old_a, old_l, new_a, new_l);
+    for (uint32_t i = 0; i < cnt; i++) remap_colors(lv_obj_get_child(o, i), from, to, n);
+}
+
+static void remap_tree(lv_obj_t *o, uint32_t old_a, uint32_t old_l, uint32_t new_a, uint32_t new_l) {
+    uint32_t from[2] = { old_a, old_l };
+    uint32_t to[2] = { new_a, new_l };
+    remap_colors(o, from, to, 2);
 }
 
 /* Switch the accent colour at runtime: update every existing widget that
@@ -183,6 +220,72 @@ static void accent_apply(unsigned rgb) {
     accent_hover_rgb = ui_accent_light(rgb);
     remap_tree(lv_layer_top(), old_a, old_l, rgb, accent_hover_rgb);
     remap_tree(desktop, old_a, old_l, rgb, accent_hover_rgb);
+}
+
+/* Dark and light palettes, in the same order (0.1.0-beta.11). */
+enum {
+    PK_BG, PK_PANEL, PK_LINE, PK_TEXT, PK_MUTED, PK_DARK, PK_HOVER, PK_RED, PK_GREEN,
+    PK_TITLE, PK_TITLE_ACT, PK_TITLE_INACT, PK_TASK_ACT, PK_TASK_HOVER, PK_TASK_PRESS,
+    PK_MUTED_MIN, PK_ICON_MIN, PK_TITLE_INACT_TXT, PK_SEL, PK_SEL_HOVER, PK_UNREAD,
+    PK_ERR_BG, PK_WALL_LINE, PK_WALL_BLOCK, PK_ROW_SEL, PK_COUNT
+};
+static const uint32_t pal_dark_cols[PK_COUNT] = {
+    0x1c1b19, 0x232120, 0x3a3732, 0xe9e2d6, 0xa69d90, 0x141312, 0x302d2a, 0xc4553d, 0x8fa36a,
+    0x2a2826, 0x322f2b, 0x252321, 0x34312d, 0x3f3b35, 0x45413a,
+    0x7d766b, 0x6e675d, 0x8a8275, 0x4a3c20, 0x5a4826, 0x4a4034,
+    0x3a221d, 0x272522, 0x262320, 0x4a3c20
+};
+static const uint32_t pal_light_cols[PK_COUNT] = {
+    0xf0ece4, 0xf7f4ee, 0xbfb7a8, 0x1f1d1a, 0x6b6459, 0x141312, 0xe2dbce, 0xb23f2b, 0x4f7a35,
+    0xe6e0d4, 0xede7db, 0xdad3c6, 0xe9e2d5, 0xdfd8ca, 0xd4ccbd,
+    0x7d7568, 0x968e80, 0x6f675a, 0xf3e3c0, 0xe9d5a8, 0xe8dcc0,
+    0xf2d9d3, 0xdcd5c8, 0xe2dbce, 0xf3e3c0
+};
+
+/* Set the palette globals for dark or light mode. */
+static void palette_vars(int light) {
+    pal_bg = light ? pal_light_cols[PK_BG] : pal_dark_cols[PK_BG];
+    pal_panel = light ? pal_light_cols[PK_PANEL] : pal_dark_cols[PK_PANEL];
+    pal_line = light ? pal_light_cols[PK_LINE] : pal_dark_cols[PK_LINE];
+    pal_text = light ? pal_light_cols[PK_TEXT] : pal_dark_cols[PK_TEXT];
+    pal_muted = light ? pal_light_cols[PK_MUTED] : pal_dark_cols[PK_MUTED];
+    pal_dark = light ? pal_light_cols[PK_DARK] : pal_dark_cols[PK_DARK];
+    pal_hover = light ? pal_light_cols[PK_HOVER] : pal_dark_cols[PK_HOVER];
+    pal_red = light ? pal_light_cols[PK_RED] : pal_dark_cols[PK_RED];
+    pal_green = light ? pal_light_cols[PK_GREEN] : pal_dark_cols[PK_GREEN];
+    pal_title = light ? pal_light_cols[PK_TITLE] : pal_dark_cols[PK_TITLE];
+    pal_title_act = light ? pal_light_cols[PK_TITLE_ACT] : pal_dark_cols[PK_TITLE_ACT];
+    pal_title_inact = light ? pal_light_cols[PK_TITLE_INACT] : pal_dark_cols[PK_TITLE_INACT];
+    pal_task_act = light ? pal_light_cols[PK_TASK_ACT] : pal_dark_cols[PK_TASK_ACT];
+    pal_task_hover = light ? pal_light_cols[PK_TASK_HOVER] : pal_dark_cols[PK_TASK_HOVER];
+    pal_task_press = light ? pal_light_cols[PK_TASK_PRESS] : pal_dark_cols[PK_TASK_PRESS];
+    pal_muted_min = light ? pal_light_cols[PK_MUTED_MIN] : pal_dark_cols[PK_MUTED_MIN];
+    pal_icon_min = light ? pal_light_cols[PK_ICON_MIN] : pal_dark_cols[PK_ICON_MIN];
+    pal_title_inact_txt = light ? pal_light_cols[PK_TITLE_INACT_TXT] : pal_dark_cols[PK_TITLE_INACT_TXT];
+    pal_sel = light ? pal_light_cols[PK_SEL] : pal_dark_cols[PK_SEL];
+    pal_sel_hover = light ? pal_light_cols[PK_SEL_HOVER] : pal_dark_cols[PK_SEL_HOVER];
+    pal_unread = light ? pal_light_cols[PK_UNREAD] : pal_dark_cols[PK_UNREAD];
+    pal_err_bg = light ? pal_light_cols[PK_ERR_BG] : pal_dark_cols[PK_ERR_BG];
+    pal_wall_line = light ? pal_light_cols[PK_WALL_LINE] : pal_dark_cols[PK_WALL_LINE];
+    pal_wall_block = light ? pal_light_cols[PK_WALL_BLOCK] : pal_dark_cols[PK_WALL_BLOCK];
+    pal_row_sel = light ? pal_light_cols[PK_ROW_SEL] : pal_dark_cols[PK_ROW_SEL];
+}
+
+/* Switch the palette at runtime: rewrite all existing widgets and redraw the
+ * wallpaper (mode 0 dark, 1 light, 2 automatic). */
+static void palette_apply(int light, int mode) {
+    light = light ? 1 : 0;
+    if (light == theme_light_now) return;
+    const uint32_t *from = theme_light_now ? pal_light_cols : pal_dark_cols;
+    const uint32_t *to = light ? pal_light_cols : pal_dark_cols;
+    remap_colors(lv_layer_top(), from, to, PK_COUNT);
+    remap_colors(desktop, from, to, PK_COUNT);
+    theme_light_now = light;
+    palette_vars(light);
+    wallpaper_set(0);
+    wallpaper_draw();
+    fprintf(stderr, "valeos: theme light=%d mode=%d\n", light, mode);
+    fflush(stderr);
 }
 
 /* ---------- settings pages ----------
@@ -246,6 +349,17 @@ static void settings_anim_cb(lv_event_t *e) {
 
 static void settings_taskbar_cb(lv_event_t *e) {
     settings.taskbar_top = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_preview_done();
+}
+
+static void settings_taskbar_size_cb(lv_event_t *e) {
+    settings.taskbar_size = (int)(intptr_t)lv_event_get_user_data(e);
+    if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
+    settings_preview_done();
+}
+
+static void settings_notify_cb(lv_event_t *e) {
+    settings.notify_allowed = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
     settings_preview_done();
 }
 
@@ -540,24 +654,30 @@ static void settings_channel(lv_obj_t *c, int ch, int x, int y) {
 }
 
 static void tab_look(lv_obj_t *c) {
-    set_row_label(c, "HINTERGRUND-TON", "BACKGROUND TONE", 96);
-    make_btn(c, L("Dunkelgrau", "Dark grey"), 24, 114, 176, 40, settings.theme == 0, settings_theme_cb, (void *)(intptr_t)0);
-    make_btn(c, L("Anthrazit", "Anthracite"), 212, 114, 176, 40, settings.theme == 1, settings_theme_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Warm", "Warm"), 400, 114, 176, 40, settings.theme == 2, settings_theme_cb, (void *)(intptr_t)2);
+    set_row_label(c, "THEME", "THEME", 92);
+    make_btn(c, L("Dunkel", "Dark"), 24, 110, 150, 36, settings.theme == 0, settings_theme_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Hell", "Light"), 186, 110, 150, 36, settings.theme == 1, settings_theme_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Automatisch", "Automatic"), 348, 110, 180, 36, settings.theme == 2, settings_theme_cb, (void *)(intptr_t)2);
+    make_label(c, L("Automatisch: hell von 7 bis 19 Uhr, sonst dunkel.",
+                    "Automatic: light from 7 to 19 o'clock, dark otherwise."),
+               544, 120, CW - 568, 0, C_MUTED, &valeos_font_14);
 
-    set_row_label(c, "HINTERGRUNDBILD", "WALLPAPER", 158);
-    make_btn(c, L("Raster", "Grid"), 24, 176, 176, 40, settings.pattern == 0, settings_pattern_cb, (void *)(intptr_t)0);
-    make_btn(c, L("Streifen", "Stripes"), 212, 176, 176, 40, settings.pattern == 1, settings_pattern_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Blöcke", "Blocks"), 400, 176, 176, 40, settings.pattern == 2, settings_pattern_cb, (void *)(intptr_t)2);
-    make_btn(c, L("Ruhig", "Plain"), 588, 176, 176, 40, settings.pattern == 3, settings_pattern_cb, (void *)(intptr_t)3);
+    set_row_label(c, "HINTERGRUND", "BACKGROUND", 152);
+    make_btn(c, L("Raster", "Grid"), 24, 170, 150, 36, settings.pattern == 0, settings_pattern_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Streifen", "Stripes"), 186, 170, 150, 36, settings.pattern == 1, settings_pattern_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Blöcke", "Blocks"), 348, 170, 150, 36, settings.pattern == 2, settings_pattern_cb, (void *)(intptr_t)2);
+    make_btn(c, L("Ruhig", "Plain"), 510, 170, 150, 36, settings.pattern == 3, settings_pattern_cb, (void *)(intptr_t)3);
 
-    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 218);
-    make_btn(c, L("An", "On"), 24, 236, 120, 40, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Aus", "Off"), 156, 236, 120, 40, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
+    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 212);
+    make_btn(c, L("An", "On"), 24, 230, 120, 36, settings.anim, settings_anim_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 156, 230, 120, 36, !settings.anim, settings_anim_cb, (void *)(intptr_t)0);
 
-    set_row_label(c, "TASKLEISTE", "TASKBAR", 278);
-    make_btn(c, L("Unten", "Bottom"), 24, 296, 176, 40, !settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)0);
-    make_btn(c, L("Oben", "Top"), 212, 296, 176, 40, settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)1);
+    set_row_label(c, "TASKLEISTE  ·  POSITION UND GRÖSSE", "TASKBAR  ·  POSITION AND SIZE", 272);
+    make_btn(c, L("Unten", "Bottom"), 24, 290, 176, 36, !settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Oben", "Top"), 212, 290, 176, 36, settings.taskbar_top, settings_taskbar_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Klein", "Small"), 404, 290, 110, 36, settings.taskbar_size == 0, settings_taskbar_size_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Mittel", "Medium"), 522, 290, 110, 36, settings.taskbar_size == 1, settings_taskbar_size_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Groß", "Large"), 640, 290, 110, 36, settings.taskbar_size == 2, settings_taskbar_size_cb, (void *)(intptr_t)2);
 
     int active_swatch = -1;
     for (int i = 0; i < 8; i++) {
@@ -612,11 +732,16 @@ static void tab_sound(lv_obj_t *c) {
     make_btn(c, L("Leise", "Low"), 24, 236, 120, 40, settings.volume == 25, settings_volume_cb, (void *)(intptr_t)25);
     make_btn(c, L("Mittel", "Medium"), 156, 236, 120, 40, settings.volume == 60, settings_volume_cb, (void *)(intptr_t)60);
     make_btn(c, L("Laut", "High"), 288, 236, 120, 40, settings.volume == 100, settings_volume_cb, (void *)(intptr_t)100);
-    make_label(c, L("Kurzer Signalton bei neuen Benachrichtigungen (nicht bei \"Nicht stören\").\n"
+    set_row_label(c, "BENACHRICHTIGUNGEN ERLAUBT", "NOTIFICATIONS ALLOWED", 296);
+    make_btn(c, L("An", "On"), 24, 314, 120, 36, settings.notify_allowed, settings_notify_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 156, 314, 120, 36, !settings.notify_allowed, settings_notify_cb, (void *)(intptr_t)0);
+    make_label(c, L("Aus: keine neuen Benachrichtigungen und keine Einblendungen.\n"
+                    "Kurzer Signalton bei neuen Benachrichtigungen (nicht bei \"Nicht stören\").\n"
                     "Lautstärke 0 ist stumm. Bei aus bleibt die Oberfläche still.",
+                    "Off: no new notifications and no pop-ups.\n"
                     "Short tone for new notifications (not with \"Do not disturb\").\n"
                     "Volume 0 is silent. When off, the desktop stays quiet."),
-               24, 296, CW - 48, 0, C_MUTED, &valeos_font_14);
+               24, 362, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
 
 static void tab_screen(lv_obj_t *c) {
@@ -659,10 +784,10 @@ static void tab_account(lv_obj_t *c) {
 
 static void tab_default(lv_obj_t *c) {
     make_label(c, L("Auf Standard zurücksetzen", "Reset to defaults"), 24, 100, CW - 48, 0, C_TEXT, &valeos_font_20);
-    make_label(c, L("Setzt Darstellung, Taskleiste, Uhr, Ton, Bildschirm, Sprache und Benutzername auf die Werte\n"
-                    "der frischen Installation zurück. Das Anmelde-Passwort und die Benachrichtigungen bleiben.",
-                    "Resets look, taskbar, clock, sound, screen, language and user name to the values of a fresh\n"
-                    "installation. The login password and the notifications stay."),
+    make_label(c, L("Setzt Theme, Hintergrund, Taskleiste, Uhr, Ton, Bildschirm, Sprache und Benutzername auf\n"
+                    "die Werte der frischen Installation zurück. Das Anmelde-Passwort bleibt.",
+                    "Resets theme, background, taskbar, clock, sound, screen, language and user name to the\n"
+                    "values of a fresh installation. The login password stays."),
                24, 138, CW - 48, 0, C_MUTED, &valeos_font_14);
     if (!reset_armed) {
         make_btn(c, L("Auf Standard zurücksetzen", "Reset to defaults"), 24, 220, 340, 46, 0, settings_reset_cb, NULL);

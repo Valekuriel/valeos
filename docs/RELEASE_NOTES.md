@@ -1,15 +1,62 @@
-# ValeOS 0.1.0-beta.10
+# ValeOS 0.1.0-beta.11
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Zehnter Stand der Beta-Reihe (`0.1.0-beta.9` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
+Elfter Stand der Beta-Reihe (`0.1.0-beta.10` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.11-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.10
+## Neu in 0.1.0-beta.11
+
+- **Fensterverwaltung nachgezogen.**
+  - Alt+Tab ist ein Umschalter mit Vorschau: Jeder Eintrag zeigt ein kleines
+    Bild des Bildschirms mit dem Fensterrechteck (Halb, Viertel, maximiert)
+    darin, dazu Symbol, Titel und Zustand inklusive Andock-Ziel. Alt halten
+    und Tab durchschaltet, loslassen wechselt, Esc bricht ab.
+  - Andocken: linke/rechte Haelfte und oben maximieren wie bisher; neu sind
+    die vier Ecken fuer Viertel (oben/unten links/rechts). Beim Ziehen zeigt
+    ein bernsteinfarbener Rahmen mit Beschriftung die Zielflaeche
+    ("Links", "Rechts", "Maximiert", "Viertel oben links" ...); die Ecke
+    gewinnt gegen den Rand. Ein gezogenes Fenster an der Kante dockt beim
+    Loslassen an, Log `valeos: win snap id=... edge=... x=... y=... w=... h=...`.
+  - Ecken: 1280x800 mit Taskleiste unten: Viertel 640x361, oben y=30,
+    unten y=391.
+- **Einstellungen als eigene App.** Das Einstellungsfenster (Startmenue,
+  Suche, Desktop) buendelt jetzt das Erscheinungsbild und speichert alles in
+  `/etc/valeos/settings.conf`; ein Neustart behaelt die Werte.
+  - Theme: Dunkel (mit Bernstein), Hell (helle Palette, dunkle Schrift) und
+    Automatisch (hell von 7 bis 19 Uhr, sonst dunkel). Der Wechsel faerbt
+    auch schon offene Fenster um (Log `valeos: theme light=... mode=...`);
+    im Automatikbetrieb prueft die Uhr jede Sekunde die Stunde.
+  - Hintergrund: Raster, Streifen, Bloecke oder Ruhig (neu mit der hellen
+    Palette zusammen), weiterhin mit bewegten Punkten an/aus.
+  - Taskbar-Groesse: Klein (40 px), Mittel (48 px), Gross (60 px), dazu
+    weiterhin Taskleiste unten/oben. Fenster, Startmenue und Symbole folgen
+    der neuen Hoehe (Log `valeos: taskbar h=...`).
+  - Uhrzeitformat: 24 h / 12 h und Sekunden an/aus (unveraendert).
+  - Benachrichtigungen erlaubt: An/Aus auf der Ton-Seite. Bei Aus werden
+    keine neuen Eintraege gesammelt und keine Einblendungen gezeigt
+    (Log `valeos: notify blocked app="..."`).
+  - Akzentfarbe, Ton, Sperre, Sprache, Konto und "Standard" bleiben; das
+    Speichern-Log nennt jetzt `theme=... taskbar_size=... notify=...`.
+- **Startmenue mit Suche und zuletzt benutzten Apps.** Tippen filtert
+  Programme und Einstellungsseiten weiterhin; Enter startet den ersten
+  Treffer. Neu stehen die zuletzt benutzten Apps (hoechstens drei, der
+  letzte Start zuerst) unter "ZULETZT BENUTZT" oben im Startmenue
+  (Log `valeos: recent app=... top=... count=...`).
+- **Service und Benchmark.** Unit-Tests in `tests/test_ui_logic_060.inc`
+  (Viertel-Andocken, Eck-Zonen, Themewahl nach Uhrzeit, Taskbar-Hoehen,
+  zuletzt benutzte Apps, neue Einstellungsschluessel im Datei-Rundlauf); der
+  Host-Benchmark misst zusaetzlich den Leerlauf mit drei angedockten
+  Fenstern und mit offener Alt+Tab-Vorschau. E2E-Block `0.1.0-beta.11`
+  (`z47`-`z62`) in `tests/qemu-052-live.sh`; die festen Kachel-Klicks in
+  `tests/qemu-install.sh` und `tests/qemu-051-live.sh` sind an die neue
+  Zeile "Zuletzt benutzt" angepasst.
+
+## Enthalten aus 0.1.0-beta.10
 
 - **Bug-Sweep ueber die beta.9-Stellen und neue Ecken.**
   - Tastatur: Umlaute und scharfes S fehlten in der Zeichentabelle (`ä ö ü ß`,

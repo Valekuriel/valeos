@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.10)
+# ValeOS testen (0.1.0-beta.11)
 
 Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.10 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.11 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,7 +127,7 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.10 starten" wählen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.11 starten" wählen.
 - Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
@@ -409,6 +409,35 @@ Der E2E-Lauf prüft auf dem Live-System:
   schliessen (`z46-desktop.png`). Dazu die Unit-Tests in
   `tests/test_ui_logic_059.inc` und die sichtbaren Aenderungen (Sortierbalken,
   Einrast-Rahmen, Bernstein-Status der Zwischenablage).
+- Fensterverwaltung, Einstellungen und zuletzt benutzte Apps
+  (0.1.0-beta.11): Einstellungen ueber die Start-Suche `einst` + Enter
+  oeffnen (`z47-search-settings.png`, `z48-settings-open.png`, Log
+  `valeos: recent app=3 top=3`), auf der Seite Darstellung `Hell` waehlen
+  (`valeos: theme light=1 mode=1`, `z49-settings-light.png`), Taskbar `Gross`
+  (`valeos: taskbar h=60`, `z50-settings-taskbar-large.png`), `Automatisch`
+  (`valeos: theme light=... mode=2`), `Uebernehmen` (`valeos: settings saved to
+  ... theme=... taskbar_size=... notify=...`, `z51-settings-applied.png`),
+  Fenster schliessen (`z52-desktop-large-taskbar.png`). Auf der Seite Ton
+  `Benachrichtigungen erlaubt: Aus`, uebernehmen (Log `notify=0`,
+  `z53-notify-off.png`); `System` oeffnen und ueber die Taskbar minimieren:
+  keine Meldung, Log `valeos: notify blocked app="Fenster"`
+  (`z54-notify-blocked.png`). Zuruecksetzen auf Standard
+  (`z55-reset-armed.png`, `z56-reset-done.png`, Logs `theme light=0 mode=0`,
+  `taskbar h=48`). Dann `System` oeffnen und die Titelleiste an den linken
+  Rand ziehen (`valeos: win snap id=1 edge=1 x=0 y=30 w=640 h=722`,
+  `z57-snap-left.png`), in die Ecke oben rechts (`edge=5 x=640 y=30 w=640
+  h=361`, `z58-snap-quarter-tr.png`) und in die Ecke unten links (`edge=6
+  x=0 y=391 w=640 h=361`, `z59-snap-quarter-bl.png`). Danach `Dateien`
+  oeffnen (`valeos: recent app=6 top=6`), Alt halten, Tab druecken: der
+  Umschalter mit Miniatur-Vorschau erscheint (`z60-alttab.png`), Alt
+  loslassen wechselt zurueck zu `System` (`valeos: win focus id=1`,
+  `z61-alttab-switched.png`), beide Fenster schliessen (`z62-desktop.png`).
+  Dazu die Unit-Tests in `tests/test_ui_logic_060.inc` und der
+  Host-Benchmark mit angedockten Fenstern und offener Alt+Tab-Vorschau
+  (`docs/PERFORMANCE.md`). Die Einstellungen liegen in
+  `/etc/valeos/settings.conf`; der Neustart-Test des installierten Systems
+  (`tests/qemu-051-installed.sh`) aendert Werte vor dem Stromaus-/-ein und
+  prueft sie danach in der Oberflaeche.
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
@@ -456,6 +485,11 @@ System (nach echtem Neustart):
   ist nur `bochs-display`/`VGA` headless getestet.
 - Eigene Akzentfarben außerhalb des RGB-Schritts um 16 (z. B. sehr dunkle
   Ausgangswerte) nur über Unit-Tests, nicht im E2E-Lauf.
+- Automatisches Theme nur über die Uhrzeitpruefung (Unit-Tests und
+  Logzeile `valeos: theme light=... mode=2`); im E2E wird der Stundenwechsel
+  nicht abgewartet.
+- Andocken per Tastatur (Super+Pfeile) nur für links/rechts/maximiert; die
+  Viertel entstehen per Maus an den Ecken.
 - VirtualBox headless (im Build-Umfeld nicht verfügbar).
 - Echte schwache 32-Bit-Hardware; Messungen laufen auf dem Host und in QEMU
   mit TCG (Werte in `docs/PERFORMANCE.md`).

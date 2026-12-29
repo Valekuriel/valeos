@@ -34,23 +34,37 @@ LV_FONT_DECLARE(valeos_font_20)
 LV_FONT_DECLARE(valeos_font_24)
 LV_FONT_DECLARE(valeos_font_28)
 
-#define C_BG 0x1c1b19
-#define C_PANEL 0x232120
-#define C_LINE 0x3a3732
-#define C_TEXT 0xe9e2d6
-#define C_MUTED 0xa69d90
+/* Theme palette: dark (amber accent) and light (0.1.0-beta.11). The globals
+ * switch at runtime; palette_apply() remaps the widgets that already exist. */
+static uint32_t pal_bg = 0x1c1b19, pal_panel = 0x232120, pal_line = 0x3a3732;
+static uint32_t pal_text = 0xe9e2d6, pal_muted = 0xa69d90, pal_dark = 0x141312;
+static uint32_t pal_hover = 0x302d2a, pal_red = 0xc4553d, pal_green = 0x8fa36a;
+static uint32_t pal_title = 0x2a2826, pal_title_act = 0x322f2b, pal_title_inact = 0x252321;
+static uint32_t pal_task_act = 0x34312d, pal_task_hover = 0x3f3b35, pal_task_press = 0x45413a;
+static uint32_t pal_muted_min = 0x7d766b, pal_icon_min = 0x6e675d, pal_title_inact_txt = 0x8a8275;
+static uint32_t pal_sel = 0x4a3c20, pal_sel_hover = 0x5a4826, pal_unread = 0x4a4034, pal_err_bg = 0x3a221d;
+static uint32_t pal_wall_line = 0x272522, pal_wall_block = 0x262320;
+static uint32_t pal_row_sel = 0x4a3c20;
+static int theme_light_now = 0;
+#define C_BG pal_bg
+#define C_PANEL pal_panel
+#define C_LINE pal_line
+#define C_TEXT pal_text
+#define C_MUTED pal_muted
 /* Accent colour is a runtime setting (default amber #d9a441). */
 static uint32_t accent_rgb = UI_ACCENT_DEFAULT;
 static uint32_t accent_hover_rgb = UI_ACCENT_LIGHT_DEFAULT;
 #define C_AMBER accent_rgb
 #define C_AMBER_LIGHT accent_hover_rgb
-#define C_DARK 0x141312
-#define C_RED 0xc4553d
-#define C_GREEN 0x8fa36a
-#define C_HOVER 0x302d2a
+#define C_DARK pal_dark
+#define C_RED pal_red
+#define C_GREEN pal_green
+#define C_HOVER pal_hover
 
 #define TOP_H 30
-#define TASK_H 48
+/* Taskbar height follows the taskbar size setting (40, 48 or 60 px). */
+static int task_h = 48;
+#define TASK_H task_h
 #define TITLE_H 42
 #define START_W 520
 #define TILE_W 224
@@ -60,6 +74,22 @@ static uint32_t accent_hover_rgb = UI_ACCENT_LIGHT_DEFAULT;
 /* Work-area top and taskbar top follow the "Taskleiste oben/unten" setting. */
 #define WORK_TOP (TOP_H + (settings.taskbar_top ? TASK_H : 0))
 #define TASK_Y (settings.taskbar_top ? 0 : H - TASK_H)
+#define PAL_TITLE pal_title
+#define PAL_TITLE_ACT pal_title_act
+#define PAL_TITLE_INACT pal_title_inact
+#define PAL_TASK_ACT pal_task_act
+#define PAL_TASK_HOVER pal_task_hover
+#define PAL_TASK_PRESS pal_task_press
+#define PAL_MUTED_MIN pal_muted_min
+#define PAL_ICON_MIN pal_icon_min
+#define PAL_TITLE_INACT_TXT pal_title_inact_txt
+#define PAL_SEL pal_sel
+#define PAL_SEL_HOVER pal_sel_hover
+#define PAL_UNREAD pal_unread
+#define PAL_ERR_BG pal_err_bg
+#define PAL_WALL_LINE pal_wall_line
+#define PAL_WALL_BLOCK pal_wall_block
+#define PAL_ROW_SEL pal_row_sel
 
 #include "cursor_map.h"
 #define CURSOR_W 12
@@ -367,6 +397,8 @@ static void close_window(int id);
 static void focus_window(int id);
 static void start_menu_set_open(int open);
 static void start_update_filter(void);
+static int recent_apps[UI_RECENT_MAX];
+static int recent_count = 0;
 static void confirm_state_from_text(void);
 static void start_activate_first(void);
 static void taskbar_btn_cb(lv_event_t *e);
@@ -425,6 +457,9 @@ static void install_async_cancel(void);
 static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color);
 static void icon_recolor(lv_obj_t *box, uint32_t color);
 static void alt_tab_overlay_hide(void);
+static void palette_apply(int light, int mode);
+static void theme_auto_tick(int hour);
+static void taskbar_apply_size(void);
 static void render_network(lv_obj_t *c);
 static void clock_update_cb(lv_timer_t *t);
 static int read_network_status(char *out, size_t n);

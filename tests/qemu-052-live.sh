@@ -892,3 +892,96 @@ python3 tests/qemu_actions.py click 244 139; sleep 3
 python3 tests/qemu_actions.py capture "$D/z45-home-again.png"
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/z46-desktop.png"
+
+# ---- 0.1.0-beta.11: settings app (theme, taskbar size, notifications), recent
+# apps, quarter snap by drag and the Alt+Tab switcher with window previews ----
+# Settings opens through the start search: typing filters, Enter starts the
+# first hit; the app lands at the top of the recent list.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type einst; sleep 1
+python3 tests/qemu_actions.py capture "$D/z47-search-settings.png"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/z48-settings-open.png"
+grep -qF 'valeos: recent app=3 top=3' "$D/live-serial.log" || { echo "RECENT SETTINGS NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 163 172; sleep 1
+# Light theme preview (Hell at 325,240), then large taskbar (Gross at 759,430).
+python3 tests/qemu_actions.py click 325 240; sleep 1
+python3 tests/qemu_actions.py capture "$D/z49-settings-light.png"
+grep -qF 'valeos: theme light=1 mode=1' "$D/live-serial.log" || { echo "LIGHT THEME NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 759 430; sleep 1
+python3 tests/qemu_actions.py capture "$D/z50-settings-taskbar-large.png"
+grep -qF 'valeos: taskbar h=60' "$D/live-serial.log" || { echo "LARGE TASKBAR NOT LOGGED"; exit 1; }
+# Automatic theme follows the clock (light 7..18, dark otherwise).
+python3 tests/qemu_actions.py click 502 240; sleep 1
+grep -Eq 'valeos: theme light=[01] mode=2' "$D/live-serial.log" || { echo "AUTO THEME NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 914 594; sleep 1
+python3 tests/qemu_actions.py capture "$D/z51-settings-applied.png"
+grep -qF 'valeos: settings saved to' "$D/live-serial.log" || { echo "SETTINGS NOT SAVED (beta.11)"; exit 1; }
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/z52-desktop-large-taskbar.png"
+# Notifications off on the sound page, applied and saved.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type einst; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 455 172; sleep 1
+python3 tests/qemu_actions.py click 280 444; sleep 1
+python3 tests/qemu_actions.py capture "$D/z53-notify-off.png"
+python3 tests/qemu_actions.py click 914 594; sleep 1
+grep 'valeos: settings saved to' "$D/live-serial.log" | tail -1 | grep -qF 'notify=0' || { echo "NOTIFY OFF NOT SAVED"; exit 1; }
+python3 tests/qemu_actions.py click 87 91; sleep 2
+# With notifications off, minimizing a window is not announced.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type system; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 196 770; sleep 1
+python3 tests/qemu_actions.py capture "$D/z54-notify-blocked.png"
+grep -qF 'valeos: notify blocked app="Fenster"' "$D/live-serial.log" || { echo "NOTIFY BLOCKED NOT LOGGED"; exit 1; }
+# Restore System from the taskbar and close it.
+python3 tests/qemu_actions.py click 196 770; sleep 1
+python3 tests/qemu_actions.py click 87 91; sleep 2
+# Reset to defaults: dark theme, medium taskbar, notifications allowed again.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type einst; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py click 899 172; sleep 1
+python3 tests/qemu_actions.py click 258 353; sleep 1
+python3 tests/qemu_actions.py capture "$D/z55-reset-armed.png"
+python3 tests/qemu_actions.py click 258 353; sleep 1
+python3 tests/qemu_actions.py capture "$D/z56-reset-done.png"
+python3 tests/qemu_actions.py click 87 91; sleep 2
+# Dock by dragging the title bar: left half, then top-right quarter, then
+# bottom-left quarter. The drop zone in the corner wins over the edge.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type system; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py drag 600 90 4 300; sleep 1
+python3 tests/qemu_actions.py capture "$D/z57-snap-left.png"
+grep -qF 'valeos: win snap id=1 edge=1 x=0 y=30 w=640 h=722' "$D/live-serial.log" || { echo "SNAP LEFT NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py drag 300 50 1276 40; sleep 1
+python3 tests/qemu_actions.py capture "$D/z58-snap-quarter-tr.png"
+grep -qF 'valeos: win snap id=1 edge=5 x=640 y=30 w=640 h=361' "$D/live-serial.log" || { echo "SNAP QUARTER TR NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py drag 900 50 10 750; sleep 1
+python3 tests/qemu_actions.py capture "$D/z59-snap-quarter-bl.png"
+grep -qF 'valeos: win snap id=1 edge=6 x=0 y=391 w=640 h=361' "$D/live-serial.log" || { echo "SNAP QUARTER BL NOT LOGGED"; exit 1; }
+# Alt+Tab: open a second window, hold Alt, press Tab for the switcher with
+# previews, release Alt to switch to the previous window.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+grep -qF 'valeos: recent app=6 top=6' "$D/live-serial.log" || { echo "RECENT DATEIEN NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py keydown alt; sleep 0.4
+python3 tests/qemu_actions.py key tab; sleep 1
+python3 tests/qemu_actions.py capture "$D/z60-alttab.png"
+python3 tests/qemu_actions.py keyup alt; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z61-alttab-switched.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=1' || { echo "ALT TAB DID NOT FOCUS SYSTEM"; exit 1; }
+# Close both windows and return to the plain desktop (defaults restored).
+python3 tests/qemu_actions.py click 23 412; sleep 2
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/z62-desktop.png"
