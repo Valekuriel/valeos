@@ -400,8 +400,9 @@ Der E2E-Lauf prüft auf dem Live-System:
   anlegen (`z35-long-folder.png`), Suche `ung (` (`hits=1`,
   `z36-search-special.png`), Suche leeren (`q="" hits=5`), Ordner oeffnen
   (`z38-long-open.png`), in den Papierkorb (`z39-trash-long.png`) und leeren.
-  Sehr viele Eintraege: `/usr/lib` (`valeos: files list n=512 trunc=1`,
-  Hinweis unter der Liste, `z41-many-files.png`), `Ende` springt ans
+  Sehr viele Eintraege: ein Systemordner mit mehr als 512 Eintraegen (z. B.
+  `/usr/lib`; `valeos: files list n=512 trunc=1`, Hinweis unter der Liste,
+  `z41-many-files.png`), `Ende` springt ans
   Listenende (`z42-many-files-end.png`), `Start`, Fenster schliessen
   (`z44-desktop.png`). Dazu die Unit-Tests in `tests/test_ui_logic_059.inc`
   und die sichtbaren Aenderungen (Sortierbalken, Einrast-Rahmen,

@@ -864,14 +864,20 @@ python3 tests/qemu_actions.py click 92 692; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/z40-trash-empty-again.png"
 python3 tests/qemu_actions.py click 244 139; sleep 2
-# Very many entries: /usr/lib has more than the 512 rows the list holds.
-# The list says so and End jumps to the last row (zebra rows at the bottom).
-python3 tests/qemu_actions.py click 580 139; sleep 1
-for i in $(seq 1 16); do python3 tests/qemu_actions.py key backspace; sleep 0.06; done
-python3 tests/qemu_actions.py type /usr/lib; sleep 0.5
-python3 tests/qemu_actions.py key ret; sleep 4
+# Very many entries: a system folder with more than the 512 rows the list
+# holds (first one that fits; usually /usr/lib). The list says so and End
+# jumps to the last row (zebra rows at the bottom).
+LIST=""
+for DIR in /usr/lib /usr/bin /usr/sbin /usr/share /etc; do
+  python3 tests/qemu_actions.py click 580 139; sleep 1
+  for i in $(seq 1 16); do python3 tests/qemu_actions.py key backspace; sleep 0.06; done
+  python3 tests/qemu_actions.py type "$DIR"; sleep 0.5
+  python3 tests/qemu_actions.py key ret; sleep 4
+  LIST=$(grep 'valeos: files list' "$D/live-serial.log" | tail -1)
+  echo "$DIR -> $LIST"
+  echo "$LIST" | grep -qF 'n=512 trunc=1' && break
+done
 python3 tests/qemu_actions.py capture "$D/z41-many-files.png"
-LIST=$(grep 'valeos: files list' "$D/live-serial.log" | tail -1)
 echo "$LIST" | grep -qF 'n=512 trunc=1' || { echo "LIST TRUNCATION NOT LOGGED: $LIST"; exit 1; }
 python3 tests/qemu_actions.py key end; sleep 3
 python3 tests/qemu_actions.py capture "$D/z42-many-files-end.png"
