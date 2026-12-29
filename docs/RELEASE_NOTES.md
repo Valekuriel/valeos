@@ -1,13 +1,56 @@
-# ValeOS 0.1.0-beta.9
+# ValeOS 0.1.0-beta.10
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberfläche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung über libparted, Schutz
 für erkannte Windows-Partitionen, Löschbestätigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB für UEFI und BIOS.
 
-Neunter Stand der Beta-Reihe (`0.1.0-beta.8` + 1). Die ISO liegt als Asset
-dieses Releases (`valeos-0.1.0-beta.9-amd64.iso` und `.sha256`), dazu
+Zehnter Stand der Beta-Reihe (`0.1.0-beta.9` + 1). Die ISO liegt als Asset
+dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
+
+## Neu in 0.1.0-beta.10
+
+- **Bug-Sweep ueber die beta.9-Stellen und neue Ecken.**
+  - Tastatur: Umlaute und scharfes S fehlten in der Zeichentabelle (`ä ö ü ß`,
+    auch gross); damit lassen sich Namen mit Umlauten, Leerzeichen und
+    Klammern tippen (E2E `z34`-`z39`).
+  - Umbenennen auf den unveraenderten Namen meldete "Schon vorhanden"; jetzt
+    bleibt die Datei ruhig liegen. Zu lange Namen (ueber 99 Zeichen) bekommen
+    eine eigene Meldung statt der allgemeinen "Name ungueltig".
+  - Dateien-Liste: Ordner mit mehr als 512 Eintraegen sagen das jetzt unter
+    der Liste ("Nur die ersten 512 Eintraege werden angezeigt."), Log
+    `valeos: files list n=... trunc=...` (E2E `z41`-`z43`, Zebra-Zeilen am
+    Listenende).
+  - Mausrad scrollt jetzt auch die Dateiliste; Leerer Papierkorb heisst
+    "Der Papierkorb ist leer."
+  - Dialoge: Esc schliesst jede Rueckfrage ohne Aenderung (Log
+    `valeos: files dialog cancel mode=...`), Enter bestaetigt die
+    Rueckfrage "Ja, loeschen" / "Ja, leeren" (E2E `z13`-`z15`, `z27`-`z29`).
+  - Kopieren abbrechen: Esc leert eine gefuellte Zwischenablage
+    ("Kopieren abgebrochen", Log `valeos: files clip clear cut=...`); waehrend
+    eines laufenden Kopierens/Verschiebens bricht Esc ab, raeumt die
+    Teilkopie weg und laesst den Rest in der Zwischenablage (Log
+    `valeos: files paste cancel cut=... done=...`).
+  - Fenster: fokussieren, verschieben und stapeln mehrerer Fenster sowie
+    Ziehen an den linken, rechten und oberen Rand sind jetzt mit Logs
+    (`valeos: win focus id=...`, `valeos: win snap id=... edge=...`) und E2E
+    `z02`-`z11` abgesichert.
+- **Kleine Verbesserungen der Oberflaeche.**
+  - Dateiliste: Die Spalte, nach der sortiert wird, traegt einen flachen
+    bernsteinfarbenen Balken unter der Beschriftung.
+  - Fenster ziehen: Nahe dem linken/rechten/oberen Bildschirmrand zeigt ein
+    bernsteinfarbener Rahmen mit leichter Fuellung die Flaeche, in die das
+    Fenster einrastet.
+  - Statuszeile der Dateien: Eine gefuellte Zwischenablage steht in Bernstein
+    neben der Anzahl ("1 kopiert" / "1 ausgeschnitten").
+- **Tests.** Unit-Tests in `tests/test_ui_logic_059.inc` (Namen mit Umlauten,
+  Papierkorb-Namen mit Kollisionen, Fokus/Stapeln/Verschieben mehrerer
+  Fenster, Einrasten an den Raendern, rekursiver Suchfilter); E2E-Block
+  `0.1.0-beta.10` (`z01`-`z44`) in `tests/qemu-052-live.sh`; die
+  Tastaturhilfe `tests/qemu_actions.py` tippt Umlaute und Klammern.
+
+## Enthalten aus 0.1.0-beta.9
 
 ## Neu in 0.1.0-beta.9
 

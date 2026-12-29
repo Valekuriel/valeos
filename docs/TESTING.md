@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.9)
+# ValeOS testen (0.1.0-beta.10)
 
-Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.9 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.10 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,7 +127,7 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.9 starten" wählen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.10 starten" wählen.
 - Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
@@ -372,6 +372,40 @@ Der E2E-Lauf prüft auf dem Live-System:
   schliessen (`y15-desktop.png`). Dazu kommen die Unit-Tests in
   `tests/test_ui_logic_058.inc` (Umbenennungsziel, Menueplatzierung) und die
   sichtbaren Aenderungen (aktive Titelleiste, Zebra-Zeilen, Trefferzaehler).
+- Neue Ecken und Oberflaeche (0.1.0-beta.10): In `Dateien` (frisches
+  Standardfenster, Startordner) ein zweites Fenster ueber `Start` ->
+  `Dateien` oeffnen (`Dateien 2` bei 480,200, Log `valeos: win focus id=7`,
+  `z02-two-windows.png`), Titelleiste des ersten Fensters anklicken
+  (`valeos: win focus id=6`, `z03-first-on-top.png`), es nach (464,308)
+  ziehen (`z04-first-moved.png`) und das zweite nach (480,100)
+  (`z05-both-stacked.png`); `Dateien 2` schliessen (`z06-second-closed.png`).
+  Dann das Fenster an den rechten Rand ziehen (`valeos: win snap id=6 edge=2
+  x=640 y=28 w=640 h=724`, `z07-snap-right.png`), an den linken Rand
+  (`edge=1 x=0 ... w=640`, `z08-snap-left.png`), an den oberen Rand
+  (`edge=3 x=0 y=28 w=1280 h=724`, `z09-snap-max.png`) und wieder wegziehen
+  (`z10-unsnapped.png`), schliessen (`z11-desktop-clean.png`). In einem
+  frischen Fenster: `Brief.txt` loeschen, Dialog mit Esc schliessen
+  (`valeos: files dialog cancel mode=3`, `z13`/`z14`), erneut oeffnen und mit
+  Enter bestaetigen (`z15-deleted.png`); im Papierkorb `Brief.txt` mit
+  Ursprungsort (`z16-trash.png`) und `Wiederherstellen` (`n=1 ok=1`,
+  `z17-restored.png`). Papierkorb mit Unterordnern: `Kiste` -> `Innen`
+  anlegen, `Innen` und dann `Kiste` loeschen (`z22-trash-two.png`: `Innen`
+  mit `orig="/home/valeos/Kiste/Innen"`), `Innen` wiederherstellen legt
+  `Kiste` neu an (`z23`-`z25`), `Kiste` erneut loeschen, `Papierkorb leeren`
+  mit Esc abbrechen (`mode=4`) und mit Enter leeren (`n=2 ok=2`,
+  `z29-trash-empty.png`). `Kopieren` (`z31-copied.png`, Status in Bernstein),
+  Esc bricht ab (`valeos: files clip clear cut=0`, `z32-copy-cancelled.png`),
+  `Einfuegen` meldet die leere Zwischenablage (`z33-paste-empty.png`).
+  Langer Ordner `Übung (Größe) mit einem sehr langen Namen für die Ablage`
+  anlegen (`z35-long-folder.png`), Suche `ung (` (`hits=1`,
+  `z36-search-special.png`), Suche leeren (`q="" hits=5`), Ordner oeffnen
+  (`z38-long-open.png`), in den Papierkorb (`z39-trash-long.png`) und leeren.
+  Sehr viele Eintraege: `/usr/lib` (`valeos: files list n=512 trunc=1`,
+  Hinweis unter der Liste, `z41-many-files.png`), `Ende` springt ans
+  Listenende (`z42-many-files-end.png`), `Start`, Fenster schliessen
+  (`z44-desktop.png`). Dazu die Unit-Tests in `tests/test_ui_logic_059.inc`
+  und die sichtbaren Aenderungen (Sortierbalken, Einrast-Rahmen,
+  Bernstein-Status der Zwischenablage).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
