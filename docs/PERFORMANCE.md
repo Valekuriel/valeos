@@ -490,6 +490,50 @@ liegt bei 7,36-7,51 MB. Das Ziehen bleibt im Rahmen frueherer Laeufe
 (40/47/37 bzw. 44/77/35). Die neuen Oberflaechen-Elemente werden nur bei
 Ereignissen gezeichnet; der Leerlauf hat keine neuen Timer.
 
+## 0.1.0-beta.12 (Lauf 99, Commit 15285e3)
+
+Neu: Die obere Leiste zeigt den echten Netzwerkstatus (LAN/WLAN, Name,
+Signal), einen Lautstaerke-Regler mit Stummschalter, eine Glocke fuer das
+Benachrichtigungszentrum und Uhr/Datum mit Kalender. Ein Klick auf den
+Netzwerkbereich oeffnet den Schnellzugriff (Netz An/Aus, Lautstaerke, Theme,
+Benachrichtigungen), ein Klick auf die Uhr den Monatskalender. Kein neuer
+Timer: Netzstatus und Leiste laufen im vorhandenen 1-s-Uhrtakt, und Texte
+werden nur geschrieben, wenn sie sich aendern. Der Host-Benchmark misst
+zusaetzlich den Leerlauf mit offenem Schnellzugriff und mit offenem Kalender.
+Werte aus Lauf 99:
+
+| Phase | Lauf 98 (0.1.0-beta.11) | Lauf 99 (0.1.0-beta.12) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7376 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7528 kB |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7468 kB | 16 Aufweckungen, 0 Flushes, 0 Pixel, 7624 kB |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 37 Schritte | 39 Aufweckungen, 44 Flushes, 37 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7500 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7656 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7508 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7660 kB |
+| Leerlauf, Schnellzugriff offen, Animation aus | - | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7684 kB |
+| Leerlauf, Kalender offen, Animation aus | - | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7688 kB |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel, 7360 kB | 34 Aufweckungen, 66 Flushes, 18 513 Pixel, 7492 kB |
+| Leerlauf, 3 Fenster, Animation an | 37 Aufweckungen, 66 Flushes, 91 566 Pixel, 7460 kB | 32 Aufweckungen, 60 Flushes, 16 830 Pixel, 7588 kB |
+| Ziehen, 1 s, Animation an | 44 Aufweckungen, 77 Flushes, 35 Schritte | 44 Aufweckungen, 74 Flushes, 35 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation an | 34 Aufweckungen, 66 Flushes, 91 566 Pixel, 7488 kB | 33 Aufweckungen, 60 Flushes, 16 830 Pixel, 7620 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation an | 35 Aufweckungen, 66 Flushes, 91 566 Pixel, 7492 kB | 35 Aufweckungen, 60 Flushes, 16 830 Pixel, 7620 kB |
+| Leerlauf, Schnellzugriff offen, Animation an | - | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7644 kB |
+| Leerlauf, Kalender offen, Animation an | - | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7652 kB |
+
+Ergebnis: Die neue Leiste frisst keine Leistung, sie senkt den Leerlauf sogar.
+Mit Animation aus zeichnet der Leerlauf gar nichts mehr (vorher 6 Flushes und
+74 736 Pixel in 2 s, weil Uhr-, Datums- und Netztexte jede Sekunde neu gesetzt
+wurden). Mit Animation an zeichnen nur noch die sechs Hintergrundpunkte
+(16 830 statt 91 566 Pixel in 2 s). Die Aufweckungen bleiben im bekannten
+Rahmen von 16-19 (aus) bzw. 32-35 (an); die Streuung von 1-2 Aufweckungen
+gibt es auch zwischen Laeufen mit gleichem Code. Schnellzugriff und Kalender
+offen zeigen exakt dieselben Leerlaufwerte wie der Desktop ohne Panel, sie
+zeichnen also nur beim Oeffnen und beim Klick. Das Ziehen bleibt unveraendert
+(39/44/37 bzw. 44/74/35). Der RSS steigt um 0,16-0,19 MB (Regler, Glocke,
+Statusobjekte der Leiste; 7,53-7,69 MB). Fuer den Netzstatus kommen pro
+Sekunde nur Dateizugriffe auf `/sys/class/net` und `/proc/net/wireless` sowie
+ein Wireless-Ioctl hinzu; es entstehen keine neuen Prozesse und keine neuen
+Timer.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
