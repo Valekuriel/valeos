@@ -392,6 +392,12 @@ static void set_ta_cb(lv_event_t *e) {
     lv_obj_t *ta = (lv_obj_t *)lv_event_get_user_data(e);
     if (!ta) return;
     focus_clear();
+    /* Only one Settings text field shows the focus border (0.1.0-beta.9). */
+    lv_obj_t *fields[4] = { set_user_ta, set_pw_old, set_pw_new, set_pw_rep };
+    for (int i = 0; i < 4; i++) {
+        if (fields[i] && fields[i] != ta && lv_obj_is_valid(fields[i]))
+            lv_obj_clear_state(fields[i], LV_STATE_FOCUSED);
+    }
     kb_focus = ta;
     lv_obj_add_state(ta, LV_STATE_FOCUSED);
 }

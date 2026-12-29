@@ -1,8 +1,6 @@
 /* Host-side benchmark for the ValeOS shell (no QEMU, no real framebuffer).
  * Build: see tests/bench_host.sh. Runs the real UI event loop against a fake
- * 1280x800 framebuffer and reports idle wakeups, flushes, flushed pixels and RSS.
- * Phases: idle desktop, idle with three open windows, and one second of
- * dragging a window by its title bar. */
+ * 1280x800 framebuffer and reports idle wakeups, flushes, flushed pixels and RSS. */
 #define _GNU_SOURCE
 #include <poll.h>
 #include <stdarg.h>
@@ -78,7 +76,15 @@ static void bench_hook(void) {
             }
             break;
         case 2: /* let the three windows render, then measure idle with them */
-            if (t - t_mark >= 0.8) { bench_reset_counters(); t_mark = t; phase = 3; }
+            if (t - t_mark >= 0.8) {
+                /* Flush any pending redraw of the window setup before counting,
+                 * so a slow machine cannot leak setup pixels into the idle
+                 * phase (0.1.0-beta.9). */
+                lv_refr_now(NULL);
+                bench_reset_counters();
+                t_mark = t;
+                phase = 3;
+            }
             break;
         case 3:
             if (t - t_mark >= 2.0) {
