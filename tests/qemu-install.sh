@@ -258,17 +258,17 @@ fail_if_same "$D/w04-min-button.png" "$D/w05-task-restore.png" "taskbar button r
 python3 tests/qemu_actions.py click 196 776; sleep 2
 python3 tests/qemu_actions.py capture "$D/w06-task-min.png"
 fail_if_same "$D/w05-task-restore.png" "$D/w06-task-min.png" "active taskbar button minimizes"
-# Taskbar context menu: Wiederherstellen, Minimieren, Schliessen.
+# Taskbar context menu: Oeffnen, Minimieren, Maximieren, Schliessen.
 python3 tests/qemu_actions.py rightclick 196 776; sleep 1
 python3 tests/qemu_actions.py capture "$D/w07-winmenu.png"
 fail_if_same "$D/w06-task-min.png" "$D/w07-winmenu.png" "taskbar window menu opens"
-python3 tests/qemu_actions.py click 320 675; sleep 2
-python3 tests/qemu_actions.py capture "$D/w08-menu-restore.png"
-fail_if_same "$D/w07-winmenu.png" "$D/w08-menu-restore.png" "window menu Wiederherstellen"
+python3 tests/qemu_actions.py click 320 591; sleep 2
+python3 tests/qemu_actions.py capture "$D/w08-menu-open.png"
+fail_if_same "$D/w07-winmenu.png" "$D/w08-menu-open.png" "window menu Oeffnen"
 python3 tests/qemu_actions.py rightclick 196 776; sleep 1
 python3 tests/qemu_actions.py click 320 633; sleep 2
 python3 tests/qemu_actions.py capture "$D/w09-menu-min.png"
-fail_if_same "$D/w08-menu-restore.png" "$D/w09-menu-min.png" "window menu Minimieren"
+fail_if_same "$D/w08-menu-open.png" "$D/w09-menu-min.png" "window menu Minimieren"
 python3 tests/qemu_actions.py rightclick 196 776; sleep 1
 python3 tests/qemu_actions.py click 320 717; sleep 2
 python3 tests/qemu_actions.py capture "$D/w10-menu-close.png"

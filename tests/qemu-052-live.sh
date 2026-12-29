@@ -1051,3 +1051,86 @@ python3 tests/qemu_actions.py click 720 15; sleep 1
 python3 tests/qemu_actions.py click 956 406; sleep 1.5
 python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py capture "$D/z75-desktop-dark.png"
+
+# ---- 0.1.0-beta.13: taskbar previews, context menus, task manager ----
+# State: dark theme, taskbar bottom at 48 px, no window open. Open System,
+# Hilfe, Dateien and a second Dateien window from the start menu search.
+for app in system hilfe dateien dateien; do
+  python3 tests/qemu_actions.py click 48 776; sleep 1
+  python3 tests/qemu_actions.py click 200 110; sleep 1
+  python3 tests/qemu_actions.py type "$app"; sleep 1
+  python3 tests/qemu_actions.py key ret; sleep 2
+done
+python3 tests/qemu_actions.py capture "$D/z76-beta13-windows.png"
+# Hover preview: move (no click) onto the System taskbar button -> preview
+# panel with title and state. No log line, compared by screenshot.
+python3 tests/qemu_actions.py move 196 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/z77-preview-single.png"
+fail_if_same "$D/z76-beta13-windows.png" "$D/z77-preview-single.png" "hover opens the window preview"
+# Hover onto the Dateien button: both Files windows are grouped in one list
+# (Dateien 2 on top of the z-order, then Dateien). Taskbar order by window id:
+# System (196), Hilfe (402), Dateien (608), Dateien 2 (814).
+python3 tests/qemu_actions.py move 608 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/z78-preview-group.png"
+fail_if_same "$D/z77-preview-single.png" "$D/z78-preview-group.png" "hover groups both Files windows"
+# Move up into the preview list (pointer stays inside the panel) and click the
+# second row (Dateien): that window comes to the front.
+python3 tests/qemu_actions.py move 700 710; sleep 1
+python3 tests/qemu_actions.py capture "$D/z79-preview-hover-row.png"
+python3 tests/qemu_actions.py click 700 710; sleep 2
+python3 tests/qemu_actions.py capture "$D/z80-preview-click.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=6' || { echo "PREVIEW CLICK DID NOT FOCUS DATEIEN"; exit 1; }
+# Single preview of System: click brings it to the front as well.
+python3 tests/qemu_actions.py move 196 776; sleep 1
+python3 tests/qemu_actions.py click 300 640; sleep 2
+python3 tests/qemu_actions.py capture "$D/z81-preview-focus-system.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=1' || { echo "PREVIEW CLICK DID NOT FOCUS SYSTEM"; exit 1; }
+# Right click on a taskbar button: Oeffnen, Minimieren, Maximieren, Schliessen.
+# System button at 196: menu x=196 y=568, item centres y=591/633/675/717.
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/z82-ctx-taskbar-button.png"
+fail_if_same "$D/z81-preview-focus-system.png" "$D/z82-ctx-taskbar-button.png" "taskbar button context menu opens"
+# Minimieren on the Dateien 2 button (814) -> dimmed taskbar button.
+python3 tests/qemu_actions.py key esc; sleep 0.6
+python3 tests/qemu_actions.py rightclick 814 776; sleep 1
+python3 tests/qemu_actions.py click 930 633; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z83-taskbar-minimized.png"
+fail_if_same "$D/z82-ctx-taskbar-button.png" "$D/z83-taskbar-minimized.png" "taskbar menu minimizes the window"
+# Maximieren on the System button (196) -> snap to the full work area.
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py click 320 675; sleep 2
+python3 tests/qemu_actions.py capture "$D/z84-taskbar-maximized.png"
+grep 'valeos: win snap id=1 edge=3' "$D/live-serial.log" | tail -1 | grep -qF 'w=1280' || { echo "TASKBAR MENU MAXIMIZE NOT LOGGED"; exit 1; }
+# Schliessen on the same button (System) -> window and button go away.
+python3 tests/qemu_actions.py rightclick 196 776; sleep 1
+python3 tests/qemu_actions.py click 320 717; sleep 2
+python3 tests/qemu_actions.py capture "$D/z85-taskbar-closed.png"
+fail_if_same "$D/z84-taskbar-maximized.png" "$D/z85-taskbar-closed.png" "taskbar menu closes the window"
+# Free taskbar area at (1000, 776): Task-Manager, Taskleisten-Einstellungen,
+# Anheften von Apps. Three buttons remain: Hilfe (96), Dateien (302),
+# Dateien 2 (508); menu x=1000 y=610, item centres y=633/675/717.
+python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
+python3 tests/qemu_actions.py capture "$D/z86-ctx-taskbar-free.png"
+grep 'valeos: ctx popup' "$D/live-serial.log" | tail -1 | grep -qF 'n=3' || { echo "FREE TASKBAR MENU NOT LOGGED"; exit 1; }
+python3 tests/qemu_actions.py click 1100 675; sleep 2
+python3 tests/qemu_actions.py capture "$D/z87-taskbar-settings.png"
+grep -qF 'valeos: taskbar settings' "$D/live-serial.log" || { echo "TASKBAR SETTINGS NOT LOGGED"; exit 1; }
+grep 'valeos: recent app=' "$D/live-serial.log" | tail -1 | grep -qF 'app=3' || { echo "TASKBAR SETTINGS DID NOT OPEN SETTINGS"; exit 1; }
+# Close Settings again (title bar X) and open the pin hint.
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
+python3 tests/qemu_actions.py click 1100 717; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z88-pin-hint.png"
+grep -qF 'valeos: pin hint' "$D/live-serial.log" || { echo "PIN HINT NOT LOGGED"; exit 1; }
+fail_if_same "$D/z87-taskbar-settings.png" "$D/z88-pin-hint.png" "pin hint shows a toast"
+# Let the toast expire, then open the task manager from the free taskbar menu.
+sleep 5
+python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
+python3 tests/qemu_actions.py click 1100 633; sleep 2
+python3 tests/qemu_actions.py capture "$D/z89-taskmanager.png"
+grep -qF 'valeos: taskmgr open' "$D/live-serial.log" || { echo "TASK MANAGER NOT LOGGED"; exit 1; }
+# The task manager lists Hilfe (row 0, y 273), Dateien (row 1, y 323),
+# Dateien 2 (row 2, y 373); "Oeffnen" sits at x 1106. Open Dateien from the list.
+python3 tests/qemu_actions.py click 1106 323; sleep 2
+python3 tests/qemu_actions.py capture "$D/z90-taskmanager-open.png"
+grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=6' || { echo "TASK MANAGER DID NOT FOCUS DATEIEN"; exit 1; }

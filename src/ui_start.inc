@@ -608,13 +608,15 @@ static void build_chrome(void) {
 
     if (start_menu_title) lv_label_set_text(start_menu_title, L("Start", "Start"));
 
+    /* Window preview panel (0.1.0-beta.13): filled by preview_show_for and
+     * placed by preview_update; the panel itself is not clickable, its hit
+     * areas are transparent buttons built with every preview. */
     win_preview = lv_obj_create(lv_layer_top());
     lv_obj_set_pos(win_preview, 0, 0);
-    lv_obj_set_size(win_preview, 248, 32);
-    set_style(win_preview, C_PANEL, C_AMBER, 1);
+    lv_obj_set_size(win_preview, 268, 172);
+    set_style(win_preview, C_PANEL, C_AMBER, 2);
     lv_obj_clear_flag(win_preview, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(win_preview, LV_OBJ_FLAG_CLICKABLE);
-    preview_lbl = make_label(win_preview, "", 12, 8, 224, 0, C_TEXT, &valeos_font_14);
     lv_obj_add_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
 }
 

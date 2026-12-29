@@ -251,7 +251,7 @@ int ui_lockout_fail(UiLockout *l, long now_ms);
  * Pure state for open windows: z-order, the active window, the MRU list used
  * by Alt+Tab, minimize/restore, snap, move and resize. Integer only, so all
  * rules can be unit-tested on the host. */
-#define UI_WIN_MAX 8
+#define UI_WIN_MAX 9
 
 /* A double click on a title bar within this many milliseconds toggles maximize. */
 #define UI_DOUBLE_CLICK_MS 600
@@ -525,5 +525,21 @@ int ui_volume_effective(int volume, int muted);
 int ui_cal_days_in_month(int year, int month);
 int ui_cal_first_weekday(int year, int month);
 const char *ui_month_name(int month, int lang);
+
+/* ---------- 0.1.0-beta.13: taskbar preview, grouping, window state ---------- */
+
+/* Group id for taskbar grouping: the second Files window (files2_id) shares
+ * the group of the first one (files_id); every other window is its own group. */
+int ui_win_group(int win_id, int files_id, int files2_id);
+/* Collect the existing windows of the same group as win_id, top of the
+ * z-order first. Returns the number written to out (at most max). */
+int ui_task_group(const UiWinMan *m, int win_id, int files_id, int files2_id, int *out, int max);
+/* State flags of one window: 0 = not open, 4 = open, +1 active, +2 minimized. */
+int ui_win_state_flags(const UiWinMan *m, int id);
+/* Place the taskbar preview panel near a window button: centred over the
+ * button, clamped 8 px inside the screen; above the taskbar at the bottom,
+ * below the top bar when the taskbar is on top. */
+void ui_preview_place(int btn_x, int btn_w, int panel_w, int panel_h, int screen_w, int screen_h,
+                      int taskbar_top, int top_h, int task_h, int *x, int *y);
 
 #endif

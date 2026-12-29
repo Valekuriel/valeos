@@ -234,7 +234,7 @@ static const char *L(const char *de, const char *en) { return settings.lang ? en
 /* ---------- windows ----------
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
  * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_COUNT };
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_TASKS, WIN_COUNT };
 /* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
@@ -248,7 +248,7 @@ enum {
     CTX_SEARCH_OPEN = 50, CTX_SEARCH_CLEAR
 };
 typedef struct {
-    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *grip;
+    lv_obj_t *win, *content, *title, *title_lbl, *task_btn, *task_lbl, *task_icon, *task_mark, *grip;
     lv_obj_t *h_left, *h_right, *h_bottom;
     int rx0, ry0;
     long last_press_ms;
@@ -456,8 +456,13 @@ static void start_select_index(int idx);
 static int start_selected_app(void);
 static void window_snap(int id, int edge);
 static void window_minimize(int id);
+static int taskbar_hit(int px, int py);
 static void preview_update(void);
 static void preview_hide(void);
+static void preview_show_for(int id);
+static void open_task_manager(void);
+static void render_tasks(lv_obj_t *c);
+static int win_app_id(int id);
 static void win_title_for(int id, char *out, size_t n);
 static void install_async_cancel(void);
 static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int size, uint32_t color);

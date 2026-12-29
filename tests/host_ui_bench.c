@@ -168,7 +168,31 @@ static void bench_hook(void) {
             if (t - t_mark >= 2.0) {
                 bench_report("idle_seconds=2 calendar=1", "");
                 cal_close();
+                /* 0.1.0-beta.13: idle with the taskbar window preview open;
+                 * the pointer rests on the System taskbar button. The hover
+                 * transition of the button runs first, then the preview stays
+                 * open and idle. */
+                pointer_x = 196;
+                pointer_y = 776;
+                hover_update();
+                lv_refr_now(NULL);
+                t_mark = t;
                 phase = 9;
+            }
+            break;
+        case 9: /* let the hover transition settle before counting */
+            if (t - t_mark >= 0.4) {
+                lv_refr_now(NULL);
+                bench_reset_counters();
+                t_mark = t;
+                phase = 10;
+            }
+            break;
+        case 10:
+            if (t - t_mark >= 2.0) {
+                bench_report("idle_seconds=2 preview=1", "");
+                preview_hide();
+                phase = 11;
                 _exit(0);
             }
             break;

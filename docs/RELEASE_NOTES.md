@@ -1,4 +1,56 @@
-# ValeOS 0.1.0-beta.12
+# ValeOS 0.1.0-beta.13
+
+Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
+dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
+fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
+`LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
+
+Dreizehnter Stand der Beta-Reihe (`0.1.0-beta.12` + 1). Die ISO liegt als
+Asset dieses Releases (`valeos-0.1.0-beta.13-amd64.iso` und `.sha256`), dazu
+`TESTING.md`.
+
+## Neu in 0.1.0-beta.13
+
+- **Taskleiste alltagstauglich, ruhig und flach wie Windows 10.**
+  - **Fenster-Vorschau beim Drueberfahren.** Faehrt der Zeiger ueber eine
+    Schaltflaeche der Taskleiste, erscheint direkt darueber ein flaches
+    Panel mit Miniaturansicht des Fensters (Bildschirmkarte mit
+    Fensterrechteck, Titelleiste, Rahmen), Titel und Zustand (`Aktiv`,
+    `Offen`, `Minimiert`). Ein Klick auf die Vorschau holt das Fenster nach
+    vorn. Mehrere Fenster derselben App (die beiden Dateien-Fenster) werden
+    gruppiert: Kopfzeile `Dateien · 2 Fenster` und eine Liste mit je einer
+    Zeile pro Fenster (Miniatur, Titel, Zustand, oberstes Fenster zuerst);
+    ein Klick auf eine Zeile holt genau dieses Fenster nach vorn. Die
+    Vorschau bleibt offen, solange der Zeiger auf ihr steht, und
+    verschwindet beim Verlassen, bei Klicks und beim Oeffnen von Menues.
+    Bei Taskleiste oben erscheint das Panel unter der oberen Leiste.
+  - **Rechtsklick auf eine Schaltflaeche.** Kleines Kontextmenue mit
+    `Oeffnen`, `Minimieren`, `Maximieren` und `Schliessen` (Maximieren
+    wechselt zwischen Vollbild und vorheriger Groesse; Protokoll
+    `valeos: win ctx max id=... on=...`). Esc schliesst das Menue.
+  - **Rechtsklick auf die freie Flaeche der Taskleiste.** Menue mit
+    `Task-Manager oeffnen`, `Taskleisten-Einstellungen` (oeffnet die
+    Einstellungen auf dem Reiter Darstellung, Protokoll
+    `valeos: taskbar settings`) und `Anheften von Apps` (Hinweis-Toast
+    „Anheften von Apps folgt in einem spaeteren Stueck.“, Protokoll
+    `valeos: pin hint`; Anheften selbst kommt spaeter).
+  - **Task-Manager.** Neues Fenster `Task-Manager` mit Laufzeit und
+    Speicher aus `/proc/uptime` und `/proc/meminfo`, Liste aller offenen
+    Fenster mit Zustand (`aktiv`, `offen`, `minimiert`) und Knopf
+    `Oeffnen` je Zeile sowie `Aktualisieren`; Protokoll
+    `valeos: taskmgr open`.
+  - **Zustaende nur in Bernstein und Grau.** Jede Fensterschaltflaeche traegt
+    einen flachen Zustandsbalken am unteren Rand: aktives Fenster mit
+    Bernstein-Rahmen, Bernstein-Symbol und vollem Bernstein-Balken; offenes
+    Fenster mit hellem Text und grauem Balken; minimiertes Fenster gedämpft
+    (grauer Text, dunkler Balken, flacher Hintergrund). Keine weiteren
+    Farben.
+  - **Uhr und Datum** bleiben rechts in der Taskleiste bzw. oberen Leiste;
+    ein Klick oeffnet den Kalender wie bisher. Nichts Neues zu speichern:
+    die Taskleiste nutzt weiter `taskbar_top` und `taskbar_size` aus
+    `/etc/valeos/settings.conf`.
+
+## Enthalten aus 0.1.0-beta.12
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz

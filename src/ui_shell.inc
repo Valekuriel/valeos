@@ -287,7 +287,8 @@ static void ctx_backdrop_cb(lv_event_t *e) {
 /* Actions used by the desktop context menu and the window (taskbar) menu. */
 enum {
     CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL,
-    CTX_WIN_MIN = 10, CTX_WIN_RESTORE, CTX_WIN_CLOSE
+    CTX_WIN_OPEN = 10, CTX_WIN_MIN, CTX_WIN_MAX, CTX_WIN_RESTORE, CTX_WIN_CLOSE,
+    CTX_TB_TASKS = 16, CTX_TB_SETTINGS, CTX_TB_HINT
 };
 static void ctx_run(int action, int wid) {
     context_close();
@@ -302,9 +303,32 @@ static void ctx_run(int action, int wid) {
         preview_hide();
         windows_sync();
         update_focus_for_input();
-    } else if (action == CTX_WIN_MIN) window_minimize(wid);
-    else if (action == CTX_WIN_RESTORE) focus_window(wid);
+    } else if (action == CTX_WIN_OPEN || action == CTX_WIN_RESTORE) {
+        focus_window(wid);
+        if (wm.w[WIN_TASKS].exists) render_window(WIN_TASKS);
+    }
+    else if (action == CTX_WIN_MIN) window_minimize(wid);
+    else if (action == CTX_WIN_MAX) {
+        if (wid >= 0 && wid < WIN_COUNT && wm.w[wid].exists) {
+            fprintf(stderr, "valeos: win ctx max id=%d on=%d\n", wid,
+                    !(wm.w[wid].maximized || wm.w[wid].snap != 0));
+            fflush(stderr);
+            window_snap(wid, (wm.w[wid].maximized || wm.w[wid].snap != 0) ? UI_SNAP_NONE : UI_SNAP_MAX);
+        }
+    }
     else if (action == CTX_WIN_CLOSE) close_window(wid);
+    else if (action == CTX_TB_TASKS) open_task_manager();
+    else if (action == CTX_TB_SETTINGS) {
+        settings_tab = ST_LOOK;
+        open_app(APP_SETTINGS);
+        fprintf(stderr, "valeos: taskbar settings\n");
+        fflush(stderr);
+    }
+    else if (action == CTX_TB_HINT) {
+        toast_show("Anheften von Apps folgt in einem spaeteren Stueck.", 1);
+        fprintf(stderr, "valeos: pin hint\n");
+        fflush(stderr);
+    }
     /* Settings, network and start search menus (0.1.0-beta.8). */
     else if (action == CTX_SET_APPLY) settings_apply_cb(NULL);
     else if (action == CTX_SET_REVERT) settings_back_cb(NULL);
@@ -509,8 +533,17 @@ static void context_open(int x, int y) {
     int tid = taskbar_hit(x, y);
     if (tid >= 0 && wm.w[tid].exists) {
         ctx_win_id = tid;
-        const int actions[3] = { CTX_WIN_MIN, CTX_WIN_RESTORE, CTX_WIN_CLOSE };
-        const char *labels[3] = { "Minimieren", "Wiederherstellen", "Schließen" };
+        const int actions[4] = { CTX_WIN_OPEN, CTX_WIN_MIN, CTX_WIN_MAX, CTX_WIN_CLOSE };
+        const char *labels[4] = { "Öffnen", "Minimieren", "Maximieren", "Schließen" };
+        context_popup(x, y, actions, labels, 4);
+        return;
+    }
+    /* Free taskbar area: task manager, taskbar settings, pin hint. */
+    int in_taskbar = settings.taskbar_top ? (y < TASK_H) : (y >= TASK_Y);
+    if (in_taskbar) {
+        ctx_win_id = -1;
+        const int actions[3] = { CTX_TB_TASKS, CTX_TB_SETTINGS, CTX_TB_HINT };
+        const char *labels[3] = { "Task-Manager öffnen", "Taskleisten-Einstellungen", "Anheften von Apps" };
         context_popup(x, y, actions, labels, 3);
         return;
     }

@@ -557,6 +557,45 @@ const char *ui_month_name(int month, int lang) {
     return lang ? en[month - 1] : de[month - 1];
 }
 
+/* ---------- 0.1.0-beta.13: taskbar grouping, state flags, preview place ---------- */
+int ui_win_group(int win_id, int files_id, int files2_id) {
+    return win_id == files2_id ? files_id : win_id;
+}
+
+int ui_task_group(const UiWinMan *m, int win_id, int files_id, int files2_id, int *out, int max) {
+    if (!m || !out || max <= 0) return 0;
+    if (win_id < 0 || win_id >= UI_WIN_MAX || !m->w[win_id].exists) return 0;
+    int grp = ui_win_group(win_id, files_id, files2_id);
+    int n = 0;
+    for (int k = m->nz - 1; k >= 0 && n < max; k--) {
+        int id = m->z[k];
+        if (id < 0 || id >= UI_WIN_MAX || !m->w[id].exists) continue;
+        if (ui_win_group(id, files_id, files2_id) != grp) continue;
+        out[n++] = id;
+    }
+    return n;
+}
+
+int ui_win_state_flags(const UiWinMan *m, int id) {
+    if (!m || id < 0 || id >= UI_WIN_MAX || !m->w[id].exists) return 0;
+    int f = 4;
+    if (m->active == id) f |= 1;
+    if (m->w[id].minimized) f |= 2;
+    return f;
+}
+
+void ui_preview_place(int btn_x, int btn_w, int panel_w, int panel_h, int screen_w, int screen_h,
+                      int taskbar_top, int top_h, int task_h, int *x, int *y) {
+    int px = btn_x + (btn_w - panel_w) / 2;
+    if (px < 8) px = 8;
+    if (px + panel_w > screen_w - 8) px = screen_w - 8 - panel_w;
+    if (px < 0) px = 0;
+    int py = taskbar_top ? task_h + top_h + 4 : screen_h - task_h - panel_h;
+    if (py < 0) py = 0;
+    if (x) *x = px;
+    if (y) *y = py;
+}
+
 int ui_update_notice(const char *old_version, const char *new_version, char *out, size_t out_size) {
     if (out && out_size) out[0] = 0;
     if (!old_version || !new_version || !old_version[0] || !new_version[0]) return 0;

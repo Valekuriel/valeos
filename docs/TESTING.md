@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.12)
+# ValeOS testen (0.1.0-beta.13)
 
 Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.12 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.13 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -16,6 +16,23 @@ Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
   starten/Ausschalten. Hinter dem
   Menü: dunkelgrauer Hintergrund mit flachem Raster, Desktop-Symbole links.
 - Der Mauszeiger ist als Pfeil sichtbar und folgt der Maus.
+
+## Taskleiste (0.1.0-beta.13)
+
+- Mit der Maus (ohne Klick) auf eine Fensterschaltflaeche der Taskleiste
+  fahren: Darueber erscheint die Vorschau mit Miniatur, Titel und Zustand.
+  Klick auf die Vorschau holt das Fenster nach vorn.
+- Zwei Dateien-Fenster oeffnen (Startmenue, Suche `dateien`, Enter, noch
+  einmal): Ueber der Dateien-Schaltflaeche erscheint die gruppierte Liste
+  `Dateien · 2 Fenster`; Klick auf eine Zeile holt dieses Fenster nach vorn.
+- Rechtsklick auf eine Fensterschaltflaeche: `Oeffnen`, `Minimieren`,
+  `Maximieren`, `Schliessen`.
+- Rechtsklick auf die freie Flaeche der Taskleiste: `Task-Manager oeffnen`,
+  `Taskleisten-Einstellungen` (Einstellungen, Reiter Darstellung) und
+  `Anheften von Apps` (Hinweis-Toast). Der Task-Manager zeigt Laufzeit,
+  Speicher und alle offenen Fenster mit Zustand und `Oeffnen`.
+- Zustaende: aktives Fenster bernsteinfarben (Rahmen, Symbol, Balken),
+  offenes Fenster mit grauem Balken, minimiertes Fenster gedämpft.
 
 ## Ablauf in der Oberfläche
 

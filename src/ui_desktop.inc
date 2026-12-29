@@ -3,7 +3,10 @@
  * active window, MRU) lives in `wm` (pure logic in ui_logic.c). The helpers
  * here only copy that state to the LVGL objects and route input events into
  * the state machine. */
-static lv_obj_t *preview_lbl;
+/* Window id whose preview is currently shown, -1 for none (0.1.0-beta.13). */
+static int preview_for = -1;
+/* Number of windows in the shown preview group (rebuild when it changes). */
+static int preview_n = 0;
 
 #define TASK_BTN_W 200
 #define TASK_BTN_GAP 6
@@ -17,6 +20,7 @@ static int win_app_id(int id) {
         case WIN_HELP: return APP_HELP;
         case WIN_NET: return APP_NET;
         case WIN_FILES: case WIN_FILES2: return APP_FILES;
+        case WIN_TASKS: return APP_SYSTEM;
         default: return APP_HELP;
     }
 }
@@ -31,6 +35,7 @@ static void win_title_for(int id, char *out, size_t n) {
     else if (id == WIN_NET) t = "Netzwerk";
     else if (id == WIN_FILES) t = "Dateien";
     else if (id == WIN_FILES2) t = "Dateien 2";
+    else if (id == WIN_TASKS) t = "Task-Manager";
     snprintf(out, n, "%s", t);
 }
 
@@ -115,6 +120,7 @@ static void render_window(int id) {
     else if (id == WIN_HELP) help_page(w->content);
     else if (id == WIN_NET) render_network(w->content);
     else if (id == WIN_FILES || id == WIN_FILES2) files_page(w->content, id == WIN_FILES ? 0 : 1);
+    else if (id == WIN_TASKS) render_tasks(w->content);
     else render_store(w->content);
     wm_apply_rect(id);
     update_focus_for_input();
@@ -400,15 +406,25 @@ static void create_window(int id) {
     lv_obj_add_event_cb(w->task_btn, taskbar_btn_cb, LV_EVENT_CLICKED, (void *)(intptr_t)id);
     w->task_icon = make_app_icon_obj(w->task_btn, win_app_id(id), 8, 8, 20, C_MUTED);
     w->task_lbl = make_label(w->task_btn, "", 36, 9, TASK_BTN_W - 44, 0, C_TEXT, &valeos_font_14);
+    /* State bar at the bottom of the taskbar button (0.1.0-beta.13): amber
+     * for the active window, grey for open windows, dark grey for minimized. */
+    w->task_mark = lv_obj_create(w->task_btn);
+    lv_obj_clear_flag(w->task_mark, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(w->task_mark, LV_OBJ_FLAG_SCROLLABLE);
+    set_style(w->task_mark, C_AMBER, C_AMBER, 0);
     wm_apply_rect(id);
     update_chrome();
 }
 
-/* Active = amber border and amber icon; minimized = muted and flat. */
+/* Active = amber border, amber icon and amber state bar; open = text colour
+ * and grey bar; minimized = muted text, flat panel and dark grey bar. Only
+ * amber and grey, no other colours (0.1.0-beta.13). */
 static void style_taskbar_btn(int id) {
     AppWin *w = &wins[id];
-    int act = wm.active == id;
-    int min = wm.w[id].minimized;
+    int flags = ui_win_state_flags(&wm, id);
+    int act = (flags & 1) != 0;
+    int min = (flags & 2) != 0;
+    int open = flags != 0;
     uint32_t base = act ? PAL_TASK_ACT : (min ? C_PANEL : C_BG);
     uint32_t txt = act ? C_TEXT : (min ? PAL_MUTED_MIN : C_TEXT);
     uint32_t ico = act ? C_AMBER : (min ? PAL_ICON_MIN : C_MUTED);
@@ -420,6 +436,15 @@ static void style_taskbar_btn(int id) {
     lv_obj_set_style_bg_color(w->task_btn, lv_color_hex(PAL_TASK_PRESS), LV_STATE_PRESSED);
     if (w->task_lbl) lv_obj_set_style_text_color(w->task_lbl, lv_color_hex(txt), 0);
     if (w->task_icon) icon_recolor(w->task_icon, ico);
+    if (w->task_mark) {
+        int bw = lv_obj_get_width(w->task_btn);
+        uint32_t bar = act ? C_AMBER : (min ? C_DARK : C_MUTED);
+        lv_obj_set_pos(w->task_mark, act ? 4 : 10, 31);
+        lv_obj_set_size(w->task_mark, bw - (act ? 8 : 20) > 8 ? bw - (act ? 8 : 20) : 8, 3);
+        lv_obj_set_style_bg_color(w->task_mark, lv_color_hex(bar), 0);
+        lv_obj_set_style_border_color(w->task_mark, lv_color_hex(bar), 0);
+        lv_obj_set_style_bg_opa(w->task_mark, open ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    }
 }
 
 /* Active window: a lighter title bar with an accent border; inactive windows
@@ -454,8 +479,8 @@ static void update_chrome(void) {
         if (w->task_lbl) lv_obj_set_width(w->task_lbl, bw - 44 > 20 ? bw - 44 : 20);
         char title[48];
         win_title_for(id, title, sizeof(title));
-        if (w->task_lbl) lv_label_set_text(w->task_lbl, title);
         if (w->title_lbl) lv_label_set_text(w->title_lbl, title);
+        if (w->task_lbl) lv_label_set_text(w->task_lbl, title);
         style_taskbar_btn(id);
         style_titlebar(id);
         slot++;
@@ -479,33 +504,150 @@ static void update_chrome(void) {
 }
 
 static void preview_hide(void) {
+    preview_for = -1;
     if (win_preview) lv_obj_add_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
 }
 
+/* Click on a preview (single window or one row of a group): bring the
+ * window to the front and close the preview. */
+static void preview_row_cb(lv_event_t *e) {
+    int id = (int)(intptr_t)lv_event_get_user_data(e);
+    if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    focus_window(id);
+    if (wm.w[WIN_TASKS].exists) render_window(WIN_TASKS);
+}
+
+/* Mini map of the screen with the window rectangle drawn in. */
+static void preview_thumb(lv_obj_t *parent, int x, int y, int id, int w, int h) {
+    lv_obj_t *frame = lv_obj_create(parent);
+    lv_obj_set_pos(frame, x, y);
+    lv_obj_set_size(frame, w, h);
+    set_style(frame, C_BG, C_LINE, 1);
+    lv_obj_clear_flag(frame, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(frame, LV_OBJ_FLAG_CLICKABLE);
+    UiRect *r = &wm.w[id].cur;
+    int iw = w - 2, ih = h - 2;
+    int mx = r->x * iw / (W > 0 ? W : 1);
+    int my = r->y * ih / (H > 0 ? H : 1);
+    int mw = r->w * iw / (W > 0 ? W : 1);
+    int mh = r->h * ih / (H > 0 ? H : 1);
+    if (mw < 8) mw = 8;
+    if (mh < 6) mh = 6;
+    if (mx + mw > iw) mx = iw - mw;
+    if (my + mh > ih) my = ih - mh;
+    if (mx < 0) mx = 0;
+    if (my < 0) my = 0;
+    int min = wm.w[id].minimized;
+    lv_obj_t *mini = lv_obj_create(frame);
+    lv_obj_set_pos(mini, mx, my);
+    lv_obj_set_size(mini, mw, mh);
+    set_style(mini, PAL_TITLE_INACT, min ? C_MUTED : C_AMBER, 1);
+    lv_obj_clear_flag(mini, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(mini, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *bar = lv_obj_create(mini);
+    lv_obj_set_pos(bar, 1, 1);
+    lv_obj_set_size(bar, mw - 2 > 4 ? mw - 2 : 4, 5);
+    set_style(bar, min ? C_MUTED : C_AMBER, min ? C_MUTED : C_AMBER, 0);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+/* Build and show the preview panel for the group of `id`. One window: mini
+ * map, title and state; several windows of the same app (two Files windows):
+ * header and one clickable row per window, top of the z-order first. */
+static void preview_show_for(int id) {
+    if (!win_preview) return;
+    if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) { preview_hide(); return; }
+    int grp[WIN_COUNT];
+    int n = ui_task_group(&wm, id, WIN_FILES, WIN_FILES2, grp, WIN_COUNT);
+    if (n <= 0) { preview_hide(); return; }
+    if (preview_for == id && preview_n == n && !lv_obj_has_flag(win_preview, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_clean(win_preview);
+    const int pw = 268;
+    int ph = 172;
+    if (n == 1) {
+        int wid = grp[0];
+        preview_thumb(win_preview, 12, 10, wid, pw - 24, 92);
+        char title[48];
+        win_title_for(wid, title, sizeof(title));
+        make_label(win_preview, title, 12, 110, pw - 24, 0, C_TEXT, &valeos_font_16);
+        int flags = ui_win_state_flags(&wm, wid);
+        const char *st = (flags & 2) ? "Minimiert" : ((flags & 1) ? "Aktiv" : "Offen");
+        make_label(win_preview, st, 12, 136, pw - 24, 0, C_MUTED, &valeos_font_14);
+        lv_obj_t *hit = lv_btn_create(win_preview);
+        lv_obj_set_pos(hit, 0, 0);
+        lv_obj_set_size(hit, pw, ph);
+        lv_obj_set_style_bg_opa(hit, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(hit, 0, 0);
+        lv_obj_clear_flag(hit, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(hit, preview_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)wid);
+    } else {
+        const int row_w = pw - 24, row_h = 58;
+        char head[96], first[48];
+        win_title_for(grp[0], first, sizeof(first));
+        snprintf(head, sizeof(head), "%s  ·  %d Fenster", first, n);
+        make_label(win_preview, head, 12, 10, pw - 24, 0, C_TEXT, &valeos_font_16);
+        for (int i = 0; i < n; i++) {
+            int wid = grp[i];
+            lv_obj_t *row = lv_btn_create(win_preview);
+            lv_obj_set_pos(row, 12, 38 + i * (row_h + 6));
+            lv_obj_set_size(row, row_w, row_h);
+            set_style(row, C_BG, C_LINE, 1);
+            lv_obj_set_style_bg_color(row, lv_color_hex(PAL_TASK_HOVER), LV_STATE_HOVERED);
+            lv_obj_set_style_border_color(row, lv_color_hex(C_AMBER), LV_STATE_HOVERED);
+            lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+            preview_thumb(row, 8, 9, wid, 72, 40);
+            char title[48];
+            win_title_for(wid, title, sizeof(title));
+            make_label(row, title, 88, 10, row_w - 96, 0, C_TEXT, &valeos_font_14);
+            int flags = ui_win_state_flags(&wm, wid);
+            const char *st = (flags & 2) ? "Minimiert" : ((flags & 1) ? "Aktiv" : "Offen");
+            make_label(row, st, 88, 32, row_w - 96, 0, C_MUTED, &valeos_font_14);
+            lv_obj_add_event_cb(row, preview_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)wid);
+        }
+        ph = 38 + n * (row_h + 6) + 2;
+    }
+    lv_obj_set_size(win_preview, pw, ph);
+    int bx = wins[id].task_btn ? lv_obj_get_x(wins[id].task_btn) : 96;
+    int bw = wins[id].task_btn ? lv_obj_get_width(wins[id].task_btn) : TASK_BTN_W;
+    int px, py;
+    ui_preview_place(bx, bw, pw, ph, W, H, settings.taskbar_top, TOP_H, TASK_H, &px, &py);
+    lv_obj_set_pos(win_preview, px, py);
+    lv_obj_clear_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(win_preview);
+    preview_for = id;
+    preview_n = n;
+}
+
+/* Hover over a taskbar window button opens its preview. The preview stays
+ * while the pointer is on it (or on the short way between the taskbar and the
+ * panel when the taskbar is on top), so its rows can be clicked. */
 static void preview_update(void) {
-    if (!win_preview || !preview_lbl) return;
-    if (lock_is_active() || start_open || context_is_open || alt_tab.open || !hover_obj) { preview_hide(); return; }
-    lv_obj_t *o = hover_obj;
-    while (o && o != taskbar) {
-        int found = -1;
-        for (int i = 0; i < WIN_COUNT; i++) {
-            if (wm.w[i].exists && wins[i].task_btn == o) { found = i; break; }
+    if (!win_preview) return;
+    if (lock_is_active() || start_open || context_is_open || alt_tab.open) { preview_hide(); return; }
+    int hit = taskbar_hit(pointer_x, pointer_y);
+    if (hit < 0 && hover_obj) {
+        lv_obj_t *o = hover_obj;
+        while (o && o != taskbar) {
+            for (int i = 0; i < WIN_COUNT; i++) {
+                if (wm.w[i].exists && wins[i].task_btn == o) { hit = i; break; }
+            }
+            if (hit >= 0) break;
+            o = lv_obj_get_parent(o);
         }
-        if (found >= 0) {
-            char title[48], line[128];
-            win_title_for(found, title, sizeof(title));
-            snprintf(line, sizeof(line), "%s  ·  %s", title,
-                     wm.w[found].minimized ? "minimiert" : (wm.active == found ? "aktiv" : "offen"));
-            lv_label_set_text(preview_lbl, line);
-            int px = lv_obj_get_x(wins[found].task_btn) - 8;
-            if (px + 260 > W) px = W - 260;
-            lv_obj_set_pos(win_preview, px, TASK_Y - 40);
-            lv_obj_set_width(win_preview, 248);
-            lv_obj_clear_flag(win_preview, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_move_foreground(win_preview);
-            return;
+    }
+    if (hit >= 0 && wm.w[hit].exists) { preview_show_for(hit); return; }
+    if (preview_for >= 0 && wm.w[preview_for].exists && !lv_obj_has_flag(win_preview, LV_OBJ_FLAG_HIDDEN)) {
+        int px = lv_obj_get_x(win_preview), py = lv_obj_get_y(win_preview);
+        int pw2 = lv_obj_get_width(win_preview), ph2 = lv_obj_get_height(win_preview);
+        if (pointer_x >= px && pointer_x < px + pw2 && pointer_y >= py && pointer_y < py + ph2) return;
+        if (pointer_x >= px && pointer_x < px + pw2) {
+            if (settings.taskbar_top) {
+                if (pointer_y >= TASK_H && pointer_y <= py + 2) return;
+            } else if (pointer_y >= py + ph2 && pointer_y <= TASK_Y + 2) {
+                return;
+            }
         }
-        o = lv_obj_get_parent(o);
     }
     preview_hide();
 }
@@ -591,6 +733,18 @@ static void update_focus_for_input(void) {
         return;
     }
     kb_focus = NULL;
+}
+
+/* Open (or focus) the task manager window (0.1.0-beta.13). */
+static void open_task_manager(void) {
+    if (lock_is_active()) return;
+    top_panels_close();
+    if (!wm.w[WIN_TASKS].exists) create_window(WIN_TASKS);
+    focus_window(WIN_TASKS);
+    render_window(WIN_TASKS);
+    fprintf(stderr, "valeos: taskmgr open\n");
+    fflush(stderr);
+    update_chrome();
 }
 
 static void open_app(int app) {

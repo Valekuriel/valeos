@@ -539,6 +539,71 @@ static void render_store(lv_obj_t *c) {
 }
 
 
+/* ---------- task manager (0.1.0-beta.13) ---------- */
+static void taskmgr_refresh_cb(lv_event_t *e) {
+    (void)e;
+    render_window(WIN_TASKS);
+}
+
+static void taskmgr_row_cb(lv_event_t *e) {
+    int id = (int)(intptr_t)lv_event_get_user_data(e);
+    if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    focus_window(id);
+    if (wm.w[WIN_TASKS].exists) render_window(WIN_TASKS);
+}
+
+static void render_tasks(lv_obj_t *c) {
+    make_label(c, "Task-Manager", 24, 22, CW - 200, 0, C_TEXT, &valeos_font_28);
+    make_btn(c, "Aktualisieren", CW - 180, 16, 156, 36, 0, taskmgr_refresh_cb, NULL);
+    double up_s = 0;
+    FILE *f = fopen("/proc/uptime", "r");
+    if (f) {
+        if (fscanf(f, "%lf", &up_s) != 1) up_s = 0;
+        fclose(f);
+    }
+    long mem_total = 0, mem_avail = 0;
+    char line[128];
+    f = fopen("/proc/meminfo", "r");
+    if (f) {
+        while (fgets(line, sizeof(line), f)) {
+            long kb;
+            if (sscanf(line, "MemTotal: %ld kB", &kb) == 1) mem_total = kb;
+            else if (sscanf(line, "MemAvailable: %ld kB", &kb) == 1) mem_avail = kb;
+        }
+        fclose(f);
+    }
+    if (mem_avail <= 0) mem_avail = mem_total;
+    int up = (int)up_s;
+    char info[192];
+    snprintf(info, sizeof(info), "Laufzeit %d:%02d:%02d   ·   Speicher %ld MB frei von %ld MB",
+             up / 3600, (up / 60) % 60, up % 60, (mem_total - mem_avail) / 1024, mem_total / 1024);
+    make_label(c, info, 24, 72, CW - 48, 0, C_MUTED, &valeos_font_16);
+    make_label(c, "Offene Fenster", 24, 106, CW - 48, 0, C_TEXT, &valeos_font_20);
+    int shown = 0;
+    for (int i = 0; i < WIN_COUNT; i++) {
+        if (i == WIN_TASKS || !wm.w[i].exists) continue;
+        int y = 142 + shown * 50;
+        if (y + 46 > CH - 10) break;
+        lv_obj_t *row = lv_obj_create(c);
+        lv_obj_set_pos(row, 24, y);
+        lv_obj_set_size(row, CW - 48, 42);
+        set_style(row, C_PANEL, C_LINE, 1);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        int flags = ui_win_state_flags(&wm, i);
+        int act = (flags & 1) != 0, min = (flags & 2) != 0;
+        make_app_icon_obj(row, win_app_id(i), 10, 9, 24, act ? C_AMBER : (min ? PAL_ICON_MIN : C_MUTED));
+        char title[48];
+        win_title_for(i, title, sizeof(title));
+        make_label(row, title, 46, 11, CW - 48 - 46 - 120, 0, min ? PAL_MUTED_MIN : C_TEXT, &valeos_font_16);
+        make_label(row, min ? "minimiert" : (act ? "aktiv" : "offen"), CW - 48 - 210, 12, 100, 0,
+                   act ? C_AMBER : C_MUTED, &valeos_font_14);
+        make_btn(row, "Öffnen", CW - 48 - 114, 5, 104, 32, 0, taskmgr_row_cb, (void *)(intptr_t)i);
+        shown++;
+    }
+    if (shown == 0) make_label(c, "Keine offenen Fenster.", 24, 148, CW - 48, 0, C_MUTED, &valeos_font_16);
+}
+
 /* ---------- network status (display only) ---------- */
 static void net_refresh_cb(lv_event_t *e) {
     (void)e;
