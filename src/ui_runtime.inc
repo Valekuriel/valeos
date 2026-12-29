@@ -57,6 +57,9 @@ static void keyboard_key(uint32_t code, int shift) {
         return;
     }
     if (!kb_focus) return;
+    /* An open context menu takes no typing (0.1.0-beta.9): letters must not
+     * change the start search query behind the popup. */
+    if (context_is_open) return;
     if (code == KEY_BACKSPACE) {
         const char *cur = lv_textarea_get_text(kb_focus);
         char buf[128];
@@ -145,7 +148,14 @@ static void read_evdev(void) {
                 if (ev.code == REL_X) pointer_x += ev.value;
                 else if (ev.code == REL_Y) pointer_y += ev.value;
                 else if (ev.code == REL_WHEEL) {
-                    if (start_open && start_scroll) lv_obj_scroll_by(start_scroll, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
+                    /* Start menu: scroll the visible list - the result list
+                     * while searching, else the tile area (0.1.0-beta.9). */
+                    lv_obj_t *sc = NULL;
+                    if (start_open) {
+                        if (start_results && !lv_obj_has_flag(start_results, LV_OBJ_FLAG_HIDDEN)) sc = start_results;
+                        else if (start_scroll) sc = start_scroll;
+                    }
+                    if (sc) lv_obj_scroll_by(sc, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
                     else files_view_wheel(ev.value > 0 ? -1 : 1);
                 }
             } else if (ev.type == EV_KEY) {

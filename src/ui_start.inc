@@ -54,11 +54,16 @@ static void start_layout_tiles(void) {
         if (n == 0) {
             make_label(start_results, "Keine Programme oder Einstellungen gefunden.", 24, 12, START_W - 48, 0,
                        C_MUTED, &valeos_font_16);
+        } else {
+            /* Flat hit counter above the result list (0.1.0-beta.9). */
+            char cnt[48];
+            snprintf(cnt, sizeof(cnt), "%d Treffer", n);
+            make_label(start_results, cnt, 24, 2, START_W - 48, 0, C_MUTED, &valeos_font_14);
         }
         for (int i = 0; i < n; i++) {
             const StartItem *it = &start_items[idx[i]];
             lv_obj_t *b = lv_btn_create(start_results);
-            lv_obj_set_pos(b, 24, i * 68);
+            lv_obj_set_pos(b, 24, 30 + i * 68);
             lv_obj_set_size(b, START_W - 48, 60);
             style_button(b, C_BG, C_LINE, C_HOVER);
             lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);

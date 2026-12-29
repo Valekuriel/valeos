@@ -300,8 +300,10 @@ static void ctx_run(int action, int wid) {
     else if (action == CTX_SET_CLOSE || action == CTX_NET_CLOSE) close_window(wid);
     else if (action == CTX_NET_REFRESH) render_window(WIN_NET);
     else if (action == CTX_SEARCH_OPEN) {
+        /* Only open something that exists: the selected hit, else the first hit
+         * of a non-empty query. No hits or no selection: the menu just closes. */
         if (start_sel >= 0 && start_sel < start_visible_n) start_activate_item(start_visible[start_sel]);
-        else start_activate_first();
+        else if (start_searching() && start_visible_n > 0) start_activate_item(start_visible[0]);
     } else if (action == CTX_SEARCH_CLEAR) {
         if (search_ta) lv_textarea_set_text(search_ta, "");
         start_update_filter();
@@ -364,6 +366,9 @@ static void context_close(void) {
     ctx_win_id = -1;
     focus_clear();
     update_chrome();
+    /* Give the keyboard focus back to the text field that opened the menu
+     * (Files search field, start search); no-op elsewhere. */
+    update_focus_for_input();
 }
 
 /* Build a floating menu with the given actions at (x, y), clamped to the work area. */
@@ -378,11 +383,13 @@ static void context_popup(int x, int y, const int *actions, const char **labels,
     lv_obj_add_flag(ctx_backdrop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(ctx_backdrop, ctx_backdrop_cb, LV_EVENT_CLICKED, NULL);
 
+    if (n > CTX_MAX_ITEMS) n = CTX_MAX_ITEMS;
     int mw = 248, mh = 8 + n * 42;
     int mx = x, my = y;
-    /* Keep the menu fully on screen also in narrow windows (0.1.0-beta.8). */
-    ui_ctx_place(x, y, mw, mh, W, TASK_Y, WORK_TOP, &mx, &my);
-    if (n > CTX_MAX_ITEMS) n = CTX_MAX_ITEMS;
+    /* Keep the menu fully on screen also in narrow windows (0.1.0-beta.8).
+     * With the taskbar at the top the bottom limit is the screen edge. */
+    int bottom = settings.taskbar_top ? H : TASK_Y;
+    ui_ctx_place(x, y, mw, mh, W, bottom, WORK_TOP, &mx, &my);
     fprintf(stderr, "valeos: ctx popup n=%d x=%d y=%d w=%d h=%d right=%d bottom=%d\n",
             n, mx, my, mw, mh, mx + mw, my + mh);
     fflush(stderr);
@@ -435,7 +442,12 @@ static int window_ctx_keyboard(void) {
     int id = wm.active;
     if (id != WIN_SETTINGS && id != WIN_NET) return 0;
     if (!wm.w[id].exists || wm.w[id].minimized || !wins[id].content) return 0;
-    if (kb_focus && lv_obj_is_valid(kb_focus)) return 0;
+    if (kb_focus && lv_obj_is_valid(kb_focus)) {
+        /* A focused text field would swallow the menu key; Settings text
+         * fields take no physical typing, so drop the focus and open the menu. */
+        lv_obj_clear_state(kb_focus, LV_STATE_FOCUSED);
+        kb_focus = NULL;
+    }
     UiRect r = wm.w[id].cur;
     window_ctx_popup(id, r.x + r.w - 200, r.y + TITLE_H + 8);
     fprintf(stderr, "valeos: win ctx key win=%d items=%d\n", id, id == WIN_SETTINGS ? 3 : 2);
@@ -659,8 +671,8 @@ static int shell_key_event(uint32_t code, int value) {
         if (fid >= 0 && kb_focus) {
             FilesWin *f = fid == WIN_FILES ? &flw[0] : &flw[1];
             if (kb_focus == f->ta_search && f->view == 0 && !f->dialog_mode) {
+                /* kb_which stays 2 so closing the menu gives the focus back. */
                 kb_focus = NULL;
-                f->kb_which = 0;
                 if (files_ctx_keyboard(fid)) return 1;
             }
         }
@@ -688,6 +700,11 @@ static int shell_key_event(uint32_t code, int value) {
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }
         if (files_key_esc()) return 1;
+        if (kb_focus && wm.active == WIN_SETTINGS && lv_obj_is_valid(kb_focus)) {
+            lv_obj_clear_state(kb_focus, LV_STATE_FOCUSED);
+            kb_focus = NULL;
+            return 1;
+        }
         if (key_focus) { focus_clear(); update_focus_for_input(); return 1; }
         return 0;
     }
