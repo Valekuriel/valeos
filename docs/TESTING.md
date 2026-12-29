@@ -401,10 +401,11 @@ Der E2E-Lauf prüft auf dem Live-System:
   `Übung (Größe) mit einem sehr langen Namen für die Ablage` anlegen
   (`z37-long-folder.png`), Suche `ung (` (`hits=1`, `z38-search-special.png`),
   Suche leeren (`q="" hits=5`), Ordner oeffnen (`z40-long-open.png`), in den
-  Papierkorb (`z41-trash-long.png`) und leeren. Sehr viele Eintraege: ein
-  Systemordner mit mehr als 512 Eintraegen (z. B. `/usr/lib`; `valeos: files
-  list n=512 trunc=1`, Hinweis unter der Liste, `z43-many-files.png`), `Ende`
-  springt ans Listenende (`z44-many-files-end.png`), `Start`, Fenster
+  Papierkorb (`z41-trash-long.png`) und leeren. Sehr viele Eintraege: der
+  erste Systemordner mit mindestens 300 Eintraegen (auf der Live-ISO
+  `/usr/bin` mit 320; `valeos: files list n=320 trunc=0`,
+  `z43-many-files.png`), `Ende` springt ans Listenende mit Zebra-Zeilen
+  (`z44-many-files-end.png`), `Start` (`z45-home-again.png`), Fenster
   schliessen (`z46-desktop.png`). Dazu die Unit-Tests in
   `tests/test_ui_logic_059.inc` und die sichtbaren Aenderungen (Sortierbalken,
   Einrast-Rahmen, Bernstein-Status der Zwischenablage).

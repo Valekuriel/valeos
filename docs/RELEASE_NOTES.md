@@ -13,20 +13,22 @@ dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
 
 - **Bug-Sweep ueber die beta.9-Stellen und neue Ecken.**
   - Tastatur: Umlaute und scharfes S fehlten in der Zeichentabelle (`ä ö ü ß`,
-    auch gross); damit lassen sich Namen mit Umlauten, Leerzeichen und
-    Klammern tippen (E2E `z34`-`z39`).
+    auch gross); sie werden jetzt als UTF-8 getippt, damit die Schrift sie
+    zeigt. Damit lassen sich Namen mit Umlauten, Leerzeichen und Klammern
+    tippen (E2E `z36`-`z40`).
   - Umbenennen auf den unveraenderten Namen meldete "Schon vorhanden"; jetzt
     bleibt die Datei ruhig liegen. Zu lange Namen (ueber 99 Zeichen) bekommen
     eine eigene Meldung statt der allgemeinen "Name ungueltig".
-  - Dateien-Liste: Ordner mit mehr als 512 Eintraegen sagen das jetzt unter
-    der Liste ("Nur die ersten 512 Eintraege werden angezeigt."), Log
-    `valeos: files list n=... trunc=...` (E2E `z41`-`z43`, Zebra-Zeilen am
-    Listenende).
+  - Dateien-Liste: Sie zeigt hoechstens 512 Zeilen und sagt darunter, wenn
+    mehr da sind ("Nur die ersten 512 Eintraege werden angezeigt."), Log
+    `valeos: files list n=... trunc=...`. Die E2E prueft eine lange Liste
+    (`/usr/bin`, 320 Eintraege, `valeos: files list n=320 trunc=0`) bis zum
+    Listenende mit Zebra-Zeilen (`z43`, `z44`).
   - Mausrad scrollt jetzt auch die Dateiliste; Leerer Papierkorb heisst
     "Der Papierkorb ist leer."
   - Dialoge: Esc schliesst jede Rueckfrage ohne Aenderung (Log
     `valeos: files dialog cancel mode=...`), Enter bestaetigt die
-    Rueckfrage "Ja, loeschen" / "Ja, leeren" (E2E `z13`-`z15`, `z27`-`z29`).
+    Rueckfrage "Ja, loeschen" / "Ja, leeren" (E2E `z15`-`z17`, `z29`-`z31`).
   - Kopieren abbrechen: Esc leert eine gefuellte Zwischenablage
     ("Kopieren abgebrochen", Log `valeos: files clip clear cut=...`); waehrend
     eines laufenden Kopierens/Verschiebens bricht Esc ab, raeumt die
@@ -36,6 +38,11 @@ dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
     Ziehen an den linken, rechten und oberen Rand sind jetzt mit Logs
     (`valeos: win focus id=...`, `valeos: win snap id=... edge=...`) und E2E
     `z02`-`z13` abgesichert.
+  - Absturz behoben: Wurde das Objekt unter dem Mauszeiger geloescht (z. B.
+    der Neuaufbau des Benachrichtigungszentrums nach "Nicht stoeren"), zeigte
+    der Hover-Zustand auf freigegebenen Speicher. Die Mausbewegung danach
+    konnte die Oberflaeche abstuerzen lassen; jetzt wird der Zeiger beim
+    Loeschen zurueckgesetzt.
 - **Kleine Verbesserungen der Oberflaeche.**
   - Dateiliste: Die Spalte, nach der sortiert wird, traegt einen flachen
     bernsteinfarbenen Balken unter der Beschriftung.
@@ -80,6 +87,11 @@ dieses Releases (`valeos-0.1.0-beta.10-amd64.iso` und `.sha256`), dazu
     die ausgeblendete Kachelflaeche).
   - Dateien-Suche: jede Taste loest nur noch einen Suchlauf aus, und das
     Suchfeld nutzt bis zu 120 Zeichen.
+  - Absturz behoben: Wurde das Objekt unter dem Mauszeiger geloescht (z. B.
+    der Neuaufbau des Benachrichtigungszentrums nach "Nicht stoeren"), zeigte
+    der Hover-Zustand auf freigegebenen Speicher. Die Mausbewegung danach
+    konnte die Oberflaeche abstuerzen lassen; jetzt wird der Zeiger beim
+    Loeschen zurueckgesetzt.
 - **Kleine Verbesserungen der Oberflaeche.**
   - Aktives Fenster: Die Titelleiste ist heller und traegt einen Rand in der
     Akzentfarbe; inaktive Fenster sind gedaempft.
