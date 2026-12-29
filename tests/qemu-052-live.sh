@@ -589,3 +589,84 @@ python3 tests/qemu_actions.py key backspace; sleep 1.2
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/x37-desktop.png"
 fail_if_same "$D/x36-files-search-none.png" "$D/x37-desktop.png" "close button returns to the desktop"
+
+# ==== 0.1.0-beta.9 ====
+# Settings with the taskbar at the top: the keyboard context menu keeps its
+# anchor near the top of the window (y=120) instead of jumping to the work
+# area top. Then the taskbar goes back to the bottom.
+python3 tests/qemu_actions.py dblclick 66 273; sleep 2
+python3 tests/qemu_actions.py capture "$D/y01-settings.png"
+python3 tests/qemu_actions.py click 364 428; sleep 1
+python3 tests/qemu_actions.py click 914 594; sleep 1
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/y02-settings-ctx-topbar.png"
+CTX=$(grep 'valeos: ctx popup' "$D/live-serial.log" | tail -1)
+echo "$CTX" | grep -q 'n=3 ' || { echo "TOPBAR CTX NOT LOGGED"; exit 1; }
+CY=$(echo "$CTX" | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+[ -n "$CY" ] && [ "$CY" -eq 120 ] || { echo "TOPBAR CTX ANCHOR LOST: $CTX"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py click 176 428; sleep 1
+python3 tests/qemu_actions.py click 914 594; sleep 1
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/y03-desktop.png"
+# Settings text fields: only one focus border, and the menu key still opens
+# the context menu after clicking the user name field.
+python3 tests/qemu_actions.py dblclick 66 273; sleep 2
+python3 tests/qemu_actions.py click 751 172; sleep 1
+python3 tests/qemu_actions.py click 228 247; sleep 1
+python3 tests/qemu_actions.py capture "$D/y04-settings-account-field.png"
+CTX_BEFORE=$(grep -c 'valeos: win ctx key win=3' "$D/live-serial.log")
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/y05-settings-account-ctx.png"
+CTX_AFTER=$(grep -c 'valeos: win ctx key win=3' "$D/live-serial.log")
+[ "$CTX_AFTER" -gt "$CTX_BEFORE" ] || { echo "SETTINGS FIELD BLOCKS MENU KEY"; exit 1; }
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py click 87 91; sleep 2
+# Start menu, empty query: "Oeffnen" in the context menu opens nothing; the
+# start menu stays open.
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py capture "$D/y06-start-tiles.png"
+python3 tests/qemu_actions.py keydown shift; sleep 0.2
+python3 tests/qemu_actions.py key f10; sleep 0.6
+python3 tests/qemu_actions.py keyup shift; sleep 0.3
+python3 tests/qemu_actions.py capture "$D/y07-start-ctx-empty.png"
+python3 tests/qemu_actions.py key ret; sleep 1
+python3 tests/qemu_actions.py capture "$D/y08-start-stays.png"
+fail_if_same "$D/y06-start-tiles.png" "$D/y08-start-stays.png" "Oeffnen without a search hit keeps the start menu"
+python3 tests/qemu_actions.py key esc; sleep 1
+python3 tests/qemu_actions.py capture "$D/y09-desktop.png"
+# Files: a hit of the recursive search is renamed inside its subfolder.
+# Home: Bilder (0), Dokumente (1), Downloads (2), Langtext.txt (3).
+python3 tests/qemu_actions.py click 48 776; sleep 2
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type dateien; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py click 244 139; sleep 2
+python3 tests/qemu_actions.py click 952 139; sleep 1
+python3 tests/qemu_actions.py type rezept; sleep 1
+python3 tests/qemu_actions.py click 1128 139; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/y10-search-rezept.png"
+grep 'valeos: files search q="rezept"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RECURSIVE SEARCH REZEPT HIT MISSING"; exit 1; }
+python3 tests/qemu_actions.py click 300 248; sleep 1
+python3 tests/qemu_actions.py click 262 692; sleep 1
+python3 tests/qemu_actions.py capture "$D/y11-rename-dialog.png"
+for i in $(seq 1 12); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
+python3 tests/qemu_actions.py type Neu.txt; sleep 0.5
+python3 tests/qemu_actions.py capture "$D/y12-rename-typed.png"
+python3 tests/qemu_actions.py key ret; sleep 2
+python3 tests/qemu_actions.py capture "$D/y13-renamed.png"
+grep -qF 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log" || { echo "RENAME NOT NOTIFIED"; exit 1; }
+# Clear the search: the home folder still has 4 entries, so the renamed file
+# stayed in Projekte and did not move to the home folder.
+python3 tests/qemu_actions.py click 952 139; sleep 0.8
+for i in $(seq 1 8); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
+sleep 1.5
+python3 tests/qemu_actions.py capture "$D/y14-search-cleared.png"
+grep 'valeos: files search q=""' "$D/live-serial.log" | tail -1 | grep -qF 'hits=4' || { echo "RENAME MOVED THE FILE OUT OF ITS SUBFOLDER"; exit 1; }
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/y15-desktop.png"
