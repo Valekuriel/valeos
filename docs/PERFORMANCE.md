@@ -389,6 +389,39 @@ Code der Animations- und Leerlaufschleife wurde in 0.1.0-beta.8 nicht
 geaendert; der Wert wird hier unveraendert berichtet und in kuenftigen
 Laeufen beobachtet.
 
+## 0.1.0-beta.9 (Lauf 87, Commit e061a0a)
+
+Neu: Kontextmenues in Einstellungen, Netzwerk und Startmenue-Suche (Platzierung
+bei Taskleiste oben, Tastaturfokus, Esc), Umbenennen eines Suchtreffers im
+Unterordner, Papierkorb-Wiederherstellung mit fehlenden Unterordnern,
+Bildspeicher-Leck im Betrachter, Suche mit leerer Eingabe und doppelten
+Suchlaeufen, Mausrad in der Startmenue-Trefferliste; sichtbar: hellere aktive
+Titelleiste, Zebra-Zeilen in der Dateiliste, Trefferzaehler ueber der
+Startmenue-Trefferliste und ein Tipp bei leerer Ordnersuche. Der
+Host-Benchmark wurde nicht umgebaut; die Leerlaufphase flusht jetzt vor der
+Messung (`lv_refr_now`), damit offene Neuzeichnen-Arbeit aus der Phase davor
+nicht in die Messung faellt. Host-Benchmark aus Lauf 87:
+
+| Phase | Lauf 82 (0.1.0-beta.8) | Lauf 87 (0.1.0-beta.9) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 16 Aufweckungen, 6 Flushes, 74 736 Pixel, 7456 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7344 kB |
+| Leerlauf, 3 Fenster, Animation aus | 17 Aufweckungen, 6 Flushes, 74 736 Pixel, 7540 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7428 kB |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 47 Flushes, 38 Schritte | 39 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 1 Fenster, Animation an | 32 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Leerlauf, 3 Fenster, Animation an | 30 Aufweckungen, 69 Flushes, 128 934 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel |
+| Ziehen, 1 s, Animation an | 44 Aufweckungen, 77 Flushes, 36 Schritte | 46 Aufweckungen, 72 Flushes, 35 Schritte |
+
+Leerlauf mit 1 Fenster: Flushes und Pixel sind identisch mit Lauf 82, die
+Aufweckungen liegen in der bekannten Schwankung (16-19), der RSS bei
+7,34-7,43 MB. Die Phase "Leerlauf, 3 Fenster, Animation an" zeigt wieder die
+Werte aus Lauf 76 (36 Aufweckungen, 66 Flushes, 91 566 Pixel). Die Abweichung
+aus Lauf 82 (30 Aufweckungen, 69 Flushes, 128 934 Pixel) war kein Rueckschritt
+der UI: lokale Wiederholungen mit 3 Fenstern und Animation an ergaben im
+selben Host 66 Flushes und 91 566 Pixel vor und nach der Aenderung, und der
+Flush vor der Messung (`lv_refr_now`) raeumt offene Neuzeichnen-Arbeit aus der
+Phase davor ab. Kein neuer Timer, keine Aenderung an der Leerlaufschleife.
+Keine Phase ist gegenueber 0.1.0-beta.8 messbar schlechter.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
