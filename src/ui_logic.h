@@ -342,6 +342,12 @@ int ui_path_join(const char *dir, const char *name, char *out, size_t n);
  * whose stored name carries the relative path. Every segment must pass
  * ui_name_valid, and the result must stay inside dir. Returns 0, or -1. */
 int ui_path_join_rel(const char *dir, const char *rel, char *out, size_t n);
+
+/* Target path for renaming an entry of a listing (0.1.0-beta.9). old_name is
+ * the name as shown in the list; a hit of the recursive search carries a
+ * relative name ("Projekte/Datei"), so the new name stays in that subfolder.
+ * Returns 0, or -1 for an invalid name or a result that is too long. */
+int ui_rename_target(const char *dir, const char *old_name, const char *new_name, char *out, size_t n);
 /* Drag and drop decision for dropping entries from src_dir into dst_dir:
  * 0 = same folder (nothing happens), 1 = move, 2 = copy (copy != 0),
  * -1 = invalid input. out_dir (size n) gets the normalized destination. */

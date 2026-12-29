@@ -217,6 +217,20 @@ int ui_path_join_rel(const char *dir, const char *rel, char *out, size_t n) {
     return 0;
 }
 
+int ui_rename_target(const char *dir, const char *old_name, const char *new_name, char *out, size_t n) {
+    if (!dir || !old_name || !new_name || !out || n == 0 || !ui_name_valid(new_name)) return -1;
+    char path[1024];
+    if (ui_path_join_rel(dir, old_name, path, sizeof(path)) != 0) return -1;
+    char *sl = strrchr(path, '/');
+    if (!sl) return -1;
+    size_t dlen = (size_t)(sl - path);
+    size_t nlen = strlen(new_name);
+    if (dlen + 1 + nlen + 1 > n) return -1;
+    memcpy(out, path, dlen + 1);
+    memcpy(out + dlen + 1, new_name, nlen + 1);
+    return 0;
+}
+
 void ui_path_parent(const char *path, char *out, size_t n) {
     if (!out || n == 0) return;
     char tmp[1024];

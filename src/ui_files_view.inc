@@ -511,6 +511,11 @@ static void files_view_page(lv_obj_t *c) {
         lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
         lv_obj_set_style_radius(box, 0, LV_PART_SCROLLBAR);
         size_t px = (size_t)fl_img.w * (size_t)fl_img.h;
+        /* A redraw (zoom, rotate, resize) rebuilds the page: drop the pixel
+         * buffer of the previous build before allocating a new one. */
+        free(fl_img_buf);
+        fl_img_buf = NULL;
+        memset(&fl_img_dsc, 0, sizeof(fl_img_dsc));
         fl_img_buf = malloc(px * sizeof(lv_color_t));
         if (fl_img_buf) {
             for (size_t i = 0; i < px; i++)
@@ -914,7 +919,7 @@ static void files_dialog_build(lv_obj_t *c) {
     if (input_mode) {
         make_label(p, msg, 20, 44, 440, 34, C_MUTED, &valeos_font_14);
         fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_dialog_mode == 1 ? "Ordnername" : "Neuer Name",
-                                 fl_dialog_mode == 2 ? fl_pending : "", fl_input_focus_cb, NULL);
+                                 fl_dialog_mode == 2 ? ui_path_base(fl_pending) : "", fl_input_focus_cb, NULL);
         if (fl_input_ta) {
             kb_focus = fl_input_ta;
             fl_kb_which = 3;
@@ -1031,6 +1036,22 @@ static void files_empty_trash(void) {
     files_reload();
 }
 
+/* Create a folder and every missing parent folder above it (0.1.0-beta.9).
+ * Used when restoring trash entries whose original folders are gone; the
+ * caller has already checked that the target lies in a writable area. */
+static int fl_mkdir_parents(const char *path) {
+    struct stat st;
+    if (stat(path, &st) == 0) return S_ISDIR(st.st_mode) ? 0 : -1;
+    char up[700];
+    fl_copy(up, sizeof(up), path);
+    char *sl = strrchr(up, '/');
+    if (!sl || sl == up) return -1;
+    *sl = 0;
+    if (fl_mkdir_parents(up) != 0) return -1;
+    if (mkdir(path, 0755) != 0 && errno != EEXIST) return -1;
+    return 0;
+}
+
 /* Bring entries from the trash back to their original place (0.1.0-beta.8).
  * row >= 0 restores exactly that row (context menu); row < 0 restores the
  * selected rows (action bar button). The original place comes from the trash
@@ -1070,12 +1091,11 @@ static void fl_restore_rows(int row) {
             continue;
         }
         struct stat st;
-        if (stat(parent, &st) != 0) {
-            if (mkdir(parent, 0755) != 0) {
-                if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der ursprüngliche Ordner fehlt."); }
-                continue;
-            }
-        } else if (!S_ISDIR(st.st_mode)) {
+        if (fl_mkdir_parents(parent) != 0) {
+            if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der ursprüngliche Ordner fehlt."); }
+            continue;
+        }
+        if (stat(parent, &st) != 0 || !S_ISDIR(st.st_mode)) {
             if (!first_err) { first_err = 1; fl_copy(errname, sizeof(errname), name); fl_copy(errmsg, sizeof(errmsg), "Der Ursprungsort ist kein Ordner."); }
             continue;
         }
@@ -1134,7 +1154,22 @@ static void files_dialog_ok(void) {
     }
     if (!fl_write_guard()) { files_reload(); return; }
     char dst[700], body[300];
-    if (ui_path_join(fl_path, name, dst, sizeof(dst)) != 0) {
+    char src[700];
+    src[0] = 0;
+    if (mode == 2) {
+        /* A hit of the recursive search carries a relative name
+         * ("Projekte/Datei"): the new name stays in that subfolder. */
+        if (ui_rename_target(fl_path, fl_pending, name, dst, sizeof(dst)) != 0) {
+            fl_say("Name ungültig", "Der Name ist ungültig oder zu lang.", 2);
+            files_reload();
+            return;
+        }
+        if (ui_path_join_rel(fl_path, fl_pending, src, sizeof(src)) != 0) {
+            fl_say("Fehler", "Der alte Name ist ungültig.", 2);
+            files_reload();
+            return;
+        }
+    } else if (ui_path_join(fl_path, name, dst, sizeof(dst)) != 0) {
         fl_say("Name ungültig", "Der Name ist zu lang.", 2);
         files_reload();
         return;
@@ -1155,12 +1190,6 @@ static void files_dialog_ok(void) {
             fl_say("Anlegen fehlgeschlagen", body, 2);
         }
     } else {
-        char src[700];
-        if (ui_path_join_rel(fl_path, fl_pending, src, sizeof(src)) != 0) {
-            fl_say("Fehler", "Der alte Name ist ungültig.", 2);
-            files_reload();
-            return;
-        }
         if (rename(src, dst) == 0) {
             snprintf(body, sizeof(body), "\"%s\" heißt jetzt \"%s\".", fl_pending, name);
             fl_say("Umbenannt", body, 1);
