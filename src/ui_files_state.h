@@ -53,7 +53,7 @@ typedef struct {
     UiSelection sel;
     int sort_key;
     int sort_desc;
-    char search[64];
+    char search[128]; /* matches the 120-character search field */
     int recursive;
     char err[160];
     char status[160];

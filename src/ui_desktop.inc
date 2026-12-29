@@ -388,6 +388,17 @@ static void style_taskbar_btn(int id) {
     if (w->task_icon) icon_recolor(w->task_icon, ico);
 }
 
+/* Active window: a lighter title bar with an accent border; inactive windows
+ * keep a quieter title bar, so the active one stands out (0.1.0-beta.9). */
+static void style_titlebar(int id) {
+    AppWin *w = &wins[id];
+    if (!w->title) return;
+    int act = wm.active == id;
+    lv_obj_set_style_bg_color(w->title, lv_color_hex(act ? 0x322f2b : 0x252321), 0);
+    lv_obj_set_style_border_color(w->title, lv_color_hex(act ? C_AMBER : C_LINE), 0);
+    if (w->title_lbl) lv_obj_set_style_text_color(w->title_lbl, lv_color_hex(act ? C_TEXT : 0x8a8275), 0);
+}
+
 static void update_chrome(void) {
     int count = 0;
     for (int id = 0; id < WIN_COUNT; id++) {
@@ -412,6 +423,7 @@ static void update_chrome(void) {
         if (w->task_lbl) lv_label_set_text(w->task_lbl, title);
         if (w->title_lbl) lv_label_set_text(w->title_lbl, title);
         style_taskbar_btn(id);
+        style_titlebar(id);
         slot++;
     }
     char title[48];

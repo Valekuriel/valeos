@@ -409,7 +409,15 @@ static void files_path_enter(void) {
 /* Search field typed with the physical keyboard (event callback is NULL there). */
 static void files_search_typed(lv_obj_t *ta) {
     for (int k = 0; k < 2; k++) {
-        if (ta && ta == flw[k].ta_search) { F = &flw[k]; fl_search_changed_cb(NULL); return; }
+        if (ta && ta == flw[k].ta_search) {
+            F = &flw[k];
+            /* lv_textarea_set_text already fired VALUE_CHANGED for this text:
+             * do not scan the folder twice for one key. */
+            const char *cur = lv_textarea_get_text(ta);
+            if (cur && strcmp(fl_search, cur) == 0) return;
+            fl_search_changed_cb(NULL);
+            return;
+        }
     }
 }
 
@@ -651,6 +659,9 @@ static void files_draw_list(lv_obj_t *c) {
     } else if (fl_count == 0) {
         make_label(fl_list, fl_search[0] ? "Keine Treffer für die Suche." : "Dieser Ordner ist leer.",
                    12, 12, rw - 24, 0, C_MUTED, &valeos_font_16);
+        if (fl_search[0] && !fl_recursive)
+            make_label(fl_list, "Tipp: \"Unterordner: An\" durchsucht auch alle Unterordner.",
+                       12, 42, rw - 24, 0, C_MUTED, &valeos_font_14);
     }
     for (int i = 0; i < fl_count; i++) {
         const UiFileEntry *e = &fl_entries[i];
@@ -658,9 +669,11 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_t *row = lv_btn_create(fl_list);
         lv_obj_set_pos(row, 0, i * FL_ROW_H);
         lv_obj_set_size(row, rw, FL_ROW_H - 2);
-        /* Selected rows use a warm amber-brown fill and an amber border so the
+        /* Warm zebra stripes: odd rows one step lighter than the list ground.
+         * Selected rows use a warm amber-brown fill and an amber border so the
          * selection stays visible even while the pointer hovers the row. */
-        style_button(row, sel ? 0x4a3c20 : C_BG, sel ? C_AMBER : C_BG, sel ? 0x5a4826 : C_HOVER);
+        uint32_t rowbg = (i & 1) ? C_PANEL : C_BG;
+        style_button(row, sel ? 0x4a3c20 : rowbg, sel ? C_AMBER : rowbg, sel ? 0x5a4826 : C_HOVER);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, fl_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         lv_obj_add_event_cb(row, fl_row_pressed_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);
