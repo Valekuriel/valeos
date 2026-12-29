@@ -274,18 +274,26 @@ static void palette_vars(int light) {
 /* Switch the palette at runtime: rewrite all existing widgets and redraw the
  * wallpaper (mode 0 dark, 1 light, 2 automatic). */
 static void palette_apply(int light, int mode) {
+    static int theme_mode_now = -1;
     light = light ? 1 : 0;
-    if (light == theme_light_now) return;
-    const uint32_t *from = theme_light_now ? pal_light_cols : pal_dark_cols;
-    const uint32_t *to = light ? pal_light_cols : pal_dark_cols;
-    remap_colors(lv_layer_top(), from, to, PK_COUNT);
-    remap_colors(desktop, from, to, PK_COUNT);
-    theme_light_now = light;
-    palette_vars(light);
-    wallpaper_set(0);
-    wallpaper_draw();
-    fprintf(stderr, "valeos: theme light=%d mode=%d\n", light, mode);
-    fflush(stderr);
+    int changed = light != theme_light_now;
+    if (changed) {
+        const uint32_t *from = theme_light_now ? pal_light_cols : pal_dark_cols;
+        const uint32_t *to = light ? pal_light_cols : pal_dark_cols;
+        remap_colors(lv_layer_top(), from, to, PK_COUNT);
+        remap_colors(desktop, from, to, PK_COUNT);
+        theme_light_now = light;
+        palette_vars(light);
+        wallpaper_set(0);
+        wallpaper_draw();
+    }
+    /* Also log a mode change without a palette change (for example Hell ->
+     * Automatisch during the day), so the log always shows the chosen mode. */
+    if (changed || mode != theme_mode_now) {
+        theme_mode_now = mode;
+        fprintf(stderr, "valeos: theme light=%d mode=%d\n", light, mode);
+        fflush(stderr);
+    }
 }
 
 /* ---------- settings pages ----------
