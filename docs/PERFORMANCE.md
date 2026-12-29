@@ -451,6 +451,45 @@ Statuszeile) werden nur bei Ereignissen neu gezeichnet und laufen im
 Leerlauf nicht mit. Kein neuer Timer, keine Aenderung an der Leerlaufschleife.
 Keine Phase ist gegenueber 0.1.0-beta.9 messbar schlechter.
 
+## 0.1.0-beta.11 (Lauf 98, Commit b86f322)
+
+Neu: Alt+Tab zeigt eine Vorschau der offenen Fenster (Miniatur je Eintrag mit
+Fensterrechteck, Symbol, Titel, Zustand und Andock-Ziel), Fenster docken
+zusaetzlich an den vier Ecken als Viertel an, beim Ziehen zeigt ein Rahmen mit
+Beschriftung das Ziel, das Einstellungsfenster hat Theme hell/dunkel/automatisch
+(neue helle Palette, Umschreiben der bestehenden Widgets beim Wechsel),
+Taskbar-Groessen 40/48/60 px und einen Schalter "Benachrichtigungen erlaubt",
+das Startmenue zeigt zuletzt benutzte Apps. Der Host-Benchmark hat zwei neue
+Leerlaufphasen: drei angedockte Fenster (linke Haelfte, rechte Haelfte,
+Viertel oben links) und zusaetzlich die offene Alt+Tab-Vorschau. Kein neuer
+Timer: die Vorschau wird nur beim Oeffnen/Wechseln gezeichnet, die helle
+Palette nur beim Umschalten, der Automatikmodus nutzt den vorhandenen
+1-s-Uhrtimer. Host-Benchmark aus Lauf 98:
+
+| Phase | Lauf 95 (0.1.0-beta.10) | Lauf 98 (0.1.0-beta.11) |
+|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7340 kB | 18 Aufweckungen, 6 Flushes, 74 736 Pixel, 7376 kB |
+| Leerlauf, 3 Fenster, Animation aus | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7424 kB | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7468 kB |
+| Ziehen, 1 s, Animation aus | 38 Aufweckungen, 47 Flushes, 36 Schritte | 40 Aufweckungen, 47 Flushes, 37 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation aus | - | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7500 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation aus | - | 19 Aufweckungen, 6 Flushes, 74 736 Pixel, 7508 kB |
+| Leerlauf, 1 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 36 Aufweckungen, 66 Flushes, 91 566 Pixel, 7360 kB |
+| Leerlauf, 3 Fenster, Animation an | 36 Aufweckungen, 66 Flushes, 91 566 Pixel | 37 Aufweckungen, 66 Flushes, 91 566 Pixel, 7460 kB |
+| Ziehen, 1 s, Animation an | 45 Aufweckungen, 77 Flushes, 36 Schritte | 44 Aufweckungen, 77 Flushes, 35 Schritte |
+| Leerlauf, 3 Fenster angedockt, Animation an | - | 34 Aufweckungen, 66 Flushes, 91 566 Pixel, 7488 kB |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation an | - | 35 Aufweckungen, 66 Flushes, 91 566 Pixel, 7492 kB |
+
+Ergebnis: Andocken und Alt+Tab verschlechtern die Leerlaufwerte nicht. Mit
+Animation aus messen alle drei Leerlaufphasen (3 Fenster, angedockt, angedockt
+mit offener Alt+Tab-Vorschau) 19 Aufweckungen, 6 Flushes und 74 736 Pixel; mit
+Animation an 34-37 Aufweckungen, 66 Flushes und 91 566 Pixel (vorher 36-37).
+Die Aufweckungen liegen in der bekannten Schwankung von 1, Flushes und Pixel
+sind identisch mit dem Leerlauf ohne Andocken bzw. mit Lauf 95. Der RSS steigt
+in den neuen Phasen um 32-40 kB (Fensterzustand, Vorschaubild-Objekte) und
+liegt bei 7,36-7,51 MB. Das Ziehen bleibt im Rahmen frueherer Laeufe
+(40/47/37 bzw. 44/77/35). Die neuen Oberflaechen-Elemente werden nur bei
+Ereignissen gezeichnet; der Leerlauf hat keine neuen Timer.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
