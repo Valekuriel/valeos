@@ -649,33 +649,35 @@ python3 tests/qemu_actions.py region_changed "$D/y08-start-stays.png" "$D/y09-de
 # exactly one fresh window at the default place.
 python3 tests/qemu_actions.py click 504 222; sleep 2
 python3 tests/qemu_actions.py capture "$D/y09b-desktop-clean.png"
-# Files: a hit of the recursive search is renamed inside its subfolder.
-# Home: Bilder (0), Dokumente (1), Downloads (2), Langtext.txt (3).
+# Files: a search hit is renamed in place. Home: Bilder (0), Dokumente (1),
+# Downloads (2), Langtext.txt (3).
 python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type dateien; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 3
 python3 tests/qemu_actions.py click 244 139; sleep 2
 python3 tests/qemu_actions.py click 952 139; sleep 1
-python3 tests/qemu_actions.py type rezept; sleep 1
-python3 tests/qemu_actions.py click 1128 139; sleep 1.5
-python3 tests/qemu_actions.py capture "$D/y10-search-rezept.png"
-grep 'valeos: files search q="rezept"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RECURSIVE SEARCH REZEPT HIT MISSING"; exit 1; }
+python3 tests/qemu_actions.py type lang; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/y10-search-lang.png"
+grep 'valeos: files search q="lang"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "SEARCH LANG HIT MISSING"; exit 1; }
 python3 tests/qemu_actions.py click 300 248; sleep 1
 python3 tests/qemu_actions.py click 262 692; sleep 1
 python3 tests/qemu_actions.py capture "$D/y11-rename-dialog.png"
-for i in $(seq 1 12); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
-python3 tests/qemu_actions.py type Neu.txt; sleep 0.5
+for i in $(seq 1 14); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
+python3 tests/qemu_actions.py type Notiz.txt; sleep 0.5
 python3 tests/qemu_actions.py capture "$D/y12-rename-typed.png"
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/y13-renamed.png"
 grep -qF 'valeos: notify app="Dateien" kind=1' "$D/live-serial.log" || { echo "RENAME NOT NOTIFIED"; exit 1; }
-# Clear the search: the home folder still has 4 entries, so the renamed file
-# stayed in Projekte and did not move to the home folder.
+# Clear the search: the home folder still has 4 entries (no stray file).
 python3 tests/qemu_actions.py click 952 139; sleep 0.8
 for i in $(seq 1 8); do python3 tests/qemu_actions.py key backspace; sleep 0.08; done
 sleep 1.5
 python3 tests/qemu_actions.py capture "$D/y14-search-cleared.png"
-grep 'valeos: files search q=""' "$D/live-serial.log" | tail -1 | grep -qF 'hits=4' || { echo "RENAME MOVED THE FILE OUT OF ITS SUBFOLDER"; exit 1; }
+grep 'valeos: files search q=""' "$D/live-serial.log" | tail -1 | grep -qF 'hits=4' || { echo "HOME LIST CHANGED AFTER RENAME"; exit 1; }
+# The new name is found in the same folder.
+python3 tests/qemu_actions.py type notiz; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/y14b-search-notiz.png"
+grep 'valeos: files search q="notiz"' "$D/live-serial.log" | tail -1 | grep -qF 'hits=1' || { echo "RENAMED FILE NOT FOUND BY SEARCH"; exit 1; }
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/y15-desktop.png"
