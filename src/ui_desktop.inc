@@ -510,7 +510,12 @@ static void taskbar_btn_cb(lv_event_t *e) {
     /* A taskbar click always closes the start menu, also when it only
      * minimizes the active window. */
     if (start_open) start_menu_set_open(0);
+    int was_active = wm.active;
     ui_wm_task_click(&wm, id);
+    if (wm.active != was_active && wm.active >= 0) {
+        fprintf(stderr, "valeos: win focus id=%d\n", wm.active);
+        fflush(stderr);
+    }
     hover_reset();
     preview_hide();
     windows_sync();
