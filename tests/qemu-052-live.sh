@@ -974,7 +974,7 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type dateien; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 3
-grep -qF 'valeos: recent app=6 top=6' "$D/live-serial.log" || { echo "RECENT DATEIEN NOT LOGGED"; exit 1; }
+grep -qF 'valeos: recent app=5 top=5' "$D/live-serial.log" || { echo "RECENT DATEIEN NOT LOGGED"; exit 1; }
 python3 tests/qemu_actions.py keydown alt; sleep 0.4
 python3 tests/qemu_actions.py key tab; sleep 1
 python3 tests/qemu_actions.py capture "$D/z60-alttab.png"

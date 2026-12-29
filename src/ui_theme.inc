@@ -178,6 +178,19 @@ static int color_map(uint32_t c, const uint32_t *from, const uint32_t *to, int n
     return -1;
 }
 
+/* Rewrite one local colour property for a part/state selector. Local
+ * properties are read directly so hover, pressed and focused colours are
+ * remapped too (lv_obj_get_style_* only sees the current state). */
+static void remap_prop(lv_obj_t *o, lv_style_prop_t prop, lv_style_selector_t sel,
+                       const uint32_t *from, const uint32_t *to, int n) {
+    lv_style_value_t v;
+    if (lv_obj_get_local_style_prop(o, prop, &v, sel) != LV_STYLE_RES_FOUND) return;
+    int m = color_map(lv_color_to32(v.color), from, to, n);
+    if (m < 0) return;
+    v.color = lv_color_hex((uint32_t)m);
+    lv_obj_set_local_style_prop(o, prop, v, sel);
+}
+
 /* Rewrite bg, border and text colours of one widget for all common states. */
 static void remap_colors(lv_obj_t *o, const uint32_t *from, const uint32_t *to, int n) {
     if (!o) return;
@@ -186,16 +199,10 @@ static void remap_colors(lv_obj_t *o, const uint32_t *from, const uint32_t *to, 
     static const uint32_t parts[2] = { LV_PART_MAIN, LV_PART_INDICATOR };
     for (int pi = 0; pi < 2; pi++) {
         for (int si = 0; si < 6; si++) {
-            uint32_t sel = parts[pi] | states[si];
-            uint32_t c = lv_color_to32(lv_obj_get_style_bg_color(o, sel));
-            int m = color_map(c, from, to, n);
-            if (m >= 0) lv_obj_set_style_bg_color(o, lv_color_hex((uint32_t)m), sel);
-            c = lv_color_to32(lv_obj_get_style_border_color(o, sel));
-            m = color_map(c, from, to, n);
-            if (m >= 0) lv_obj_set_style_border_color(o, lv_color_hex((uint32_t)m), sel);
-            c = lv_color_to32(lv_obj_get_style_text_color(o, sel));
-            m = color_map(c, from, to, n);
-            if (m >= 0) lv_obj_set_style_text_color(o, lv_color_hex((uint32_t)m), sel);
+            lv_style_selector_t sel = (lv_style_selector_t)(parts[pi] | states[si]);
+            remap_prop(o, LV_STYLE_BG_COLOR, sel, from, to, n);
+            remap_prop(o, LV_STYLE_BORDER_COLOR, sel, from, to, n);
+            remap_prop(o, LV_STYLE_TEXT_COLOR, sel, from, to, n);
         }
     }
     uint32_t cnt = lv_obj_get_child_cnt(o);

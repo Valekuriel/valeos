@@ -428,7 +428,7 @@ Der E2E-Lauf prüft auf dem Live-System:
   `z57-snap-left.png`), in die Ecke oben rechts (`edge=5 x=640 y=30 w=640
   h=361`, `z58-snap-quarter-tr.png`) und in die Ecke unten links (`edge=6
   x=0 y=391 w=640 h=361`, `z59-snap-quarter-bl.png`). Danach `Dateien`
-  oeffnen (`valeos: recent app=6 top=6`), Alt halten, Tab druecken: der
+  oeffnen (`valeos: recent app=5 top=5`), Alt halten, Tab druecken: der
   Umschalter mit Miniatur-Vorschau erscheint (`z60-alttab.png`), Alt
   loslassen wechselt zurueck zu `System` (`valeos: win focus id=1`,
   `z61-alttab-switched.png`), beide Fenster schliessen (`z62-desktop.png`).
