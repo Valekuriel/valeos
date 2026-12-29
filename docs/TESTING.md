@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.8)
+# ValeOS testen (0.1.0-beta.9)
 
 Stand: 28.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.8 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.9 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -127,7 +127,7 @@ Windows-Installation startet der Test nicht.
 - Grafikkarte: `-device bochs-display` (für UEFI) bzw. `-device VGA`
   (für BIOS). Beide nutzen den linearen Framebuffer und den `bochs-drm`-Treiber
   im Linux-Gast (1280x800, 32bpp); OVMF nutzt dafür QemuVideoDxe/GOP.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.8 starten" wählen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.9 starten" wählen.
 - Stand 0.1.0-beta.7: Der UEFI-E2E-Lauf ist blockierend und prüft denselben Ablauf
   wie BIOS inklusive Screenshots, Anmeldung, Installation und Start des
   installierten Systems.
@@ -352,6 +352,26 @@ Der E2E-Lauf prüft auf dem Live-System:
   `x35-files-search-empty.png`), `xyz` (`q="xyz" hits=0`,
   `x36-files-search-none.png`), leeren und Fenster schliessen
   (`x37-desktop.png`).
+- Bug-Sweep und Oberflaeche (0.1.0-beta.9): Einstellungen oeffnen, Taskleiste
+  auf `Oben` stellen und anwenden, Umschalt+F10: das Kontextmenue haelt seinen
+  Anker (Serial `valeos: ctx popup n=3 ... y=120`, `y02-settings-ctx-topbar.png`).
+  Taskleiste wieder auf `Unten`, Fenster schliessen (`y03-desktop.png`).
+  Einstellungen erneut oeffnen, Reiter `Konto`, in das Feld Benutzername
+  klicken (`y04-settings-account-field.png`), Umschalt+F10: das Menue oeffnet
+  trotz Feld (`valeos: win ctx key win=3`, `y05-settings-account-ctx.png`),
+  Esc zweimal, Fenster schliessen. Startmenue ohne Eingabe: Umschalt+F10
+  (`y07-start-ctx-empty.png`), Enter auf `Oeffnen` startet nichts, das
+  Startmenue bleibt offen (`y06`/`y08-start-stays.png`). In `Dateien`
+  (Startordner) `rezept` suchen, `Unterordner: An`
+  (`valeos: files search q="rezept" hits=1`, `y10-search-rezept.png`),
+  Treffer waehlen, `Umbenennen` (`y11-rename-dialog.png`; das Feld schlaegt
+  nur `Rezept.txt` vor), `Neu.txt` tippen (`y12-rename-typed.png`), Enter
+  (`y13-renamed.png`, Meldung `Umbenannt`), Suche leeren: der Startordner hat
+  weiterhin 4 Eintraege (`valeos: files search q="" hits=4`,
+  `y14-search-cleared.png`), die Datei blieb also in `Projekte`. Fenster
+  schliessen (`y15-desktop.png`). Dazu kommen die Unit-Tests in
+  `tests/test_ui_logic_058.inc` (Umbenennungsziel, Menueplatzierung) und die
+  sichtbaren Aenderungen (aktive Titelleiste, Zebra-Zeilen, Trefferzaehler).
 - Benachrichtigungen: Erfolgsmeldungen erscheinen als Toast/Zentrum
   (Serial: `valeos: notify app="Dateien" kind=1`).
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
