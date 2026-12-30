@@ -188,7 +188,7 @@ static void run6(void) {
         check(find_btn(uc, "Check now") != NULL && find_btn(uc, "Download and install") != NULL,
               "Updates window has Check now and Download and install");
         check(find_btn(uc, "Stable") != NULL && find_btn(uc, "Beta") != NULL, "Updates window has channel buttons");
-        check(find_label_contains(uc, "ValeOS 0.1.0-beta.14") != NULL, "Updates window shows current version");
+        check(find_label_contains(uc, "ValeOS " VALEOS_VERSION) != NULL, "Updates window shows current version");
         check(find_label_contains(uc, "v0.2.0-beta.1") != NULL, "Updates window shows found version");
         check(find_label_contains(uc, "Notes beta") != NULL, "Updates window shows release notes");
         dump_ppm("out/probe_u2_window.ppm");
@@ -298,7 +298,7 @@ static void run6(void) {
         check(ui_sha256_file(upd_staged_path, hx) == 0 && !strcmp(hx, upd_staged_sha),
               "staged file hash matches the verified hash");
         check(file_has("/tmp/pf/update/data/stage.conf", "version=v0.2.0-beta.1") &&
-              file_has("/tmp/pf/update/data/stage.conf", "running=0.1.0-beta.14") &&
+              file_has("/tmp/pf/update/data/stage.conf", "running=" VALEOS_VERSION) &&
               file_has("/tmp/pf/update/data/stage.conf", "verified=1"),
               "stage.conf records version, running fallback and verification");
         uc = wins[WIN_UPDATE].content;
