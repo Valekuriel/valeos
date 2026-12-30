@@ -159,6 +159,14 @@ int ui_op_progress_text(const char *verb, int done, int total, const char *name,
     return (int)strlen(out);
 }
 
+int ui_drop_label(int copy, const char *target, char *out, size_t out_size) {
+    if (!out || out_size == 0) return 0;
+    out[0] = 0;
+    snprintf(out, out_size, "%s nach %s", copy ? "Kopieren" : "Verschieben",
+             (target && target[0]) ? target : "/");
+    return (int)strlen(out);
+}
+
 int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y) {
     if (scroll_y < 0) scroll_y = 0;
     if (row < 0 || row_h <= 0 || view_h <= 0) return scroll_y;

@@ -5,7 +5,11 @@
  * entries into the folder shown there, or into the folder row under the
  * pointer. Without Ctrl the entries are moved, with Ctrl they are copied.
  * Dropping into the same folder does nothing. Keyboard users keep using
- * Kopieren/Ausschneiden and Einfuegen. */
+ * Kopieren/Ausschneiden and Einfuegen.
+ * 0.1.0-beta.14: while dragging, the target window gets an outline and a
+ * label: amber for an allowed drop ("Verschieben nach Bilder"), red with the
+ * reason for a refused one (same folder, trash view, list not shown, folder
+ * into itself). A refused drop also reports the reason in the status line. */
 
 static void fl_drag_point(int *px, int *py) {
     lv_indev_t *ind = lv_indev_get_act();
@@ -40,21 +44,47 @@ static int fl_other_files_window(int k, int px, int py, UiRect *out) {
     return -1;
 }
 
-static void files_drop_at(int rowsrc, int px, int py) {
-    int k = (int)(F - flw);
-    if (k < 0 || k > 1) return;
+/* Resolved drop target under the pointer. */
+typedef struct {
+    int o;              /* files context of the target window, -1 for none */
+    int plan;           /* ui_dnd_plan result: 1 move, 2 copy */
+    UiRect content;     /* target window content rectangle, to outline */
+    char dir[1024];     /* destination folder (normalized) */
+    char name[UI_FILE_NAME]; /* folder name shown in the hint, "/" for root */
+    const char *why;    /* reason text when the drop is refused */
+} FlDropTarget;
+
+/* Resolve the drop target under (px, py). Returns 1 when the drop is allowed
+ * and fills t, 0 when the pointer is not over the other Files window, -1 when
+ * a Files window is under the pointer but refuses the drop (t->why says why
+ * and t->content is the rectangle to mark). */
+static int fl_drop_target(int k, int px, int py, int copy, FlDropTarget *t) {
+    memset(t, 0, sizeof(*t));
+    t->o = -1;
+    int o = fl_other_files_window(k, px, py, &t->content);
+    if (o < 0) return 0;
+    t->o = o;
     FilesWin *src = &flw[k];
-    UiRect dr;
-    int o = fl_other_files_window(k, px, py, &dr);
-    if (o < 0) return;
     FilesWin *dst = &flw[o];
-    if (dst->view != 0 || dst->dialog_mode != 0) return;
+    if (strcmp(src->path, files_trash()) == 0) {
+        t->why = "Aus dem Papierkorb kann nichts abgelegt werden.";
+        return -1;
+    }
+    if (dst->view != 0 || dst->dialog_mode != 0) {
+        t->why = "Das Zielfenster zeigt keine Ordnerliste.";
+        return -1;
+    }
+    if (strcmp(dst->path, files_trash()) == 0) {
+        t->why = "In den Papierkorb bitte „Löschen“ nutzen.";
+        return -1;
+    }
     /* Local coordinates in the target window: a folder row under the pointer
      * becomes the target folder, everything else uses the folder shown there. */
-    int lx = px - dr.x;
-    int ly = py - dr.y;
+    int lx = px - t->content.x;
+    int ly = py - t->content.y;
     int dst_row = -1;
-    if (dst->list && lx >= FL_SIDE_W + 8 && lx < dr.w - 14 && ly >= FL_LIST_Y && ly < dr.h - FL_BAR_H - 4) {
+    if (dst->list && lx >= FL_SIDE_W + 8 && lx < t->content.w - 14 &&
+        ly >= FL_LIST_Y && ly < t->content.h - FL_BAR_H - 4) {
         int sy = (int)lv_obj_get_scroll_y(dst->list);
         int rel = ly - FL_LIST_Y + sy;
         int row = rel / FL_ROW_H;
@@ -62,14 +92,142 @@ static void files_drop_at(int rowsrc, int px, int py) {
     }
     char want[1024];
     if (dst_row >= 0 && dst->entries[dst_row].is_dir) {
-        if (ui_path_join_rel(dst->path, dst->entries[dst_row].name, want, sizeof(want)) != 0) return;
+        if (ui_path_join_rel(dst->path, dst->entries[dst_row].name, want, sizeof(want)) != 0) {
+            t->why = "Der Zielordner ist ungültig.";
+            return -1;
+        }
     } else {
         snprintf(want, sizeof(want), "%s", dst->path);
     }
-    char dst_dir[1024];
-    int plan = ui_dnd_plan(src->path, want, ctrl_down, dst_dir, sizeof(dst_dir));
-    if (plan <= 0) return; /* same folder or invalid target: nothing happens */
-    int copy = plan == 2;
+    int plan = ui_dnd_plan(src->path, want, copy, t->dir, sizeof(t->dir));
+    t->plan = plan;
+    if (plan == 0) {
+        t->why = "Quelle und Ziel sind derselbe Ordner.";
+        return -1;
+    }
+    if (plan < 0) {
+        t->why = "Der Zielordner ist ungültig.";
+        return -1;
+    }
+    const char *nb = ui_path_base(t->dir);
+    fl_copy(t->name, sizeof(t->name), nb[0] ? nb : "/");
+    return 1;
+}
+
+/* 1 when the drag carries exactly one folder that would land inside itself. */
+static int fl_drag_one_self(FilesWin *src, int rowsrc, const char *dst_dir) {
+    int use_sel = rowsrc >= 0 && rowsrc < src->count && ui_sel_has(&src->sel, rowsrc);
+    int n = 0, self = 0;
+    for (int i = 0; i < src->count; i++) {
+        if (use_sel ? !ui_sel_has(&src->sel, i) : i != rowsrc) continue;
+        n++;
+        if (n == 1) {
+            struct stat st;
+            char p[700];
+            if (ui_path_join_rel(src->path, src->entries[i].name, p, sizeof(p)) == 0 &&
+                lstat(p, &st) == 0 && S_ISDIR(st.st_mode) && ui_move_into_self(p, dst_dir))
+                self = 1;
+        }
+    }
+    return n == 1 && self;
+}
+
+/* ---------- drop target hint (0.1.0-beta.14) ---------- */
+static lv_obj_t *fl_drop_hint, *fl_drop_hint_lbl;
+static lv_timer_t *fl_drop_timer;
+static int fl_drop_ctx = -1;
+
+static void fl_drop_hint_hide(void) {
+    if (fl_drop_hint) lv_obj_add_flag(fl_drop_hint, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void fl_drop_timer_stop(void) {
+    if (fl_drop_timer) {
+        lv_timer_del(fl_drop_timer);
+        fl_drop_timer = NULL;
+    }
+    fl_drop_ctx = -1;
+}
+
+static void fl_drop_hint_show(const FlDropTarget *t, int ok, const char *text) {
+    if (!fl_drop_hint) {
+        fl_drop_hint = lv_obj_create(lv_layer_top());
+        lv_obj_clear_flag(fl_drop_hint, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(fl_drop_hint, LV_OBJ_FLAG_SCROLLABLE);
+        set_style(fl_drop_hint, C_AMBER, C_AMBER, 3);
+        lv_obj_set_style_bg_opa(fl_drop_hint, LV_OPA_10, 0);
+        fl_drop_hint_lbl = lv_label_create(fl_drop_hint);
+        lv_obj_set_style_text_font(fl_drop_hint_lbl, &valeos_font_20, 0);
+        lv_obj_set_style_text_color(fl_drop_hint_lbl, lv_color_hex(C_TEXT), 0);
+        lv_obj_center(fl_drop_hint_lbl);
+    }
+    uint32_t col = ok ? C_AMBER : C_RED;
+    lv_obj_set_style_bg_color(fl_drop_hint, lv_color_hex(col), 0);
+    lv_obj_set_style_border_color(fl_drop_hint, lv_color_hex(col), 0);
+    lv_obj_set_style_bg_opa(fl_drop_hint, ok ? LV_OPA_10 : LV_OPA_20, 0);
+    lv_obj_set_pos(fl_drop_hint, (lv_coord_t)t->content.x, (lv_coord_t)t->content.y);
+    lv_obj_set_size(fl_drop_hint, (lv_coord_t)t->content.w, (lv_coord_t)t->content.h);
+    if (fl_drop_hint_lbl) lv_label_set_text(fl_drop_hint_lbl, text ? text : "");
+    lv_obj_clear_flag(fl_drop_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(fl_drop_hint);
+}
+
+static void fl_drop_hint_update(int rowsrc, int px, int py) {
+    int k = fl_drop_ctx;
+    if (k < 0 || k > 1) return;
+    FlDropTarget t;
+    int v = fl_drop_target(k, px, py, ctrl_down, &t);
+    if (v == 0) {
+        fl_drop_hint_hide();
+        return;
+    }
+    int ok = v == 1;
+    char text[200];
+    if (ok && fl_drag_one_self(&flw[k], rowsrc, t.dir)) {
+        ok = 0;
+        snprintf(text, sizeof(text), "Ordner kann nicht in sich selbst");
+    } else if (ok) {
+        ui_drop_label(ctrl_down, t.name, text, sizeof(text));
+    } else {
+        snprintf(text, sizeof(text), "%s", t.why ? t.why : "Kein gültiges Ziel");
+    }
+    fl_drop_hint_show(&t, ok, text);
+}
+
+/* Follows the pointer while a row drag is running (50 ms timer): the outline
+ * can change when the pointer moves to another window or folder row. */
+static void fl_drop_tick_cb(lv_timer_t *tm) {
+    (void)tm;
+    int k = fl_drop_ctx;
+    if (k < 0 || k > 1 || !flw[k].drag_active) {
+        fl_drop_hint_hide();
+        fl_drop_timer_stop();
+        return;
+    }
+    /* Outside an event there is no active LVGL indev, so use the pointer
+     * position the shell already tracks. */
+    fl_drop_hint_update(flw[k].drag_row, pointer_x, pointer_y);
+}
+
+static void files_drop_at(int rowsrc, int px, int py) {
+    int k = (int)(F - flw);
+    if (k < 0 || k > 1) return;
+    FilesWin *src = &flw[k];
+    FlDropTarget t;
+    int v = fl_drop_target(k, px, py, ctrl_down, &t);
+    if (v == 0) return; /* not over the other Files window: nothing happens */
+    if (v < 0) {
+        /* Refused target: say why instead of ignoring the drop (0.1.0-beta.14). */
+        fprintf(stderr, "valeos: files dnd reject reason=\"%s\"\n", t.why ? t.why : "");
+        fflush(stderr);
+        F = src;
+        fl_say("Kein gültiges Ziel", t.why ? t.why : "Kein gültiges Ziel.", 0);
+        return;
+    }
+    int o = t.o;
+    FilesWin *dst = &flw[o];
+    const char *dst_dir = t.dir;
+    int copy = t.plan == 2;
     /* Dragged entries: the selection when the pressed row is part of it,
      * otherwise just the pressed row. */
     int use_sel = rowsrc >= 0 && rowsrc < src->count && ui_sel_has(&src->sel, rowsrc);
@@ -92,6 +250,12 @@ static void files_drop_at(int rowsrc, int px, int py) {
     one[0] = 0;
     for (int i = 0; i < n; i++) {
         const char *base = ui_path_base(paths[i]);
+        {
+            FilesWin *save = F;
+            F = dst;
+            fl_progress(i + 1, n, copy ? "Kopiere" : "Verschiebe", base);
+            F = save;
+        }
         char to[700];
         if (!base[0] || ui_path_join(dst_dir, base, to, sizeof(to)) != 0) {
             failed++;
@@ -146,11 +310,9 @@ static void files_drop_at(int rowsrc, int px, int py) {
         }
     }
     if (undo_n > 0) fl_undo_push(src, copy, undo_from, undo_to, undo_n);
-    const char *to_name = ui_path_base(dst_dir);
-    char where[80];
-    snprintf(where, sizeof(where), "\"%s\"", to_name[0] ? to_name : "/");
+    const char *where = t.name;
     fprintf(stderr, "valeos: files dnd from=\"%s\" to=\"%s\" n=%d copy=%d moved=%d failed=%d\n",
-            ui_path_base(src->path), to_name[0] ? to_name : "/", n, copy, done, failed);
+            ui_path_base(src->path), where, n, copy, done, failed);
     fflush(stderr);
     char body[320];
     if (failed == 0) {
@@ -199,16 +361,23 @@ static void fl_drag_pause_scroll(int pause) {
 
 static void fl_row_pressing_cb(lv_event_t *e) {
     fl_event_use(e);
-    if (fl_drag_row < 0 || fl_drag_active) return;
+    if (fl_drag_row < 0) return;
     int px, py;
     fl_drag_point(&px, &py);
-    int dx = px - fl_drag_x, dy = py - fl_drag_y;
-    if (dx < 0) dx = -dx;
-    if (dy < 0) dy = -dy;
-    if (dx + dy < FL_DRAG_THRESH) return;
-    fl_drag_active = 1;
-    fl_drag_dot = 0;
-    fl_drag_pause_scroll(1);
+    if (!fl_drag_active) {
+        int dx = px - fl_drag_x, dy = py - fl_drag_y;
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        if (dx + dy < FL_DRAG_THRESH) return;
+        fl_drag_active = 1;
+        fl_drag_dot = 0;
+        fl_drag_pause_scroll(1);
+        fl_drop_ctx = (int)(F - flw);
+        if (fl_drop_ctx < 0 || fl_drop_ctx > 1) fl_drop_ctx = -1;
+        if (fl_drop_ctx >= 0 && !fl_drop_timer)
+            fl_drop_timer = lv_timer_create(fl_drop_tick_cb, 50, NULL);
+    }
+    fl_drop_hint_update(fl_drag_row, px, py);
 }
 
 static void fl_row_released_cb(lv_event_t *e) {
@@ -217,7 +386,11 @@ static void fl_row_released_cb(lv_event_t *e) {
     int row = fl_drag_row;
     fl_drag_row = -1;
     fl_drag_active = 0;
-    if (was_drag) fl_drag_pause_scroll(0);
+    if (was_drag) {
+        fl_drag_pause_scroll(0);
+        fl_drop_hint_hide();
+        fl_drop_timer_stop();
+    }
     if (!was_drag) return;
     int px, py;
     fl_drag_point(&px, &py);
@@ -228,6 +401,8 @@ static void fl_row_released_cb(lv_event_t *e) {
 static void fl_row_presslost_cb(lv_event_t *e) {
     fl_event_use(e);
     if (fl_drag_active) fl_drag_pause_scroll(0);
+    fl_drop_hint_hide();
+    fl_drop_timer_stop();
     fl_drag_row = -1;
     fl_drag_active = 0;
 }

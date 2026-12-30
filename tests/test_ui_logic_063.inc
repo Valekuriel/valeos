@@ -215,4 +215,16 @@
         CHECK(ui_op_progress_text("Lösche", 3, 9, "a", NULL, 0) == 0);
         CHECK(ui_op_progress_text("Kopiere", 12, 80, "sehr-langer-dateiname.txt", t, 12) == 11);
         CHECK(strncmp(t, "Kopiere 12/", 11) == 0);
+        /* Drop-target hint label (0.1.0-beta.14). */
+        CHECK(ui_drop_label(0, "Bilder", t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Verschieben nach Bilder") == 0);
+        CHECK(ui_drop_label(1, "Bilder", t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Kopieren nach Bilder") == 0);
+        CHECK(ui_drop_label(0, "", t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Verschieben nach /") == 0);
+        CHECK(ui_drop_label(1, NULL, t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Kopieren nach /") == 0);
+        CHECK(ui_drop_label(0, "Bilder", t, 12) == 11);
+        CHECK(ui_drop_label(0, "Bilder", NULL, 0) == 0);
+        CHECK(ui_drop_label(0, "Bilder", t, 0) == 0);
     }

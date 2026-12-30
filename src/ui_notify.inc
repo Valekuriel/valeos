@@ -119,6 +119,10 @@ static void toast_popup(const char *app, const char *title, const char *body, in
     lv_obj_move_foreground(toast_obj);
     if (lock_overlay && lock_is_active()) lv_obj_move_foreground(lock_overlay);
     toast_timer = lv_timer_create(toast_timer_cb, 4500, NULL);
+    /* One-shot (0.1.0-beta.14): before, the timer repeated forever, kept
+     * waking the UI every 4.5 s and could close a newer toast early when an
+     * older toast's timer fired. */
+    if (toast_timer) lv_timer_set_repeat_count(toast_timer, 1);
 }
 
 /* ---------- notification centre ---------- */

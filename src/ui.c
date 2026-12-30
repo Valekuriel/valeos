@@ -259,9 +259,10 @@ static AppWin wins[WIN_COUNT];
 static UiWinMan wm;
 static int ctx_win_id = -1; /* window id of the open context menu, -1 for none */
 #ifdef VALEOS_BENCH
-/* Host benchmark hooks (tests/host_ui_bench.c). */
+/* Host benchmark hooks (tests/host_ui_bench.c, tests/host_ui_probe.c). */
 static int bench_poll_cap = 150;
 static void bench_hook(void);
+static void bench_progress_hook(int done, int total);
 #endif
 
 /* Installer state. */

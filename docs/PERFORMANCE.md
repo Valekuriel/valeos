@@ -488,7 +488,11 @@ sind identisch mit dem Leerlauf ohne Andocken bzw. mit Lauf 95. Der RSS steigt
 in den neuen Phasen um 32-40 kB (Fensterzustand, Vorschaubild-Objekte) und
 liegt bei 7,36-7,51 MB. Das Ziehen bleibt im Rahmen frueherer Laeufe
 (40/47/37 bzw. 44/77/35). Die neuen Oberflaechen-Elemente werden nur bei
-Ereignissen gezeichnet; der Leerlauf hat keine neuen Timer.
+Ereignissen gezeichnet; der Leerlauf hat keine neuen Timer. Der Hinweis-Toast nutzt jetzt einen Einmal-Timer
+(`lv_timer_set_repeat_count(..., 1)`): vorher blieb je Toast ein leerer
+wiederholender Timer stehen, der die Oberflaeche alle 4,5 s aufweckte.
+Ausserdem teilen sich die beiden Dateien-Fenster eine Zwischenablage
+(0.1.0-beta.14).
 
 ## 0.1.0-beta.12 (Lauf 99, Commit 15285e3)
 

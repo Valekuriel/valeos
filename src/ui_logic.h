@@ -58,6 +58,11 @@ int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y);
 int ui_op_progress_text(const char *verb, int done, int total, const char *name,
                         char *out, size_t out_size);
 
+/* Label of the drop-target hint while a Files row is dragged
+ * (0.1.0-beta.14): "Kopieren nach Bilder" or "Verschieben nach /".
+ * Returns the written length, 0 for bad arguments. */
+int ui_drop_label(int copy, const char *target, char *out, size_t out_size);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

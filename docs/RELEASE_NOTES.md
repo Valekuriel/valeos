@@ -172,6 +172,33 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     laufender Dateioperationen fuehrt die Tastenstaende fuer Strg und
     Umschalt jetzt mit; ein waehrend der Operation losgelassener Tastenstatus
     bleibt nicht mehr gesetzt.
+- **Drag and Drop zwischen zwei Dateien-Fenstern mit sichtbarem Ziel.**
+  - **Markierung.** Waehrend eine Zeile gezogen wird, umrahmt die Shell das
+    andere Dateien-Fenster: bernsteinfarben mit Beschriftung
+    `Verschieben nach <Ordner>` (mit Strg `Kopieren nach <Ordner>`), bei
+    ungueltigem Ziel rot mit Grund (`Gleicher Ordner`, `Ordner kann nicht in
+    sich selbst`, `Zielfenster zeigt keine Ordnerliste`, Papierkorb). Die
+    Markierung folgt dem Zeiger und verschwindet beim Loslassen oder Abbruch.
+  - **Ablehnung mit Meldung.** Ein abgelehnter Drop wird nicht mehr still
+    ignoriert: die Statuszeile und ein Hinweis nennen den Grund. Ordner
+    werden auch beim Kopieren nicht in sich selbst abgelegt; Ablage in den
+    oder aus dem Papierkorb wird abgelehnt (dafuer gibt es `Loeschen` und
+    `Wiederherstellen`). Waehrend des Ablegens zeigt das Zielfenster den
+    Fortschritt. Die Beschriftung kommt aus der neuen reinen Funktion
+    `ui_drop_label` (unit-getestet).
+  - **Gemeinsame Zwischenablage.** Kopieren oder Ausschneiden in `Dateien`
+    und Einfuegen in `Dateien 2` funktioniert jetzt; vorher hatte jedes
+    Fenster eine eigene Zwischenablage und Einfuegen im anderen Fenster
+    meldete `Zwischenablage leer`.
+  - **Hinweis-Toasts.** Der Toast-Timer war wiederholend, blieb nach jedem
+    Toast als leerer Timer stehen (Aufweckruf alle 4,5 s) und konnte einen
+    neueren Toast vorzeitig schliessen. Er laeuft jetzt einmal.
+  - **Papierkorb leeren und Listenbegrenzung.** `Papierkorb leeren` loescht
+    jetzt alle Eintraege im Papierkorb-Ordner, auch wenn die sichtbare Liste
+    bei 512 Eintraegen abgeschnitten ist, und meldet Teilfehler statt
+    `geleert`. Der Papierkorb-Index wird danach in einem Durchgang bereinigt
+    statt pro Eintrag neu geschrieben. Ein Ordner mit genau 512 Eintraegen
+    zeigt den Hinweis auf abgeschnittene Eintraege nicht mehr.
 
 ## Enthalten aus 0.1.0-beta.13
 

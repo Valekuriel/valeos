@@ -176,6 +176,7 @@ static void files_load(int keep) {
         old_sel = fl_sel;
     }
     fl_err[0] = 0;
+    fl_trunc = 0;
     if (fl_search[0] && fl_recursive) {
         files_scan_tree(fl_path, "", 0, raw, &raw_n);
     } else {
@@ -186,8 +187,12 @@ static void files_load(int keep) {
             else snprintf(fl_err, sizeof(fl_err), "Ordner konnte nicht gelesen werden.");
         } else {
             struct dirent *de;
-            while ((de = readdir(d)) != NULL && raw_n < UI_FILE_MAX) {
+            int more = 0;
+            while ((de = readdir(d)) != NULL) {
                 if (de->d_name[0] == '.') continue;
+                /* "more" only when an entry really does not fit (0.1.0-beta.14):
+                 * a folder with exactly UI_FILE_MAX entries is not cut. */
+                if (raw_n >= UI_FILE_MAX) { more = 1; break; }
                 char full[700];
                 struct stat st;
                 if (snprintf(full, sizeof(full), "%s/%s", fl_path, de->d_name) >= (int)sizeof(full)) continue;
@@ -200,10 +205,11 @@ static void files_load(int keep) {
                 e->mtime = (long)st.st_mtime;
             }
             closedir(d);
+            if (!fl_search[0] || !fl_recursive) fl_trunc = more;
         }
     }
     /* Too many entries for the list: remember it so the list can say so. */
-    fl_trunc = raw_n >= UI_FILE_MAX ? 1 : 0;
+    if (fl_search[0] && fl_recursive) fl_trunc = raw_n >= UI_FILE_MAX ? 1 : 0;
     if (fl_trunc) {
         fprintf(stderr, "valeos: files trunc n=%d\n", raw_n);
         fflush(stderr);

@@ -57,6 +57,12 @@ static void bench_report(const char *name, const char *extra) {
     fflush(stdout);
 }
 
+/* Progress hook used by the Files app (out/host_ui_probe.c observes it). */
+static void bench_progress_hook(int done, int total) {
+    (void)done;
+    (void)total;
+}
+
 /* Called once per main-loop iteration, before lv_timer_handler(). */
 static void bench_hook(void) {
     double t = now_s();

@@ -64,10 +64,6 @@ typedef struct {
     char err[160];
     char status[160];
     int status_kind;
-    /* clipboard (copy / cut / paste) */
-    char clip[FL_CLIP_MAX][700];
-    int clip_n;
-    int clip_cut;
     /* sidebar and crumbs */
     char side_paths[FL_SIDE_MAX][240];
     int side_paths_n;
@@ -123,6 +119,16 @@ typedef struct {
 } FilesWin;
 
 static FilesWin flw[2];
+
+/* One clipboard shared by both Files windows (0.1.0-beta.14): copy or cut in
+ * "Dateien" and paste in "Dateien 2". Before, each window had its own
+ * clipboard, so pasting into the other window said "Zwischenablage leer". */
+typedef struct {
+    char paths[FL_CLIP_MAX][700];
+    int n;
+    int cut;
+} UiClipboard;
+static UiClipboard fl_clipboard;
 static FilesWin *F; /* context used by the code below; never NULL after init */
 static char fl_drives[FL_DRIVES_MAX][200];
 static int fl_drives_n;
@@ -143,9 +149,9 @@ static int fl_drives_n;
 #define fl_err (F->err)
 #define fl_status (F->status)
 #define fl_status_kind (F->status_kind)
-#define fl_clip (F->clip)
-#define fl_clip_n (F->clip_n)
-#define fl_clip_cut (F->clip_cut)
+#define fl_clip (fl_clipboard.paths)
+#define fl_clip_n (fl_clipboard.n)
+#define fl_clip_cut (fl_clipboard.cut)
 #define fl_side_paths (F->side_paths)
 #define fl_side_paths_n (F->side_paths_n)
 #define fl_list (F->list)

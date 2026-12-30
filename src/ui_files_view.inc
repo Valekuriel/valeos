@@ -111,6 +111,9 @@ static void fl_progress(int done, int total, const char *verb, const char *name)
     lv_label_set_text(fl_status_lbl, st);
     lv_obj_set_style_text_color(fl_status_lbl, lv_color_hex(C_AMBER), 0);
     lv_refr_now(NULL);
+#ifdef VALEOS_BENCH
+    bench_progress_hook(done, total);
+#endif
 }
 
 static int fl_copy_file(const char *src, const char *dst) {
@@ -213,6 +216,33 @@ static long long fl_path_bytes(const char *path, int depth) {
     }
     closedir(d);
     return sum;
+}
+
+static const char *fl_trash_meta_path(void);
+
+/* Drop index records whose entry is gone from the trash (0.1.0-beta.14).
+ * One pass over the index file instead of one rewrite per deleted entry. */
+static void fl_trash_meta_prune(void) {
+    const char *mp = fl_trash_meta_path();
+    FILE *f = fopen(mp, "r");
+    if (!f) return;
+    char tmp[260];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", mp);
+    FILE *o = fopen(tmp, "w");
+    if (!o) { fclose(f); return; }
+    char line[1400];
+    while (fgets(line, sizeof(line), f)) {
+        char nm[UI_FILE_NAME], og[FL_TRASH_ORIG];
+        long w = 0;
+        if (ui_trash_meta_split(line, nm, sizeof(nm), og, sizeof(og), &w) != 0) continue;
+        char p[700];
+        struct stat st;
+        if (ui_path_join(files_trash(), nm, p, sizeof(p)) == 0 && lstat(p, &st) == 0) fputs(line, o);
+    }
+    fclose(f);
+    int ok = fclose(o) == 0;
+    if (ok) rename(tmp, mp);
+    else unlink(tmp);
 }
 
 /* Names currently in the trash, up to max, for picking a free trash name. */
@@ -1107,7 +1137,6 @@ static void files_delete_selected(void) {
         if (trash_mode) {
             if (fl_remove_tree(src, 0) == 0) {
                 done++;
-                fl_trash_meta_remove(fl_entries[i].name);
             } else {
                 failed++;
                 if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
@@ -1164,6 +1193,7 @@ static void files_delete_selected(void) {
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     }
     if (trash_mode) {
+        if (done > 0) fl_trash_meta_prune();
         fprintf(stderr, "valeos: files trash delete n=%d ok=%d\n", sel, done);
         fflush(stderr);
     }
@@ -1171,27 +1201,53 @@ static void files_delete_selected(void) {
 }
 
 static void files_empty_trash(void) {
-    int removed = 0;
+    /* Walk the trash folder itself instead of the visible list (0.1.0-beta.14):
+     * the list stops at UI_FILE_MAX entries, so emptying a big trash used to
+     * leave the rest behind and still say it was emptied. */
+    int total = 0, seen = 0, removed = 0, failed = 0;
     char first_err[200] = "";
     char ename[UI_FILE_NAME] = "";
-    for (int i = 0; i < fl_count; i++) {
-        fl_progress(i + 1, fl_count, "Lösche", fl_entries[i].name);
-        char src[700];
-        if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
-        if (fl_remove_tree(src, 0) == 0) {
-            removed++;
-            fl_trash_meta_remove(fl_entries[i].name);
-        } else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+    DIR *d = opendir(fl_path);
+    if (d) {
+        struct dirent *de;
+        while ((de = readdir(d)) != NULL)
+            if (de->d_name[0] != '.') total++;
+        closedir(d);
     }
-    fprintf(stderr, "valeos: files trash empty n=%d ok=%d\n", fl_count, removed);
+    d = opendir(fl_path);
+    if (d) {
+        struct dirent *de;
+        while ((de = readdir(d)) != NULL) {
+            if (de->d_name[0] == '.') continue;
+            char src[700];
+            if (ui_path_join_rel(fl_path, de->d_name, src, sizeof(src)) != 0) {
+                failed++;
+                if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Der Name ist zu lang."); fl_copy(ename, sizeof(ename), de->d_name); }
+                continue;
+            }
+            fl_progress(++seen, total, "L\u00f6sche", de->d_name);
+            if (fl_remove_tree(src, 0) == 0) {
+                removed++;
+            } else {
+                failed++;
+                if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), de->d_name); }
+            }
+        }
+        closedir(d);
+    }
+    if (removed > 0) fl_trash_meta_prune();
+    fprintf(stderr, "valeos: files trash empty n=%d ok=%d failed=%d\n", total, removed, failed);
     fflush(stderr);
     char body[300];
-    if (first_err[0]) {
+    if (failed > 0 && removed > 0) {
+        snprintf(body, sizeof(body), "%d gel\u00f6scht, %d nicht: \"%s\": %s", removed, failed, ename, first_err);
+        fl_say("Papierkorb nicht ganz geleert", body, 0);
+    } else if (failed > 0) {
         snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
         fl_say("Papierkorb nicht ganz geleert", body, 2);
     } else {
-        snprintf(body, sizeof(body), "%d %s endgültig gelöscht.", removed,
-                 removed == 1 ? "Eintrag wurde" : "Einträge wurden");
+        snprintf(body, sizeof(body), "%d %s endg\u00fcltig gel\u00f6scht.", removed,
+                 removed == 1 ? "Eintrag wurde" : "Eintr\u00e4ge wurden");
         fl_say("Papierkorb geleert", body, 1);
     }
     files_reload();
