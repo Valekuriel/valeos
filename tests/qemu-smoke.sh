@@ -2,6 +2,12 @@
 # QEMU headless smoke test: boot the live ISO, wait for the shell, capture an internal screenshot.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
+QEMU_ACCEL="${QEMU_ACCEL:-tcg,thread=multi}"
+OVMF_DIR="${OVMF_DIR:-/usr/share/OVMF}"
+QEMU_L="${QEMU_L:-}"
+QEMU_EXTRA=()
+[ -n "$QEMU_L" ] && QEMU_EXTRA=(-L "$QEMU_L")
 cd "$ROOT"
 MODE="${1:-bios}"
 VERSION=$(tr -d '\n' < VERSION)
@@ -11,15 +17,15 @@ rm -rf "$EVID" && mkdir -p "$EVID"
 qemu-img create -f qcow2 "$EVID/target.qcow2" 20G >/dev/null
 qemu-img create -f qcow2 "$EVID/backup.qcow2" 256M >/dev/null
 if [ "$MODE" = uefi ]; then
-  cp /usr/share/OVMF/OVMF_VARS_4M.fd "$EVID/OVMF_VARS.fd" 2>/dev/null || cp /usr/share/OVMF/OVMF_VARS.fd "$EVID/OVMF_VARS.fd"
-  FW=/usr/share/OVMF/OVMF_CODE_4M.fd; [ -f "$FW" ] || FW=/usr/share/OVMF/OVMF_CODE.fd
+  cp $OVMF_DIR/OVMF_VARS_4M.fd "$EVID/OVMF_VARS.fd" 2>/dev/null || cp $OVMF_DIR/OVMF_VARS.fd "$EVID/OVMF_VARS.fd"
+  FW="$OVMF_DIR/OVMF_CODE_4M.fd"; [ -f "$FW" ] || FW="$OVMF_DIR/OVMF_CODE.fd"
   FWARGS=(-drive "if=pflash,format=raw,readonly=on,file=$FW" -drive "if=pflash,format=raw,file=$EVID/OVMF_VARS.fd")
 else
   FWARGS=()
 fi
 DISP=(-vga none -device VGA,id=vga0)
 if [ "$MODE" = uefi ]; then DISP=(-vga none -device bochs-display,id=vga0); fi
-qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
+"$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
 QPID=$!
 echo "QEMU pid $QPID mode $MODE"
 ready=0
