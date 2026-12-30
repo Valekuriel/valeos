@@ -577,6 +577,55 @@ aus, 31-35 an; Ziehen 40/44/37 bzw. 44/74/36); der RSS bleibt bei 7,50-7,70 MB.
 Es gibt keine neuen Timer und keine neuen Prozesse; Rechtsklick-Menue,
 Task-Manager und Einstellungs-Reiter zeichnen nur bei Ereignissen.
 
+## 0.1.0-beta.14 (Lauf 101 offen; Host-Werte lokal)
+
+Neu: Wiederherstellung der Partitionstabelle als eigene Seite im Fenster
+`Laufwerke` (Liste der Sicherungen, Token-Feld, Knopf `Wiederherstellen`).
+Die Seite hat keinen eigenen Timer: die Liste wird beim Oeffnen, bei
+`Aktualisieren` und nach einem Lauf neu gebaut; Tippen zeichnet nur das
+Token-Feld und den Status um. Das neue Fenster `System` liest `/proc/uptime`
+nur beim Oeffnen. Die Fehlerbehebungen (Taskleistenbreite, Seitenleiste,
+Brotkrume, Ruecktaste, Passwortdatei, Installationsplan) aendern weder Timer
+noch Prozesse; `valeos-plan.sh` schreibt den Plan ueber eine neue Hilfsdatei
+`valeos-plan-env.sh`. Das Restore-Skript laeuft nur auf Klick als eigener
+Prozess (wie die uebrigen Skripte ueber `valeosd`).
+
+Der CI-Lauf 101 (QEMU, Lauf mit `iso.yml`) ist noch nicht gelaufen; er
+wartet auf das Go fuer den ISO-Lauf. Die Spalte ist deshalb offen. Die
+Host-Werte stammen von `tests/bench_host.sh` auf dem Build-Rechner mit dem
+Stand von 0.1.0-beta.14 (Animation aus/an, 2 s Leerlauf je Phase) und sind
+nicht dieselbe Maschine wie der CI-Runner; der Vergleich mit Lauf 100 zeigt
+deshalb vor allem, dass keine Phase aus dem Rahmen faellt.
+
+| Phase | Lauf 100 (0.1.0-beta.13, CI) | 0.1.0-beta.14 (Host, lokal) | Lauf 101 (0.1.0-beta.14, CI) |
+|---|---|---|---|
+| Leerlauf, 1 Fenster, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7504 kB | 16 Aufweckungen, 0 Flushes, 0 Pixel, 7312 kB | offen |
+| Leerlauf, 3 Fenster, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7600 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7404 kB | offen |
+| Ziehen, 1 s, Animation aus | 40 Aufweckungen, 44 Flushes, 37 Schritte | 38 Aufweckungen, 44 Flushes, 36 Schritte | offen |
+| Leerlauf, 3 Fenster angedockt, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7632 kB | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7436 kB | offen |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7632 kB | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7436 kB | offen |
+| Leerlauf, Schnellzugriff offen, Animation aus | 16 Aufweckungen, 0 Flushes, 0 Pixel, 7656 kB | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7460 kB | offen |
+| Leerlauf, Kalender offen, Animation aus | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7664 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7468 kB | offen |
+| Leerlauf, Taskbar-Vorschau offen, Animation aus | 19 Aufweckungen, 0 Flushes, 0 Pixel, 7664 kB | 18 Aufweckungen, 0 Flushes, 0 Pixel, 7468 kB | offen |
+| Leerlauf, 1 Fenster, Animation an | 31 Aufweckungen, 60 Flushes, 16 830 Pixel, 7540 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7396 kB | offen |
+| Leerlauf, 3 Fenster, Animation an | 31 Aufweckungen, 60 Flushes, 16 830 Pixel, 7636 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7488 kB | offen |
+| Ziehen, 1 s, Animation an | 44 Aufweckungen, 74 Flushes, 36 Schritte | 44 Aufweckungen, 74 Flushes, 33 Schritte | offen |
+| Leerlauf, 3 Fenster angedockt, Animation an | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7668 kB | 35 Aufweckungen, 60 Flushes, 16 830 Pixel, 7520 kB | offen |
+| Leerlauf, 3 Fenster angedockt + Alt+Tab offen, Animation an | 35 Aufweckungen, 60 Flushes, 16 830 Pixel, 7668 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7520 kB | offen |
+| Leerlauf, Schnellzugriff offen, Animation an | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7688 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7540 kB | offen |
+| Leerlauf, Kalender offen, Animation an | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7696 kB | 34 Aufweckungen, 60 Flushes, 16 830 Pixel, 7548 kB | offen |
+| Leerlauf, Taskbar-Vorschau offen, Animation an | 35 Aufweckungen, 66 Flushes, 18 513 Pixel, 7696 kB | 32 Aufweckungen, 60 Flushes, 16 830 Pixel, 7548 kB | offen |
+
+Vorlaeufiges Ergebnis (Host): Mit Animation aus bleibt der Leerlauf bei
+0 Flushes und 0 Pixeln (16-19 Aufweckungen in 2 s). Mit Animation an liegen
+alle Leerlaufphasen bei 60 Flushes und 16 830 Pixeln (die Vorschau in Lauf
+100: 66 Flushes, 18 513 Pixel; der Unterschied ist nicht untersucht und
+betrifft nur den Hover-Zustand der Schaltflaeche). Das Ziehen
+bleibt bei 44 Flushes (38/44/36 aus, 44/74/33 an). Der RSS liegt auf diesem
+Rechner bei 7,31-7,55 MB (Lauf 100: 7,50-7,70 MB auf dem CI-Runner). Die
+CI-Werte (Lauf 101) und die Startzeit-Marken aus dem Serienprotokoll werden
+nach dem naechsten echten ISO-Lauf hier eingetragen.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
