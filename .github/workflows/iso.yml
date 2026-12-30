@@ -20,7 +20,7 @@ jobs:
       - name: Host unit tests (UI logic)
         run: |
           mkdir -p out
-          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c -o out/test_ui_logic
+          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c -o out/test_ui_logic
           ./out/test_ui_logic
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
