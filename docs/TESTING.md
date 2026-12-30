@@ -1,4 +1,4 @@
-# ValeOS testen (0.1.0-beta.15)
+# ValeOS testen (0.1.0-beta.16)
 
 Stand: 30.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
@@ -6,7 +6,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.15 starten".
+- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.16 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos`; das installierte System nutzt das
   im Installer gewaehlte Passwort. Passwort tippen, Enter. Esc und Klick auf
@@ -21,7 +21,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 - OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
 - Grafikkarte: `-device bochs-display` (UEFI) bzw. `-device VGA` (BIOS).
   Beide nutzen den linearen Framebuffer mit 1280x800, 32 bpp.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.15 starten" waehlen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.16 starten" waehlen.
 - Der UEFI-Lauf prueft denselben Ablauf wie BIOS inklusive Screenshots,
   Anmeldung, Installation und Start des installierten Systems.
 
@@ -35,7 +35,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 4. Das installierte System zeigt den Anmeldebildschirm. Das Installer-Passwort
    entsperrt den Desktop; Tastatur und Maus arbeiten sofort.
 
-## Updates (0.1.0-beta.15)
+## Updates (0.1.0-beta.16)
 
 - Das Fenster `Updates` oeffnen. Die automatische Pruefung laeuft hoechstens
   einmal pro Tag und nur mit gesetztem Haken. Ohne Zustimmung wird nichts

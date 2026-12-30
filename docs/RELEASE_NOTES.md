@@ -1,32 +1,45 @@
-# ValeOS 0.1.0-beta.15
-
-> **Naechste Runde (in Arbeit, noch kein Release/Tag):** Update-Pakete werden
-> mit Ed25519 signiert (`.vpkg.sig`, oeffentlicher Schluessel im ISO und im
-> Systempaket, ungueltige oder fehlende Signatur lehnt die Installation mit
-> klarer Meldung ab; Schluessel in `keys/README.md`), und
-> `password_min_length` aus `security-policy.conf` gilt jetzt auch in der
-> Shell, im Passwort-aendern, in `valeos-passwd` und im Installer-Skript.
-> Die Doku ist nachgezogen; ein neues Release oder Tag gibt es in dieser
-> Runde nicht.
+# ValeOS 0.1.0-beta.16
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
 fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
 
-Fuenfzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
-enthaelt die ISO fuer Neuinstallationen sowie fuenf Update-Pakete fuer
-bestehende Systeme:
+Sechzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
+fuer bestehende Systeme:
 
-- `valeos-0.1.0-beta.15-amd64.iso` und `.sha256` (Neuinstallation)
-- `valeos-0.1.0-beta.15-security.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.15-performance.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.15-qol.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.15-driver.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.15-system.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.16-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.16-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.16-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.16-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.16-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.16-system.vpkg`, `.sha256` und `.sig`
 - `TESTING.md`
 
-## Fehlerbehebungen in 0.1.0-beta.15
+## Neu in 0.1.0-beta.16
+
+- **Paket-Signatur:** Jedes `.vpkg`-Paket wird mit Ed25519 signiert
+  (`<name>.vpkg.sig`, 64 Byte). Der Updater laedt Signatur und Paket, prueft
+  SHA-256 und Signatur vor dem Entpacken und lehnt fehlende, ungueltige oder
+  nicht pruefbare Signaturen mit klarer Meldung ab, bevor eine Datei geaendert
+  wird. Der oeffentliche Schluessel liegt in `keys/valeos-pkg-signing.pub.pem`,
+  im ISO unter `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` und im
+  Systempaket. Schluessel, Fingerabdruck, Secret und Rotation stehen in
+  `keys/README.md`.
+- **Passwort-Policy in der Shell:** `password_min_length` aus
+  `/usr/lib/valeos/security-policy.conf` gilt jetzt ueberall fuer neue
+  Passwoerter: Shell-Installer, Einstellungen `Passwort aendern`,
+  `valeos-passwd`, `valeos-install.sh` und `valeosd` (`COMMIT`). Die Shell
+  liest die Datei beim Start und nach jedem Paketabschluss neu; `valeosd`
+  liest sie per `RELOAD`/`SIGHUP` neu. Vorhandene Logins mit 4 Zeichen bleiben
+  anmeldbar. Die Hinweise in der Oberflaeche nennen das aktuelle Minimum.
+- **Release-Bau und CI:** Der Bau bricht ohne Signierschluessel ab; der
+  Workflow prueft alle `.sig`-Dateien gegen den oeffentlichen Schluessel,
+  prueft den Schluessel im ISO und fuehrt die QEMU-Update-Tests fuer BIOS und
+  UEFI aus.
+
+## Fehlerbehebungen aus 0.1.0-beta.15
 
 - **Neustart-Knopf nach Paketinstallation:** `Jetzt neu starten` prueft den
   aktuellen Boot-Zustand und oeffnet nach der Installation eines Systempakets
@@ -54,8 +67,9 @@ keinen Zwang, ein Paket zu installieren.
 - **`performance`** - Performance-Profil; ohne Neustart.
 - **`qol`** - Qualitaetsverbesserungen und Tipps; ohne Neustart.
 - **`driver`** - Benutzermodus-Treiberkonfiguration; ohne Neustart.
-- **`system`** - Kernel, Initramfs und Systemdateien; braucht einen Neustart.
-  Das Systempaket ist nie vorausgewaehlt.
+- **`system`** - Kernel, Initramfs und Systemdateien inklusive oeffentlichem
+  Paketschluessel; braucht einen Neustart. Das Systempaket ist nie
+  vorausgewaehlt.
 
 Jedes Paket traegt Version, Format, SHA-256 und eine Ed25519-Signatur. Vor
 der Installation werden Pruefsumme, Signatur und Manifest geprueft; ein

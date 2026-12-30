@@ -98,11 +98,20 @@ def make_packages(outdir, srcver, testver):
         with open(os.path.join(out, name + ".sha256"), "w") as sf:
             sf.write(h.hexdigest() + "  " + name + "\n")
         signkey = os.environ.get("VALEOS_PKG_SIGNING_KEY", "")
+        tempkey = None
+        if signkey and not os.path.isfile(signkey):
+            # GitHub secret passes the PEM content, not a path.
+            fd, tempkey = tempfile.mkstemp(prefix="valeos-sign-", suffix=".pem")
+            with os.fdopen(fd, "w") as kf:
+                kf.write(signkey.rstrip("\n") + "\n")
+            signkey = tempkey
         if signkey and os.path.isfile(signkey):
             subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", signkey, "-rawin",
                             "-in", os.path.join(out, name), "-out", os.path.join(out, name + ".sig")], check=True)
         elif signkey or os.environ.get("VALEOS_REQUIRE_PKG_SIG"):
             raise SystemExit("VALEOS_PKG_SIGNING_KEY is not readable: " + signkey)
+        if tempkey:
+            os.unlink(tempkey)
         shutil.rmtree(stage)
         print("package: %s %s (%d bytes, files=%d)" % (testver, t, os.path.getsize(os.path.join(out, name)), count))
 

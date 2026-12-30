@@ -42,7 +42,8 @@ die() { echo "UPDATE TEST $MODE FAILED: $*"; exit 1; }
 
 [ -f "$ISO" ] || die "missing ISO $ISO"
 for V in 0.2.0-beta.1 0.2.0-beta.2; do
-  [ -f "out/update-feed/v$V/valeos-$V-system.vpkg" ] || \
+  [ -f "out/update-feed/v$V/valeos-$V-system.vpkg" ] && \
+    [ -f "out/update-feed/v$V/valeos-$V-system.vpkg.sig" ] || \
     python3 tests/prepare_qemu_update_packages.py out/update-feed "$VERSION" "$V" || die "package build $V"
 done
 
