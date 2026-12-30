@@ -11,7 +11,7 @@ Schlankes eigenes Betriebssystem: Linux-Kernel mit Treibern und Firmware, kleine
 | Kernel | Linux-LTS aus Alpine `linux-lts`, x86_64, Module und `linux-firmware` im System. |
 | Userland | Alpine-Basis mit musl, BusyBox, Bash, util-linux, parted/libparted, e2fsprogs, dosfstools, GRUB 2, efibootmgr, os-prober, jq, ntfs-3g, wpa_supplicant, iw, ca-certificates. Kein systemd, kein GNOME, kein KDE. |
 | Oberflaeche | `valeos-shell`, eigener C-Code, LVGL 8.3.11, Framebuffer (`/dev/fb0`), evdev-Zeiger. Softwarezeichnung, keine GPU-Beschleunigung. |
-| Plattendienst | `valeosd`, root, Unix-Socket `/run/valeos.sock`. Whitelist: SCAN, PLAN, COMMIT, SHOWLOG, REBOOT, POWEROFF. `COMMIT` verlangt Token `LOESCHEN`. |
+| Plattendienst | `valeosd`, root, Unix-Socket `/run/valeos.sock`. Whitelist: SCAN, PLAN, COMMIT, BACKUPS, RESTORE, SHOWLOG, REBOOT, POWEROFF. `COMMIT` verlangt Token `LOESCHEN`. |
 | Plattenwerkzeuge | `parted` (libparted) fuer Tabellen, `sfdisk`/`dd` fuer Sicherung, `mkfs.ext4`, `mkfs.vfat`, `grub-install`. |
 | Start | GRUB 2: UEFI `EFI/ValeOS/grubx64.efi` + NVRAM, BIOS im MBR. Live und installiert nutzen dasselbe Initramfs mit Modusweiche. |
 | Live-System | Squashfs auf dem ISO, Overlayfs im RAM, ISO unter `/iso` lesbar. |
@@ -33,11 +33,12 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Windows-Eintrag: UEFI `chainloader /EFI/Microsoft/Boot/bootmgfw.efi`, BIOS `bootmgr`/`+1`. os-prober laeuft als Gegenprobe.
 - Anmeldung: Der Installer fragt auf der Bestaetigungsseite nach einem Anmeldepasswort (4 bis 64 Zeichen, ohne Leerzeichen). Es wird nie im Klartext gespeichert oder protokolliert: `valeos-passwd` schreibt nur einen gesalzenen, 4096-fach iterierten SHA-256-Hash (`valeos-pw-v1 <salt> <hash>`) nach `/etc/valeos/login.conf` (Modus 0600). `valeosd` reicht das Passwort ueber die root-only-Datei `/run/valeos/install.pw` an `valeos-install.sh` weiter, die sie sofort loescht. Die Shell prueft gegen diesen Hash (Sperrbildschirm, Start des installierten Systems). Die Live-ISO bringt das dokumentierte Standardpasswort `valeos` mit; der Installer ueberschreibt es. LUKS gibt es nicht, daher kann kein LUKS-Passwort die Anmeldung blockieren.
 - Sicherung: `sfdisk --dump`, erste und letzte 1 MiB roh, Metadaten mit Hashes. Ablage in `/run/valeos/backups`, auf `/var/lib/valeos/backups` und auf vorhandener ESP unter `EFI/ValeOS/backups`. Die Sicherung enthaelt keine Dateien.
+- Wiederherstellung (0.1.0-beta.14): `BACKUPS` listet die Sicherungen aus RAM und System, `RESTORE <Name> WIEDERHERSTELLEN` ruft `valeos-restore.sh`. Das Skript prueft Token, Name, Plattengroesse und -seriennummer, dass auf der Platte nichts eingebunden ist, die Groesse von Kopf- und Fussbereich (je 2048 Sektoren) und die SHA-256-Pruefsumme der Tabelle. Dann schreibt es Kopf, Fuss und Tabelle (`sfdisk --force`) zurueck, laesst den Kernel neu lesen und vergleicht die zurueckgelesene Tabelle mit der Pruefsumme. Dateien werden nicht wiederhergestellt.
 
 ## Bekannte Grenzen
 
 - Kein Secure Boot (nicht signiert).
 - Kein Verkleinern von Windows, kein manueller Partitionierer, keine mehreren Luecken, kein RAID/LVM/LUKS.
-- Kein Wiederherstellen-Knopf in der Oberflaeche; Sicherung liegt fuer manuelle Wiederherstellung bereit.
+- Die Wiederherstellung schreibt nur die Partitionstabelle zurueck, keine Dateien; ohne vorhandene Sicherung gibt es nichts wiederherzustellen.
 - Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
 - Store, Flatpak und Netzwerkdialog sind nicht gebaut; nur vorbereitet.

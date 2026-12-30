@@ -1,54 +1,65 @@
-# ValeOS 0.1.0-beta.13
+# ValeOS 0.1.0-beta.14
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
 fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
 
-Dreizehnter Stand der Beta-Reihe (`0.1.0-beta.12` + 1). Die ISO liegt als
-Asset dieses Releases (`valeos-0.1.0-beta.13-amd64.iso` und `.sha256`), dazu
+Vierzehnter Stand der Beta-Reihe (`0.1.0-beta.13` + 1). Die ISO liegt als
+Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
 `TESTING.md`.
 
-## Neu in 0.1.0-beta.13
+## Neu in 0.1.0-beta.14
 
-- **Taskleiste alltagstauglich, ruhig und flach wie Windows 10.**
-  - **Fenster-Vorschau beim Drueberfahren.** Faehrt der Zeiger ueber eine
-    Schaltflaeche der Taskleiste, erscheint direkt darueber ein flaches
-    Panel mit Miniaturansicht des Fensters (Bildschirmkarte mit
-    Fensterrechteck, Titelleiste, Rahmen), Titel und Zustand (`Aktiv`,
-    `Offen`, `Minimiert`). Ein Klick auf die Vorschau holt das Fenster nach
-    vorn. Mehrere Fenster derselben App (die beiden Dateien-Fenster) werden
-    gruppiert: Kopfzeile `Dateien · 2 Fenster` und eine Liste mit je einer
-    Zeile pro Fenster (Miniatur, Titel, Zustand, oberstes Fenster zuerst);
-    ein Klick auf eine Zeile holt genau dieses Fenster nach vorn. Die
-    Vorschau bleibt offen, solange der Zeiger auf ihr steht, und
-    verschwindet beim Verlassen, bei Klicks und beim Oeffnen von Menues.
-    Bei Taskleiste oben erscheint das Panel unter der oberen Leiste.
-  - **Rechtsklick auf eine Schaltflaeche.** Kleines Kontextmenue mit
-    `Oeffnen`, `Minimieren`, `Maximieren` und `Schliessen` (Maximieren
-    wechselt zwischen Vollbild und vorheriger Groesse; Protokoll
-    `valeos: win ctx max id=... on=...`). Esc schliesst das Menue.
-  - **Rechtsklick auf die freie Flaeche der Taskleiste.** Menue mit
-    `Task-Manager oeffnen`, `Taskleisten-Einstellungen` (oeffnet die
-    Einstellungen auf dem Reiter Darstellung, Protokoll
-    `valeos: taskbar settings`) und `Anheften von Apps` (Hinweis-Toast
-    „Anheften von Apps folgt in einem spaeteren Stueck.“, Protokoll
-    `valeos: pin hint`; Anheften selbst kommt spaeter).
-  - **Task-Manager.** Neues Fenster `Task-Manager` mit Laufzeit und
-    Speicher aus `/proc/uptime` und `/proc/meminfo`, Liste aller offenen
-    Fenster mit Zustand (`aktiv`, `offen`, `minimiert`) und Knopf
-    `Oeffnen` je Zeile sowie `Aktualisieren`; Protokoll
-    `valeos: taskmgr open`.
-  - **Zustaende nur in Bernstein und Grau.** Jede Fensterschaltflaeche traegt
-    einen flachen Zustandsbalken am unteren Rand: aktives Fenster mit
-    Bernstein-Rahmen, Bernstein-Symbol und vollem Bernstein-Balken; offenes
-    Fenster mit hellem Text und grauem Balken; minimiertes Fenster gedämpft
-    (grauer Text, dunkler Balken, flacher Hintergrund). Keine weiteren
-    Farben.
-  - **Uhr und Datum** bleiben rechts in der Taskleiste bzw. oberen Leiste;
-    ein Klick oeffnet den Kalender wie bisher. Nichts Neues zu speichern:
-    die Taskleiste nutzt weiter `taskbar_top` und `taskbar_size` aus
-    `/etc/valeos/settings.conf`.
+- **Partitionstabelle wiederherstellen.** Die Sicherung, die der Installer
+  vor dem ersten Schreiben anlegt, laesst sich jetzt aus der Oberflaeche
+  zurueckholen.
+  - **Einstieg.** Im Fenster `Laufwerke` ueber den Knopf `Wiederherstellen`
+    in der Kopfzeile, auf der Fehlerseite der Installation ueber
+    `Sicherung wiederherstellen`.
+  - **Liste der Sicherungen.** Jede Zeile zeigt Name, Platte, Zeit (UTC),
+    Groesse und Quelle (`RAM (Live-Sitzung)` oder `System (installiert)`).
+    Gesucht wird zuerst im RAM (`/run/valeos/backups`), dann im installierten
+    System (`/var/lib/valeos/backups`); gleiche Namen erscheinen einmal.
+    `Aktualisieren` liest die Liste neu.
+  - **Bestaetigung.** Sicherung anklicken und `WIEDERHERSTELLEN` tippen; erst
+    dann wird der Knopf bernsteinfarben und Enter oder Klick startet.
+    Protokoll `valeos: restore name=... ok=...`.
+  - **Ablauf.** Der Dienst `valeosd` kennt neu `BACKUPS` und
+    `RESTORE <Name> WIEDERHERSTELLEN`. Das Skript `valeos-restore.sh` prueft
+    Name, Token, Plattenidentitaet (Groesse und Seriennummer), dass auf der
+    Platte nichts eingebunden ist, die Groesse von Kopf- und Fussbereich (je
+    1 MiB) und die SHA-256-Pruefsumme der sfdisk-Sicherung. Dann schreibt es
+    die ersten und letzten 2048 Sektoren und die Tabelle mit `sfdisk --force`
+    zurueck, laesst den Kernel die Tabelle neu lesen (`blockdev --rereadpt`,
+    sonst `partprobe`) und vergleicht die zurueckgelesene Tabelle mit der
+    Sicherung. Dateien werden ausdruecklich nicht wiederhergestellt.
+    Protokoll `/run/valeos/restore.log`; das Fenster zeigt eine gruene oder
+    rote Ergebniszeile und einen Toast.
+- **Fehlerbehebungen.**
+  - **Taskleiste mit vielen Fenstern.** Die Schaltflaechen schrumpfen jetzt
+    so, dass sie nie unter Status, Glocke oder Uhr laufen (vorher ab sechs
+    Fenstern); schmale Schaltflaechen lassen das Symbol weg, damit vom Titel
+    mehr lesbar bleibt. Die Breite rechnet die neue reine Funktion
+    `ui_taskbar_btn_width` (unit-getestet).
+  - **Gruppierte Vorschau.** Die Kopfzeile nennt immer die Gruppe (`Dateien ·
+    2 Fenster`), auch wenn das zweite Dateien-Fenster oben liegt.
+  - **Papierkorb-Index.** Nach dem letzten Eintrag wird die Indexdatei jetzt
+    wirklich entfernt; vorher blieb ein alter Eintrag liegen und wurde einem
+    spaeteren Eintrag zugeordnet.
+  - **Rueckgaengig.** Ein teilweise fehlgeschlagener Stapel behaelt die
+    fehlgeschlagenen Eintraege, sodass ein weiteres Strg+Z sie erneut
+    versuchen kann.
+  - **Laufwerksscan.** Eine eingebundene FAT-Partition (z. B. Stick unter
+    `/run/media`) gilt jetzt als geschuetzt (`Eingebunden (...)`), nicht mehr
+    als loeschbar.
+
+## Enthalten aus 0.1.0-beta.13
+
+Taskleiste mit Fenster-Vorschau (einzeln und gruppiert), Kontextmenues auf
+Fensterschaltflaechen und freier Flaeche, Task-Manager und Zustandsbalken in
+Bernstein und Grau; obere Leiste mit Netzwerkstatus, Ton, Kalender und
+Benachrichtigungen. Einzelheiten unter `0.1.0-beta.13`.
 
 ## Enthalten aus 0.1.0-beta.12
 

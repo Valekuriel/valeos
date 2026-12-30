@@ -33,7 +33,9 @@ for line in "${lines[@]}"; do
   case "$pt" in c12a7328-f81f-11d2-ba4b-00a0c93ec93b|0xef) esp=1 ;; esac
   if [ "$esp" = 1 ]; then cls="protect"; why="EFI-Systempartition"
   elif [ "$fs" = "vfat" ] || [ "$fs" = "fat" ] || [ "$fs" = "msdos" ]; then
-    if printf '%s' "$label" | grep -Eiq '^(efi|esp|system|boot|valeos_efi)$'; then cls="protect"; why="EFI-/Startpartition"; esp=1; else cls="confirm"; why="Datenpartition (FAT)"; fi
+    # A mounted FAT volume (stick, data disk) is in use: protect it (0.1.0-beta.14 fix).
+    if [ -n "$mnt" ]; then cls="protect"; why="Eingebunden ($mnt)"
+    elif printf '%s' "$label" | grep -Eiq '^(efi|esp|system|boot|valeos_efi)$'; then cls="protect"; why="EFI-/Startpartition"; esp=1; else cls="confirm"; why="Datenpartition (FAT)"; fi
   elif [ "$pt" = "e3c9e316-0b5c-4db8-817d-f92df00215ae" ]; then cls="protect"; why="Microsoft Reserved (MSR)"
   elif [ "$pt" = "de94bba4-06d1-4d40-a16a-bfd50179d6ac" ] || [ "$pt" = "0x27" ] || printf '%s' "$label" | grep -Eiq 'recovery|winre'; then cls="protect"; why="Windows-Wiederherstellung"
   elif [ "$pt" = "5808c8aa-7e8f-42e0-85d2-e1e90434cfb3" ] || [ "$pt" = "af9b60a0-1431-4f62-bc68-3311714a69ad" ] || [ "$pt" = "0x42" ]; then cls="protect"; why="Dynamischer Datentraeger (LDM)"

@@ -10,7 +10,7 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
 - [x] Hybrides ISO fuer UEFI und BIOS im CI-Build.
 - [x] Netzwerk-/TLS-Bausteine und Store-Platzhalter fuer Flathub.
 - [ ] Buildroot statt Alpine-Paketbasis (offene Abweichung, siehe ARCHITECTURE.md).
-- [ ] Oberflaeche fuer Wiederherstellung der Partitionstabelle.
+- [x] Oberflaeche fuer Wiederherstellung der Partitionstabelle (0.1.0-beta.14).
 - [ ] Store, Flatpak, Netzwerkdialog.
 - [ ] Tests in VirtualBox headless, falls die CI-Umgebung `vboxdrv` nicht laden kann.
 

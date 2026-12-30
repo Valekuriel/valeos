@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -22,8 +23,12 @@
 #define VALEOS_VERSION "dev"
 #endif
 
+#ifndef SOCK_PATH
 #define SOCK_PATH "/run/valeos.sock"
+#endif
+#ifndef SCRIPT_DIR
 #define SCRIPT_DIR "/usr/lib/valeos"
+#endif
 #define MAX_REQ 2048
 #define MAX_OUT (1024 * 1024)
 
@@ -94,6 +99,80 @@ static int safe_plan(const char *s) {
         if (!isxdigit((unsigned char)*p)) return 0;
     return 1;
 }
+/* Backup names look like "sda-20261229T120000Z": letters, digits, dot,
+ * dash and underscore, no slash, never starting with punctuation. */
+static int safe_backup_name(const char *s) {
+    size_t n = strlen(s);
+    if (n < 1 || n > 80 || !isalnum((unsigned char)s[0])) return 0;
+    for (const char *p = s; *p; p++)
+        if (!(isalnum((unsigned char)*p) || *p == '.' || *p == '_' || *p == '-')) return 0;
+    return 1;
+}
+/* Read one key from a backup .meta file (lines "key=value"). */
+static int meta_value(const char *path, const char *key, char *out, size_t n) {
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    size_t kl = strlen(key);
+    char line[512];
+    int found = 0;
+    while (fgets(line, sizeof(line), f)) {
+        size_t l = strlen(line);
+        while (l && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = 0;
+        if (strncmp(line, key, kl) != 0 || line[kl] != '=') continue;
+        snprintf(out, n, "%s", line + kl + 1);
+        found = 1;
+        break;
+    }
+    fclose(f);
+    return found;
+}
+static int clean_field(const char *s, size_t max) {
+    size_t n = strlen(s);
+    if (n < 1 || n > max) return 0;
+    for (const char *p = s; *p; p++)
+        if ((unsigned char)*p < 0x20 || *p == '|' || (unsigned char)*p > 0x7e) return 0;
+    return 1;
+}
+/* List partition-table backups: RAM first (live session), then the installed
+ * system. Same name twice is listed once. Protocol: "OK|" then one line
+ * "BK|name|disk|time|sectors|source" per backup (source 0 = RAM, 1 = system). */
+static void list_backups(int fd) {
+    const char *env = getenv("VALEOS_BACKUP_DIRS");
+    char roots[512];
+    snprintf(roots, sizeof(roots), "%s", env && *env ? env : "/run/valeos/backups:/var/lib/valeos/backups");
+    char seen[32][80];
+    int nseen = 0, source = 0;
+    reply(fd, "OK|\n");
+    char *rsave = NULL;
+    for (char *dir = strtok_r(roots, ":", &rsave); dir; dir = strtok_r(NULL, ":", &rsave), source++) {
+        DIR *d = opendir(dir);
+        if (!d) continue;
+        struct dirent *de;
+        while ((de = readdir(d)) != NULL) {
+            char name[80];
+            size_t nl = strlen(de->d_name);
+            if (nl < 7 || nl > 76 || strcmp(de->d_name + nl - 5, ".meta") != 0) continue;
+            snprintf(name, sizeof(name), "%.*s", (int)(nl - 5), de->d_name);
+            if (!safe_backup_name(name)) continue;
+            int dup = 0;
+            for (int i = 0; i < nseen; i++) if (!strcmp(seen[i], name)) { dup = 1; break; }
+            if (dup) continue;
+            char base[700], disk[96] = "", stamp[32] = "", sectors[32] = "";
+            snprintf(base, sizeof(base), "%s/%s.meta", dir, name);
+            if (!meta_value(base, "disk", disk, sizeof(disk)) ||
+                !meta_value(base, "time", stamp, sizeof(stamp)) ||
+                !meta_value(base, "sectors", sectors, sizeof(sectors))) continue;
+            if (strncmp(disk, "/dev/", 5) != 0 || strstr(disk, "..") || !clean_field(disk, 80)) continue;
+            if (!clean_field(stamp, 24) || !clean_field(sectors, 20)) continue;
+            int digits = sectors[0] != 0;
+            for (const char *p = sectors; *p; p++) if (!isdigit((unsigned char)*p)) digits = 0;
+            if (!digits) continue;
+            if (nseen < 32) snprintf(seen[nseen++], sizeof(seen[0]), "%s", name);
+            reply(fd, "BK|%s|%s|%s|%s|%d\n", name, disk, stamp, sectors, source > 0 ? 1 : 0);
+        }
+        closedir(d);
+    }
+}
 /* Same rule as ui_password_valid(): 4..64 printable chars, no spaces. */
 static int safe_password(const char *s) {
     size_t n = strlen(s);
@@ -153,6 +232,21 @@ static void handle(int fd, char *req) {
         unlink("/run/valeos/install.pw");
         if (out) { (void)!write(fd, out, len); free(out); }
         else reply(fd, "ERR|Installation konnte nicht gestartet werden (%d)\n", st);
+        return;
+    }
+    if (!strcmp(req, "BACKUPS")) { list_backups(fd); return; }
+    if (!strncmp(req, "RESTORE ", 8)) {
+        char name[96] = {0}, token[64] = {0};
+        if (sscanf(req + 8, "%95s %63s", name, token) != 2 || !safe_backup_name(name)) {
+            reply(fd, "ERR|Ungueltige Sicherung\n"); return;
+        }
+        if (strcmp(token, "WIEDERHERSTELLEN") != 0) {
+            reply(fd, "ERR|Bestaetigung fehlt. Bitte WIEDERHERSTELLEN eingeben.\n"); return;
+        }
+        char *out = NULL; size_t len = 0;
+        int st = run_script("valeos-restore.sh", name, token, NULL, &out, &len);
+        if (out) { (void)!write(fd, out, len); free(out); }
+        else reply(fd, "ERR|Wiederherstellung konnte nicht gestartet werden (%d)\n", st);
         return;
     }
     if (!strcmp(req, "SHOWLOG")) {

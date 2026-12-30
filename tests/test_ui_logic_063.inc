@@ -1,0 +1,94 @@
+/* 0.1.0-beta.14 checks: partition table backup list, backup time format,
+ * restore confirmation token and taskbar button width. Included from
+ * test_ui_logic.c. */
+    printf("0.1.0-beta.14 restore and taskbar width tests...\n");
+    {
+        UiBackup bk[4];
+        const char *ok =
+            "OK|\n"
+            "BK|sda-20261229T120000Z|/dev/sda|20261229T120000Z|3906250000|0\n"
+            "BK|nvme0n1-20261228T081500Z|/dev/nvme0n1|20261228T081500Z|976773168|1\n";
+        CHECK(ui_backup_parse(ok, bk, 4) == 2);
+        CHECK(!strcmp(bk[0].name, "sda-20261229T120000Z"));
+        CHECK(!strcmp(bk[0].disk, "/dev/sda"));
+        CHECK(!strcmp(bk[0].time, "20261229T120000Z"));
+        CHECK(bk[0].sectors == 3906250000LL);
+        CHECK(bk[0].source == 0);
+        CHECK(!strcmp(bk[1].name, "nvme0n1-20261228T081500Z"));
+        CHECK(!strcmp(bk[1].disk, "/dev/nvme0n1"));
+        CHECK(bk[1].sectors == 976773168LL);
+        CHECK(bk[1].source == 1);
+        /* max limit, empty slot after the last backup */
+        CHECK(ui_backup_parse(ok, bk, 1) == 1 && !strcmp(bk[0].name, "sda-20261229T120000Z"));
+        /* CRLF line ends and a duplicate name: listed once, first one wins */
+        CHECK(ui_backup_parse("OK|\r\nBK|a-1|/dev/sda|20261229T120000Z|100|0\r\n"
+                              "BK|a-1|/dev/sdb|20261229T120000Z|200|1\r\n", bk, 4) == 1);
+        CHECK(bk[0].sectors == 100 && bk[0].source == 0);
+        /* malformed lines are skipped, valid neighbours stay */
+        const char *mixed =
+            "OK|\n"
+            "BK|short\n"
+            "BK||/dev/sda|20261229T120000Z|100|0\n"
+            "BK|x|sda|20261229T120000Z|100|0\n"
+            "BK|x|/dev/../sda|20261229T120000Z|100|0\n"
+            "BK|x|/dev/sda|20261229T120000Z|0|0\n"
+            "BK|x|/dev/sda|20261229T120000Z|-5|0\n"
+            "BK|x|/dev/sda|20261229T120000Z|abc|0\n"
+            "BK|x|/dev/sda|20261229T120000Z|100|2\n"
+            "BK|toolongtoolongtoolongtoolongtoolongtoolongtoolongtoolongtoolongtoolongtoolongtoolongtoolong|/dev/sda|t|100|0\n"
+            "BK|good|/dev/sda|20261229T120000Z|100|1\n";
+        CHECK(ui_backup_parse(mixed, bk, 4) == 1 && !strcmp(bk[0].name, "good"));
+        /* only backups, never the OK line or another protocol */
+        CHECK(ui_backup_parse("OK|\n", bk, 4) == 0);
+        CHECK(ui_backup_parse("ERR|Dienst fehlt\n", bk, 4) == 0);
+        CHECK(ui_backup_parse("OK|\nBK|a|/dev/sda|t|1|0\n", bk, 0) == 0);
+        CHECK(ui_backup_parse(NULL, bk, 4) == 0);
+        CHECK(ui_backup_parse(ok, NULL, 4) == 0);
+
+        /* Backup time: UTC stamp to readable German text. */
+        char when[64];
+        CHECK(ui_backup_when("20261229T120000Z", when, sizeof(when)) == 0);
+        CHECK(!strcmp(when, "29.12.2026, 12:00 UTC"));
+        CHECK(ui_backup_when("20270101T000530Z", when, sizeof(when)) == 0);
+        CHECK(!strcmp(when, "01.01.2027, 00:05 UTC"));
+        /* Invalid stamps stay unchanged; a valid stamp must not be cut. */
+        CHECK(ui_backup_when("gestern", when, sizeof(when)) == 0 && !strcmp(when, "gestern"));
+        CHECK(ui_backup_when("20261229T120000", when, sizeof(when)) == 0 &&
+              !strcmp(when, "20261229T120000"));
+        CHECK(ui_backup_when("20261329T120000Z", when, sizeof(when)) == 0 &&
+              !strcmp(when, "20261329T120000Z"));
+        CHECK(ui_backup_when("20261229T250000Z", when, sizeof(when)) == 0 &&
+              !strcmp(when, "20261229T250000Z"));
+        CHECK(ui_backup_when("", when, sizeof(when)) == 0 && !strcmp(when, ""));
+        CHECK(ui_backup_when(NULL, when, sizeof(when)) == 0 && !strcmp(when, ""));
+        CHECK(ui_backup_when("20261229T120000Z", when, 10) == -1);
+        CHECK(ui_backup_when("20261229T120000Z", NULL, 0) == -1);
+
+        /* Restore confirmation token: exact word only. */
+        CHECK(ui_restore_token_ok("WIEDERHERSTELLEN"));
+        CHECK(!ui_restore_token_ok("wiederherstellen"));
+        CHECK(!ui_restore_token_ok("WIEDERHERSTELLEN "));
+        CHECK(!ui_restore_token_ok("WIEDERHERSTELLE"));
+        CHECK(!ui_restore_token_ok(""));
+        CHECK(!ui_restore_token_ok(NULL));
+
+        /* Taskbar button width: full width while there is room, then shrink
+         * so every button ends before the status area (x = W - 430). */
+        CHECK(ui_taskbar_btn_width(0, 1024) == 200);
+        CHECK(ui_taskbar_btn_width(1, 1024) == 200);
+        CHECK(ui_taskbar_btn_width(2, 1024) == 200);   /* 2*206-6 = 406 <= 498 */
+        CHECK(ui_taskbar_btn_width(3, 1024) == 160);   /* 498/3-6 */
+        CHECK(ui_taskbar_btn_width(4, 1024) == 118);
+        CHECK(ui_taskbar_btn_width(6, 1024) == 77);
+        CHECK(ui_taskbar_btn_width(8, 1024) == 56);
+        CHECK(ui_taskbar_btn_width(10, 1024) == 43);
+        for (int n = 1; n <= 10; n++) {
+            int bw = ui_taskbar_btn_width(n, 1024);
+            CHECK(bw >= 40);
+            CHECK(96 + n * (bw + 6) - 6 <= 1024 - 430);   /* never under the status text */
+        }
+        CHECK(ui_taskbar_btn_width(3, 1280) == 200);   /* 3*206-6 = 612 <= 754 */
+        CHECK(ui_taskbar_btn_width(4, 1280) == 182);   /* 754/4-6 */
+        CHECK(ui_taskbar_btn_width(5, 1280) == 144);   /* 754/5-6 */
+        CHECK(ui_taskbar_btn_width(1, 420) == 40);      /* tiny screen: floor holds */
+    }

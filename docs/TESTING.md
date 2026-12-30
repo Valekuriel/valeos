@@ -1,11 +1,11 @@
-# ValeOS testen (0.1.0-beta.13)
+# ValeOS testen (0.1.0-beta.14)
 
-Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+Stand: 30.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.13 starten".
+- 5 Sekunden warten oder Enter drücken: "ValeOS 0.1.0-beta.14 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos` (das installierte System nutzt das
   im Installer gewählte Passwort). Passwort tippen, Enter. Esc und Klick auf
@@ -16,6 +16,31 @@ Stand: 29.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
   starten/Ausschalten. Hinter dem
   Menü: dunkelgrauer Hintergrund mit flachem Raster, Desktop-Symbole links.
 - Der Mauszeiger ist als Pfeil sichtbar und folgt der Maus.
+
+## Wiederherstellung (0.1.0-beta.14)
+
+- Eine Sicherung der Partitionstabelle entsteht bei jedem Installationslauf
+  vor dem ersten Schreiben: im Live-System unter `/run/valeos/backups`, im
+  installierten System unter `/var/lib/valeos/backups` (Dateien `<name>.sfdisk`,
+  `<name>.meta`, `<name>-head.bin`, `<name>-tail.bin`).
+- Fenster `Laufwerke` öffnen und in der Kopfzeile `Wiederherstellen` klicken
+  (oder auf der Fehlerseite der Installation `Sicherung wiederherstellen`).
+- Die Liste zeigt Name, Platte, Zeit (UTC), Größe und Quelle (`RAM
+  (Live-Sitzung)` oder `System (installiert)`). Eine Zeile anklicken, dann
+  `WIEDERHERSTELLEN` tippen (Feld oder physische Tastatur): Der Knopf wird
+  bernsteinfarben; Enter oder Klick schreibt die alte Partitionstabelle
+  zurück.
+- Ergebnis: grüne Zeile mit Kernelsatz („Kernel hat die Partitionstabelle neu
+  gelesen“ oder „… erst beim Neustart neu“) und Toast, sonst rote Zeile mit
+  Grund. Protokoll: `/run/valeos/restore.log`; Log `valeos: restore name=...
+  ok=...`.
+- Sicherheit: falscher Token, unbekannter Name, falsche Plattengröße oder
+  -seriennummer, eingebundene Platte oder beschädigte Sicherung (Prüfsumme,
+  fehlende oder zu kurze Kopf-/Fussdatei) brechen ohne Schreiben ab. Dateien
+  werden nicht wiederhergestellt.
+- Taskleiste mit vielen Fenstern: ab sechs Fenstern schrumpfen die
+  Schaltflächen, bleiben vor Status, Glocke und Uhr und lassen unter 120 px
+  Breite das Symbol weg.
 
 ## Taskleiste (0.1.0-beta.13)
 

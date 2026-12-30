@@ -52,6 +52,8 @@ static void files_undo(void) {
     char err[200];
     char ename[UI_FILE_NAME];
     char one[UI_FILE_NAME];
+    int bad[FL_UNDO_MAX];
+    int nbad = 0;
     err[0] = 0;
     ename[0] = 0;
     one[0] = 0;
@@ -61,6 +63,7 @@ static void files_undo(void) {
         if (copy) {
             if (lstat(b->to[i], &st) != 0) {
                 failed++;
+                if (nbad < FL_UNDO_MAX) bad[nbad++] = i;
                 if (!err[0]) { snprintf(err, sizeof(err), "\"%s\" ist nicht mehr da.", base); fl_copy(ename, sizeof(ename), base); }
                 continue;
             }
@@ -69,11 +72,13 @@ static void files_undo(void) {
                 if (!one[0]) fl_copy(one, sizeof(one), base);
             } else {
                 failed++;
+                if (nbad < FL_UNDO_MAX) bad[nbad++] = i;
                 if (!err[0]) { snprintf(err, sizeof(err), "\"%s\": %s", base, fl_errtext(errno)); fl_copy(ename, sizeof(ename), base); }
             }
         } else {
             if (lstat(b->from[i], &st) == 0) {
                 failed++;
+                if (nbad < FL_UNDO_MAX) bad[nbad++] = i;
                 if (!err[0]) { snprintf(err, sizeof(err), "\"%s\" gibt es am alten Ort wieder.", base); fl_copy(ename, sizeof(ename), base); }
                 continue;
             }
@@ -89,13 +94,29 @@ static void files_undo(void) {
                 if (!one[0]) fl_copy(one, sizeof(one), base);
             } else {
                 failed++;
+                if (nbad < FL_UNDO_MAX) bad[nbad++] = i;
                 if (!err[0]) { snprintf(err, sizeof(err), "\"%s\": %s", base, fl_errtext(e)); fl_copy(ename, sizeof(ename), base); }
             }
         }
     }
     fprintf(stderr, "valeos: files undo kind=%s n=%d ok=%d failed=%d\n", copy ? "copy" : (trash ? "trash" : "move"), total, ok, failed);
     fflush(stderr);
-    if (ok > 0) fl_undo_n--; /* drop the batch when at least one entry was undone */
+    if (ok > 0) {
+        if (nbad == 0) {
+            fl_undo_n--; /* whole batch undone */
+        } else {
+            /* Partial undo (0.1.0-beta.14 fix): keep the failed entries on the
+             * stack so a later Ctrl+Z can try them again. */
+            for (int k = 0; k < nbad; k++) {
+                int src = bad[k];
+                if (k != src) {
+                    fl_copy(b->from[k], sizeof(b->from[k]), b->from[src]);
+                    fl_copy(b->to[k], sizeof(b->to[k]), b->to[src]);
+                }
+            }
+            b->n = nbad;
+        }
+    }
     char body[320];
     if (failed == 0) {
         if (ok == 1) {

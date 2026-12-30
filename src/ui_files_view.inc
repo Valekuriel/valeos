@@ -312,7 +312,9 @@ static void fl_trash_meta_remove(const char *name) {
     }
     fclose(f);
     if (fclose(o) != 0) { unlink(tmp); return; }
-    if (left == 0) unlink(tmp);
+    /* Last record gone: remove the index too, not just the temp file
+     * (0.1.0-beta.14 fix: stale records stayed on disk). */
+    if (left == 0) { unlink(tmp); unlink(mp); }
     else rename(tmp, mp);
 }
 

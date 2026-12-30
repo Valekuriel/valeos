@@ -1197,3 +1197,83 @@ int ui_filter_items(const UiSearchItem *items, int count, const char *query, int
     }
     return n;
 }
+
+/* ---------- 0.1.0-beta.14: partition table restore, taskbar button width ---------- */
+int ui_backup_parse(const char *reply, UiBackup *out, int max) {
+    if (!reply || !out || max <= 0) return 0;
+    if (strncmp(reply, "OK|", 3) != 0) return 0;
+    char *copy = strdup(reply);
+    if (!copy) return 0;
+    int n = 0;
+    char *save = NULL;
+    for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        size_t l = strlen(line);
+        while (l && line[l - 1] == '\r') line[--l] = 0;
+        if (strncmp(line, "BK|", 3) != 0) continue;
+        char *f[6] = {0};
+        int nf = 0;
+        char *p = line;
+        while (nf < 6) {
+            f[nf++] = p;
+            char *q = strchr(p, '|');
+            if (!q) break;
+            *q = 0;
+            p = q + 1;
+        }
+        if (nf != 6) continue;
+        const char *name = f[1], *disk = f[2], *stamp = f[3], *secs = f[4], *src = f[5];
+        size_t nl = strlen(name), dl = strlen(disk), tl = strlen(stamp);
+        if (nl < 1 || nl >= sizeof(out[0].name) || dl < 5 || dl >= sizeof(out[0].disk) ||
+            strncmp(disk, "/dev/", 5) != 0 || strstr(disk, "..") || tl < 1 || tl >= sizeof(out[0].time))
+            continue;
+        char *end = NULL;
+        long long s = strtoll(secs, &end, 10);
+        if (!end || *end || s <= 0) continue;
+        if (strcmp(src, "0") && strcmp(src, "1")) continue;
+        int dup = 0;
+        for (int i = 0; i < n; i++) if (!strcmp(out[i].name, name)) { dup = 1; break; }
+        if (dup) continue;
+        if (n >= max) break;
+        UiBackup *b = &out[n];
+        memset(b, 0, sizeof(*b));
+        snprintf(b->name, sizeof(b->name), "%s", name);
+        snprintf(b->disk, sizeof(b->disk), "%s", disk);
+        snprintf(b->time, sizeof(b->time), "%s", stamp);
+        b->sectors = s;
+        b->source = src[0] == '1' ? 1 : 0;
+        n++;
+    }
+    free(copy);
+    return n;
+}
+
+int ui_backup_when(const char *stamp, char *out, size_t n) {
+    if (!out || n == 0) return -1;
+    if (!stamp) stamp = "";
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0, se = 0, used = 0;
+    int ok = strlen(stamp) == 16 &&
+             sscanf(stamp, "%4d%2d%2dT%2d%2d%2dZ%n", &y, &mo, &d, &h, &mi, &se, &used) == 6 &&
+             used == 16 && y >= 1970 && y <= 2999 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 &&
+             h >= 0 && h <= 23 && mi >= 0 && mi <= 59 && se >= 0 && se <= 59;
+    int w;
+    if (ok)
+        w = snprintf(out, n, "%02d.%02d.%04d, %02d:%02d UTC", d, mo, y, h, mi);
+    else
+        w = snprintf(out, n, "%s", stamp);
+    if (w < 0 || (size_t)w >= n) return -1;
+    return 0;
+}
+
+int ui_restore_token_ok(const char *token) {
+    return token && strcmp(token, "WIEDERHERSTELLEN") == 0;
+}
+
+int ui_taskbar_btn_width(int count, int win_w) {
+    const int base = 200, gap = 6, left = 96, right = 430, min_w = 40;
+    if (count <= 0) return base;
+    int avail = win_w - left - right;
+    if (count * (base + gap) - gap <= avail) return base;
+    int bw = avail / count - gap;
+    if (bw < min_w) bw = min_w;
+    return bw;
+}

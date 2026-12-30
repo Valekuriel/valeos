@@ -192,13 +192,16 @@ static void on_commit(lv_event_t *e);
 static void act_go_home(lv_event_t *e);
 static void act_cancel_confirm(lv_event_t *e);
 static void act_result_back(lv_event_t *e);
+static void on_restore_open(lv_event_t *e);
 
 static void show_disks_page(lv_obj_t *c) {
     char *r = ask("SCAN");
     parse_scan(r);
     hover_reset();
     lv_obj_clean(c);
-    make_label(c, "Partition wählen", 24, 18, 700, 0, C_TEXT, &valeos_font_28);
+    make_label(c, "Partition wählen", 24, 18, CW - 240, 0, C_TEXT, &valeos_font_28);
+    /* Partition table restore (0.1.0-beta.14): reachable from the disk list. */
+    make_btn(c, "Wiederherstellen", CW - 200, 14, 176, 36, 0, on_restore_open, NULL);
     if (ndisks == 0) {
         make_label(c, "Kein geeignetes Laufwerk gefunden.", 24, 84, CW - 48, 0, C_TEXT, &valeos_font_20);
         make_label(c, scan_note[0] ? scan_note
@@ -410,6 +413,7 @@ static void show_result_page(lv_obj_t *c) {
     if (good) make_btn(c, "Neu starten", 24, CH - 90, 240, 48, 1, act_reboot, NULL);
     make_btn(c, good ? "Startmenü" : "Zurück", good ? 280 : 24, CH - 90, 180, 48, 0,
              good ? act_go_home : act_result_back, NULL);
+    if (!good) make_btn(c, "Sicherung wiederherstellen", 220, CH - 90, 270, 48, 0, on_restore_open, NULL);
     make_label(c, good
                     ? "ISO entfernen bzw. als Zweitmedium lassen. Im Bootmenü erscheint Windows, falls erkannt."
                     : "Sicherung der Partitionstabelle liegt auf der ESP oder im RAM.",
@@ -434,12 +438,219 @@ static void act_result_back(lv_event_t *e) {
     render_window(WIN_INSTALL);
 }
 
+/* ---------- partition table restore (0.1.0-beta.14) ----------
+ * The installer and the disk list offer the backups that valeos-install.sh
+ * wrote before it touched a disk. A restore overwrites the partition table
+ * of that disk (not the files), so it needs a selected backup and the typed
+ * word WIEDERHERSTELLEN; the daemon and the script check it again. */
+static UiBackup restore_list[UI_RESTORE_MAX];
+static int restore_count = 0;
+static int restore_sel = -1;
+static lv_obj_t *restore_ta = NULL, *restore_btn = NULL, *restore_hint = NULL;
+static lv_obj_t *restore_row_objs[UI_RESTORE_MAX];
+static char restore_status[1024] = "";
+static int restore_status_kind = 0; /* 0 = none, 1 = ok, 2 = error */
+
+static void restore_state_from_text(void) {
+    if (!restore_btn || !restore_hint) return;
+    const char *tok = restore_ta ? lv_textarea_get_text(restore_ta) : "";
+    int sel = restore_sel >= 0 && restore_sel < restore_count;
+    int tok_ok = ui_restore_token_ok(tok);
+    for (int i = 0; i < restore_count && i < UI_RESTORE_MAX; i++) {
+        lv_obj_t *row = restore_row_objs[i];
+        if (!row) continue;
+        int on = i == restore_sel;
+        lv_obj_set_style_bg_color(row, lv_color_hex(on ? PAL_ROW_SEL : C_PANEL), 0);
+        lv_obj_set_style_border_color(row, lv_color_hex(on ? C_AMBER : C_LINE), 0);
+        lv_obj_set_style_border_width(row, on ? 2 : 1, 0);
+    }
+    if (sel && tok_ok) {
+        lv_obj_clear_state(restore_btn, LV_STATE_DISABLED);
+        lv_obj_set_style_bg_color(restore_btn, lv_color_hex(C_AMBER), 0);
+        lv_obj_set_style_border_color(restore_btn, lv_color_hex(C_AMBER), 0);
+        lv_obj_set_style_bg_color(restore_btn, lv_color_hex(C_AMBER_LIGHT), LV_STATE_HOVERED);
+        lv_obj_set_style_border_color(restore_btn, lv_color_hex(C_AMBER_LIGHT), LV_STATE_HOVERED);
+        lv_label_set_text(restore_hint, "Bestätigt. Der nächste Klick schreibt die alte Partitionstabelle zurück.");
+        lv_obj_set_style_text_color(restore_hint, lv_color_hex(C_GREEN), 0);
+    } else {
+        lv_obj_add_state(restore_btn, LV_STATE_DISABLED);
+        lv_obj_set_style_bg_color(restore_btn, lv_color_hex(C_LINE), 0);
+        lv_obj_set_style_border_color(restore_btn, lv_color_hex(C_LINE), 0);
+        lv_obj_set_style_bg_color(restore_btn, lv_color_hex(C_LINE), LV_STATE_HOVERED);
+        lv_obj_set_style_border_color(restore_btn, lv_color_hex(C_LINE), LV_STATE_HOVERED);
+        lv_obj_set_style_text_color(restore_hint, lv_color_hex(C_MUTED), 0);
+        if (!sel) lv_label_set_text(restore_hint, "Zuerst eine Sicherung auswählen.");
+        else lv_label_set_text(restore_hint, "Tippe WIEDERHERSTELLEN. Die Partitionstabelle wird dabei überschrieben.");
+    }
+}
+
+static void restore_field_cb(lv_event_t *e) {
+    (void)e;
+    kb_focus = restore_ta;
+    restore_state_from_text();
+}
+
+static void restore_row_cb(lv_event_t *e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || i >= restore_count) return;
+    restore_sel = i;
+    restore_state_from_text();
+}
+
+/* Run the restore for the selected backup (daemon RESTORE). */
+static void restore_commit(void) {
+    if (restore_sel < 0 || restore_sel >= restore_count || !restore_ta) return;
+    if (!ui_restore_token_ok(lv_textarea_get_text(restore_ta))) return;
+    char name[80];
+    snprintf(name, sizeof(name), "%s", restore_list[restore_sel].name);
+    char req[256];
+    snprintf(req, sizeof(req), "RESTORE %s WIEDERHERSTELLEN", name);
+    char *r = ask(req);
+    size_t n = strlen(r);
+    while (n && (r[n - 1] == '\n' || r[n - 1] == '\r')) r[--n] = 0;
+    int ok = !strncmp(r, "OK|", 3);
+    const char *msg = r + (ok ? 3 : (strncmp(r, "ERR|", 4) == 0 ? 4 : 0));
+    /* Summary line plus the kernel line, so the two-line box never cuts a line. */
+    char line1[512] = "", kern[256] = "";
+    const char *nl = strchr(msg, '\n');
+    size_t l1 = nl ? (size_t)(nl - msg) : strlen(msg);
+    if (l1 >= sizeof(line1)) l1 = sizeof(line1) - 1;
+    memcpy(line1, msg, l1);
+    line1[l1] = 0;
+    const char *kp = strstr(msg, "\nKernel");
+    if (kp) {
+        kp++;
+        const char *ke = strchr(kp, '\n');
+        size_t kl = ke ? (size_t)(ke - kp) : strlen(kp);
+        if (kl >= sizeof(kern)) kl = sizeof(kern) - 1;
+        memcpy(kern, kp, kl);
+        kern[kl] = 0;
+    }
+    if (kern[0]) snprintf(restore_status, sizeof(restore_status), "%s\n%s", line1, kern);
+    else snprintf(restore_status, sizeof(restore_status), "%s", line1);
+    restore_status_kind = ok ? 1 : 2;
+    fprintf(stderr, "valeos: restore name=%s ok=%d\n", name, ok);
+    fflush(stderr);
+    toast_show(ok ? "Partitionstabelle wiederhergestellt."
+                  : "Wiederherstellung fehlgeschlagen. Siehe Meldung im Fenster.", ok);
+    free(r);
+    /* Rebuild the page: clears the typed word and shows the result line. */
+    render_window(WIN_INSTALL);
+}
+
+static void on_restore_commit(lv_event_t *e) {
+    (void)e;
+    restore_commit();
+}
+
+static void restore_refresh_cb(lv_event_t *e) {
+    (void)e;
+    render_window(WIN_INSTALL);
+}
+
+static void restore_back_cb(lv_event_t *e) {
+    (void)e;
+    restore_status_kind = 0;
+    restore_status[0] = 0;
+    install_page = IPAGE_DISKS;
+    render_window(WIN_INSTALL);
+}
+
+static void on_restore_open(lv_event_t *e) {
+    (void)e;
+    restore_status_kind = 0;
+    restore_status[0] = 0;
+    restore_sel = -1;
+    install_page = IPAGE_RESTORE;
+    render_window(WIN_INSTALL);
+}
+
+static void show_restore_page(lv_obj_t *c) {
+    char *r = ask("BACKUPS");
+    restore_count = ui_backup_parse(r, restore_list, UI_RESTORE_MAX);
+    free(r);
+    if (restore_sel >= restore_count) restore_sel = -1;
+    hover_reset();
+    lv_obj_clean(c);
+    for (int i = 0; i < UI_RESTORE_MAX; i++) restore_row_objs[i] = NULL;
+    restore_ta = restore_btn = restore_hint = NULL;
+    make_label(c, "Partitionstabelle wiederherstellen", 24, 14, CW - 240, 0, C_TEXT, &valeos_font_28);
+    make_btn(c, "Aktualisieren", CW - 180, 12, 156, 36, 0, restore_refresh_cb, NULL);
+    make_label(c, "Wählt eine Sicherung. Die Partitionstabelle der Platte wird auf den gesicherten Stand zurückgeschrieben. Dateien werden nicht wiederhergestellt.",
+               24, 56, CW - 48, 38, C_MUTED, &valeos_font_14);
+    const int list_top = 98, row_h = 54, row_gap = 6, bottom_h = 176;
+    int max_rows = (CH - bottom_h - list_top) / (row_h + row_gap);
+    if (max_rows < 0) max_rows = 0;
+    if (max_rows > UI_RESTORE_MAX) max_rows = UI_RESTORE_MAX;
+    int shown = 0;
+    for (int i = 0; i < restore_count && i < max_rows; i++) {
+        const UiBackup *b = &restore_list[i];
+        int y = list_top + i * (row_h + row_gap);
+        lv_obj_t *row = lv_btn_create(c);
+        lv_obj_set_pos(row, 24, y);
+        lv_obj_set_size(row, CW - 48, row_h);
+        set_style(row, C_PANEL, C_LINE, 1);
+        lv_obj_set_style_bg_color(row, lv_color_hex(C_HOVER), LV_STATE_HOVERED);
+        lv_obj_set_style_border_color(row, lv_color_hex(C_AMBER), LV_STATE_HOVERED);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        make_label(row, b->name, 16, 7, CW - 48 - 32, 0, C_TEXT, &valeos_font_16);
+        char when[64], szb[32], sz[32], line[256];
+        ui_backup_when(b->time, when, sizeof(when));
+        snprintf(szb, sizeof(szb), "%lld", b->sectors * 512LL);
+        human_size(szb, sz, sizeof(sz));
+        snprintf(line, sizeof(line), "Platte %s  ·  %s  ·  %s  ·  %s", b->disk, when, sz,
+                 b->source ? "System (installiert)" : "RAM (Live-Sitzung)");
+        make_label(row, line, 16, 30, CW - 48 - 32, 0, C_MUTED, &valeos_font_14);
+        lv_obj_add_event_cb(row, restore_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        restore_row_objs[i] = row;
+        shown++;
+    }
+    if (restore_count == 0) {
+        make_label(c, "Keine Sicherung der Partitionstabelle gefunden.", 24, list_top + 8, CW - 48, 0, C_MUTED, &valeos_font_16);
+        make_label(c, "Sicherungen entstehen beim Installieren: im RAM und im installierten System unter /var/lib/valeos/backups.",
+                   24, list_top + 40, CW - 48, 40, C_MUTED, &valeos_font_14);
+    } else if (shown < restore_count) {
+        char more[96];
+        snprintf(more, sizeof(more), "… und %d weitere (Fenster vergrößern zeigt alle).", restore_count - shown);
+        make_label(c, more, 24, list_top + shown * (row_h + row_gap), CW - 48, 0, C_MUTED, &valeos_font_14);
+    }
+    if (restore_status_kind != 0 && restore_status[0]) {
+        uint32_t col = restore_status_kind == 1 ? C_GREEN : C_RED;
+        lv_obj_t *box = lv_obj_create(c);
+        lv_obj_set_pos(box, 24, CH - bottom_h);
+        lv_obj_set_size(box, CW - 48, 44);
+        set_style(box, restore_status_kind == 1 ? C_PANEL : PAL_ERR_BG, restore_status_kind == 1 ? C_GREEN : C_RED, 1);
+        lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *sl = make_label(box, restore_status, 12, 6, CW - 72, 34, col, &valeos_font_14);
+        lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
+    }
+    make_label(c, "Tippe WIEDERHERSTELLEN:", 24, CH - 126, 400, 0, C_TEXT, &valeos_font_16);
+    restore_ta = lv_textarea_create(c);
+    lv_obj_set_pos(restore_ta, 24, CH - 102);
+    lv_obj_set_size(restore_ta, 340, 40);
+    set_style(restore_ta, C_BG, C_AMBER, 2);
+    lv_obj_set_style_pad_left(restore_ta, 12, 0);
+    lv_obj_set_style_pad_top(restore_ta, 9, 0);
+    lv_obj_set_style_text_color(restore_ta, lv_color_hex(C_TEXT), 0);
+    lv_obj_set_style_text_font(restore_ta, &valeos_font_20, 0);
+    lv_textarea_set_one_line(restore_ta, true);
+    lv_textarea_set_max_length(restore_ta, 32);
+    lv_textarea_set_text(restore_ta, "");
+    lv_obj_add_event_cb(restore_ta, restore_field_cb, LV_EVENT_CLICKED, NULL);
+    restore_hint = make_label(c, "Zuerst eine Sicherung auswählen.", 384, CH - 102, CW - 408, 40, C_MUTED, &valeos_font_14);
+    restore_btn = make_btn(c, "Wiederherstellen", 24, CH - 52, 240, 40, 1, on_restore_commit, NULL);
+    make_btn(c, "Zurück", 280, CH - 52, 160, 40, 0, restore_back_cb, NULL);
+    restore_state_from_text();
+}
+
 static void render_install(lv_obj_t *c) {
     switch (install_page) {
         case IPAGE_DISKS: show_disks_page(c); break;
         case IPAGE_CONFIRM: show_confirm_page(c); break;
         case IPAGE_INSTALLING: show_installing_page(c); break;
         case IPAGE_RESULT: show_result_page(c); break;
+        case IPAGE_RESTORE: show_restore_page(c); break;
         default: show_disks_page(c); break;
     }
 }

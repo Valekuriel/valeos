@@ -542,4 +542,30 @@ int ui_win_state_flags(const UiWinMan *m, int id);
 void ui_preview_place(int btn_x, int btn_w, int panel_w, int panel_h, int screen_w, int screen_h,
                       int taskbar_top, int top_h, int task_h, int *x, int *y);
 
+/* ---------- 0.1.0-beta.14: partition table restore, taskbar button width ---------- */
+
+#define UI_RESTORE_MAX 8
+typedef struct {
+    char name[80];   /* backup id, e.g. "sda-20261229T120000Z" */
+    char disk[64];   /* whole disk, e.g. "/dev/sda" */
+    char time[24];   /* UTC stamp YYYYMMDDTHHMMSSZ from the backup meta */
+    long long sectors;
+    int source;      /* 0 = RAM (/run/valeos/backups), 1 = system (/var/lib/valeos/backups) */
+} UiBackup;
+
+/* Parse the reply of the daemon BACKUPS command: lines "BK|name|disk|time|
+ * sectors|source" after "OK|". Malformed lines are skipped and a name is
+ * listed once (the first line wins). Returns the number of backups written
+ * to out (0..max), or 0 for an ERR reply, NULL input or empty out. */
+int ui_backup_parse(const char *reply, UiBackup *out, int max);
+/* "20261229T120000Z" -> "29.12.2026, 12:00 UTC". An invalid stamp is copied
+ * unchanged. Returns 0, or -1 when out is NULL or too small. */
+int ui_backup_when(const char *stamp, char *out, size_t n);
+/* 1 when the typed word is the restore confirmation token. */
+int ui_restore_token_ok(const char *token);
+/* Width of one taskbar window button: 200 px, shrinks (6 px gap, down to 40
+ * px) so `count` buttons fit between the Start button (x = 96) and the
+ * status area (x = win_w - 430). */
+int ui_taskbar_btn_width(int count, int win_w);
+
 #endif

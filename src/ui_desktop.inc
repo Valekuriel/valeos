@@ -114,7 +114,10 @@ static void render_window(int id) {
     confirm_active = 0;
     CW = wm.w[id].cur.w;
     CH = wm.w[id].cur.h - TITLE_H;
-    if (id == WIN_INSTALL) render_install(w->content);
+    if (id == WIN_INSTALL) {
+        restore_ta = restore_btn = restore_hint = NULL;
+        render_install(w->content);
+    }
     else if (id == WIN_SYSTEM) render_system(w->content);
     else if (id == WIN_SETTINGS) settings_page(w->content);
     else if (id == WIN_HELP) help_page(w->content);
@@ -271,8 +274,8 @@ static void win_max_cb(lv_event_t *e) {
 static void resize_event_cb(lv_event_t *e) {
     int u = (int)(intptr_t)lv_event_get_user_data(e);
     int id = u & 0xff, edges = (u >> 8) & 0xff;
-    AppWin *w = &wins[id];
     if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    AppWin *w = &wins[id];
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_PRESSED) {
         focus_window(id);
@@ -463,12 +466,8 @@ static void update_chrome(void) {
     for (int id = 0; id < WIN_COUNT; id++) {
         if (wm.w[id].exists && wins[id].task_btn) count++;
     }
-    int bw = TASK_BTN_W;
-    int avail = W - 96 - 320;
-    if (count > 0 && count * (TASK_BTN_W + TASK_BTN_GAP) - TASK_BTN_GAP > avail) {
-        bw = avail / count - TASK_BTN_GAP;
-        if (bw < 96) bw = 96;
-    }
+    /* Shrink the buttons so they never run under the status text (0.1.0-beta.14). */
+    int bw = ui_taskbar_btn_width(count, W);
     int slot = 0;
     for (int id = 0; id < WIN_COUNT; id++) {
         if (!wm.w[id].exists || !wins[id].task_btn) continue;
@@ -476,7 +475,16 @@ static void update_chrome(void) {
         lv_obj_set_pos(w->task_btn, 96 + slot * (bw + TASK_BTN_GAP), (TASK_H - 36) / 2);
         lv_obj_set_size(w->task_btn, (lv_coord_t)bw, 36);
         lv_obj_clear_flag(w->task_btn, LV_OBJ_FLAG_HIDDEN);
-        if (w->task_lbl) lv_obj_set_width(w->task_lbl, bw - 44 > 20 ? bw - 44 : 20);
+        /* Narrow buttons drop the icon so more of the title stays readable. */
+        int narrow = bw < 120;
+        if (w->task_icon) {
+            if (narrow) lv_obj_add_flag(w->task_icon, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_clear_flag(w->task_icon, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (w->task_lbl) {
+            lv_obj_set_pos(w->task_lbl, narrow ? 10 : 36, 9);
+            lv_obj_set_width(w->task_lbl, narrow ? (bw - 20 > 20 ? bw - 20 : 20) : (bw - 44 > 20 ? bw - 44 : 20));
+        }
         char title[48];
         win_title_for(id, title, sizeof(title));
         if (w->title_lbl) lv_label_set_text(w->title_lbl, title);
@@ -583,8 +591,9 @@ static void preview_show_for(int id) {
         lv_obj_add_event_cb(hit, preview_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)wid);
     } else {
         const int row_w = pw - 24, row_h = 58;
+        /* Header names the group, not the top window (which may be "Dateien 2"). */
         char head[96], first[48];
-        win_title_for(grp[0], first, sizeof(first));
+        win_title_for(ui_win_group(id, WIN_FILES, WIN_FILES2), first, sizeof(first));
         snprintf(head, sizeof(head), "%s  ·  %d Fenster", first, n);
         make_label(win_preview, head, 12, 10, pw - 24, 0, C_TEXT, &valeos_font_16);
         for (int i = 0; i < n; i++) {
@@ -721,6 +730,11 @@ static void update_focus_for_input(void) {
     if (wm.w[WIN_INSTALL].exists && !wm.w[WIN_INSTALL].minimized &&
         wm.active == WIN_INSTALL && install_page == IPAGE_CONFIRM && confirm_text) {
         kb_focus = (confirm_active && confirm_pw) ? confirm_pw : confirm_text;
+        return;
+    }
+    if (wm.w[WIN_INSTALL].exists && !wm.w[WIN_INSTALL].minimized &&
+        wm.active == WIN_INSTALL && install_page == IPAGE_RESTORE) {
+        kb_focus = restore_ta;
         return;
     }
     if ((wm.active == WIN_FILES || wm.active == WIN_FILES2) && wm.w[wm.active].exists &&

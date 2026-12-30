@@ -264,7 +264,7 @@ static void bench_hook(void);
 #endif
 
 /* Installer state. */
-enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_INSTALLING, IPAGE_RESULT };
+enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_INSTALLING, IPAGE_RESULT, IPAGE_RESTORE };
 static int install_page = IPAGE_DISKS;
 static char install_title[32] = "Installation";
 static lv_obj_t *confirm_text, *confirm_btn, *confirm_hint;
@@ -367,7 +367,11 @@ static char *ask(const char *req) {
     struct sockaddr_un a;
     memset(&a, 0, sizeof(a));
     a.sun_family = AF_UNIX;
-    strncpy(a.sun_path, "/run/valeos.sock", sizeof(a.sun_path) - 1);
+    /* The host test harness points VALEOS_SOCK at a private socket; on the
+     * real system the path is always /run/valeos.sock. */
+    const char *sock = getenv("VALEOS_SOCK");
+    if (!sock || !sock[0]) sock = "/run/valeos.sock";
+    strncpy(a.sun_path, sock, sizeof(a.sun_path) - 1);
     if (connect(fd, (struct sockaddr *)&a, sizeof(a)) < 0) {
         close(fd);
         return strdup("ERR|Plattendienst nicht erreichbar\n");
