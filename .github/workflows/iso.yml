@@ -24,19 +24,25 @@ jobs:
       - name: Host unit tests (UI logic)
         run: |
           mkdir -p out
-          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c -o out/test_ui_logic
+          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c -o out/test_ui_logic
           ./out/test_ui_logic
       - name: Host policy and daemon reload tests
         run: bash tests/test_policy.sh
+      - name: Host package signature tests
+        run: |
+          bash tests/test_pkg_sig.sh
+          bash tests/test_update_packages.sh
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
       - name: Host UI benchmark (idle wakeups, flushes, RSS)
         run: bash tests/bench_host.sh
       - name: Build ISO in Alpine container
+        env:
+          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
         run: |
           set -o pipefail
           mkdir -p out
-          docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
+          docker run --rm -e VALEOS_PKG_SIGNING_KEY -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
       - name: Verify update packages
         run: |
           set -euo pipefail
@@ -51,7 +57,9 @@ jobs:
             p="out/packages/valeos-$V-$t.vpkg"
             test -s "$p"
             test -s "$p.sha256"
+            test -s "$p.sig"
             ( cd out/packages && sha256sum -c "valeos-$V-$t.vpkg.sha256" )
+            openssl pkeyutl -verify -pubin -inkey keys/valeos-pkg-signing.pub.pem -rawin -in "$p" -sigfile "$p.sig"
             man=$(tar --zstd -xOf "$p" manifest)
             list=$(tar --zstd -tf "$p")
             grep -qx 'format=1' <<<"$man"
@@ -116,5 +124,5 @@ jobs:
           PRE="--latest"
           case "$V" in *-*) PRE="--prerelease" ;; esac
           gh release create "$TAG" "out/valeos-$V-amd64.iso" "out/valeos-$V-amd64.iso.sha256" \
-            out/packages/*.vpkg out/packages/*.vpkg.sha256 docs/TESTING.md \
+            out/packages/*.vpkg out/packages/*.vpkg.sha256 out/packages/*.vpkg.sig docs/TESTING.md \
             --target "$GITHUB_SHA" --title "ValeOS $V" --notes-file docs/RELEASE_NOTES.md $PRE
