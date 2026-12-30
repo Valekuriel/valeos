@@ -110,6 +110,51 @@ void ui_window_rect(int screen_w, int screen_h, int top_bar, int task_bar_height
     if (h) *h = wh;
 }
 
+int ui_geom_parse(const char *text, UiWinGeom *g) {
+    if (!g) return 0;
+    memset(g, 0, sizeof(*g));
+    if (!text) return 0;
+    int x = 0, y = 0, w = 0, h = 0, m = 0, end = 0;
+    if (sscanf(text, "%d,%d,%d,%d,%d%n", &x, &y, &w, &h, &m, &end) != 5) return 0;
+    if (text[end] != 0) return 0;
+    if (w < 420 || h < 260 || w > 10000 || h > 10000) return 0;
+    if (x < -10000 || x > 10000 || y < -10000 || y > 10000) return 0;
+    if (m != 0 && m != 1) return 0;
+    g->x = x;
+    g->y = y;
+    g->w = w;
+    g->h = h;
+    g->maximized = m;
+    g->valid = 1;
+    return 1;
+}
+
+int ui_geom_format(const UiWinGeom *g, char *out, size_t out_size) {
+    if (!out || out_size == 0) return 0;
+    out[0] = 0;
+    if (!g || !g->valid || g->w <= 0 || g->h <= 0) return 0;
+    int n = snprintf(out, out_size, "%d,%d,%d,%d,%d", g->x, g->y, g->w, g->h, g->maximized ? 1 : 0);
+    if (n < 0 || (size_t)n >= out_size) {
+        out[0] = 0;
+        return 0;
+    }
+    return n;
+}
+
+void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task_bar_height) {
+    if (!g || !g->valid || screen_w <= 0 || screen_h <= 0) return;
+    const int min_w = 420, min_h = 260;
+    int max_w = screen_w;
+    int max_h = screen_h - top_bar - task_bar_height;
+    if (max_w < min_w) max_w = min_w;
+    if (max_h < min_h) max_h = min_h;
+    if (g->w < min_w) g->w = min_w;
+    if (g->w > max_w) g->w = max_w;
+    if (g->h < min_h) g->h = min_h;
+    if (g->h > max_h) g->h = max_h;
+    ui_clamp_window(&g->x, &g->y, g->w, g->h, screen_w, screen_h, top_bar, task_bar_height);
+}
+
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size) {
     if (!out || out_size == 0) return -1;
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59) { out[0] = 0; return -1; }

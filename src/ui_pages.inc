@@ -80,7 +80,8 @@ static void install_async_start(void) {
 }
 
 static void install_finish(void) {
-    char *r = install_reply ? strdup(install_reply) : strdup("ERR|Keine Antwort vom Dienst.\n");
+    char r[512];
+    snprintf(r, sizeof(r), "%s", install_reply ? install_reply : "ERR|Keine Antwort vom Dienst.\n");
     size_t n = strlen(r);
     while (n && (r[n - 1] == '\n' || r[n - 1] == '\r')) r[--n] = 0;
     if (!strncmp(r, "OK|", 3)) {
@@ -91,7 +92,6 @@ static void install_finish(void) {
         snprintf(result_msg, sizeof(result_msg), "%s", r + (strncmp(r, "ERR|", 4) == 0 ? 4 : 0));
     }
     int good = result_ok[0] == '1';
-    free(r);
     install_async_cancel();
     install_page = IPAGE_RESULT;
     render_window(WIN_INSTALL);

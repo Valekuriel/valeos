@@ -16,34 +16,112 @@ static const char *const accent_names[8] = {
 };
 
 /* ---------- settings persistence ---------- */
-static const char *settings_path(int for_write) {
-    static const char *ro_paths[3] = { "/etc/valeos/settings.conf", "/run/valeos/settings.conf", "/tmp/valeos-settings.conf" };
-    if (!for_write) {
-        for (int i = 0; i < 3; i++) {
-            FILE *f = fopen(ro_paths[i], "r");
-            if (f) { fclose(f); return ro_paths[i]; }
-        }
-        return NULL;
-    }
+/* Candidate settings files, read and written in this order. The last two are
+ * fallbacks for a read-only /etc (live session, tests). */
+static const char *const settings_files[3] = {
+    "/etc/valeos/settings.conf", "/run/valeos/settings.conf", "/tmp/valeos-settings.conf"
+};
+
+/* 1 when path can be written: an existing file must be writable, a missing
+ * file needs a writable directory. Never creates or truncates the file. */
+static int settings_can_write(const char *path) {
+    if (access(path, F_OK) == 0) return access(path, W_OK) == 0;
+    char dir[256];
+    snprintf(dir, sizeof(dir), "%s", path);
+    char *slash = strrchr(dir, '/');
+    if (!slash) return 0;
+    *slash = 0;
+    return access(dir[0] ? dir : "/", W_OK) == 0;
+}
+
+/* First file settings_save() can write, NULL when there is none. */
+static const char *settings_write_path(void) {
+    for (int i = 0; i < 3; i++)
+        if (settings_can_write(settings_files[i])) return settings_files[i];
+    return NULL;
+}
+
+/* The file settings_load() reads: the writable file when it already exists,
+ * so a fallback copy in /run or /tmp is not shadowed by an older read-only
+ * /etc file; otherwise the first file that exists. */
+static const char *settings_read_path(void) {
+    const char *w = settings_write_path();
+    if (w && access(w, F_OK) == 0) return w;
     for (int i = 0; i < 3; i++) {
-        FILE *f = fopen(ro_paths[i], "w");
-        if (f) { fclose(f); return ro_paths[i]; }
+        FILE *f = fopen(settings_files[i], "r");
+        if (f) { fclose(f); return settings_files[i]; }
     }
     return NULL;
 }
 
+/* ---------- window geometry (0.1.0-beta.14) ---------- */
+/* Size and position are remembered per program in settings.conf as
+ * win_<name>=x,y,w,h,max. The saved rectangle is used on the first open of a
+ * program after the shell starts; a later open in the same session uses the
+ * default rectangle again, so a closed window does not drift. */
+static UiWinGeom saved_geoms[WIN_COUNT];
+static int geom_restored[WIN_COUNT];
+static const char *const win_geom_keys[WIN_COUNT] = {
+    "install", "system", "store", "settings", "help", "net", "files", "files2", "tasks"
+};
+
+static void geom_load_lines(const char *text) {
+    const char *p = text;
+    while (p && *p) {
+        const char *eol = strchr(p, '\n');
+        size_t len = eol ? (size_t)(eol - p) : strlen(p);
+        if (len > 4 && len < 64 && strncmp(p, "win_", 4) == 0) {
+            char line[64];
+            memcpy(line, p, len);
+            line[len] = 0;
+            char *eq = strchr(line, '=');
+            if (eq) {
+                *eq = 0;
+                for (int id = 0; id < WIN_COUNT; id++) {
+                    if (strcmp(line + 4, win_geom_keys[id]) == 0) {
+                        ui_geom_parse(eq + 1, &saved_geoms[id]);
+                        break;
+                    }
+                }
+            }
+        }
+        if (!eol) break;
+        p = eol + 1;
+    }
+}
+
+/* Saved geometry for the first open of this program in this session; returns
+ * 1 when the window opens maximized. Returns 0 with r->w = 0 when there is
+ * no saved rectangle. */
+static int window_geom_load(int id, UiRect *r) {
+    if (r) memset(r, 0, sizeof(*r));
+    if (!r || id < 0 || id >= WIN_COUNT) return 0;
+    if (geom_restored[id] || !saved_geoms[id].valid) return 0;
+    geom_restored[id] = 1;
+    UiWinGeom g = saved_geoms[id];
+    ui_geom_fit(&g, W, H, WORK_TOP, settings.taskbar_top ? 0 : TASK_H);
+    r->x = g.x;
+    r->y = g.y;
+    r->w = g.w;
+    r->h = g.h;
+    return g.maximized ? 1 : 0;
+}
+
 static void settings_load(void) {
     ui_settings_default(&settings);
-    const char *p = settings_path(0);
+    memset(saved_geoms, 0, sizeof(saved_geoms));
+    memset(geom_restored, 0, sizeof(geom_restored));
+    const char *p = settings_read_path();
     if (p) {
         FILE *f = fopen(p, "r");
         if (f) {
-            char buf[512] = {0};
+            char buf[1024] = {0};
             size_t n = fread(buf, 1, sizeof(buf) - 1, f);
             fclose(f);
             buf[n] = 0;
             ui_settings_parse(buf, &settings);
             if (settings.theme < 0 || settings.theme > 2) settings.theme = 0;
+            geom_load_lines(buf);
         }
     }
     if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
@@ -52,24 +130,65 @@ static void settings_load(void) {
     saved_settings = settings;
 }
 
-/* Write the applied (saved) settings. Returns 0 on success, -1 when no file
- * could be written (the caller reports the file access error). */
-static int settings_save(void) {
-    const char *p = settings_path(1);
+/* Write the applied settings and the saved window rectangles to a temp file
+ * and rename it over the settings file, so a failed write never truncates the
+ * old file (0.1.0-beta.14). announce = 1 logs "settings saved to ...". */
+static int settings_write(int announce) {
+    const char *p = settings_write_path();
     if (!p) return -1;
-    char buf[384];
+    char buf[1024];
     ui_settings_format(&saved_settings, buf, sizeof(buf));
-    FILE *f = fopen(p, "w");
+    size_t n = strlen(buf);
+    for (int id = 0; id < WIN_COUNT && n + 64 < sizeof(buf); id++) {
+        char val[40];
+        if (!saved_geoms[id].valid || ui_geom_format(&saved_geoms[id], val, sizeof(val)) <= 0) continue;
+        n += (size_t)snprintf(buf + n, sizeof(buf) - n, "win_%s=%s\n", win_geom_keys[id], val);
+    }
+    char tmp[300];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", p);
+    FILE *f = fopen(tmp, "w");
     if (!f) return -1;
     size_t len = strlen(buf);
     size_t w = fwrite(buf, 1, len, f);
-    int bad = fclose(f) != 0;
-    if (w != len || bad) return -1;
-    fprintf(stderr, "valeos: settings saved to %s theme=%d taskbar_size=%d notify=%d volume=%d muted=%d net=%d\n", p,
-            saved_settings.theme, saved_settings.taskbar_size, saved_settings.notify_allowed,
-            saved_settings.volume, saved_settings.muted, saved_settings.net_on);
-    fflush(stderr);
+    int bad = w != len;
+    if (fclose(f) != 0) bad = 1;
+    if (!bad && rename(tmp, p) != 0) bad = 1;
+    if (bad) {
+        unlink(tmp);
+        return -1;
+    }
+    if (announce) {
+        fprintf(stderr, "valeos: settings saved to %s theme=%d taskbar_size=%d notify=%d volume=%d muted=%d net=%d\n", p,
+                saved_settings.theme, saved_settings.taskbar_size, saved_settings.notify_allowed,
+                saved_settings.volume, saved_settings.muted, saved_settings.net_on);
+        fflush(stderr);
+    }
     return 0;
+}
+
+/* Write the applied (saved) settings. Returns 0 on success, -1 when no file
+ * could be written (the caller reports the file access error). */
+static int settings_save(void) {
+    return settings_write(1);
+}
+
+/* Remember the current rectangle of an open window (the restored rectangle
+ * when it is maximized or snapped) and write settings.conf quietly. Windows
+ * that are not open keep their last saved geometry. */
+static void window_geom_store(int id) {
+    if (id < 0 || id >= WIN_COUNT || !wm.w[id].exists) return;
+    UiWinState *s = &wm.w[id];
+    UiRect r = (s->maximized || s->snap != 0) ? s->restore : s->cur;
+    if (r.w <= 0 || r.h <= 0) return;
+    UiWinGeom *g = &saved_geoms[id];
+    g->valid = 1;
+    g->x = r.x;
+    g->y = r.y;
+    g->w = r.w;
+    g->h = r.h;
+    g->maximized = s->maximized ? 1 : 0;
+    geom_restored[id] = 1;   /* already open in this session */
+    settings_write(0);
 }
 
 /* Place bars, wallpaper, desktop icons, start menu and open windows for the

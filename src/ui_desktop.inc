@@ -169,6 +169,7 @@ static void window_snap(int id, int edge) {
     wm_apply_rect(id);
     windows_sync();
     render_window(id);
+    window_geom_store(id);
 }
 
 static void window_minimize(int id) {
@@ -225,6 +226,7 @@ static void titlebar_event_cb(lv_event_t *e) {
         }
         w->last_press_ms = now;
         w->drag_suppress = 0;
+        w->geom_moved = 0;
     } else if (code == LV_EVENT_PRESSING) {
         if (w->drag_suppress) return;
         lv_indev_t *indev = lv_indev_get_act();
@@ -238,13 +240,17 @@ static void titlebar_event_cb(lv_event_t *e) {
         if (wm.w[id].maximized || wm.w[id].snap != 0) window_begin_drag(id, pointer_x);
         ui_wm_move(&wm, id, v.x, v.y, W, H, WORK_TOP, TASK_H);
         lv_obj_set_pos(w->win, (lv_coord_t)wm.w[id].cur.x, (lv_coord_t)wm.w[id].cur.y);
+        w->geom_moved = 1;
         snap_hint_show(ui_wm_drop_edge_ex(pointer_x, pointer_y, W, H, WORK_TOP, TASK_H));
     } else if (code == LV_EVENT_RELEASED) {
         snap_hint_show(UI_SNAP_NONE);
         if (w->drag_suppress) { w->drag_suppress = 0; return; }
+        int moved = w->geom_moved;
+        w->geom_moved = 0;
         if (wm.w[id].maximized || wm.w[id].snap != 0) return;
         int edge = ui_wm_drop_edge_ex(pointer_x, pointer_y, W, H, WORK_TOP, TASK_H);
         if (edge != UI_SNAP_NONE) window_snap(id, edge);
+        else if (moved) window_geom_store(id);
     }
 }
 
@@ -281,6 +287,7 @@ static void resize_event_cb(lv_event_t *e) {
         focus_window(id);
         w->rx0 = pointer_x;
         w->ry0 = pointer_y;
+        w->geom_moved = 0;
     } else if (code == LV_EVENT_PRESSING) {
         int dx = pointer_x - w->rx0, dy = pointer_y - w->ry0;
         if (dx == 0 && dy == 0) return;
@@ -289,10 +296,16 @@ static void resize_event_cb(lv_event_t *e) {
         w->rx0 = pointer_x;
         w->ry0 = pointer_y;
         UiRect *cur = &wm.w[id].cur;
-        if (cur->x != before.x || cur->y != before.y || cur->w != before.w || cur->h != before.h)
+        if (cur->x != before.x || cur->y != before.y || cur->w != before.w || cur->h != before.h) {
             wm_apply_rect(id);
+            w->geom_moved = 1;
+        }
     } else if (code == LV_EVENT_RELEASED) {
         render_window(id);
+        if (w->geom_moved) {
+            w->geom_moved = 0;
+            window_geom_store(id);
+        }
     }
 }
 
@@ -351,9 +364,15 @@ static lv_obj_t *make_resize_strip(lv_obj_t *parent, int id, int edges) {
 static void create_window(int id) {
     AppWin *w = &wins[id];
     memset(w, 0, sizeof(*w));
+    /* Saved size and position from the last session (0.1.0-beta.14), fitted
+     * to the current screen; otherwise the default rectangle. WORK_TOP
+     * already contains the taskbar when it is at the top. */
     UiRect r;
-    ui_window_rect(W, H, WORK_TOP, TASK_H, &r.x, &r.y, &r.w, &r.h);
+    int maxed = window_geom_load(id, &r);
+    if (r.w <= 0)
+        ui_window_rect(W, H, WORK_TOP, settings.taskbar_top ? 0 : TASK_H, &r.x, &r.y, &r.w, &r.h);
     ui_wm_open(&wm, id, r);
+    if (maxed) ui_wm_snap(&wm, id, UI_SNAP_MAX, W, H, WORK_TOP, TASK_H);
 
     w->win = lv_obj_create(desktop);
     set_style(w->win, C_PANEL, C_LINE, 1);
@@ -704,6 +723,9 @@ static void close_window(int id) {
             snprintf(body, sizeof(body), "\"%s\" %s", t, L("wurde geschlossen.", "was closed."));
             notify_push(L("Fenster", "Window"), L("Fenster geschlossen", "Window closed"), body, 0);
         }
+        window_geom_store(id);
+        focus_drop_in(wins[id].win);
+        focus_drop_in(wins[id].task_btn);
         if (wins[id].win) lv_obj_del(wins[id].win);
         if (wins[id].task_btn) lv_obj_del(wins[id].task_btn);
         ui_wm_close(&wm, id);

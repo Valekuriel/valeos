@@ -253,6 +253,7 @@ typedef struct {
     int rx0, ry0;
     long last_press_ms;
     int drag_suppress;
+    int geom_moved;   /* title drag or resize changed the rectangle */
 } AppWin;
 static AppWin wins[WIN_COUNT];
 static UiWinMan wm;
@@ -454,6 +455,8 @@ static void anim_set(int on);
 static int shell_key_event(uint32_t code, int value);
 static void focus_set(lv_obj_t *o);
 static void focus_clear(void);
+static int window_geom_load(int id, UiRect *r);
+static void window_geom_store(int id);
 static void focus_next(int dir);
 static void start_tile_select(int dx, int dy);
 static void start_select_index(int idx);

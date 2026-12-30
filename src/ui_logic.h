@@ -24,6 +24,24 @@ void ui_clamp_window(int *x, int *y, int w, int h, int screen_w, int screen_h,
 void ui_window_rect(int screen_w, int screen_h, int top_bar, int task_bar_height,
                     int *x, int *y, int *w, int *h);
 
+/* Saved window geometry (0.1.0-beta.14): size and position per program.
+ * Settings value: "x,y,w,h,max". valid = 1 after a successful parse. */
+typedef struct {
+    int x, y, w, h;
+    int maximized;
+    int valid;
+} UiWinGeom;
+
+/* Parse "x,y,w,h,max" into g (strict: no trailing text, w/h >= 420x260,
+ * max 0 or 1). Returns 1 on success, 0 and g zeroed otherwise. */
+int ui_geom_parse(const char *text, UiWinGeom *g);
+/* Format g as "x,y,w,h,max". Returns the length, 0 for an invalid geometry. */
+int ui_geom_format(const UiWinGeom *g, char *out, size_t out_size);
+/* Fit a saved geometry into the work area of a (possibly different) screen:
+ * clamp the size to the screen (min 420x260) and the position with
+ * ui_clamp_window. Keeps the maximized flag. */
+void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task_bar_height);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

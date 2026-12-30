@@ -59,10 +59,16 @@ run dd if="$DISK" of="$BASE-head.bin" bs=512 count=2048 status=none
 TAIL=$((SECTORS > 4096 ? SECTORS - 2048 : 0))
 [ "$TAIL" -gt 0 ] && run dd if="$DISK" of="$BASE-tail.bin" bs=512 skip="$TAIL" count=2048 status=none
 sc=$(sha256sum "$BASE.sfdisk" | awk '{print $1}')
+# Model and serial come from the device. Strip control characters (newlines)
+# and limit the length, so they cannot add extra key=value lines to the
+# metadata that valeos-restore.sh trusts (0.1.0-beta.14).
+META_MODEL=$(printf '%s' "${MODEL:-unknown}" | tr -d '\000-\037' | cut -c1-80)
+META_SERIAL=$(cat "/sys/block/$DISKNAME/device/serial" 2>/dev/null | tr -d '\000-\037' | cut -c1-80)
+[ -n "$META_SERIAL" ] || META_SERIAL=unknown
 cat > "$BASE.meta" <<EOF
 disk=$DISK
-model=$MODEL
-serial=$(cat /sys/block/$DISKNAME/device/serial 2>/dev/null || echo unknown)
+model=$META_MODEL
+serial=$META_SERIAL
 sectors=$SECTORS
 sector_size=512
 time=$TS

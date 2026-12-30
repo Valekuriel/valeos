@@ -122,3 +122,55 @@
         CHECK(ui_format_uptime(60, NULL, 0) == 0);
         CHECK(ui_format_uptime(60, u, 0) == 0);
     }
+    {
+        /* Saved window geometry (0.1.0-beta.14): parse, format, fit. */
+        UiWinGeom g;
+        char v[40];
+        CHECK(ui_geom_parse("64,70,1152,642,0", &g) == 1 && g.valid && g.x == 64 && g.y == 70 &&
+              g.w == 1152 && g.h == 642 && g.maximized == 0);
+        CHECK(ui_geom_format(&g, v, sizeof(v)) == 16 && strcmp(v, "64,70,1152,642,0") == 0);
+        CHECK(ui_geom_parse(v, &g) == 1 && g.maximized == 0);
+        CHECK(ui_geom_parse("128,108,420,260,1", &g) == 1 && g.maximized == 1);
+        CHECK(ui_geom_format(&g, v, sizeof(v)) == 17 && strcmp(v, "128,108,420,260,1") == 0);
+        /* Strict parsing: trailing text, missing fields, bad ranges. */
+        CHECK(ui_geom_parse("64,70,1152,642,0x", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,1152,642", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,419,642,0", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,1152,259,0", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,1152,642,2", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,99999,642,0", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("", &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse(NULL, &g) == 0 && !g.valid);
+        CHECK(ui_geom_parse("64,70,1152,642,0", NULL) == 0);
+        CHECK(ui_geom_format(NULL, v, sizeof(v)) == 0 && v[0] == 0);
+        g.valid = 0;
+        CHECK(ui_geom_format(&g, v, sizeof(v)) == 0 && v[0] == 0);
+        g.valid = 1; g.x = 64; g.y = 70; g.w = 1152; g.h = 642; g.maximized = 0;
+        CHECK(ui_geom_format(&g, v, 8) == 0 && v[0] == 0);   /* buffer too small */
+        /* Fit into the same screen: unchanged (bottom taskbar). */
+        ui_geom_fit(&g, 1280, 800, 30, 48);
+        CHECK(g.x == 64 && g.y == 70 && g.w == 1152 && g.h == 642);
+        /* Window moved off screen: pulled back into the work area. */
+        UiWinGeom o = { 900, 500, 1152, 642, 0, 1 };
+        ui_geom_fit(&o, 1280, 800, 30, 48);
+        CHECK(o.x == 128 && o.y == 110 && o.w == 1152 && o.h == 642);
+        /* Smaller screen: size and position clamped. */
+        UiWinGeom sm = { 900, 500, 1152, 642, 0, 1 };
+        ui_geom_fit(&sm, 1024, 600, 30, 48);
+        CHECK(sm.w == 1024 && sm.h == 522 && sm.x == 0 && sm.y == 30);
+        /* Taskbar at the top: work area starts below both bars, no bar at the
+         * bottom (top_bar = 30 + 48, task_bar_height = 0). */
+        UiWinGeom tp = { 0, 500, 1000, 700, 1, 1 };
+        ui_geom_fit(&tp, 1280, 800, 78, 0);
+        CHECK(tp.w == 1000 && tp.h == 700 && tp.x == 0 && tp.y == 100 && tp.maximized == 1);
+        /* Invalid geometry is left alone. */
+        UiWinGeom bad = { 900, 500, 1152, 642, 0, 0 };
+        ui_geom_fit(&bad, 1024, 600, 30, 48);
+        CHECK(bad.x == 900 && bad.w == 1152);
+        /* Default window rectangle with the taskbar at the bottom and top. */
+        int rx, ry, rw, rh;
+        ui_window_rect(1280, 800, 30, 48, &rx, &ry, &rw, &rh);
+        CHECK(rx == 64 && ry == 70 && rw == 1152 && rh == 642);
+        ui_window_rect(1280, 800, 78, 0, &rx, &ry, &rw, &rh);
+        CHECK(rx == 64 && ry == 118 && rw == 1152 && rh == 642);
+    }

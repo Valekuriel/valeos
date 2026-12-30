@@ -78,6 +78,35 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
 - **Systemuebersicht mit Laufzeit.** Das Fenster `System` zeigt die Laufzeit
   aus `/proc/uptime` (`< 1 min`, `59 min`, `2 h 05 min`, `3 d 04 h`),
   formatiert von der neuen Funktion `ui_format_uptime` (unit-getestet).
+- **Fenster merken sich Groesse und Position.** Jedes Programm speichert sein
+  Rechteck in `/etc/valeos/settings.conf` als `win_<name>=x,y,w,h,max`
+  (Namen: `install`, `system`, `store`, `settings`, `help`, `net`, `files`,
+  `files2`, `tasks`), geschrieben nach Ziehen, Groesse-Aendern, Einrasten und
+  Schliessen. Beim ersten Oeffnen nach dem Start stellt die Shell das
+  gespeicherte Rechteck wieder her und passt es an den aktuellen Bildschirm
+  an (auch bei kleinerem Bildschirm oder anderer Taskleistenposition);
+  ein maximiertes Fenster oeffnet wieder maximiert. Ein spaeteres Oeffnen in
+  derselben Sitzung nutzt wieder das Standardrechteck, damit ein
+  geschlossenes Fenster nicht wandert. Neue reine Funktionen `ui_geom_parse`,
+  `ui_geom_format` und `ui_geom_fit` (unit-getestet).
+- **Weitere Fehlerbehebungen.**
+  - **Einstellungsdatei.** `settings_save` waehlt die Datei jetzt mit einer
+    Schreibrechte-Pruefung (vorher wurde `/etc/valeos/settings.conf` beim
+    Suchen schon abgeschnitten) und schreibt sie ueber eine Temp-Datei mit
+    `rename`. Laden und Speichern nutzen dieselbe Datei, sodass eine
+    Ausweichdatei in `/run` oder `/tmp` nicht mehr von einer alten
+    schreibgeschuetzten `/etc`-Datei verdeckt wird.
+  - **Tastaturfokus beim Schliessen.** `close_window` setzt den Fokus jetzt
+    vor dem Loeschen zurueck (`focus_drop_in`); vorher zeigte er auf einen
+    geloeschten Knopf, wenn ein Fenster per Alt+F4 oder Taskleiste mit
+    Tastaturfokus geschlossen wurde.
+  - **Taskleiste oben.** Neue Fenster waren 48 px zu niedrig, weil
+    `ui_window_rect` die Taskleiste doppelt abzog; jetzt stimmt die Hoehe.
+  - **Sicherungs-Metadaten.** Plattenmodell und Seriennummer werden vor dem
+    Schreiben in die `.meta`-Datei von Steuerzeichen befreit und begrenzt,
+    damit sie keine zusaetzlichen Schluesselzeilen einschleusen koennen.
+  - **Installationsende.** `install_finish` arbeitet mit einem festen Puffer
+    statt `strdup` und kann bei Speichermangel nicht mehr abstuerzen.
 
 ## Enthalten aus 0.1.0-beta.13
 
