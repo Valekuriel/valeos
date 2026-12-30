@@ -6,6 +6,10 @@ on:
         description: "Tag v<VERSION> und privates Release anlegen"
         type: boolean
         default: false
+      qemu:
+        description: "QEMU-Smoke- und Installationstests ausfuehren"
+        type: boolean
+        default: true
   push:
     tags:
       - "v*"
@@ -68,17 +72,22 @@ jobs:
             echo "verified $p"
           done
       - name: Install QEMU test tools
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: |
           sudo apt-get update -qq >/dev/null 2>&1
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pil >/dev/null 2>&1
           echo "tools installed"
       - name: QEMU BIOS smoke test (headless)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: bash tests/qemu-smoke.sh bios
       - name: QEMU UEFI smoke test (headless)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: bash tests/qemu-smoke.sh uefi
       - name: QEMU BIOS install and reboot test (headless)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: bash tests/qemu-install.sh bios
       - name: QEMU UEFI install and reboot test (headless)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: bash tests/qemu-install.sh uefi
       - name: Show test evidence in log
         if: always()
