@@ -663,6 +663,14 @@ Leerlauf bei 0 Flushes und 0 Pixeln, die Phasen mit offenem Schnellzugriff,
 Kalender und Vorschau liegen wie oben (34/35 Aufweckungen, 60 Flushes,
 16 830 Pixel), RSS 7,61 MB statt 7,57 MB zuvor.
 
+Nachtrag zur Runde Maus (0.1.0-beta.14): Die Maus-Fokuspruefung laeuft nur
+beim Druckwechsel (0 -> 1) im vorhandenen Eingabe-Callback und legt keinen
+Timer an. Der Host-Benchmark (`tests/bench_host.sh`, Animation aus) blieb im
+Leerlauf bei 0 Flushes und 0 Pixeln in den Phasen mit drei Fenstern; die
+Phasen mit offenem Schnellzugriff, Kalender und Vorschau liegen wie oben.
+Der Maus-Harness (`tests/test_mouse_host.sh`) ist ein reiner Test und nicht
+Teil der Messung.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter

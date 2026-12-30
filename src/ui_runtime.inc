@@ -265,9 +265,34 @@ static int ui_cancel_poll(void) {
     return cancel;
 }
 
+/* A mouse press clears any keyboard button focus and brings the clicked
+ * window to the front before LVGL sends the click (0.1.0-beta.14). Without
+ * this, a click on a child of an inactive window (text field, list row) left
+ * the old window active and an old Tab focus ring on a button. Overlays on
+ * the top layer (start menu, taskbar, menus, dialogs) keep their behaviour. */
+static void pointer_press_focus(void) {
+    focus_clear();
+    if (lock_is_active() || !desktop) return;
+    lv_point_t p = { (lv_coord_t)pointer_x, (lv_coord_t)pointer_y };
+    if (lv_indev_search_obj(lv_layer_top(), &p)) return;
+    lv_obj_t *hit = lv_indev_search_obj(desktop, &p);
+    if (!hit) return;
+    for (lv_obj_t *o = hit; o && o != desktop; o = lv_obj_get_parent(o)) {
+        for (int id = 0; id < WIN_COUNT; id++) {
+            if (wm.w[id].exists && wins[id].win == o) {
+                if (wm.active != id) focus_window(id);
+                return;
+            }
+        }
+    }
+}
+
 static void pointer_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     (void)drv;
+    static int prev_down = 0;
     read_evdev();
+    if (pointer_down && !prev_down) pointer_press_focus();
+    prev_down = pointer_down;
     data->point.x = pointer_x;
     data->point.y = pointer_y;
     data->state = pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;

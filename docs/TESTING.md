@@ -539,6 +539,23 @@ System (nach echtem Neustart):
 - Jeder Schritt erzeugt einen echten Screenshot in `out/e2e-bios/` bzw.
   `out/e2e-uefi/` (im CI-Log als Base64, in `out/evidence/` gesammelt).
 
+### Host-Harness mit echten Mausereignissen (0.1.0-beta.14)
+
+`tests/test_mouse_host.sh` baut `tests/host_ui_mouse.c` (setzt `build/lvgl`,
+`build/liblvgl.a` und `build/fonts` voraus, wie `tests/bench_host.sh`) und
+schickt echte Zeigerereignisse durch den LVGL-Eingabe-Callback: Bewegung,
+Klick, Doppelklick und Ziehen. Lauf 1 oeffnet Notizen ueber die
+Startmenue-Suche, klickt Titel, Text, `Neu`, `Speichern`, `Loeschen`,
+Notizliste, `Abbrechen`/`Verwerfen`/`Loeschen` im Dialog, Taskleisten-Knopf,
+Toast und Benachrichtigungszentrum, zieht die Fensterecke (Groesse) und die
+Titelleiste (Position) fuer Notizen und System und prueft `win_notes` und
+`win_system` in `/tmp/valeos-settings.conf` (Ausweichdatei, weil `/etc/valeos`
+im Harness nicht beschreibbar ist). Dazu Fokuswechsel zwischen Fenstern,
+bernsteinfarbener Rahmen im richtigen Feld und geloeschter Knopf-Fokus nach
+einem Klick; Doppelklick auf die Titelleiste maximiert und stellt wieder her.
+Lauf 2 startet neu und prueft die wiederhergestellten Fensterrechtecke.
+Screenshots: `out/probe_m1_start.png` bis `out/probe_m24_restart.png`.
+
 ## Was nicht geprüft ist
 
 - LUKS: ValeOS hat keine LUKS-Verschlüsselung (`docs/ARCHITECTURE.md`:

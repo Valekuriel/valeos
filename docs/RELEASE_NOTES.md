@@ -81,7 +81,7 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
 - **Fenster merken sich Groesse und Position.** Jedes Programm speichert sein
   Rechteck in `/etc/valeos/settings.conf` als `win_<name>=x,y,w,h,max`
   (Namen: `install`, `system`, `store`, `settings`, `help`, `net`, `files`,
-  `files2`, `tasks`), geschrieben nach Ziehen, Groesse-Aendern, Einrasten und
+  `files2`, `tasks`, `notes`), geschrieben nach Ziehen, Groesse-Aendern, Einrasten und
   Schliessen. Beim ersten Oeffnen nach dem Start stellt die Shell das
   gespeicherte Rechteck wieder her und passt es an den aktuellen Bildschirm
   an (auch bei kleinerem Bildschirm oder anderer Taskleistenposition);
@@ -266,6 +266,28 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     in Titel oder Text entfernt den Knopf-Fokus und setzt den Rahmen neu.
   - **Fokus beim ersten Oeffnen.** Eine neue Notiz startet mit dem Fokus im
     Titel; vorher landete der erste Buchstabe im Text.
+- **Weitere Fehlerbehebungen (Runde 5).**
+  - **Mausklick in ein inaktives Fenster.** Ein Druck auf ein Fenster unter
+    dem Zeiger holt es jetzt vor der Klickausloesung nach vorn
+    (`pointer_press_focus` in `ui_runtime.inc`). Vorher blieb beim Klick in
+    ein Textfeld, eine Listenzeile oder einen Knopf eines inaktiven Fensters
+    das alte Fenster aktiv; auch der Maximieren-Knopf der Titelleiste
+    maximierte ein inaktives Fenster, ohne es zu aktivieren. Menues,
+    Startmenue, Taskleiste, Dialoge und Benachrichtigungen auf der obersten
+    Ebene behalten ihr Verhalten; im Sperrbildschirm aendert sich nichts.
+  - **Alter Knopf-Fokus.** Jeder Mausdruck loescht jetzt einen per Tab
+    gesetzten Knopf-Fokus (`focus_clear`), bevor der Klick verarbeitet wird.
+    Vorher blieb der weisse Fokusrahmen eines Knopfes stehen, wenn man in
+    ein anderes Fenster oder in ein Textfeld klickte.
+  - **Maus im Host-Harness.** Neuer Harness-Test `tests/host_ui_mouse.c` mit
+    `tests/test_mouse_host.sh`: schickt echte Zeigerereignisse durch den
+    LVGL-Eingabe-Callback (Bewegung, Klick, Doppelklick, Ziehen) und prueft
+    Notizen (Titel, Text, Neu, Speichern, Loeschen, Liste, Rueckfrage-Knoepfe),
+    Startmenue-Suche, Taskleisten-Knopf, Toast/Benachrichtigungszentrum,
+    Groesse-Ziehen an der Ecke und Verschieben an der Titelleiste fuer Notizen
+    und System, `win_notes`/`win_system` in der Einstellungsdatei sowie die
+    Wiederherstellung nach Neustart. Sichtpruefungen: `out/probe_m1_start.png`
+    bis `out/probe_m24_restart.png`.
 
 ## Enthalten aus 0.1.0-beta.13
 
