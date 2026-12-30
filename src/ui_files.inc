@@ -612,10 +612,8 @@ static void files_draw_crumbs(lv_obj_t *c) {
         int w = 24 + (int)len * 8;
         if (w < 44) w = 44;
         if (w > 150) w = 150;
-        if (x + w > CW - 12) break;
-        char tgt[512];
-        snprintf(tgt, sizeof(tgt), "%s", acc);
-        if (ti < 16) snprintf(targets[ti++], 512, "%s", acc);
+        if (x + w > CW - 12 || ti >= 16) break;
+        snprintf(targets[ti++], 512, "%s", acc);
         lv_obj_t *b = make_btn(c, seg, x, 52, w, 32, 0, NULL, NULL);
         lv_obj_add_event_cb(b, fl_crumb_cb, LV_EVENT_CLICKED, targets[ti - 1]);
         x += w + 4;
@@ -646,7 +644,7 @@ static void files_draw_sidebar(lv_obj_t *c) {
     if (fl_drives_n == 0) {
         make_label(side, "Keine eingehängt", 12, y, FL_SIDE_W - 24, 0, PAL_MUTED_MIN, &valeos_font_14);
     }
-    for (int i = 0; i < fl_drives_n && i < 12; i++) {
+    for (int i = 0; i < fl_drives_n && i < FL_DRIVES_MAX && 5 + i < FL_SIDE_MAX; i++) {
         if (y + 36 > CH - FL_SIDE_Y - FL_BAR_H - 4) break;
         fl_copy(fl_side_paths[5 + i], 240, fl_drives[i]);
         const char *nm = strrchr(fl_drives[i], '/');

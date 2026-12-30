@@ -17,8 +17,10 @@
 #define FL_SIDE_Y 92
 #define FL_BAR_H 40
 #define FL_CLIP_MAX 16
-#define FL_SIDE_MAX 12
+#define FL_SIDE_MAX 16
 #define FL_DRIVES_MAX 8
+/* Fixed entries 0..4 plus one per drive must fit into side_paths. */
+typedef char fl_side_fit[(5 + FL_DRIVES_MAX <= FL_SIDE_MAX) ? 1 : -1];
 #define FL_DRAG_THRESH 12
 #define FL_VIEW_MAX 8192
 #define FL_FILE_READ_MAX (8u * 1024u * 1024u)

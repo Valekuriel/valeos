@@ -563,6 +563,14 @@ int ui_backup_parse(const char *reply, UiBackup *out, int max);
 int ui_backup_when(const char *stamp, char *out, size_t n);
 /* 1 when the typed word is the restore confirmation token. */
 int ui_restore_token_ok(const char *token);
+/* Remove the last UTF-8 character from a NUL-terminated string in place: the
+ * trailing continuation bytes (10xxxxxx) and the lead byte before them. ASCII
+ * loses one byte. Returns the new length (0 for NULL or an empty string). */
+int ui_text_backspace(char *buf);
+/* Format an uptime in seconds for the system overview (0.1.0-beta.14):
+ * "< 1 min", "59 min", "2 h 05 min" or "3 d 04 h". Language-neutral units.
+ * Negative values count as 0. Returns the written length (NUL not counted). */
+int ui_format_uptime(long seconds, char *out, size_t out_size);
 /* Width of one taskbar window button: 200 px, shrinks (6 px gap, down to 40
  * px) so `count` buttons fit between the Start button (x = 96) and the
  * status area (x = win_w - 430). */

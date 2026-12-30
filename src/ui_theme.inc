@@ -606,14 +606,24 @@ static void settings_pw_cb(lv_event_t *e) {
                 msg = L("Passwort konnte nicht berechnet werden.", "Could not hash the password.");
                 ok = 0;
             } else {
-                FILE *w = fopen("/etc/valeos/login.conf", "w");
+                /* Write a temp file and rename it over login.conf, so a failed
+                 * write never leaves a truncated hash that blocks the login
+                 * (0.1.0-beta.14). Mode 0600, same as the installer copy. */
+                const char *tmp = "/etc/valeos/login.conf.tmp";
+                FILE *w = fopen(tmp, "w");
                 if (!w) {
                     msg = L("Dateizugriff fehlgeschlagen: login.conf nicht schreibbar.",
                             "File access error: login.conf is not writable.");
                     ok = 0;
                 } else {
-                    fputs(rec, w);
-                    if (fclose(w) != 0) {
+                    int bad = fputs(rec, w) < 0;
+                    if (fclose(w) != 0) bad = 1;
+                    if (!bad) {
+                        chmod(tmp, 0600);
+                        bad = rename(tmp, "/etc/valeos/login.conf") != 0;
+                    }
+                    if (bad) {
+                        unlink(tmp);
                         msg = L("Dateizugriff fehlgeschlagen: login.conf nicht schreibbar.",
                                 "File access error: login.conf is not writable.");
                         ok = 0;

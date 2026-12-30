@@ -1268,6 +1268,28 @@ int ui_restore_token_ok(const char *token) {
     return token && strcmp(token, "WIEDERHERSTELLEN") == 0;
 }
 
+int ui_text_backspace(char *buf) {
+    if (!buf) return 0;
+    size_t n = strlen(buf);
+    if (n == 0) return 0;
+    n--;
+    while (n && ((unsigned char)buf[n] & 0xC0) == 0x80) n--;
+    buf[n] = 0;
+    return (int)n;
+}
+
+int ui_format_uptime(long seconds, char *out, size_t out_size) {
+    if (!out || out_size == 0) return 0;
+    out[0] = 0;
+    if (seconds < 0) seconds = 0;
+    long d = seconds / 86400, h = (seconds / 3600) % 24, m = (seconds / 60) % 60;
+    if (seconds < 60) snprintf(out, out_size, "< 1 min");
+    else if (d > 0) snprintf(out, out_size, "%ld d %02ld h", d, h);
+    else if (h > 0) snprintf(out, out_size, "%ld h %02ld min", h, m);
+    else snprintf(out, out_size, "%ld min", m);
+    return (int)strlen(out);
+}
+
 int ui_taskbar_btn_width(int count, int win_w) {
     const int base = 200, gap = 6, left = 96, right = 430, min_w = 40;
     if (count <= 0) return base;

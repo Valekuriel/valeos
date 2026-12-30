@@ -721,6 +721,17 @@ static void render_system(lv_obj_t *c) {
             n += snprintf(buf + n, sizeof(buf) - n, "Kernel:       %s", line);
         fclose(f);
     }
+    /* Uptime from the kernel (/proc/uptime), formatted by ui_format_uptime
+     * (0.1.0-beta.14). */
+    long up_s = 0;
+    f = fopen("/proc/uptime", "r");
+    if (f) {
+        if (fscanf(f, "%ld", &up_s) != 1) up_s = 0;
+        fclose(f);
+    }
+    char uptime[32];
+    ui_format_uptime(up_s, uptime, sizeof(uptime));
+    n += snprintf(buf + n, sizeof(buf) - n, "Laufzeit:     %s\n", uptime);
     long mem = 0;
     f = fopen("/proc/meminfo", "r");
     if (f) {

@@ -53,6 +53,31 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
   - **Laufwerksscan.** Eine eingebundene FAT-Partition (z. B. Stick unter
     `/run/media`) gilt jetzt als geschuetzt (`Eingebunden (...)`), nicht mehr
     als loeschbar.
+  - **Dateien-Seitenleiste.** Mit acht einghaengten Laufwerken schrieb die
+    Seitenleiste ueber ihre Pfadliste hinaus; die Liste hat jetzt Platz fuer
+    alle acht (mit Pruefung beim Uebersetzen).
+  - **Brotkrume.** Bei Pfaden mit mehr als 16 Abschnitten fuehrten die
+    hinteren Knoepfe in den falschen Ordner; die Kette endet jetzt beim
+    16. Abschnitt.
+  - **Ruecktaste bei Umlauten.** Sie entfernt jetzt ein ganzes UTF-8-Zeichen
+    statt nur des letzten Bytes (neue Funktion `ui_text_backspace`,
+    unit-getestet). Vorher blieb ein kaputtes Zeichen stehen.
+  - **Passwort aendern.** Die neue Datei wird zuerst als
+    `/etc/valeos/login.conf.tmp` geschrieben (Rechte 0600) und dann ueber
+    `login.conf` umbenannt; ein Schreibfehler kann so keine abgeschnittene
+    Pruefsumme hinterlassen, die die Anmeldung sperrt.
+  - **Installationsplan.** `valeos-plan.sh` schreibt seine Werte jetzt ueber
+    `scripts/valeos-plan-env.sh` mit `printf %q`. Plattenmodell (`QEMU
+    HARDDISK`) und Dateisystemnamen mit Leerzeichen (`EFI System`) kamen
+    vorher beim Einlesen durch `valeos-install.sh` falsch an, und
+    Shell-Syntax in einem Namen waere als root ausgefuehrt worden. Host-Test
+    `tests/test_plan_env.sh`.
+
+## Kleine Ergaenzung in 0.1.0-beta.14
+
+- **Systemuebersicht mit Laufzeit.** Das Fenster `System` zeigt die Laufzeit
+  aus `/proc/uptime` (`< 1 min`, `59 min`, `2 h 05 min`, `3 d 04 h`),
+  formatiert von der neuen Funktion `ui_format_uptime` (unit-getestet).
 
 ## Enthalten aus 0.1.0-beta.13
 

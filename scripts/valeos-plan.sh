@@ -57,35 +57,17 @@ fi
 fp=$(printf '%s|%s|%s|%s|%s|%s|%s' "$DISK" "$dsize" "$dev" "$start" "$end" "$fs" "$uuid" | sha256sum | cut -c1-24)
 PLANID=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
 mkdir -p /run/valeos
-cat > "/run/valeos/plan-$PLANID.env" <<EOF
-PLANID=$PLANID
-DISK=$DISK
-DISKNAME=$kname
-DSIZE=$dsize
-PTTYPE=$pttype
-BOOTMODE=$MODE
-PARTDEV=$dev
-PARTNAME=$PART
-PARTNUM=$PNUM
-OLD_START=$start
-OLD_END=$end
-OLD_SIZE=$size
-OLD_FS=$fs
-OLD_LABEL=$label
-OLD_UUID=$uuid
-FINGERPRINT=$fp
-MODEL=$model
-HAS_ESP=$HAS_ESP
-NEW_ESP=$NEW_ESP
-ESP_PATH=$ESP_PATH
-ESP_START_NEW=$ESP_START_NEW
-ESP_END_NEW=$ESP_END_NEW
-ROOT_START=$ROOT_START
-ROOT_END=$ROOT_END
-WINDOWS=$WINDOWS
-WIN_PATH=$WIN_PATH
-WIN_FS=$WIN_FS
-EOF
+# shellcheck source=/dev/null
+. "$(dirname "$0")/valeos-plan-env.sh"
+write_plan_env "/run/valeos/plan-$PLANID.env" \
+  PLANID="$PLANID" DISK="$DISK" DISKNAME="$kname" DSIZE="$dsize" PTTYPE="$pttype" \
+  BOOTMODE="$MODE" PARTDEV="$dev" PARTNAME="$PART" PARTNUM="$PNUM" \
+  OLD_START="$start" OLD_END="$end" OLD_SIZE="$size" OLD_FS="$fs" \
+  OLD_LABEL="$label" OLD_UUID="$uuid" FINGERPRINT="$fp" MODEL="$model" \
+  HAS_ESP="$HAS_ESP" NEW_ESP="$NEW_ESP" ESP_PATH="$ESP_PATH" \
+  ESP_START_NEW="$ESP_START_NEW" ESP_END_NEW="$ESP_END_NEW" \
+  ROOT_START="$ROOT_START" ROOT_END="$ROOT_END" WINDOWS="$WINDOWS" \
+  WIN_PATH="$WIN_PATH" WIN_FS="$WIN_FS" || ERR "Plan nicht speicherbar"
 hs() { awk -v b="$1" 'BEGIN { if (b>=1073741824) printf "%.1f GiB", b/1073741824; else printf "%.0f MiB", b/1048576 }'; }
 if [ "$MODE" = uefi ]; then [ "$NEW_ESP" = 1 ] && boottxt="Neue ESP: 512 MiB (aus der geloeschten Partition)" || boottxt="Vorhandene ESP wird weiterverwendet (nicht formatiert)"; else boottxt="GRUB 2 im MBR (BIOS)"; fi
 [ "$WINDOWS" = 1 ] && wintxt="Windows erkannt: System- und Startpartitionen bleiben unangetastet. Ein Windows-Eintrag kommt ins Bootmenue." || wintxt="Kein Windows auf dieser Platte erkannt."

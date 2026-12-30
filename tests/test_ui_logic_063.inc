@@ -92,3 +92,33 @@
         CHECK(ui_taskbar_btn_width(5, 1280) == 144);   /* 754/5-6 */
         CHECK(ui_taskbar_btn_width(1, 420) == 40);      /* tiny screen: floor holds */
     }
+    {
+        /* Backspace removes whole UTF-8 characters (0.1.0-beta.14). */
+        char b[32];
+        strcpy(b, "abc"); CHECK(ui_text_backspace(b) == 2 && strcmp(b, "ab") == 0);
+        strcpy(b, ""); CHECK(ui_text_backspace(b) == 0 && b[0] == 0);
+        CHECK(ui_text_backspace(NULL) == 0);
+        strcpy(b, "a\xc3\xb6"); CHECK(ui_text_backspace(b) == 1 && strcmp(b, "a") == 0);
+        strcpy(b, "\xc3\xb6"); CHECK(ui_text_backspace(b) == 0 && b[0] == 0);
+        strcpy(b, "\xe2\x82\xac" "1"); CHECK(ui_text_backspace(b) == 3 && strcmp(b, "\xe2\x82\xac") == 0);
+        strcpy(b, "\xe2\x82\xac"); CHECK(ui_text_backspace(b) == 0 && b[0] == 0);
+        strcpy(b, "\xc3"); CHECK(ui_text_backspace(b) == 0 && b[0] == 0);   /* lone lead byte */
+        strcpy(b, "A\xc3\xb6\xc3\xbc"); CHECK(ui_text_backspace(b) == 3 && strcmp(b, "A\xc3\xb6") == 0);
+    }
+    {
+        /* Uptime formatting for the system overview (0.1.0-beta.14). */
+        char u[32];
+        CHECK(ui_format_uptime(0, u, sizeof(u)) == 7 && strcmp(u, "< 1 min") == 0);
+        CHECK(ui_format_uptime(59, u, sizeof(u)) == 7 && strcmp(u, "< 1 min") == 0);
+        CHECK(ui_format_uptime(-5, u, sizeof(u)) == 7 && strcmp(u, "< 1 min") == 0);
+        CHECK(ui_format_uptime(60, u, sizeof(u)) == 5 && strcmp(u, "1 min") == 0);
+        CHECK(ui_format_uptime(3599, u, sizeof(u)) == 6 && strcmp(u, "59 min") == 0);
+        CHECK(ui_format_uptime(3600, u, sizeof(u)) == 10 && strcmp(u, "1 h 00 min") == 0);
+        CHECK(ui_format_uptime(7500, u, sizeof(u)) == 10 && strcmp(u, "2 h 05 min") == 0);
+        CHECK(ui_format_uptime(86399, u, sizeof(u)) == 11 && strcmp(u, "23 h 59 min") == 0);
+        CHECK(ui_format_uptime(86400, u, sizeof(u)) == 8 && strcmp(u, "1 d 00 h") == 0);
+        CHECK(ui_format_uptime(90000, u, sizeof(u)) == 8 && strcmp(u, "1 d 01 h") == 0);
+        CHECK(ui_format_uptime(3600, u, 5) == 4 && strcmp(u, "1 h ") == 0);
+        CHECK(ui_format_uptime(60, NULL, 0) == 0);
+        CHECK(ui_format_uptime(60, u, 0) == 0);
+    }

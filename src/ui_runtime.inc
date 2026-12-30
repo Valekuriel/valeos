@@ -87,8 +87,8 @@ static void keyboard_key(uint32_t code, int shift) {
         const char *cur = lv_textarea_get_text(kb_focus);
         char buf[128];
         snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
-        size_t n = strlen(buf);
-        if (n) buf[n - 1] = 0;
+        /* Whole UTF-8 characters only: an umlaut is two bytes (0.1.0-beta.14). */
+        ui_text_backspace(buf);
         lv_textarea_set_text(kb_focus, buf);
         keyboard_apply_text();
         return;
