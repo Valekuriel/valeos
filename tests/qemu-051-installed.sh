@@ -114,7 +114,7 @@ python3 tests/qemu_actions.py click 1104 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/30b-back.png"
 # The clock ticks every second, so compare the two time-format buttons in the
 # window instead: 12 hours must be highlighted again after Zurück.
-region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 88 274 452 314 800 "Zurück restores the persisted 12h format"
+region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 88 234 452 274 800 "Zurück restores the persisted 12h format"
 # Idle timeout: 1 minute, applied, then no input for 68 s -> lock screen shows
 # clock and date in the stored format (English, 12h, seconds) and user benutzer.
 python3 tests/qemu_actions.py click 631 180; sleep 1
