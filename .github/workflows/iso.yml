@@ -26,6 +26,8 @@ jobs:
           mkdir -p out
           gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c -o out/test_ui_logic
           ./out/test_ui_logic
+      - name: Host policy and daemon reload tests
+        run: bash tests/test_policy.sh
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
       - name: Host UI benchmark (idle wakeups, flushes, RSS)

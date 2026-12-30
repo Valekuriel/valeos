@@ -86,21 +86,41 @@ printf 'old profile\n' > /tmp/pf/pkg/root/usr/share/valeos/performance/profile.c
 printf 'harness-old-kernel\n' > /tmp/pf/pkg/root/boot/vmlinuz-lts
 printf 'harness-old-initramfs\n' > /tmp/pf/pkg/root/boot/initramfs.img
 rm -f /tmp/valeos-settings.conf /tmp/pf/pkg/update/state /tmp/pf/pkg/update/port \
-  /tmp/pf/pkg/update/data/packages.conf
+  /tmp/pf/pkg/update/data/packages.conf /tmp/pf/pkg/daemon.log /tmp/pf/pkg/daemon.sock
+# Fake valeosd socket: records RELOAD and answers OK, so the host run proves
+# the shell notifies the daemon after a live package install.
+python3 - /tmp/pf/pkg/daemon.sock /tmp/pf/pkg/daemon.log <<'PY' &
+import socket, sys, os
+path, log = sys.argv[1], sys.argv[2]
+try: os.unlink(path)
+except OSError: pass
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.bind(path); s.listen(4)
+while True:
+    c, _ = s.accept()
+    d = c.recv(128)
+    with open(log, "a") as f: f.write(d.decode("utf-8", "replace"))
+    c.sendall(b"OK|reload password_min_length=4\n")
+    c.close()
+PY
+DAEMON=$!
 python3 tests/update_feed_server.py /tmp/pf/pkg/feed /tmp/pf/pkg/update/port >/tmp/pf/pkg/feed/server.log 2>&1 &
 SRV=$!
-trap 'kill "$SRV" 2>/dev/null || true' EXIT
-for i in $(seq 1 200); do [ -s /tmp/pf/pkg/update/port ] && break; sleep 0.05; done
+trap 'kill "$SRV" "$DAEMON" 2>/dev/null || true' EXIT
+for i in $(seq 1 200); do [ -s /tmp/pf/pkg/update/port ] && [ -S /tmp/pf/pkg/daemon.sock ] && break; sleep 0.05; done
 PORT=$(cat /tmp/pf/pkg/update/port)
 VALEOS_UPDATE_STATE=/tmp/pf/pkg/update/state \
 VALEOS_UPDATE_DIR=/tmp/pf/pkg/update/data \
 VALEOS_BOOT_DIR=/tmp/pf/pkg/update/boot \
 VALEOS_BOOT_GRUB=/tmp/pf/pkg/update/grub-valeos.cfg \
 VALEOS_SYSROOT=/tmp/pf/pkg/root \
+VALEOS_SECURITY_POLICY=/tmp/pf/pkg/root/usr/lib/valeos/security-policy.conf \
+VALEOS_DAEMON_SOCK=/tmp/pf/pkg/daemon.sock \
 VALEOS_PKG_STATE=/tmp/pf/pkg/update/data/packages.conf \
 VALEOS_UPDATE_FEED="http://127.0.0.1:$PORT/packages.json" \
   timeout 150 ./out/host_ui_mouse 9
-kill "$SRV" 2>/dev/null || true
+kill "$SRV" "$DAEMON" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 trap - EXIT
+grep -q "RELOAD" /tmp/pf/pkg/daemon.log || { echo "FAIL: daemon did not receive RELOAD"; exit 1; }
 rm -f /tmp/valeos-settings.conf
