@@ -69,3 +69,24 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   damit der Marker auf der Basispartition bleibt.
 - Grenze: Der komplette Boot-Test braucht QEMU und eine neue ISO; die
   aktuellen GitHub-Releases liefern nur ISO-Dateien, keine `.squashfs`.
+
+## Update-Pakete (0.1.0-beta.14)
+
+- `.vpkg` = `tar.zst` mit `manifest` (`format=1`, `type`, `version`, `size`,
+  `requires`, `replaces`, `restart`, `migration=1`, `files`) und
+  `files/usr/...` (Systempaket zusaetzlich `files/boot/vmlinuz-lts`,
+  `files/boot/initramfs.img`). Nutzerdaten (`/home`, `/etc/valeos`,
+  `/var/lib/valeos`) sind nie Paketpfad.
+- `src/ui_pkg.c` prueft SHA-256, Manifest, Version, `requires`, Pfade,
+  sichert alte Dateien unter `<updates>/rollback/<type>-<version>/`, tauscht
+  atomar und schreibt `<updates>/packages.conf` (`active`/`pending`/
+  `rolled_back`). `ui_pkg_mark_started` macht `pending` nach erfolgreichem
+  Start `active`; `ui_pkg_failed_start` stellt `pending`-Sicherungen wieder
+  her.
+- `src/ui_update.c` sammelt `.vpkg`-Assets mit ihren `.sha256`-Assets. Das
+  Fenster zeigt fuer Releases mit Paketen eine einzeln waehlbare Liste; die
+  Installation laeuft sequenziell (Pruefsumme, Download, Pruefung, Tausch)
+  und laedt die Oberflaeche nach Live-Paketen neu (`reload`).
+- Release-Bau: `tools/build-update-packages.sh` erzeugt alle fuenf Pakete;
+  `tools/build-iso-alpine.sh` legt sie unter `out/packages/` ab, der
+  Release-Job laedt ISO und Pakete hoch. Details in `docs/UPDATES.md`.

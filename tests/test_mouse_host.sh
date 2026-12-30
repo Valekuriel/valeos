@@ -4,7 +4,8 @@
 # notes, window geometry, focus, Files, Settings, dialogs, context menus,
 # the start menu, the taskbar, the Updates window and the installer privacy
 # page. Modes: 1 notes, 2 geometry, 3 Files, 4 Settings, 5 start/context
-# menus/taskbar/dialogs, 6 Updates with a local HTTP feed (no internet).
+# menus/taskbar/dialogs, 6 Updates with a local HTTP feed (no internet),
+# 7 boot slot switch/fallback, 9 update packages with the local package feed.
 # Needs build/lvgl, build/liblvgl.a and build/fonts from a previous userland
 # build, like tests/bench_host.sh.
 set -euo pipefail
@@ -13,7 +14,7 @@ cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
 gcc -O2 -Wall -Wextra -Werror -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -DVALEOS_BENCH -DVALEOS_VERSION="\"$VERSION\"" \
-  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c \
+  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c \
   build/fonts/valeos_font_*.c build/liblvgl.a -lm \
   -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
   -Wl,--wrap=usleep -Wl,--wrap=poll \
@@ -67,3 +68,39 @@ VALEOS_BOOT_ROOT=test-root-uuid \
   timeout 90 ./out/host_ui_mouse 7
 rm -f /tmp/valeos-settings.conf
 rm -rf /tmp/pf/boot
+
+# Mode 9: update packages against the local package feed (no internet access).
+rm -rf /tmp/pf/pkg
+mkdir -p /tmp/pf/pkg/feed /tmp/pf/pkg/update/data /tmp/pf/pkg/root/usr/bin \
+  /tmp/pf/pkg/root/usr/sbin /tmp/pf/pkg/root/usr/lib/valeos \
+  /tmp/pf/pkg/root/usr/share/valeos/qol /tmp/pf/pkg/root/usr/share/valeos/performance \
+  /tmp/pf/pkg/root/boot
+for b in valeos-shell valeos-boot valeosctl valeos-passwd; do
+  printf 'harness-old-%s\n' "$b" > "/tmp/pf/pkg/root/usr/bin/$b"
+done
+printf 'harness-old-valeosd\n' > /tmp/pf/pkg/root/usr/sbin/valeosd
+printf 'harness-old-helper\n' > /tmp/pf/pkg/root/usr/lib/valeos/helper.sh
+printf 'old policy\n' > /tmp/pf/pkg/root/usr/lib/valeos/security-policy.conf
+printf 'old tips from iso\n' > /tmp/pf/pkg/root/usr/share/valeos/qol/tips.txt
+printf 'old profile\n' > /tmp/pf/pkg/root/usr/share/valeos/performance/profile.conf
+printf 'harness-old-kernel\n' > /tmp/pf/pkg/root/boot/vmlinuz-lts
+printf 'harness-old-initramfs\n' > /tmp/pf/pkg/root/boot/initramfs.img
+rm -f /tmp/valeos-settings.conf /tmp/pf/pkg/update/state /tmp/pf/pkg/update/port \
+  /tmp/pf/pkg/update/data/packages.conf
+python3 tests/update_feed_server.py /tmp/pf/pkg/feed /tmp/pf/pkg/update/port >/tmp/pf/pkg/feed/server.log 2>&1 &
+SRV=$!
+trap 'kill "$SRV" 2>/dev/null || true' EXIT
+for i in $(seq 1 200); do [ -s /tmp/pf/pkg/update/port ] && break; sleep 0.05; done
+PORT=$(cat /tmp/pf/pkg/update/port)
+VALEOS_UPDATE_STATE=/tmp/pf/pkg/update/state \
+VALEOS_UPDATE_DIR=/tmp/pf/pkg/update/data \
+VALEOS_BOOT_DIR=/tmp/pf/pkg/update/boot \
+VALEOS_BOOT_GRUB=/tmp/pf/pkg/update/grub-valeos.cfg \
+VALEOS_SYSROOT=/tmp/pf/pkg/root \
+VALEOS_PKG_STATE=/tmp/pf/pkg/update/data/packages.conf \
+VALEOS_UPDATE_FEED="http://127.0.0.1:$PORT/packages.json" \
+  timeout 150 ./out/host_ui_mouse 9
+kill "$SRV" 2>/dev/null || true
+wait "$SRV" 2>/dev/null || true
+trap - EXIT
+rm -f /tmp/valeos-settings.conf

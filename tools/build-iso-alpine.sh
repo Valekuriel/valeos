@@ -9,7 +9,7 @@ OUT=/build/out
 mkdir -p "$OUT"
 echo "== ValeOS ISO build $VERSION =="
 apk update >/dev/null
-apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz findutils grep sed gawk file kmod >/dev/null
+apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz zstd findutils grep sed gawk file kmod >/dev/null
 echo "== packages installed =="
 # Generate module dependency indexes for the kernel we ship (depmod from kmod).
 for d in /lib/modules/*; do
@@ -142,6 +142,9 @@ cp /build/assets/valeos-boot /tmp/initrd/bin/valeos-boot
 chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox /tmp/initrd/bin/valeos-boot
 ( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
 echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
+echo "== creating update packages =="
+bash /build/tools/build-update-packages.sh "$OUT/packages" / "$OUT" "$VERSION"
+ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256
 rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos
 cp "$OUT/vmlinuz-lts" "$OUT/initramfs.img" "$OUT/rootfs.squashfs" "$OUT/rootfs.tar" /tmp/isoroot/valeos/
 cat > /tmp/isoroot/boot/grub/grub.cfg <<EOF

@@ -2,6 +2,7 @@
  * releases feed parsing, release notes excerpt, SHA-256. No LVGL and no
  * network I/O; compiled with the shell and the host unit tests. */
 #include "ui_update.h"
+#include "ui_pkg.h"
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -298,7 +299,8 @@ static void pick_assets(const char *obj, UiRelease *r) {
         char an[160] = "", au[700] = "";
         long long asz = j_ll(p, "size");
         if (j_string(p, "name", an, sizeof(an)) && j_string(p, "browser_download_url", au, sizeof(au))) {
-            if (!suffix_ci(an, ".sha256") && !suffix_ci(an, ".sig") && !suffix_ci(an, ".asc")) {
+            if (!suffix_ci(an, ".sha256") && !suffix_ci(an, ".sig") && !suffix_ci(an, ".asc") &&
+                !suffix_ci(an, ".vpkg")) {
                 int score = 1;
                 if (strstr(an, "update") || strstr(an, "Update")) score = 3;
                 else if (suffix_ci(an, ".squashfs") || suffix_ci(an, ".sqfs")) score = 3;
@@ -316,6 +318,46 @@ static void pick_assets(const char *obj, UiRelease *r) {
         p = j_ws(next);
         if (*p == ',') p = j_ws(p + 1);
         else break;
+    }
+    /* Collect update packages (.vpkg) carried by the release. */
+    r->npkgs = 0;
+    const char *vp = j_ws(arr + 1);
+    while (*vp == '{' && r->npkgs < UI_UPD_MAX_PKGS) {
+        const char *next = j_skip_value(vp);
+        char an[160] = "", au[700] = "", ptype[16] = "";
+        long long asz = j_ll(vp, "size");
+        if (j_string(vp, "name", an, sizeof(an)) && j_string(vp, "browser_download_url", au, sizeof(au)) &&
+            ui_pkg_type_from_asset(an, ptype, sizeof(ptype))) {
+            UiPkgAsset *pa = &r->pkgs[r->npkgs++];
+            memset(pa, 0, sizeof(*pa));
+            snprintf(pa->type, sizeof(pa->type), "%s", ptype);
+            snprintf(pa->name, sizeof(pa->name), "%s", an);
+            snprintf(pa->url, sizeof(pa->url), "%s", au);
+            pa->size = asz > 0 ? asz : 0;
+        }
+        vp = j_ws(next);
+        if (*vp == ',') vp = j_ws(vp + 1);
+        else break;
+    }
+    /* Attach "<package>.sha256" to each package when the release has one. */
+    for (int i = 0; i < r->npkgs; i++) {
+        char want[180];
+        snprintf(want, sizeof(want), "%s.sha256", r->pkgs[i].name);
+        const char *q = j_ws(arr + 1);
+        while (*q == '{') {
+            const char *next = j_skip_value(q);
+            char an[160] = "", au[700] = "";
+            if (j_string(q, "name", an, sizeof(an)) && j_string(q, "browser_download_url", au, sizeof(au)) &&
+                !strcmp(an, want)) {
+                snprintf(r->pkgs[i].sha_name, sizeof(r->pkgs[i].sha_name), "%s", an);
+                snprintf(r->pkgs[i].sha_url, sizeof(r->pkgs[i].sha_url), "%s", au);
+                r->pkgs[i].has_sha = 1;
+                break;
+            }
+            q = j_ws(next);
+            if (*q == ',') q = j_ws(q + 1);
+            else break;
+        }
     }
     if (!r->has_asset) return;
     /* Second pass: look for "<asset>.sha256", else any .sha256 asset. */

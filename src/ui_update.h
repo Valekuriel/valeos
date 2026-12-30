@@ -27,6 +27,17 @@ int ui_version_cmp(const UiVersion *a, const UiVersion *b);
 /* 1 when a release with this prerelease flag is allowed on the channel. */
 int ui_update_channel_allows(int prerelease, int channel);
 
+#define UI_UPD_MAX_PKGS 8
+typedef struct {
+    char type[16];
+    char name[160];
+    char url[700];
+    char sha_name[160];
+    char sha_url[700];
+    long long size;
+    int has_sha;
+} UiPkgAsset;
+
 typedef struct {
     char tag[48];
     char name[160];
@@ -41,6 +52,9 @@ typedef struct {
     int has_sha;
     char sha_name[160];
     char sha_url[700];
+    /* Update packages (.vpkg assets) carried by this release. */
+    int npkgs;
+    UiPkgAsset pkgs[UI_UPD_MAX_PKGS];
 } UiRelease;
 
 /* Pick the newest allowed release from a GitHub releases JSON array that is

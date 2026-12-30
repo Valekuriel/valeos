@@ -655,3 +655,29 @@ Erweiterung Runde 8 (echter GitHub-Test und Boot-Wechsel, 0.1.0-beta.14):
   mitliefern; die aktuellen Releases enthalten nur die ISO. Ohne QEMU/ISO
   sind Initramfs-Overlay, Einbinden des Boot-Ordners und die
   GRUB-`source`-Zeile nicht real gebootet geprueft.
+
+## Update-Pakete (0.1.0-beta.14, Runde 9)
+
+- **Paketbau lokal pruefen** (kein Netz, kein QEMU):
+  `bash tests/test_update_packages.sh` baut mit einer Test-Sysroot und
+  Dummy-Kernel/Initramfs alle fuenf `.vpkg` + `.sha256` und prueft Manifest,
+  Typen, Neustartregeln, Pfadschutz und dass das Systempaket Kernel,
+  Initramfs und Userland enthaelt.
+- **Unit-Tests:** `tests/test_ui_logic_066.inc` (in `tests/test_ui_logic.c`)
+  prueft Manifest-Parser, Typen/Neustartregeln, `ui_pkg_read_manifest`,
+  korrekte und falsche Pruefsumme, Versions-/`requires`-Pruefung,
+  Pfadschutz gegen `/home` und `/etc/valeos`, Sicherung, `pending -> active`
+  und Rollback nach fehlgeschlagenem Start. Kompilieren mit
+  `src/ui_pkg.c` (siehe CI-Schritt `Host unit tests`).
+- **Harness Modus 9** (im Skript `tests/test_mouse_host.sh`):
+  `tests/update_feed_server.py` baut die Pakete lokal und liefert
+  `/packages.json` (fuenf Pakete + ISO), `/packages-bad.json` (falsche
+  Security-Pruefsumme) und `/slow/<paket>` (gedrosselter Download).
+  Faelle: Liste aller fuenf Pakete mit Groesse/Art/Neustart-Hinweis,
+  Auswahl security+qol, Live-Installation mit Sicherung und `aktiv`,
+  Systempaket mit `Neustart noetig`, Rollback nach fehlgeschlagenem Start
+  (`Rueckfall`), falsche Pruefsumme ohne Zustandsaenderung, Abbruch des
+  Performance-Downloads. Screenshots `out/probe_p1_list.ppm` bis
+  `out/probe_p9_canceled.ppm`.
+- **Nicht automatisiert:** der komplette Release-Lauf in GitHub Actions und
+  ein echter Neustart mit Systempaket in QEMU (Boot-Slot-Integration offen).

@@ -920,3 +920,35 @@ dieses Releases (`valeos-0.1.0-beta.11-amd64.iso` und `.sha256`), dazu
   `-Werror`), Host-Benchmark (`tests/bench_host.sh`), QEMU-Smoke und QEMU-E2E
   für BIOS und UEFI (blockierend, mit echten Screenshots), siehe
   [TESTING.md](TESTING.md) und [PERFORMANCE.md](PERFORMANCE.md).
+
+## Runde 9 (0.1.0-beta.14): Update-Pakete statt ISO
+
+- **Update-Pakete.** Releases liefern neben der ISO (nur Neuinstallation)
+  fuenf `.vpkg`-Pakete: `security`, `performance`, `qol`, `driver` (live,
+  `restart=0`) und `system` (Kernel/Initramfs/Userland, `restart=1`).
+  Format, Manifest, Pruefsumme, Migrationsversion und Rueckfall stehen in
+  `docs/UPDATES.md`.
+- **Bau.** `tools/build-update-packages.sh` erzeugt Manifest + `files/usr/...`
+  (Systempaket zusaetzlich Userland, Skripte, `/boot/vmlinuz-lts`,
+  `/boot/initramfs.img`) als deterministisches `tar.zst` mit `.sha256`.
+  `tools/build-iso-alpine.sh` baut die Pakete nach `out/packages/`; der
+  Release-Job laedt sie mit hoch. Lokal geprueft mit
+  `tests/test_update_packages.sh` (kein Actions-Lauf, kein QEMU).
+- **Updater.** Paketliste einzeln waehlbar mit Art, Version, Groesse und
+  Neustart-Hinweis; Bestaetigung mit Anzahl/Groesse; Installation live mit
+  atomarem Tausch, Sicherung der alten Dateien unter
+  `<updates>/rollback/<type>-<version>/`, Zustand in `packages.conf`
+  (`active`, `pending`, `rolled_back`) und Statusanzeige im Fenster.
+  ISO-only-Releases bieten keine Paketinstallation an.
+- **Testfeed und Harness.** `tests/update_feed_server.py` baut die fuenf
+  Pakete lokal und liefert `/packages.json`, `/packages-bad.json` sowie einen
+  gedrosselten Download. Modus 9 (`tests/host_ui_mouse.c`) prueft:
+  Auswahl einzelner Pakete (security+qol), Live-Installation mit Sicherung,
+  Systempaket mit `Neustart noetig`, Rueckfall nach fehlgeschlagenem Start,
+  falsche Pruefsumme, Abbruch eines laufenden Paket-Downloads. Die
+  Unit-Tests (`tests/test_ui_logic_066.inc`) pruefen Manifest, Typen,
+  Neustartregeln, Pruefsumme, Pfadschutz, `requires`, `pending -> active`
+  und Rollback.
+- **Offen.** Boot-Wechsel fuer das Systempaket (GRUB/Initramfs-Slot) und
+  echter Neustart-Test in QEMU haengen noch an der Boot-Integration; der
+  Release-Bau wurde nicht in Actions ausgefuehrt.

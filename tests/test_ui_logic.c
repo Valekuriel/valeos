@@ -7,6 +7,7 @@
 #include "ui_logic.h"
 #include "ui_update.h"
 #include "ui_boot.h"
+#include "ui_pkg.h"
 #include <sys/stat.h>
 
 static int failures = 0;
@@ -670,6 +671,7 @@ int main(void) {
 #include "test_ui_logic_063.inc"
 #include "test_ui_logic_064.inc"
 #include "test_ui_logic_065.inc"
+#include "test_ui_logic_066.inc"
     printf("UI logic tests: OK\n");
     return 0;
 }

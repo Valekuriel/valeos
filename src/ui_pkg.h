@@ -1,0 +1,67 @@
+/* Pure update package logic for ValeOS: manifest parsing, verified install
+ * with backup, package state and rollback after a failed start. Packages are
+ * tar.zst archives with a manifest and files under files/usr/ (plus files/boot/
+ * for the system package). User data is never touched. */
+#ifndef VALEOS_UI_PKG_H
+#define VALEOS_UI_PKG_H
+
+#include <stddef.h>
+
+#define UI_PKG_MAX 16
+#define UI_PKG_MIGRATION 1
+#define UI_PKG_TYPE_LEN 16
+#define UI_PKG_VER_LEN 48
+
+typedef struct {
+    int format;
+    char type[UI_PKG_TYPE_LEN];
+    char version[UI_PKG_VER_LEN];
+    long long size;
+    char requires[UI_PKG_VER_LEN];
+    char replaces[64];
+    int restart;
+    int migration;
+    int files;
+    int valid;
+} UiPkgManifest;
+
+typedef struct {
+    char type[UI_PKG_TYPE_LEN];
+    char version[UI_PKG_VER_LEN];
+    char status[16];   /* active, pending, rolled_back */
+    int restart;
+    char backup[400];
+} UiPkgInstalled;
+
+int ui_pkg_type_known(const char *type);
+int ui_pkg_type_restart(const char *type);
+/* Parse the type out of an asset name like valeos-0.2.0-qol.vpkg. */
+int ui_pkg_type_from_asset(const char *asset_name, char *type, size_t n);
+/* Parse a manifest text (key=value lines). Returns 1 when valid. */
+int ui_pkg_parse_manifest(const char *text, UiPkgManifest *out);
+/* Read just the manifest from a .vpkg archive (via tar --zstd). Returns 0 on
+ * success and fills out. */
+int ui_pkg_read_manifest(const char *archive, UiPkgManifest *out, char *err, size_t errn);
+
+/* Verify SHA-256 against expected_sha, extract, validate manifest and paths,
+ * back up replaced files under <updates>/rollback/<type>-<version>/ and swap
+ * files atomically under sysroot. <updates> gets packages.conf. status is
+ * "pending" when the manifest needs a restart, "active" otherwise.
+ * Returns 0 on success, -1 on error (err has the reason). */
+int ui_pkg_install(const char *archive, const char *expected_sha,
+                   const char *expected_version, const char *running,
+                   const char *updates_dir, const char *sysroot,
+                   UiPkgManifest *out, char *err, size_t errn);
+
+/* Load the installed package list (returns count, newest last). */
+int ui_pkg_state_load(const char *updates_dir, UiPkgInstalled *out, int max);
+
+/* Successful start: pending packages become active. Returns count. */
+int ui_pkg_mark_started(const char *updates_dir);
+
+/* Failed start: restore backups of all pending packages, remove files they
+ * added and mark them rolled_back. Returns count rolled back. */
+int ui_pkg_failed_start(const char *updates_dir, const char *sysroot,
+                        char *rolled_type, size_t n);
+
+#endif

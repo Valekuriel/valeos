@@ -7,7 +7,7 @@ cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
 build_bench() {
   gcc -O2 -Wall -Wextra -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE -DVALEOS_BENCH -DVALEOS_VERSION="\"$VERSION\"" $2 \
-    -Ibuild/lvgl -Isrc tests/host_ui_bench.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c build/fonts/valeos_font_*.c \
+    -Ibuild/lvgl -Isrc tests/host_ui_bench.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c build/fonts/valeos_font_*.c \
     build/liblvgl.a -lm \
     -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
     -Wl,--wrap=usleep -Wl,--wrap=poll \

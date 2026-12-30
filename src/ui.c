@@ -30,6 +30,7 @@
 #include "ui_logic.h"
 #include "ui_update.h"
 #include "ui_boot.h"
+#include "ui_pkg.h"
 
 #ifndef VALEOS_VERSION
 #define VALEOS_VERSION "dev"

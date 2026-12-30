@@ -1,0 +1,4 @@
+ValeOS quality-of-life tips
+- Super opens the start menu.
+- Alt+Tab switches windows.
+- Right click on a window title opens the window menu.

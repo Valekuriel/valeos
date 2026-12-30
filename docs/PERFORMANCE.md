@@ -708,3 +708,14 @@ Host-Benchmark (`tests/bench_host.sh`, Animation aus) bleibt im Leerlauf bei
 Lauf 7 des Maus-Harness sind reine Tests. Die Initramfs-Auswahl kostet beim
 Boot nur Dateizugriffe auf `/boot/valeos` (kein Netz, kein SHA-256 des
 grossen Rootfs beim Start).
+
+## Update-Pakete (0.1.0-beta.14, Runde 9)
+
+- Die Paketpruefung laeuft nur auf Klick oder hoechstens einmal pro Tag mit
+  Haekchen; im Leerlauf gibt es keinen neuen Timer und keine zusaetzlichen
+  Aufweckvorgaenge. `bench_host.sh` bleibt bei 0 Flushes / 0 Pixeln im
+  Leerlauf (geprueft nach dieser Runde).
+- `tests/host_ui_mouse.c` Modus 9 ist ein Funktionstest, keine
+  Performance-Messung; die Pakete im Testfeed sind absichtlich klein.
+- Der Paketbau (`tar --zstd`, deterministisch) laeuft einmal im Release-Bau
+  und kostet im Betrieb nichts.
