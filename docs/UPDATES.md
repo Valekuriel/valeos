@@ -73,8 +73,9 @@ Eigentuemer 0:0, `tar --zstd`. Symlinks und Pfade ausserhalb von `usr/`
    `<type> <version> <status> <restart> <backup>` mit Status `active`,
    `pending` oder `rolled_back`.
 5. `restart=0`: Status `active`; die Oberflaeche laedt neu
-   (`<updates>/reload` protokolliert die Pakete). Betroffene Prozesse lesen
-   ihre Konfiguration beim Neuladen; ein Neustart ist nicht noetig.
+   (`<updates>/reload` protokolliert die Pakete) und schickt `valeosd` den
+   Befehl `RELOAD`, damit der Dienst die neue `security-policy.conf` liest.
+   Ein Neustart ist nicht noetig.
 6. `restart=1`: Status `pending` mit Hinweis `Neustart noetig`. Beim
    naechsten erfolgreichen Start werden `pending`-Pakete `active`
    (`ui_pkg_mark_started`). Schlaegt der Start fehl, stellt
@@ -166,15 +167,24 @@ Start den Slot fest (`previous` bleibt als Rueckfall). Ebenso geprueft:
 security + qol + system zusammen installiert, nur `system` meldet
 `Neustart noetig`, `security` und `qol` bleiben `aktiv`.
 
+## Sicherheitsrichtlinie und Reload (naechste Runde)
+
+- `valeosd` liest `/usr/lib/valeos/security-policy.conf` beim Start, bei
+  `SIGHUP` und beim Socket-Befehl `RELOAD`. Gueltig ist
+  `password_min_length` von 4 bis 64; der Wert gilt fuer die Passwortpruefung
+  im `COMMIT`-Befehl (Installation). Die Shell validiert neue Passwoerter
+  weiter mit 4 bis 64 Zeichen.
+- `RELOAD` antwortet `OK|reload password_min_length=<n>` und protokolliert
+  `valeosd: reload password_min_length=<n>`. Fehlt die Datei oder ist der
+  Wert ungueltig, bleibt das bisherige Minimum erhalten.
+- Nach einem Paketabschluss meldet sich die Shell per `RELOAD` bei
+  `valeosd` (Socket-Pfad ueber `VALEOS_DAEMON_SOCK` testbar) und
+  protokolliert `valeos: update daemon reload ok` bzw. `unavailable`.
+  `login_hash_iterations` bleibt der dokumentierte Standard 4096.
+
 ## Offen
 
-- Der Boot-Wechsel ist als Logik und im Boot-Testordner vollstaendig
-  getestet, aber noch nicht in einem echten QEMU-Start (BIOS/UEFI) mit
-  Umbau der Initramfs und echtem Neustart.
-- Der komplette Release-Lauf in GitHub Actions (ISO + Pakete + Pruefung +
-  Upload) steht aus; der Workflow ist vorbereitet, aber nicht ausgeloest.
-- Prozess-Neustart nach Live-Paketen ist der UI-Reload; weitere Dienste
-  (z. B. `valeosd`) uebernehmen neue Konfiguration erst beim naechsten Start
-  oder Reload.
 - Eine kryptografische Signatur der Pakete ist noch offen; aktuell schuetzt
   die SHA-256 aus dem Release-Asset.
+- App-Store (Flathub), Netzwerkdialog und Buildroot-Umstieg stehen noch aus
+  (siehe `docs/PLAN.md`).

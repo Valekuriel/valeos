@@ -31,7 +31,7 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - `valeos-install.sh` prueft Token, Plan, Geometrie, UUID, Schutzklasse und freie Einbindung erneut. Danach sichert es die Partitionstabelle, loescht, legt an, formatiert, kopiert, installiert GRUB und schreibt den Windows-Eintrag.
 - Vorhandene ESP wird nie formatiert. GRUB schreibt nur `EFI/ValeOS`; `EFI/Microsoft` und `EFI/BOOT` werden bei vorhandener ESP nicht angefasst. Nur bei neuer ESP ohne Windows entsteht ein Fallback `EFI/BOOT/BOOTX64.EFI`.
 - Windows-Eintrag: UEFI `chainloader /EFI/Microsoft/Boot/bootmgfw.efi`, BIOS `bootmgr`/`+1`. os-prober laeuft als Gegenprobe.
-- Anmeldung: Der Installer fragt auf der Bestaetigungsseite nach einem Anmeldepasswort (4 bis 64 Zeichen, ohne Leerzeichen). Es wird nie im Klartext gespeichert oder protokolliert: `valeos-passwd` schreibt nur einen gesalzenen, 4096-fach iterierten SHA-256-Hash (`valeos-pw-v1 <salt> <hash>`) nach `/etc/valeos/login.conf` (Modus 0600). `valeosd` reicht das Passwort ueber die root-only-Datei `/run/valeos/install.pw` an `valeos-install.sh` weiter, die sie sofort loescht. Die Shell prueft gegen diesen Hash (Sperrbildschirm, Start des installierten Systems). Die Live-ISO bringt das dokumentierte Standardpasswort `valeos` mit; der Installer ueberschreibt es. LUKS gibt es nicht, daher kann kein LUKS-Passwort die Anmeldung blockieren.
+- Anmeldung: Der Installer fragt auf der Bestaetigungsseite nach einem Anmeldepasswort (4 bis 64 Zeichen, ohne Leerzeichen). `valeosd` prueft `COMMIT` zusaetzlich gegen `password_min_length` aus `/usr/lib/valeos/security-policy.conf` (4 bis 64, Standard 4, per `RELOAD`/`SIGHUP` neu gelesen). Es wird nie im Klartext gespeichert oder protokolliert: `valeos-passwd` schreibt nur einen gesalzenen, 4096-fach iterierten SHA-256-Hash (`valeos-pw-v1 <salt> <hash>`) nach `/etc/valeos/login.conf` (Modus 0600). `valeosd` reicht das Passwort ueber die root-only-Datei `/run/valeos/install.pw` an `valeos-install.sh` weiter, die sie sofort loescht. Die Shell prueft gegen diesen Hash (Sperrbildschirm, Start des installierten Systems). Die Live-ISO bringt das dokumentierte Standardpasswort `valeos` mit; der Installer ueberschreibt es. LUKS gibt es nicht, daher kann kein LUKS-Passwort die Anmeldung blockieren.
 - Sicherung: `sfdisk --dump`, erste und letzte 1 MiB roh, Metadaten mit Hashes. Ablage in `/run/valeos/backups`, auf `/var/lib/valeos/backups` und auf vorhandener ESP unter `EFI/ValeOS/backups`. Die Sicherung enthaelt keine Dateien.
 - Wiederherstellung (0.1.0-beta.14): `BACKUPS` listet die Sicherungen aus RAM und System, `RESTORE <Name> WIEDERHERSTELLEN` ruft `valeos-restore.sh`. Das Skript prueft Token, Name, Plattengroesse und -seriennummer, dass auf der Platte nichts eingebunden ist, die Groesse von Kopf- und Fussbereich (je 2048 Sektoren) und die SHA-256-Pruefsumme der Tabelle. Dann schreibt es Kopf, Fuss und Tabelle (`sfdisk --force`) zurueck, laesst den Kernel neu lesen und vergleicht die zurueckgelesene Tabelle mit der Pruefsumme. Dateien werden nicht wiederhergestellt.
 
@@ -85,8 +85,9 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   her.
 - `src/ui_update.c` sammelt `.vpkg`-Assets mit ihren `.sha256`-Assets. Das
   Fenster zeigt fuer Releases mit Paketen eine einzeln waehlbare Liste; die
-  Installation laeuft sequenziell (Pruefsumme, Download, Pruefung, Tausch)
-  und laedt die Oberflaeche nach Live-Paketen neu (`reload`).
+  Installation laeuft sequenziell (Pruefsumme, Download, Pruefung, Tausch),
+  laedt die Oberflaeche nach Live-Paketen neu (`reload`) und schickt
+  `valeosd` `RELOAD`; `valeosd` uebernimmt die Richtlinie auch per `SIGHUP`.
 - Release-Bau: `tools/build-update-packages.sh` erzeugt alle fuenf Pakete;
   `tools/build-iso-alpine.sh` legt sie unter `out/packages/` ab, der
   Release-Job laedt ISO und Pakete hoch. Details in `docs/UPDATES.md`.
