@@ -1,0 +1,384 @@
+--- /dev/null
++++ b/src/ui_pkg_sig.c
+@@ -0,0 +1,70 @@
++/* Package signature verification (0.1.0-beta.16 round): Ed25519 over the
++ * exact .vpkg bytes with the public key installed in the system. The private
++ * key is never in the repo or in the image; see keys/README.md. */
++#include "ui_pkg.h"
++#include <fcntl.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++static void set_err(char *err, size_t n, const char *msg) {
++    if (err && n) snprintf(err, n, "%s", msg);
++}
++
++int ui_pkg_verify_signature(const char *archive, const char *sig_path,
++                            const char *pubkey_path, char *err, size_t errn) {
++    if (err && errn) err[0] = 0;
++    if (!archive || !archive[0]) {
++        set_err(err, errn, "Paket nicht lesbar.");
++        return -1;
++    }
++    struct stat st;
++    if (stat(archive, &st) != 0 || !S_ISREG(st.st_mode)) {
++        set_err(err, errn, "Paket nicht lesbar.");
++        return -1;
++    }
++    if (!sig_path || !sig_path[0] || access(sig_path, R_OK) != 0) {
++        set_err(err, errn, "Signatur fehlt. Installation abgelehnt.");
++        return -1;
++    }
++    if (!pubkey_path || !pubkey_path[0] || access(pubkey_path, R_OK) != 0) {
++        set_err(err, errn, "Signaturpruefung nicht moeglich (Schluessel fehlt).");
++        return -1;
++    }
++    pid_t p = fork();
++    if (p < 0) {
++        set_err(err, errn, "Signaturpruefung konnte nicht gestartet werden.");
++        return -1;
++    }
++    if (p == 0) {
++        int fd = open("/dev/null", O_RDWR);
++        if (fd >= 0) {
++            (void)!dup2(fd, STDIN_FILENO);
++            (void)!dup2(fd, STDOUT_FILENO);
++            (void)!dup2(fd, STDERR_FILENO);
++            if (fd > 2) close(fd);
++        }
++        execl("/usr/bin/openssl", "openssl", "pkeyutl", "-verify", "-pubin",
++              "-inkey", pubkey_path, "-rawin", "-in", archive, "-sigfile", sig_path,
++              (char *)NULL);
++        execlp("openssl", "openssl", "pkeyutl", "-verify", "-pubin",
++               "-inkey", pubkey_path, "-rawin", "-in", archive, "-sigfile", sig_path,
++               (char *)NULL);
++        _exit(127);
++    }
++    int stt = 0;
++    if (waitpid(p, &stt, 0) != p) {
++        set_err(err, errn, "Signaturpruefung fehlgeschlagen.");
++        return -1;
++    }
++    if (WIFEXITED(stt) && WEXITSTATUS(stt) == 0) return 0;
++    if (WIFEXITED(stt) && WEXITSTATUS(stt) == 127) {
++        set_err(err, errn, "Signaturpruefung nicht moeglich (openssl fehlt).");
++        return -1;
++    }
++    set_err(err, errn, "Signatur ungueltig. Installation abgelehnt.");
++    return -1;
++}
+--- a/src/ui_runtime.inc
++++ b/src/ui_runtime.inc
+@@ -452,6 +452,7 @@
+     ui_notify_init(&notify);
+     last_activity_ms = ui_mono_ms();
+     settings_load();
++    security_policy_reload(0);
+     /* Real update notice: the version on disk differs from the running shell. */
+     {
+         char old[32] = "", msg[128];
+--- a/src/ui_theme.inc
++++ b/src/ui_theme.inc
+@@ -662,8 +662,14 @@
+     switch (res) {
+         case UI_PWCHANGE_OK: ok = 1; break;
+         case UI_PWCHANGE_OLD_WRONG: msg = L("Das aktuelle Passwort ist falsch.", "The current password is wrong."); break;
+-        case UI_PWCHANGE_INVALID: msg = L("Neues Passwort: 4 bis 64 Zeichen ohne Leerzeichen.",
+-                                          "New password: 4 to 64 characters without spaces."); break;
++        case UI_PWCHANGE_INVALID: {
++            static char pwmsg[128];
++            snprintf(pwmsg, sizeof(pwmsg), L("Neues Passwort: %d bis 64 Zeichen ohne Leerzeichen.",
++                                             "New password: %d to 64 characters without spaces."),
++                     ui_password_min_length());
++            msg = pwmsg;
++            break;
++        }
+         case UI_PWCHANGE_MISMATCH: msg = L("Die neuen Passwörter stimmen nicht überein.",
+                                            "The new passwords do not match."); break;
+         case UI_PWCHANGE_NO_RECORD: msg = L("Kein gültiges Passwort gespeichert.", "No valid password record."); break;
+@@ -889,8 +895,13 @@
+     set_pw_new = settings_text_field(c, 326, 232, 280, UI_PW_MAX, 1, "", L("Neues Passwort", "New password"));
+     set_pw_rep = settings_text_field(c, 628, 232, 280, UI_PW_MAX, 1, "", L("Wiederholen", "Repeat"));
+     make_btn(c, L("Passwort ändern", "Change password"), 24, 288, 220, 44, 1, settings_pw_cb, NULL);
+-    make_label(c, L("4 bis 64 Zeichen, ohne Leerzeichen.", "4 to 64 characters, no spaces."),
+-               260, 302, 400, 0, C_MUTED, &valeos_font_14);
++    {
++        char pwhint[96];
++        snprintf(pwhint, sizeof(pwhint), L("%d bis 64 Zeichen, ohne Leerzeichen.",
++                                           "%d to 64 characters, no spaces."),
++                 ui_password_min_length());
++        make_label(c, pwhint, 260, 302, 400, 0, C_MUTED, &valeos_font_14);
++    }
+     set_pw_msg = make_label(c, "", 24, 344, CW - 48, 44, C_MUTED, &valeos_font_16);
+ }
+ 
+--- a/src/ui_update_parts/part_01.inc
++++ b/src/ui_update_parts/part_01.inc
+@@ -340,6 +340,7 @@
+     upd_job = 0;
+     if (was == 3 || was == 2) {
+         if (upd_asset_tmp[0]) { unlink(upd_asset_tmp); upd_asset_tmp[0] = 0; }
++        if (upd_pkg_sig_tmp[0]) { unlink(upd_pkg_sig_tmp); upd_pkg_sig_tmp[0] = 0; }
+         if (upd_sha_tmp[0]) { unlink(upd_sha_tmp); upd_sha_tmp[0] = 0; }
+         upd_status = 2;
+         if (was_pkg) {
+@@ -402,6 +403,7 @@
+     snprintf(upd_pkg_type, sizeof(upd_pkg_type), "%s", pa->type);
+     snprintf(upd_pkg_name, sizeof(upd_pkg_name), "%s", pa->name);
+     snprintf(upd_pkg_url, sizeof(upd_pkg_url), "%s", pa->url);
++    snprintf(upd_pkg_sig_url, sizeof(upd_pkg_sig_url), "%s.sig", upd_pkg_url);
+     upd_pkg_size = pa->size;
+     upd_pkg_has_sha = pa->has_sha;
+     upd_expected_sha[0] = 0;
+@@ -431,18 +433,20 @@
+ static void upd_pkg_start_download(void) {
+     snprintf(upd_asset_tmp, sizeof(upd_asset_tmp), "%s/package.part", upd_data_dir);
+     unlink(upd_asset_tmp);
++    snprintf(upd_pkg_sig_tmp, sizeof(upd_pkg_sig_tmp), "%s/package.sig", upd_data_dir);
++    unlink(upd_pkg_sig_tmp);
+     upd_total = upd_pkg_size > 0 ? upd_pkg_size : 0;
+     upd_progress = 0;
+     upd_progress_pct = 0;
+     upd_job_start_ms = upd_mono_ms();
+     if (upd_timer) { lv_timer_del(upd_timer); upd_timer = NULL; }
+-    upd_pid = upd_spawn_curl(upd_pkg_url, upd_asset_tmp, 300);
++    upd_pid = upd_spawn_curl2(upd_pkg_url, upd_asset_tmp, upd_pkg_sig_url, upd_pkg_sig_tmp, 300);
+     if (upd_pid < 0) {
+         upd_pkg_err_msg(L("Download konnte nicht gestartet werden.", "Download could not be started."));
+         return;
+     }
+     upd_job = 3;
+-    upd_log("package download start type=%s url=%s size=%lld", upd_pkg_type, upd_pkg_url, upd_total);
++    upd_log("package download start type=%s url=%s sig=%s size=%lld", upd_pkg_type, upd_pkg_url, upd_pkg_sig_url, upd_total);
+     upd_timer = lv_timer_create(upd_timer_cb, 80, NULL);
+     upd_ui_refresh();
+ }
+@@ -451,23 +455,43 @@
+     if (rc != 0) {
+         if (upd_asset_tmp[0]) unlink(upd_asset_tmp);
+         upd_asset_tmp[0] = 0;
+-        upd_pkg_err_msg(L("Paket-Download fehlgeschlagen.", "Package download failed."));
++        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
++        upd_pkg_sig_tmp[0] = 0;
++        if (rc == 20) upd_pkg_err_msg(L("Signatur fehlt. Installation abgelehnt.", "Signature missing. Installation rejected."));
++        else upd_pkg_err_msg(L("Paket-Download fehlgeschlagen.", "Package download failed."));
+         return;
+     }
+     char actual[65] = "";
+     if (ui_sha256_file(upd_asset_tmp, actual) != 0) {
+         unlink(upd_asset_tmp);
+         upd_asset_tmp[0] = 0;
++        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
++        upd_pkg_sig_tmp[0] = 0;
+         upd_pkg_err_msg(L("Paket nicht lesbar.", "Package not readable."));
+         return;
+     }
+     if (!upd_expected_sha[0] || strcmp(actual, upd_expected_sha) != 0) {
+         unlink(upd_asset_tmp);
+         upd_asset_tmp[0] = 0;
++        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
++        upd_pkg_sig_tmp[0] = 0;
+         upd_log("package checksum mismatch type=%s expected=%s actual=%s", upd_pkg_type, upd_expected_sha, actual);
+         upd_pkg_err_msg(L("Pruefsumme stimmt nicht. Installation abgelehnt.", "Checksum mismatch. Installation rejected."));
+         return;
+     }
++    char sigerr[200] = "";
++    if (ui_pkg_verify_signature(upd_asset_tmp, upd_pkg_sig_tmp, upd_pkg_pubkey_path(), sigerr, sizeof(sigerr)) != 0) {
++        unlink(upd_asset_tmp);
++        upd_asset_tmp[0] = 0;
++        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
++        upd_pkg_sig_tmp[0] = 0;
++        upd_log("package signature rejected type=%s err=\"%s\"", upd_pkg_type, sigerr);
++        upd_pkg_err_msg(sigerr[0] ? sigerr : L("Signatur ungueltig. Installation abgelehnt.", "Invalid signature. Installation rejected."));
++        return;
++    }
++    upd_log("package signature ok type=%s", upd_pkg_type);
++    if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
++    upd_pkg_sig_tmp[0] = 0;
+     char sysroot[320] = "";
+     const char *sr = getenv("VALEOS_SYSROOT");
+     if (sr && sr[0]) snprintf(sysroot, sizeof(sysroot), "%s", sr);
+--- a/src/ui_update_parts/part_04.inc
++++ b/src/ui_update_parts/part_04.inc
+@@ -1,3 +1,71 @@
++/* Shared state for signature download/verification in part_01. */
++static char upd_pkg_sig_tmp[420] = "";
++static char upd_pkg_sig_url[760] = "";
++
++static const char *upd_pkg_pubkey_path(void) {
++    const char *p = getenv("VALEOS_PKG_PUBKEY");
++    if (p && p[0]) return p;
++    return "/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem";
++}
++
++/* Run curl twice in one helper process: 0 ok, 10 package failed, 20 signature
++ * failed (so a missing .sig gets a clear message). */
++static pid_t upd_spawn_curl2(const char *url1, const char *out1,
++                             const char *url2, const char *out2, int timeout_s) {
++    char ts[16];
++    snprintf(ts, sizeof(ts), "%d", timeout_s);
++    pid_t p = fork();
++    if (p < 0) return -1;
++    if (p == 0) {
++        int fd = open("/dev/null", O_RDWR);
++        if (fd >= 0) {
++            (void)!dup2(fd, STDIN_FILENO);
++            (void)!dup2(fd, STDOUT_FILENO);
++            (void)!dup2(fd, STDERR_FILENO);
++            if (fd > 2) close(fd);
++        }
++        for (int i = 0; i < 2; i++) {
++            const char *url = i == 0 ? url1 : url2;
++            const char *out = i == 0 ? out1 : out2;
++            pid_t c = fork();
++            if (c == 0) {
++                execl("/usr/bin/curl", "curl", "-fsSL", "--connect-timeout", "10", "--max-time", ts,
++                      "-A", "ValeOS-update", "-H", "Accept: application/vnd.github+json",
++                      "-o", out, url, (char *)NULL);
++                execlp("curl", "curl", "-fsSL", "--connect-timeout", "10", "--max-time", ts,
++                       "-A", "ValeOS-update", "-H", "Accept: application/vnd.github+json",
++                       "-o", out, url, (char *)NULL);
++                _exit(127);
++            }
++            int st = 0;
++            if (c < 0 || waitpid(c, &st, 0) != c || !WIFEXITED(st) || WEXITSTATUS(st) != 0)
++                _exit(i == 0 ? 10 : 20);
++        }
++        _exit(0);
++    }
++    return p;
++}
++
++/* Read password_min_length from security-policy.conf into the UI logic. */
++static int security_policy_reload(int logit) {
++    const char *path = getenv("VALEOS_SECURITY_POLICY");
++    if (!path || !path[0]) path = "/usr/lib/valeos/security-policy.conf";
++    FILE *f = fopen(path, "r");
++    if (f) {
++        char text[4096];
++        size_t n = fread(text, 1, sizeof(text) - 1, f);
++        text[n] = 0;
++        fclose(f);
++        int m = ui_password_parse_min_length(text);
++        if (m) ui_password_set_min_length(m);
++    }
++    if (logit) {
++        fprintf(stderr, "valeos: policy reload password_min_length=%d\n", ui_password_min_length());
++        fflush(stderr);
++    }
++    return ui_password_min_length();
++}
++
+ /* Notify valeosd after package work so it reloads security-policy.conf.
+  * VALEOS_DAEMON_SOCK overrides the socket path for host tests. */
+ static int upd_daemon_reload(void) {
+@@ -20,6 +88,7 @@
+ }
+ 
+ static void upd_daemon_reload_note(void) {
++    security_policy_reload(1);
+     int ok = upd_daemon_reload();
+     fprintf(stderr, "valeos: update daemon reload %s\n", ok ? "ok" : "unavailable");
+     fflush(stderr);
+--- a/src/valeos-passwd.c
++++ b/src/valeos-passwd.c
+@@ -4,6 +4,7 @@
+  * Usage: valeos-passwd hash [salt-hex]
+  * Without a salt, 8 random bytes from /dev/urandom are used. */
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ #include "ui_logic.h"
+ 
+@@ -19,8 +20,20 @@
+     }
+     size_t n = strlen(pw);
+     while (n && (pw[n - 1] == '\n' || pw[n - 1] == '\r')) pw[--n] = 0;
++    const char *pp = getenv("VALEOS_SECURITY_POLICY");
++    if (!pp || !pp[0]) pp = "/usr/lib/valeos/security-policy.conf";
++    FILE *pf = fopen(pp, "r");
++    if (pf) {
++        char pt[4096];
++        size_t pn = fread(pt, 1, sizeof(pt) - 1, pf);
++        pt[pn] = 0;
++        fclose(pf);
++        int m = ui_password_parse_min_length(pt);
++        if (m) ui_password_set_min_length(m);
++    }
+     if (!ui_password_valid(pw)) {
+-        fprintf(stderr, "valeos-passwd: password must be 4 to 64 printable characters without spaces\n");
++        fprintf(stderr, "valeos-passwd: password must be %d to 64 printable characters without spaces\n",
++                ui_password_min_length());
+         return 1;
+     }
+     char salt[24];
+--- a/tests/host_ui_mouse_parts/part_05.inc
++++ b/tests/host_ui_mouse_parts/part_05.inc
+@@ -234,6 +234,63 @@
+         lv_obj_update_layout(uc);
+         check(find_label_contains(uc, "abgebrochen") != NULL, "window reports the canceled installation");
+         dump_ppm("out/probe_p11_canceled.ppm");
++    } else if (probe_step == 11) {
++        /* Shell policy reload: password_min_length from a policy file applies
++         * to new passwords; existing 4-char login records stay checkable. */
++        const char *oldpol = getenv("VALEOS_SECURITY_POLICY");
++        static char savedpol[300];
++        snprintf(savedpol, sizeof(savedpol), "%s", oldpol ? oldpol : "");
++        snprintf(path, sizeof(path), "%s/policy-test.conf", updates);
++        FILE *pf = fopen(path, "w");
++        if (pf) { fputs("password_min_length=8\n", pf); fclose(pf); }
++        setenv("VALEOS_SECURITY_POLICY", path, 1);
++        check(security_policy_reload(1) == 8, "shell reloads password_min_length from policy file");
++        check(!ui_password_valid("abcd") && ui_password_valid("langgenug"),
++              "shell enforces the policy minimum for new passwords");
++        if (savedpol[0]) setenv("VALEOS_SECURITY_POLICY", savedpol, 1);
++        else unsetenv("VALEOS_SECURITY_POLICY");
++        security_policy_reload(0);
++    } else if (probe_step == 12) {
++        /* Wrong signature: checksum passes, signature is rejected and the
++         * installed state stays unchanged. */
++        const char *orig = getenv("VALEOS_UPDATE_FEED");
++        static char saved[400];
++        snprintf(saved, sizeof(saved), "%s", orig ? orig : "");
++        char badurl[440];
++        snprintf(badurl, sizeof(badurl), "%s", saved);
++        char *rf = strstr(badurl, "/packages.json");
++        if (rf) snprintf(rf, sizeof(badurl) - (size_t)(rf - badurl), "/packages-badsig.json");
++        setenv("VALEOS_UPDATE_FEED", badurl, 1);
++        uc = wins[WIN_UPDATE].content;
++        ui_click_contains(uc, "Check now");
++        upd_wait_idle(5000);
++        check(upd_has_newer && upd_latest.npkgs == 1 &&
++              !strcmp(upd_latest.pkgs[0].type, "security"),
++              "bad-signature feed offers one security package");
++        uc = wins[WIN_UPDATE].content;
++        ui_click_contains(uc, "Pakete installieren");
++        uc = wins[WIN_UPDATE].content;
++        ui_click_contains(uc, "Installieren");
++        upd_wait_idle(12000);
++        usleep(100000);
++        pump();
++        check(upd_job == 0 && upd_status == 2 && strstr(upd_error, "Signatur ungueltig") != NULL,
++              "package with invalid signature is rejected with a clear message");
++        check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
++              file_has(pkgstate, "system 0.2.0-beta.1 active 1 "),
++              "invalid-signature package leaves installed state unchanged");
++        snprintf(path, sizeof(path), "%s/usr/lib/valeos/security-policy.conf", root);
++        check(file_has(path, "ValeOS security baseline"),
++              "active security file stays after invalid signature");
++        check(!file_exists("/tmp/pf/pkg/update/data/package.part") &&
++              !file_exists("/tmp/pf/pkg/update/data/package.sig"),
++              "rejected package and signature are removed");
++        uc = wins[WIN_UPDATE].content;
++        lv_obj_update_layout(uc);
++        check(find_label_contains(uc, "Signatur ungueltig") != NULL,
++              "window shows the signature error");
++        dump_ppm("out/probe_p12_badsig.ppm");
++        setenv("VALEOS_UPDATE_FEED", saved, 1);
+     } else {
+         finish();
+         return;
