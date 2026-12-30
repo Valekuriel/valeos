@@ -110,6 +110,7 @@ static void upd_finish_asset(int rc) {
     upd_paths_init();
     if (upd_pkg_mode) {
         upd_pkg_finish_asset(rc);
+        upd_daemon_reload_note();
         return;
     }
     if (rc != 0) {
