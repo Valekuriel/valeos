@@ -647,6 +647,14 @@ liegen wie oben. Mehrfachaktionen in Dateien zeichnen nur waehrend des Laufs
 je Eintrag neu (Statuszeile, bernsteinfarben), nicht im Leerlauf. Es gibt
 keine neuen Timer.
 
+Nachtrag zur Runde Dateisuche (0.1.0-beta.14): Der Host-Benchmark
+(`tests/bench_host.sh`, Animation aus) blieb lokal im Leerlauf bei 0 Flushes
+und 0 Pixeln; die Phasen mit offenem Schnellzugriff, Kalender und Vorschau
+liegen wie oben. Die Suche fuegt keinen Timer hinzu; sie zeichnet nur beim
+Tippen und bei der Auswahl neu. Die Tastatureingabe in Suchfeldern erzeugt
+im Host-Harness jetzt einen Ordnerscan je Zeichen statt bis zu drei (siehe
+Release Notes); eine Zeitmessung auf grossen Ordnern steht aus.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter

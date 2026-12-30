@@ -212,8 +212,20 @@ static void start_update_filter(void) {
     start_select_index((start_visible_n > 0 && start_searching()) ? 0 : -1);
 }
 
+/* Query the start results were last built for (0.1.0-beta.14). The keyboard
+ * types through lv_textarea_set_text, which fires VALUE_CHANGED once per
+ * character and once more at the end; without this check every key rebuilt
+ * the tiles several times. */
+static char start_last_query[128];
+
 static void search_changed_cb(lv_event_t *e) {
     (void)e;
+    const char *q = search_ta ? lv_textarea_get_text(search_ta) : "";
+    if (!strcmp(q, start_last_query)) {
+        if (start_open) kb_focus = search_ta;
+        return;
+    }
+    snprintf(start_last_query, sizeof(start_last_query), "%s", q);
     start_update_filter();
     if (start_open) kb_focus = search_ta;
 }
@@ -221,9 +233,9 @@ static void search_changed_cb(lv_event_t *e) {
 static void search_clear_cb(lv_event_t *e) {
     (void)e;
     if (!search_ta) return;
+    /* VALUE_CHANGED from set_text runs search_changed_cb when text was there. */
     lv_textarea_set_text(search_ta, "");
-    start_update_filter();
-    kb_focus = search_ta;
+    if (start_open) kb_focus = search_ta;
 }
 
 static void start_activate_first(void) {

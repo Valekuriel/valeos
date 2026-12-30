@@ -745,8 +745,11 @@ static void close_window(int id) {
 
 static void update_focus_for_input(void) {
     if (lock_is_active()) { lock_update_focus(); return; }
+    /* Amber border marks the field that keys go to (0.1.0-beta.14). */
+    if (search_ta) lv_obj_clear_state(search_ta, LV_STATE_FOCUSED);
     if (start_open) {
         kb_focus = search_ta;
+        if (search_ta) lv_obj_add_state(search_ta, LV_STATE_FOCUSED);
         return;
     }
     if (wm.w[WIN_INSTALL].exists && !wm.w[WIN_INSTALL].minimized &&
@@ -762,9 +765,26 @@ static void update_focus_for_input(void) {
     if ((wm.active == WIN_FILES || wm.active == WIN_FILES2) && wm.w[wm.active].exists &&
         !wm.w[wm.active].minimized) {
         FilesWin *f = wm.active == WIN_FILES ? &flw[0] : &flw[1];
-        if (f->dialog_mode && f->input_ta) { kb_focus = f->input_ta; return; }
-        if (f->kb_which == 2 && f->ta_search) { kb_focus = f->ta_search; return; }
-        if (f->kb_which == 1 && f->ta_path) { kb_focus = f->ta_path; return; }
+        /* Mark the focused field with the amber border (0.1.0-beta.14): the
+         * state used to get lost when the page was rebuilt while searching. */
+        if (f->ta_search) lv_obj_clear_state(f->ta_search, LV_STATE_FOCUSED);
+        if (f->ta_path) lv_obj_clear_state(f->ta_path, LV_STATE_FOCUSED);
+        if (f->input_ta) lv_obj_clear_state(f->input_ta, LV_STATE_FOCUSED);
+        if (f->dialog_mode && f->input_ta) {
+            kb_focus = f->input_ta;
+            lv_obj_add_state(kb_focus, LV_STATE_FOCUSED);
+            return;
+        }
+        if (f->kb_which == 2 && f->ta_search) {
+            kb_focus = f->ta_search;
+            lv_obj_add_state(kb_focus, LV_STATE_FOCUSED);
+            return;
+        }
+        if (f->kb_which == 1 && f->ta_path) {
+            kb_focus = f->ta_path;
+            lv_obj_add_state(kb_focus, LV_STATE_FOCUSED);
+            return;
+        }
         kb_focus = NULL;
         return;
     }

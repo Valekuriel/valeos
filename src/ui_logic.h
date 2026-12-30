@@ -63,6 +63,12 @@ int ui_op_progress_text(const char *verb, int done, int total, const char *name,
  * Returns the written length, 0 for bad arguments. */
 int ui_drop_label(int copy, const char *target, char *out, size_t out_size);
 
+/* Row picked in the search results (0.1.0-beta.14). kb_cur is the keyboard
+ * cursor, first_sel the first selected row (both -1 when none), count the
+ * number of hits. dir: 0 = Enter (open), -1 = Up, +1 = Down. Returns the row
+ * 0..count-1, or -1 when there are no hits. */
+int ui_search_row(int kb_cur, int first_sel, int count, int dir);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

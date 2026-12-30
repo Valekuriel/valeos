@@ -850,6 +850,10 @@ static int shell_key_event(uint32_t code, int value) {
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
     }
+    /* Ctrl+F focuses the search field of the active Files window (0.1.0-beta.14). */
+    if (ctrl_down && code == KEY_F) {
+        if (files_search_focus()) return 1;
+    }
     /* Enter in a confirm dialog of the Files app runs "Ja, ..." (0.1.0-beta.10). */
     if (code == KEY_ENTER || code == KEY_KPENTER) {
         if (files_dialog_enter()) return 1;

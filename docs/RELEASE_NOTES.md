@@ -200,6 +200,42 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     statt pro Eintrag neu geschrieben. Ein Ordner mit genau 512 Eintraegen
     zeigt den Hinweis auf abgeschnittene Eintraege nicht mehr.
 
+- **Dateisuche ueber Strg+F und Tastatur.** Das Suchfeld `Im Ordner suchen`
+  im Dateien-Fenster (mit Schalter `Unterordner`) ist jetzt vollstaendig per
+  Tastatur bedienbar:
+  - **Strg+F** setzt den Fokus in das Suchfeld des aktiven Dateien-Fensters
+    (auch im zweiten Fenster); der Fokusrahmen ist bernsteinfarben.
+  - **Enter** oeffnet den gewaehlten Treffer, ohne Auswahl den ersten; bei
+    null Treffern meldet die Statuszeile `Keine Treffer`.
+  - **Pfeil hoch/runter** verlaesst das Suchfeld und bewegt die Auswahl in
+    der Trefferliste; die Statuszeile zeigt `N Treffer fuer "..."`.
+  - **Esc** im Suchfeld leert die Suche und zeigt wieder den ganzen Ordner;
+    ein weiteres Esc schliesst wie bisher das Fenster.
+  - **Fokusrahmen.** Suchfeld, Pfadfeld und Dialog-Eingabe behalten ihren
+    bernsteinfarbenen Rahmen auch nach einem Neuaufbau der Seite (vorher
+    ging er beim Tippen in der Suche verloren). Das Suchfeld im Startmenue
+    zeigt den Rahmen jetzt ebenfalls.
+  - Die Zeilenwahl der Trefferliste kommt aus der neuen reinen Funktion
+    `ui_search_row` (unit-getestet). Sichtpruefung im Host-Harness:
+    Suche `re` mit Unterordner findet `Ordner/Rezept.txt`, Enter oeffnet
+    die Datei, Esc leert die Suche, `not` waehlt `Ordner/Notiz.txt` aus und
+    Enter oeffnet sie.
+- **Weitere Fehlerbehebungen (Runde 3).**
+  - **Mehrfache Ordnerscans pro Tastendruck.** Tippen und Ruecktaste
+    schrieben den ganzen Text per `lv_textarea_set_text` zurueck. Bei
+    gesetzter Hoechstlaenge sendet LVGL dabei `VALUE_CHANGED` einmal je
+    Zeichen und noch einmal am Ende; jede Meldung startete im
+    Dateien-Fenster einen neuen Ordnerscan und im Startmenue einen neuen
+    Kachelaufbau. Bis zu drei Scans fuer ein einzelnes `r` im Harness-Log.
+    Die Tastatur fuegt jetzt ein Zeichen an der Cursorposition ein bzw.
+    loescht eines (`lv_textarea_add_char`/`lv_textarea_del_char`, ein
+    Ereignis, ganze UTF-8-Zeichen) und beide Suchfelder ignorieren
+    Meldungen fuer unveraenderten Text. Im Harness-Log erzeugt jedes
+    Zeichen und die Ruecktaste jetzt genau einen Scan.
+  - **Startmenue-Suche.** Das Leeren ueber den X-Knopf filterte doppelt
+    (Ereignis aus `set_text` plus direkter Aufruf); jetzt genuegt das
+    Ereignis.
+
 ## Enthalten aus 0.1.0-beta.13
 
 Taskleiste mit Fenster-Vorschau (einzeln und gruppiert), Kontextmenues auf

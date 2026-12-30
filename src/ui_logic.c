@@ -167,6 +167,18 @@ int ui_drop_label(int copy, const char *target, char *out, size_t out_size) {
     return (int)strlen(out);
 }
 
+int ui_search_row(int kb_cur, int first_sel, int count, int dir) {
+    if (count <= 0) return -1;
+    int cur = (kb_cur >= 0 && kb_cur < count) ? kb_cur : -1;
+    if (cur < 0 && first_sel >= 0 && first_sel < count) cur = first_sel;
+    if (dir == 0) return cur >= 0 ? cur : 0;
+    if (cur < 0) return dir > 0 ? 0 : 0;
+    int next = cur + (dir > 0 ? 1 : -1);
+    if (next < 0) next = 0;
+    if (next >= count) next = count - 1;
+    return next;
+}
+
 int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y) {
     if (scroll_y < 0) scroll_y = 0;
     if (row < 0 || row_h <= 0 || view_h <= 0) return scroll_y;

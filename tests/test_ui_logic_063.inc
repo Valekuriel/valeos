@@ -227,4 +227,17 @@
         CHECK(ui_drop_label(0, "Bilder", t, 12) == 11);
         CHECK(ui_drop_label(0, "Bilder", NULL, 0) == 0);
         CHECK(ui_drop_label(0, "Bilder", t, 0) == 0);
+        /* Row picked in the search results (0.1.0-beta.14). */
+        CHECK(ui_search_row(-1, -1, 0, 0) == -1);
+        CHECK(ui_search_row(0, 0, 0, 1) == -1);
+        CHECK(ui_search_row(-1, -1, 5, 0) == 0);
+        CHECK(ui_search_row(2, 0, 5, 0) == 2);
+        CHECK(ui_search_row(-1, 3, 5, 0) == 3);
+        CHECK(ui_search_row(99, -1, 5, 0) == 0);
+        CHECK(ui_search_row(-1, -1, 5, 1) == 0);
+        CHECK(ui_search_row(3, -1, 5, 1) == 4);
+        CHECK(ui_search_row(4, -1, 5, 1) == 4);
+        CHECK(ui_search_row(0, -1, 5, -1) == 0);
+        CHECK(ui_search_row(2, -1, 5, -1) == 1);
+        CHECK(ui_search_row(-1, 3, 5, -1) == 2);
     }

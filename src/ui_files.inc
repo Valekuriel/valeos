@@ -25,6 +25,7 @@ static void files_dialog_ok(void);
 static void files_dialog_cancel(void);
 static void files_actions_bar(lv_obj_t *c);
 static void files_search_typed(lv_obj_t *ta);
+static int files_search_key(uint32_t code);
 static void fl_row_pressed_cb(lv_event_t *e);
 static void fl_row_pressing_cb(lv_event_t *e);
 static void fl_row_released_cb(lv_event_t *e);
@@ -390,6 +391,7 @@ static void fl_path_focus_cb(lv_event_t *e) { fl_event_use(e);
     focus_clear();
     kb_focus = fl_ta_path;
     fl_kb_which = 1;
+    update_focus_for_input();
 }
 
 static void fl_search_focus_cb(lv_event_t *e) { fl_event_use(e);
@@ -397,6 +399,7 @@ static void fl_search_focus_cb(lv_event_t *e) { fl_event_use(e);
     focus_clear();
     kb_focus = fl_ta_search;
     fl_kb_which = 2;
+    update_focus_for_input();
 }
 
 static void fl_input_focus_cb(lv_event_t *e) { fl_event_use(e);
@@ -408,10 +411,18 @@ static void fl_input_focus_cb(lv_event_t *e) { fl_event_use(e);
 
 static void fl_search_changed_cb(lv_event_t *e) { fl_event_use(e);
     if (!fl_ta_search) return;
-    snprintf(fl_search, sizeof(fl_search), "%s", lv_textarea_get_text(fl_ta_search));
+    /* lv_textarea_set_text fires VALUE_CHANGED once per character and once
+     * more at the end when a max length is set, and the physical keyboard
+     * types through set_text. Ignore events for the text already searched
+     * (0.1.0-beta.14): one folder scan per key instead of several. */
+    const char *cur = lv_textarea_get_text(fl_ta_search);
+    if (cur && strcmp(fl_search, cur) == 0) return;
+    snprintf(fl_search, sizeof(fl_search), "%s", cur ? cur : "");
     kb_focus = fl_ta_search;
     fl_kb_which = 2;
     files_load(1);
+    /* A new query starts at the first hit (0.1.0-beta.14). */
+    fl_kb_cur = -1;
     fprintf(stderr, "valeos: files search q=\"%s\" hits=%d\n", fl_search, fl_count);
     fflush(stderr);
     fl_redraw();
@@ -450,6 +461,7 @@ static int files_key_enter(void) {
     if (id < 0) return 0;
     fl_use_ctx(files_ctx_of_window(id));
     if (kb_focus && kb_focus == fl_ta_path) { files_path_enter(); return 1; }
+    if (kb_focus && kb_focus == fl_ta_search) { return files_search_key(KEY_ENTER); }
     if (kb_focus && kb_focus == fl_input_ta) { files_dialog_ok(); return 1; }
     return 0;
 }
@@ -460,6 +472,17 @@ static int files_key_esc(void) {
     if (id < 0) return 0;
     fl_use_ctx(files_ctx_of_window(id));
     if (fl_dialog_mode && fl_dialog) { files_dialog_cancel(); return 1; }
+    /* Esc in the search field clears the query first (0.1.0-beta.14): the
+     * full folder comes back and the field loses the focus. */
+    if (kb_focus && kb_focus == fl_ta_search && fl_search[0]) {
+        lv_textarea_set_text(fl_ta_search, "");
+        kb_focus = NULL;
+        fl_kb_which = 0;
+        update_focus_for_input();
+        fprintf(stderr, "valeos: files search clear\n");
+        fflush(stderr);
+        return 1;
+    }
     if (kb_focus && (kb_focus == fl_ta_path || kb_focus == fl_ta_search || kb_focus == fl_input_ta)) {
         kb_focus = NULL;
         fl_kb_which = 0;

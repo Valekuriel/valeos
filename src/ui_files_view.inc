@@ -752,11 +752,65 @@ static int files_ctx_keyboard(int id) {
  * Enter opens the cursor row, Delete (Entf) starts the delete dialog for the
  * selection (moves to the trash, with undo hint). Only in the list view of
  * the active Files window, without a text field, dialog, menu or start menu. */
+/* Ctrl+F: focus the search field of the active Files window (0.1.0-beta.14). */
+static int files_search_focus(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    if (start_open || context_is_open || key_focus) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 0 || fl_dialog_mode != 0 || !fl_ta_search) return 0;
+    focus_clear();
+    kb_focus = fl_ta_search;
+    fl_kb_which = 2;
+    update_focus_for_input();
+    fprintf(stderr, "valeos: files search focus q=\"%s\"\n", fl_search);
+    fflush(stderr);
+    return 1;
+}
+
+/* Keys in the search field (0.1.0-beta.14): Enter opens the selected hit (or
+ * the first hit), Down/Up leave the field and step through the hits. */
+static int files_search_key(uint32_t code) {
+    int enter = code == KEY_ENTER || code == KEY_KPENTER;
+    if (fl_count < 1) {
+        if (enter) {
+            fprintf(stderr, "valeos: files search open row=-1\n");
+            fflush(stderr);
+            fl_say("Keine Treffer", "Die Suche hat keine Treffer.", 0);
+            fl_redraw();
+        }
+        return 1;
+    }
+    int dir = enter ? 0 : (code == KEY_DOWN ? 1 : (code == KEY_UP ? -1 : 0));
+    if (!enter && code != KEY_DOWN && code != KEY_UP) return 0;
+    int row = ui_search_row(fl_kb_cur, fl_sel_first(), fl_count, dir);
+    if (row < 0) return 1;
+    kb_focus = NULL;
+    fl_kb_which = 0;
+    update_focus_for_input();
+    if (enter) {
+        fprintf(stderr, "valeos: files search open row=%d name=\"%s\"\n", row, fl_entries[row].name);
+        fflush(stderr);
+        files_open_row(row);
+        return 1;
+    }
+    fl_kb_cur = row;
+    ui_sel_click(&fl_sel, row, 0, 0);
+    fprintf(stderr, "valeos: files search nav row=%d sel count=%d\n", row, ui_sel_count(&fl_sel));
+    fflush(stderr);
+    files_sel_update();
+    return 1;
+}
+
 static int files_key_nav(uint32_t code, int ctrl, int shift) {
     int id = files_active_window();
     if (id < 0) return 0;
     if (start_open || context_is_open || key_focus) return 0;
     fl_use_ctx(files_ctx_of_window(id));
+    /* Search field keys before the general text-field guard (0.1.0-beta.14). */
+    if (kb_focus == fl_ta_search && fl_view == 0 && fl_dialog_mode == 0 &&
+        (code == KEY_ENTER || code == KEY_KPENTER || code == KEY_UP || code == KEY_DOWN))
+        return files_search_key(code);
     if (fl_view != 0 || fl_dialog_mode != 0 || kb_focus) return 0;
     if (ctrl && code == KEY_A) {
         if (fl_count <= 0) return 1;

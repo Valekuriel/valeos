@@ -84,12 +84,13 @@ static void keyboard_key(uint32_t code, int shift) {
      * change the start search query behind the popup. */
     if (context_is_open) return;
     if (code == KEY_BACKSPACE) {
-        const char *cur = lv_textarea_get_text(kb_focus);
-        char buf[128];
-        snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
-        /* Whole UTF-8 characters only: an umlaut is two bytes (0.1.0-beta.14). */
-        ui_text_backspace(buf);
-        lv_textarea_set_text(kb_focus, buf);
+        /* Delete the last character in place (0.1.0-beta.14): lv_textarea_del_char
+         * removes one whole UTF-8 character and sends one VALUE_CHANGED.
+         * Before, set_text sent one event per remaining character, so every
+         * key in the Files and Start search ran the folder scan or tile
+         * rebuild once per character of the query. */
+        lv_textarea_set_cursor_pos(kb_focus, LV_TEXTAREA_CURSOR_LAST);
+        lv_textarea_del_char(kb_focus);
         keyboard_apply_text();
         return;
     }
@@ -105,23 +106,18 @@ static void keyboard_key(uint32_t code, int shift) {
     }
     char c = key_to_char(code, shift);
     if (!c) return;
-    /* LVGL text is UTF-8: umlauts and sharp s (Latin-1 bytes above 0x7f from
-     * key_to_char) become two bytes each (0.1.0-beta.10 fix: they showed as
-     * missing glyphs and the folder name lost them). */
-    char enc[3];
-    size_t el;
+    /* Append one character in place (0.1.0-beta.14). lv_textarea_add_char takes
+     * the Unicode code point (Latin-1 from key_to_char), stores it as UTF-8
+     * and sends one VALUE_CHANGED. Before, set_text sent one event per
+     * character of the whole text and lost umlauts in some fields. */
     unsigned char uc = (unsigned char)c;
-    if (uc < 0x80) { enc[0] = c; el = 1; }
-    else { enc[0] = (char)(0xC0 | (uc >> 6)); enc[1] = (char)(0x80 | (uc & 0x3F)); el = 2; }
+    size_t el = uc < 0x80 ? 1 : 2;
     const char *cur = lv_textarea_get_text(kb_focus);
-    char buf[128];
-    snprintf(buf, sizeof(buf), "%s", cur ? cur : "");
-    size_t n = strlen(buf);
+    size_t n = cur ? strlen(cur) : 0;
     /* Names may be up to 99 bytes; passwords are checked where they are used. */
-    if (n + el < 100 && n + el < sizeof(buf)) {
-        memcpy(buf + n, enc, el);
-        buf[n + el] = 0;
-        lv_textarea_set_text(kb_focus, buf);
+    if (n + el <= 99) {
+        lv_textarea_set_cursor_pos(kb_focus, LV_TEXTAREA_CURSOR_LAST);
+        lv_textarea_add_char(kb_focus, (uint32_t)uc);
         keyboard_apply_text();
     }
 }
