@@ -16,7 +16,10 @@
 #define FL_LIST_Y 122
 #define FL_SIDE_Y 92
 #define FL_BAR_H 40
-#define FL_CLIP_MAX 16
+/* Clipboard, drag-and-drop and undo batch size (0.1.0-beta.14: 64 entries
+ * instead of 16, so a multi-selection copy/cut really takes the whole
+ * selection in usual folders). */
+#define FL_CLIP_MAX 64
 #define FL_SIDE_MAX 16
 #define FL_DRIVES_MAX 8
 /* Fixed entries 0..4 plus one per drive must fit into side_paths. */

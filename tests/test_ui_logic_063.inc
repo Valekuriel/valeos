@@ -201,3 +201,18 @@
         CHECK(ui_scroll_follow(5, 0, 434, 120) == 120);       /* invalid row height */
         CHECK(ui_scroll_follow(5, 30, 0, -5) == 0);
     }
+    {
+        /* Progress text of multi-entry operations (0.1.0-beta.14). */
+        char t[64];
+        CHECK(ui_op_progress_text("Kopiere", 12, 80, "foto.bmp", t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Kopiere 12/80: foto.bmp") == 0);
+        CHECK(ui_op_progress_text("Verschiebe", 2, 2, NULL, t, sizeof(t)) > 0);
+        CHECK(strcmp(t, "Verschiebe 2/2: ") == 0);
+        CHECK(ui_op_progress_text("Kopiere", 1, 1, "a", t, sizeof(t)) == 0 && t[0] == 0);
+        CHECK(ui_op_progress_text("Kopiere", 0, 3, "a", t, sizeof(t)) == 0 && t[0] == 0);
+        CHECK(ui_op_progress_text("Kopiere", 4, 3, "a", t, sizeof(t)) == 0 && t[0] == 0);
+        CHECK(ui_op_progress_text(NULL, 1, 3, "a", t, sizeof(t)) == 0 && t[0] == 0);
+        CHECK(ui_op_progress_text("Lösche", 3, 9, "a", NULL, 0) == 0);
+        CHECK(ui_op_progress_text("Kopiere", 12, 80, "sehr-langer-dateiname.txt", t, 12) == 11);
+        CHECK(strncmp(t, "Kopiere 12/", 11) == 0);
+    }

@@ -101,6 +101,18 @@ static int fl_read_all(const char *path, unsigned char **out, size_t *out_len, s
 static int fl_op_canceled;
 static int ui_cancel_poll(void);
 
+/* Progress of a multi-entry operation in the action bar (0.1.0-beta.14):
+ * amber "Kopiere 12/80: name" text while the loop runs, one redraw per entry.
+ * Does nothing without a valid status label (dialog, viewer). */
+static void fl_progress(int done, int total, const char *verb, const char *name) {
+    if (total < 2 || !fl_status_lbl || !lv_obj_is_valid(fl_status_lbl)) return;
+    char st[240];
+    if (ui_op_progress_text(verb, done, total, name, st, sizeof(st)) <= 0) return;
+    lv_label_set_text(fl_status_lbl, st);
+    lv_obj_set_style_text_color(fl_status_lbl, lv_color_hex(C_AMBER), 0);
+    lv_refr_now(NULL);
+}
+
 static int fl_copy_file(const char *src, const char *dst) {
     int in = open(src, O_RDONLY);
     if (in < 0) return -1;
@@ -203,13 +215,14 @@ static long long fl_path_bytes(const char *path, int depth) {
     return sum;
 }
 
-/* Names currently in the trash, for picking a free trash name. */
-static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
+/* Names currently in the trash, up to max, for picking a free trash name. */
+static int fl_trash_list(const char *taken[], char buf[][UI_FILE_NAME], int max) {
     int nt = 0;
+    if (max < 1) return 0;
     DIR *d = opendir(files_trash());
     if (!d) return 0;
     struct dirent *de;
-    while ((de = readdir(d)) != NULL && nt < 64) {
+    while ((de = readdir(d)) != NULL && nt < max) {
         if (de->d_name[0] == '.') continue;
         fl_copy(buf[nt], UI_FILE_NAME, de->d_name);
         taken[nt] = buf[nt];
@@ -217,6 +230,32 @@ static int fl_trash_list(const char *taken[64], char buf[64][UI_FILE_NAME]) {
     }
     closedir(d);
     return nt;
+}
+
+/* Free trash name for a deleted entry (0.1.0-beta.14). The name list is
+ * capped, so every candidate is also checked with lstat: a full trash must
+ * never make a delete overwrite an older entry. Returns 0, or -1 when no
+ * free name is found. */
+#define FL_TRASH_TAKEN 128
+static int fl_trash_free_name(const char *name, char *out, size_t out_n) {
+    static char tbuf[FL_TRASH_TAKEN][UI_FILE_NAME];
+    const char *taken[FL_TRASH_TAKEN];
+    int nt = fl_trash_list(taken, tbuf, FL_TRASH_TAKEN);
+    for (int attempt = 0; attempt < FL_TRASH_TAKEN && nt < FL_TRASH_TAKEN; attempt++) {
+        char cand[UI_FILE_NAME];
+        ui_trash_name(name, taken, nt, cand, sizeof(cand));
+        char dst[700];
+        if (ui_path_join(files_trash(), cand, dst, sizeof(dst)) != 0) return -1;
+        struct stat st;
+        if (lstat(dst, &st) != 0) {
+            fl_copy(out, out_n, cand);
+            return 0;
+        }
+        fl_copy(tbuf[nt], sizeof(tbuf[nt]), cand);
+        taken[nt] = tbuf[nt];
+        nt++;
+    }
+    return -1;
 }
 
 /* ---------- trash metadata (0.1.0-beta.7) ----------
@@ -1047,7 +1086,7 @@ static int files_dialog_enter(void) {
 
 static void files_delete_selected(void) {
     int trash_mode = files_in_trash();
-    int done = 0;
+    int done = 0, failed = 0, seen = 0;
     char first_err[200] = "";
     char ename[UI_FILE_NAME] = "";
     char selname[UI_FILE_NAME] = "";
@@ -1058,22 +1097,28 @@ static void files_delete_selected(void) {
     for (int i = 0; i < fl_count; i++) {
         if (!ui_sel_has(&fl_sel, i)) continue;
         if (!selname[0]) fl_copy(selname, sizeof(selname), fl_entries[i].name);
+        fl_progress(++seen, sel, trash_mode ? "Lösche" : "Verschiebe", fl_entries[i].name);
         char src[700];
-        if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
+        if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) {
+            failed++;
+            if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Der Name ist zu lang."); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            continue;
+        }
         if (trash_mode) {
             if (fl_remove_tree(src, 0) == 0) {
                 done++;
                 fl_trash_meta_remove(fl_entries[i].name);
-            } else if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            } else {
+                failed++;
+                if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), fl_errtext(errno)); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+            }
             continue;
         }
-        const char *taken[64];
-        static char tbuf[64][UI_FILE_NAME];
-        int nt = fl_trash_list(taken, tbuf);
         char tname[UI_FILE_NAME], dst[700];
-        ui_trash_name(fl_entries[i].name, taken, nt, tname, sizeof(tname));
-        if (ui_path_join(files_trash(), tname, dst, sizeof(dst)) != 0) {
-            if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Der Name ist zu lang."); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
+        if (fl_trash_free_name(fl_entries[i].name, tname, sizeof(tname)) != 0 ||
+            ui_path_join(files_trash(), tname, dst, sizeof(dst)) != 0) {
+            failed++;
+            if (!first_err[0]) { fl_copy(first_err, sizeof(first_err), "Kein freier Name im Papierkorb."); fl_copy(ename, sizeof(ename), fl_entries[i].name); }
             continue;
         }
         int ok = rename(src, dst) == 0;
@@ -1086,17 +1131,27 @@ static void files_delete_selected(void) {
             done++;
             /* Remember original place and deletion time for the trash view. */
             fl_trash_meta_add(tname, src);
-            /* Deleting to the trash can be undone with Ctrl+Z. */
-            if (!trash_mode && undo_n < FL_UNDO_MAX) {
+            /* Deleting to the trash can be undone with Ctrl+Z (first
+             * FL_UNDO_MAX entries of a large selection). */
+            if (undo_n < FL_UNDO_MAX) {
                 fl_copy(undo_from[undo_n], sizeof(undo_from[0]), src);
                 fl_copy(undo_to[undo_n], sizeof(undo_to[0]), dst);
                 undo_n++;
             }
+        } else {
+            failed++;
         }
     }
     if (undo_n > 0) fl_undo_push(F, 2, undo_from, undo_to, undo_n);
-    char body[300];
-    if (first_err[0]) {
+    char body[340];
+    char undo_note[96] = "";
+    if (!trash_mode && done > undo_n)
+        snprintf(undo_note, sizeof(undo_note), " Strg+Z nimmt die ersten %d zurück.", undo_n);
+    if (first_err[0] && done > 0) {
+        snprintf(body, sizeof(body), "%d %s, %d nicht: \"%s\": %s", done,
+                 trash_mode ? "gelöscht" : "verschoben", failed, ename, first_err);
+        fl_say("Teilweise fehlgeschlagen", body, 0);
+    } else if (first_err[0]) {
         snprintf(body, sizeof(body), "\"%s\": %s", ename, first_err);
         fl_say(trash_mode ? "Löschen fehlgeschlagen" : "Verschieben fehlgeschlagen", body, 2);
     } else if (sel <= 1) {
@@ -1105,7 +1160,7 @@ static void files_delete_selected(void) {
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     } else {
         if (trash_mode) snprintf(body, sizeof(body), "%d Einträge wurden endgültig gelöscht.", done);
-        else snprintf(body, sizeof(body), "%d Einträge wurden in den Papierkorb verschoben. Strg+Z macht das rückgängig.", done);
+        else snprintf(body, sizeof(body), "%d Einträge wurden in den Papierkorb verschoben. Strg+Z macht das rückgängig.%s", done, undo_note);
         fl_say(trash_mode ? "Endgültig gelöscht" : "In den Papierkorb verschoben", body, 1);
     }
     if (trash_mode) {
@@ -1120,6 +1175,7 @@ static void files_empty_trash(void) {
     char first_err[200] = "";
     char ename[UI_FILE_NAME] = "";
     for (int i = 0; i < fl_count; i++) {
+        fl_progress(i + 1, fl_count, "Lösche", fl_entries[i].name);
         char src[700];
         if (ui_path_join_rel(fl_path, fl_entries[i].name, src, sizeof(src)) != 0) continue;
         if (fl_remove_tree(src, 0) == 0) {
@@ -1165,11 +1221,15 @@ static int fl_mkdir_parents(const char *path) {
 static void fl_restore_rows(int row) {
     if (!files_in_trash()) return;
     int tried = 0, done = 0, first_err = 0;
+    int total = 0;
+    for (int i = 0; i < fl_count; i++)
+        if (row >= 0 ? i == row : ui_sel_has(&fl_sel, i)) total++;
     char errname[UI_FILE_NAME] = "", errmsg[200] = "";
     char firstrest[UI_FILE_NAME] = "";
     for (int i = 0; i < fl_count; i++) {
         if (row >= 0 ? i != row : !ui_sel_has(&fl_sel, i)) continue;
         tried++;
+        fl_progress(tried, total, "Stelle wieder her", fl_entries[i].name);
         const char *name = fl_entries[i].name;
         char orig[FL_TRASH_ORIG];
         long when = 0;
@@ -1326,7 +1386,7 @@ static void files_paste(void) {
     int canceled = 0, stop_at = -1;
     char err[240];
     char one[240];
-    char keep[FL_CLIP_MAX][700];
+    static char keep[FL_CLIP_MAX][700];
     static char undo_from[FL_UNDO_MAX][700];
     static char undo_to[FL_UNDO_MAX][700];
     err[0] = 0;
@@ -1337,13 +1397,18 @@ static void files_paste(void) {
         if (ui_cancel_poll()) { canceled = 1; stop_at = k; break; }
         const char *srcp = fl_clip[k];
         const char *base = ui_path_base(srcp);
+        fl_progress(k + 1, fl_clip_n, cut ? "Verschiebe" : "Kopiere", base);
         char dst[700];
         const char *why = NULL;
         int moved = 0;
         if (!ui_files_writable(srcp)) why = "Geschützter Ordner";
         else if (!base[0] || ui_path_join(fl_path, base, dst, sizeof(dst)) != 0) why = "Ungültiger Name";
-        else if (cut && ui_move_into_self(srcp, fl_path)) why = "Ein Ordner kann nicht in sich selbst verschoben werden";
         else if (!strcmp(srcp, dst)) why = "Liegt schon in diesem Ordner";
+        /* Copying a folder into itself or a subfolder is refused too
+         * (0.1.0-beta.14): it would recurse into its own new copy. */
+        else if (ui_move_into_self(srcp, fl_path))
+            why = cut ? "Ein Ordner kann nicht in sich selbst verschoben werden"
+                      : "Ein Ordner kann nicht in sich selbst kopiert werden";
         else {
             struct stat st;
             if (lstat(dst, &st) == 0) why = "Existiert hier bereits";
@@ -1414,6 +1479,9 @@ static void files_paste(void) {
     if (failed == 0) {
         if (done == 1) snprintf(body, sizeof(body), "%s wurde hierher %s.", one, cut ? "verschoben" : "kopiert");
         else snprintf(body, sizeof(body), "%d Einträge wurden hierher %s.", done, cut ? "verschoben" : "kopiert");
+        if (done > undo_n)
+            snprintf(body + strlen(body), sizeof(body) - strlen(body),
+                     " Strg+Z nimmt die ersten %d zurück.", undo_n);
         fl_say(cut ? "Verschoben" : "Kopiert", body, 1);
     } else if (done > 0) {
         snprintf(body, sizeof(body), "%d %s, %d nicht: %s", done, cut ? "verschoben" : "kopiert", failed, err);

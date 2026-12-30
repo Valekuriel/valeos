@@ -245,6 +245,10 @@ static int ui_cancel_poll(void) {
             } else if (ev.type == EV_KEY) {
                 if (ev.code == BTN_LEFT || ev.code == BTN_TOUCH) pointer_down = ev.value ? 1 : 0;
                 else if (ev.code == KEY_ESC && ev.value == 1) cancel = 1;
+                /* Track Ctrl and Shift here too (0.1.0-beta.14): a key-up
+                 * consumed during an operation must not leave them stuck. */
+                else if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) shift_down = ev.value ? 1 : 0;
+                else if (ev.code == KEY_LEFTCTRL || ev.code == KEY_RIGHTCTRL) ctrl_down = ev.value ? 1 : 0;
             } else if (ev.type == EV_SYN) {
                 if (pointer_x < 0) pointer_x = 0;
                 if (pointer_x >= W) pointer_x = W - 1;

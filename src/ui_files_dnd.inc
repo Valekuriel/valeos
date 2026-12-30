@@ -73,7 +73,7 @@ static void files_drop_at(int rowsrc, int px, int py) {
     /* Dragged entries: the selection when the pressed row is part of it,
      * otherwise just the pressed row. */
     int use_sel = rowsrc >= 0 && rowsrc < src->count && ui_sel_has(&src->sel, rowsrc);
-    char paths[FL_CLIP_MAX][700];
+    static char paths[FL_CLIP_MAX][700];
     int n = 0;
     for (int i = 0; i < src->count && i < src->sel.n && n < FL_CLIP_MAX; i++) {
         if (use_sel ? !ui_sel_has(&src->sel, i) : i != rowsrc) continue;
@@ -104,10 +104,13 @@ static void files_drop_at(int rowsrc, int px, int py) {
             if (!err[0]) snprintf(err, sizeof(err), "\"%s\" liegt schon im Zielordner.", base);
             continue;
         }
+        /* A folder cannot be moved or copied into itself or a subfolder
+         * (0.1.0-beta.14): copying would recurse into its own new copy. */
         struct stat st0;
-        if (!copy && lstat(paths[i], &st0) == 0 && S_ISDIR(st0.st_mode) && ui_move_into_self(paths[i], dst_dir)) {
+        if (lstat(paths[i], &st0) == 0 && S_ISDIR(st0.st_mode) && ui_move_into_self(paths[i], dst_dir)) {
             failed++;
-            if (!err[0]) snprintf(err, sizeof(err), "\"%s\" kann nicht in sich selbst verschoben werden.", base);
+            if (!err[0]) snprintf(err, sizeof(err), "\"%s\" kann nicht in sich selbst %s werden.",
+                                  base, copy ? "kopiert" : "verschoben");
             continue;
         }
         struct stat st;
@@ -153,6 +156,9 @@ static void files_drop_at(int rowsrc, int px, int py) {
     if (failed == 0) {
         if (done == 1) snprintf(body, sizeof(body), "%s wurde nach %s %s.", one, where, copy ? "kopiert" : "verschoben");
         else snprintf(body, sizeof(body), "%d Einträge wurden nach %s %s.", done, where, copy ? "kopiert" : "verschoben");
+        if (done > undo_n)
+            snprintf(body + strlen(body), sizeof(body) - strlen(body),
+                     " Strg+Z nimmt die ersten %d zurück.", undo_n);
         F = src;
         fl_say(copy ? "Kopiert" : "Verschoben", body, 1);
     } else if (done > 0) {

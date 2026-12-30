@@ -147,6 +147,31 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     dem bisherigen Namen (auch ohne vorherige Auswahl, dann die Zeile unter
     dem Tastaturzeiger). Im Papierkorb erscheint ein Hinweis; dort gibt es
     kein Umbenennen. Bisher war F2 nicht belegt.
+- **Mehrfachauswahl in Dateien: 64 Eintraege, Fortschritt, sichere Fehler.**
+  - **Groessere Stapel.** Kopieren, Ausschneiden, Einfuegen, Ziehen und
+    Loeschen nehmen jetzt bis zu 64 Eintraege auf einmal statt 16
+    (`FL_CLIP_MAX`). Die Puffer dafuer liegen statisch statt auf dem Stack.
+  - **Fortschritt in der Aktionsleiste.** Bei mehreren Eintraegen zeigt die
+    Statuszeile bernsteinfarben `Kopiere 12/80: name`, `Verschiebe ...`,
+    `Loesche ...` oder `Stelle wieder her ...` und zeichnet je Eintrag neu;
+    Esc bricht wie bisher vor dem naechsten Eintrag ab. Der Text kommt aus
+    der neuen reinen Funktion `ui_op_progress_text` (unit-getestet).
+  - **Ordner nicht in sich selbst kopieren.** Kopieren eines Ordners in sich
+    oder einen Unterordner wird jetzt wie beim Verschieben abgelehnt, auch
+    beim Ziehen mit gedrueckter Strg-Taste (vorher konnte die Kopie in die
+    eigene Kopie laufen).
+  - **Papierkorb ohne Ueberschreiben.** Der freie Name wird zusaetzlich per
+    `lstat` geprueft, auch wenn die Namensliste voll ist; ein Loeschen
+    ueberschreibt keinen aelteren Eintrag mehr. Findet sich kein freier
+    Name, bleibt die Datei unangetastet und die Meldung nennt den Grund.
+  - **Teilfehler und Rueckgaengig ehrlich.** Scheitern einzelne Eintraege
+    einer Mehrfachauswahl, meldet die Leiste `n verschoben, m nicht: ...`
+    statt eines Totalfehlers. Passt nicht alles in das Rueckgaengig-Limit
+    von 16, sagt die Meldung `Strg+Z nimmt die ersten 16 zurueck.`
+  - **Strg und Umschalt bleiben nicht haengen.** Die Abbruchabfrage waehrend
+    laufender Dateioperationen fuehrt die Tastenstaende fuer Strg und
+    Umschalt jetzt mit; ein waehrend der Operation losgelassener Tastenstatus
+    bleibt nicht mehr gesetzt.
 
 ## Enthalten aus 0.1.0-beta.13
 

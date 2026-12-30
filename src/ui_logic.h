@@ -52,6 +52,12 @@ int ui_volume_value(int volume, int code);
  * visible; the result is never negative. */
 int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y);
 
+/* Progress text of a multi-entry file operation (0.1.0-beta.14):
+ * "Kopiere 12/80: name", cut to out_size. Returns the written length, 0 for
+ * bad arguments (no verb, total < 2, done outside 1..total). */
+int ui_op_progress_text(const char *verb, int done, int total, const char *name,
+                        char *out, size_t out_size);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

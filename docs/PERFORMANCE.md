@@ -636,6 +636,13 @@ Rechner bei 7,31-7,55 MB (Lauf 100: 7,50-7,70 MB auf dem CI-Runner). Die
 CI-Werte (Lauf 101) und die Startzeit-Marken aus dem Serienprotokoll werden
 nach dem naechsten echten ISO-Lauf hier eingetragen.
 
+Nachtrag zur Runde Mehrfachauswahl (0.1.0-beta.14): Der Host-Benchmark
+(`tests/bench_host.sh`, Animation aus) blieb lokal im Leerlauf bei 0 Flushes
+und 0 Pixeln; die Phasen mit offenem Schnellzugriff, Kalender und Vorschau
+liegen wie oben. Mehrfachaktionen in Dateien zeichnen nur waehrend des Laufs
+je Eintrag neu (Statuszeile, bernsteinfarben), nicht im Leerlauf. Es gibt
+keine neuen Timer.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter
