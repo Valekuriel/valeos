@@ -485,6 +485,7 @@ int main(int argc, char **argv) {
     build_chrome();
     build_start_menu();
     settings_apply();
+    update_init();
     lv_timer_create(clock_update_cb, 1000, NULL);
     lv_timer_create(perf_log_cb, 10000, NULL);
     clock_update_cb(NULL);

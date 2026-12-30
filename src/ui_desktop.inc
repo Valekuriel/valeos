@@ -22,6 +22,7 @@ static int win_app_id(int id) {
         case WIN_FILES: case WIN_FILES2: return APP_FILES;
         case WIN_TASKS: return APP_SYSTEM;
         case WIN_NOTES: return APP_NOTES;
+        case WIN_UPDATE: return APP_UPDATE;
         default: return APP_HELP;
     }
 }
@@ -38,6 +39,7 @@ static void win_title_for(int id, char *out, size_t n) {
     else if (id == WIN_FILES2) t = "Dateien 2";
     else if (id == WIN_TASKS) t = "Task-Manager";
     else if (id == WIN_NOTES) t = "Notizen";
+    else if (id == WIN_UPDATE) t = "Updates";
     snprintf(out, n, "%s", t);
 }
 
@@ -127,6 +129,7 @@ static void render_window(int id) {
     else if (id == WIN_FILES || id == WIN_FILES2) files_page(w->content, id == WIN_FILES ? 0 : 1);
     else if (id == WIN_TASKS) render_tasks(w->content);
     else if (id == WIN_NOTES) notes_page(w->content);
+    else if (id == WIN_UPDATE) update_page(w->content);
     else render_store(w->content);
     wm_apply_rect(id);
     update_focus_for_input();
@@ -857,6 +860,10 @@ static void open_app(int app) {
         if (!wm.w[WIN_STORE].exists) create_window(WIN_STORE);
         focus_window(WIN_STORE);
         render_window(WIN_STORE);
+    } else if (app == APP_UPDATE) {
+        if (!wm.w[WIN_UPDATE].exists) create_window(WIN_UPDATE);
+        focus_window(WIN_UPDATE);
+        render_window(WIN_UPDATE);
     } else if (app == APP_FILES) {
         if (!wm.w[WIN_FILES].exists) {
             create_window(WIN_FILES);

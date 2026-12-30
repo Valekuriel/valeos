@@ -914,7 +914,8 @@ static void settings_page(lv_obj_t *c) {
     if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
     static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste" };
     static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar" };
-    make_label(c, L("Einstellungen", "Settings"), 24, 8, 260, 0, C_TEXT, &valeos_font_24);
+    make_label(c, L("Einstellungen", "Settings"), 24, 8, 220, 0, C_TEXT, &valeos_font_24);
+    make_btn(c, L("Updates", "Updates"), CW - 176, 6, 152, 32, 0, update_settings_link_cb, NULL);
     /* 142 px tabs with a 148 px step end at 1054 px: they fit the default
      * 1152 px wide window and keep the old tab positions. On a narrower
      * window (down to 944 px on a 1024 px screen) every tab shrinks evenly. */

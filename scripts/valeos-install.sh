@@ -126,6 +126,11 @@ cp /iso/valeos/vmlinuz-lts /mnt/valeos/boot/vmlinuz-lts || fail "Kernel nicht ko
 cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs nicht kopierbar"
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
 mkdir -p /mnt/valeos/etc/valeos
+# Privacy and update switches chosen in the installer live in settings.conf;
+# copy the live-session file (fallbacks: /run, /tmp) into the installed system.
+for sf in /etc/valeos/settings.conf /run/valeos/settings.conf /tmp/valeos-settings.conf; do
+  if [ -f "$sf" ]; then cp "$sf" /mnt/valeos/etc/valeos/settings.conf || true; break; fi
+done
 INSTALLED_VERSION=$(cat /mnt/valeos/etc/valeos/version 2>/dev/null || echo unknown)
 cat > /mnt/valeos/etc/valeos/install.json <<EOF
 {"version":"$INSTALLED_VERSION","installed_utc":"$TS","disk":"$DISK","partition":"$ROOTDEV","root_uuid":"$ROOT_UUID","boot_mode":"$BOOTMODE","source":"live-iso"}

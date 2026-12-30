@@ -312,6 +312,51 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     Sichtpruefungen: `out/probe_f1_list.png` bis `out/probe_f14_trash_empty.png`,
     `out/probe_s1_look.png` bis `out/probe_s12_quick.png` und
     `out/probe_mm1_start_menu.png` bis `out/probe_mm8_network_ctx.png`.
+- **Updates direkt von GitHub (Runde 7, 0.1.0-beta.14).**
+  - **Update-Pruefung.** Neues Fenster `Updates` (Startmenue-Kachel, Suche und
+    Knopf in den Einstellungen). Es fragt hoechstens einmal pro Tag
+    `https://api.github.com/repos/Valekuriel/valeos/releases` ab, dazu einmal
+    kurz nach dem Start. Pre-Releases werden mitgezaehlt; der Kanal `Stable`
+    ignoriert sie, `Beta` schliesst sie ein. Der Versionsvergleich ist echtes
+    Semver inklusive Pre-Release-Reihenfolge (`src/ui_update.c`), kein
+    Stringvergleich; Entwuerfe werden uebersprungen. Das Ergebnis landet in
+    `/var/lib/valeos/update.state` (Ausweichpfade `/run/valeos` und `/tmp`),
+    damit ein Neustart nicht sofort neu fragt. Fehler bleiben still und
+    werden beim naechsten Mal erneut versucht; eine erfolgreiche Pruefung
+    setzt die Tagesmarke. `Check now` fragt immer von Hand.
+  - **Hinweis ohne Ueberfall.** Eine neue Version erscheint als Toast und als
+    Eintrag im Benachrichtigungszentrum (App `Updates`), einmal je Version.
+    Das Fenster oeffnet sich nicht von selbst und draengt sich nicht in den
+    Vordergrund.
+  - **Installieren nur nach Klick.** `Download and install` fragt mit Version
+    und Groesse nach (`Installieren`/`Abbrechen`). Der Download kommt direkt
+    von der `browser_download_url` des Release-Assets mit dem System-`curl`
+    und zeigt Fortschritt in Prozent und Bytes; `Abbrechen` beendet ihn und
+    entfernt die Teildatei. Eine angebotene `.sha256`-Datei wird geprueft;
+    ohne sie wird die SHA-256 der Datei berechnet und angezeigt. Stimmt die
+    Pruefsumme nicht, wird die Datei verworfen.
+  - **Bereitstellung und Rueckfall.** Die gepruefte Datei wird unter
+    `/var/lib/valeos/updates/<tag>/` abgelegt; `stage.conf` nennt Version,
+    Pruefsumme, laufende Version als Rueckfall und die zuvor bereitgestellte
+    Version. `Jetzt neu starten` fragt noch einmal nach. Ein echter Wechsel
+    des laufenden Systems braucht weiter einen ISO-Neubau; diese Stufe
+    downloadet, prueft und stellt bereit (siehe `docs/TESTING.md`).
+  - **Datenschutz im Installer.** Die Seite `Datenschutz...` auf der
+    Bestaetigungsseite listet alle Stellen mit Kontakt nach aussen einzeln:
+    automatische Update-Pruefung, Telemetrie/Absturzberichte (noch nicht
+    eingebaut), Netzwerk-/Zeitdienste und App-Store (noch Platzhalter). Jeder
+    Schalter speichert sofort in `settings.conf`; ohne Haken kein Kontakt.
+    `valeos-install.sh` kopiert die Datei ins installierte System. Wer die
+    automatische Pruefung abwaehlt, behaelt `Check now` von Hand.
+  - **Tests.** Unit-Tests fuer Semver, Kanal, Feed-Auswertung, Notizen-Kuerzung,
+    Tagesintervall und SHA-256 (`tests/test_ui_logic_064.inc`). Der Maus-Harness
+    hat Lauf 6 mit 53 weiteren Pruefungen gegen einen lokalen HTTP-Testfeed
+    (`tests/update_feed_server.py`): automatische Pruefung, Kanalwechsel,
+    Hinweis als Toast und Meldung, Fehlerfall, Abschalten der Automatik,
+    Rueckfrage, Fortschritt, Abbruch, SHA-256, Bereitstellung, Neustartdialog,
+    falsche Pruefsumme, Einstellungen-Knopf und Datenschutzseite. Insgesamt
+    254 Maus-Pruefungen. Sichtpruefungen: `out/probe_u1_notify.png` bis
+    `out/probe_u12_privacy_changed.png`.
 
 ## Enthalten aus 0.1.0-beta.13
 

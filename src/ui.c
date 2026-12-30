@@ -11,6 +11,7 @@
 #include <linux/wireless.h>
 #include <poll.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,11 +20,15 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/wait.h>
+#include <sys/reboot.h>
 #include <sys/un.h>
+#include <signal.h>
 #include <time.h>
 #include <unistd.h>
 #include "lvgl.h"
 #include "ui_logic.h"
+#include "ui_update.h"
 
 #ifndef VALEOS_VERSION
 #define VALEOS_VERSION "dev"
@@ -144,10 +149,10 @@ static int start_open = 0;
 
 /* ---------- app registry ---------- */
 enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_FILES, APP_STORE, APP_NOTES, APP_HELP,
-       APP_LOCK, APP_COUNT };
+       APP_UPDATE, APP_LOCK, APP_COUNT };
 static const char *const app_names[APP_COUNT] = {
     "Installieren", "Laufwerke", "System", "Einstellungen",
-    "Netzwerk", "Dateien", "App-Store", "Notizen", "Hilfe", "Sperren"
+    "Netzwerk", "Dateien", "App-Store", "Notizen", "Hilfe", "Updates", "Sperren"
 };
 static const char *const app_subs[APP_COUNT] = {
     "Partition löschen, ValeOS installieren",
@@ -159,9 +164,10 @@ static const char *const app_subs[APP_COUNT] = {
     "Flathub · folgt als nächstes Stück",
     "Texte schreiben und merken",
     "Tastatur, Maus und Shortcuts",
+    "GitHub-Release pruefen und installieren",
     "Sperrt die Oberfläche"
 };
-static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 0, 1, 1, 1, 1 };
+static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
 static const char *const group_names[APP_GROUP_COUNT] = { "System & Geräte", "Weitere Programme" };
 
 /* Start-menu search: applications and settings pages with extra keywords.
@@ -183,6 +189,7 @@ static const StartItem start_items[] = {
     { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
     { "Notizen", "Texte schreiben und merken", "notizen notes notiz text schreiben zettel merken speichern tagebuch", APP_NOTES, -1 },
     { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
+    { "Updates", "GitHub-Release pruefen und installieren", "updates update aktualisieren version neu release github", APP_UPDATE, -1 },
     { "Sperren", "Sperrt die Oberfläche", "sperren lock bildschirm", APP_LOCK, -1 },
     { "Ton", "Einstellungen · Benachrichtigungston", "ton signalton lautstärke lautstaerke glocke benachrichtigung", -1, 2 },
     { "Hintergrund", "Einstellungen · Hintergrundbild", "hintergrund bild muster raster streifen blöcke bloecke ruhig wallpaper", -1, 0 },
@@ -238,7 +245,7 @@ static const char *L(const char *de, const char *en) { return settings.lang ? en
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
  * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
 enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_TASKS,
-       WIN_NOTES, WIN_COUNT };
+       WIN_NOTES, WIN_UPDATE, WIN_COUNT };
 /* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
@@ -270,7 +277,7 @@ static void bench_progress_hook(int done, int total);
 #endif
 
 /* Installer state. */
-enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_INSTALLING, IPAGE_RESULT, IPAGE_RESTORE };
+enum { IPAGE_DISKS, IPAGE_CONFIRM, IPAGE_PRIVACY, IPAGE_INSTALLING, IPAGE_RESULT, IPAGE_RESTORE };
 static int install_page = IPAGE_DISKS;
 static char install_title[32] = "Installation";
 static lv_obj_t *confirm_text, *confirm_btn, *confirm_hint;
@@ -519,6 +526,10 @@ static int files_undo_key(void);
 static int files_key_nav(uint32_t code, int ctrl, int shift);
 static int files_view_key(uint32_t code);
 static int files_view_wheel(int dir);
+static void update_page(lv_obj_t *c);
+static void update_open(void);
+static void update_init(void);
+static void update_settings_link_cb(lv_event_t *e);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
@@ -527,5 +538,6 @@ static int files_view_wheel(int dir);
 #include "ui_shell.inc"
 #include "ui_notify.inc"
 #include "ui_topbar.inc"
+#include "ui_update.inc"
 #include "ui_login.inc"
 #include "ui_runtime.inc"

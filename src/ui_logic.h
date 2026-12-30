@@ -116,6 +116,11 @@ typedef struct {
     int net_on;        /* 1 = network connection on (quick panel switch) */
     int timeout_min;   /* lock the screen after this many idle minutes; 0 = off */
     int lang;          /* 0 German, 1 English */
+    int update_check;  /* 1 = automatic GitHub update check (privacy switch) */
+    int update_channel; /* 0 stable, 1 beta (includes pre-releases) */
+    int net_services;  /* 1 = network/time services allowed (privacy switch) */
+    int telemetry;     /* 1 = telemetry/crash reports allowed (none sent yet) */
+    int store_online;  /* 1 = App-Store network access allowed (not built yet) */
     char user[UI_USER_MAX + 1]; /* display user name */
 } UiSettings;
 

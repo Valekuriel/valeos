@@ -62,7 +62,7 @@ static const char *settings_read_path(void) {
 static UiWinGeom saved_geoms[WIN_COUNT];
 static int geom_restored[WIN_COUNT];
 static const char *const win_geom_keys[WIN_COUNT] = {
-    "install", "system", "store", "settings", "help", "net", "files", "files2", "tasks", "notes"
+    "install", "system", "store", "settings", "help", "net", "files", "files2", "tasks", "notes", "update"
 };
 
 static void geom_load_lines(const char *text) {

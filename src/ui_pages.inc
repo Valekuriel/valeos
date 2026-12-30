@@ -193,6 +193,9 @@ static void act_go_home(lv_event_t *e);
 static void act_cancel_confirm(lv_event_t *e);
 static void act_result_back(lv_event_t *e);
 static void on_restore_open(lv_event_t *e);
+static void privacy_open_cb(lv_event_t *e);
+static void privacy_back_cb(lv_event_t *e);
+static void privacy_toggle_cb(lv_event_t *e);
 
 static void show_disks_page(lv_obj_t *c) {
     char *r = ask("SCAN");
@@ -350,6 +353,7 @@ static void show_confirm_page(lv_obj_t *c) {
                                  384, 300, CW - 408, 60, C_MUTED, &valeos_font_14);
     confirm_btn = make_btn(c, "LOESCHEN & INSTALLIEREN", 24, 350, 340, 44, 1, on_commit, NULL);
     make_btn(c, "Abbrechen", 380, 350, 160, 44, 0, act_cancel_confirm, NULL);
+    make_btn(c, "Datenschutz...", 560, 350, 190, 44, 0, privacy_open_cb, NULL);
     confirm_state_from_text();
     const char *keys[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
                           "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "<-", "CLR"};
@@ -361,6 +365,74 @@ static void show_confirm_page(lv_obj_t *c) {
     make_label(c, "Die Bildschirmtastatur schreibt in das angeklickte Feld. Die Partitionstabelle wird vorher gesichert.",
                24, CH - 28, CW - 48, 0, C_MUTED, &valeos_font_14);
     lv_obj_update_layout(c);
+}
+
+/* Privacy page of the installer (0.1.0-beta.14 update round): all places
+ * where ValeOS can contact the outside, each with its own switch. Unchecked
+ * means no contact. The choice is stored in settings.conf at once and copied
+ * into the installed system by valeos-install.sh. */
+static void privacy_label(char *out, size_t n, const char *name, int on) {
+    snprintf(out, n, "%s: %s", name, on ? "An" : "Aus");
+}
+
+static void show_privacy_page(lv_obj_t *c) {
+    make_label(c, "Datenschutz - Kontakte nach aussen", 24, 20, CW - 48, 0, C_TEXT, &valeos_font_28);
+    make_label(c, "Jede Stelle einzeln. Ohne Haken kein Kontakt. Die Wahl landet in /etc/valeos/settings.conf.",
+               24, 64, CW - 48, 44, C_MUTED, &valeos_font_14);
+    static const char *names[4] = {
+        "Update-Pruefung", "Telemetrie/Absturz", "Netzwerk-/Zeitdienste", "App-Store"
+    };
+    static const char *descs[4] = {
+        "Fragt hoechstens einmal pro Tag GitHub nach neuen Releases (api.github.com/repos/Valekuriel/valeos/releases). Ohne Haken bleibt Check now von Hand.",
+        "Absturzberichte und Telemetrie. Noch nicht eingebaut; dieser Schalter sperrt sie fuer die Zukunft.",
+        "Netzwerk- und Zeitdienste. Der lokale Netzschalter oben bleibt davon unberuehrt.",
+        "App-Store (Flathub). Der Store ist noch ein Platzhalter und sendet nichts."
+    };
+    int vals[4] = { settings.update_check, settings.telemetry, settings.net_services, settings.store_online };
+    int y = 120;
+    for (int i = 0; i < 4; i++) {
+        char lab[64];
+        privacy_label(lab, sizeof(lab), names[i], vals[i] ? 1 : 0);
+        lv_obj_t *row = lv_obj_create(c);
+        lv_obj_set_pos(row, 24, y);
+        lv_obj_set_size(row, CW - 48, 82);
+        set_style(row, C_PANEL, C_LINE, 1);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        int row_w = CW - 48;
+        make_label(row, names[i], 16, 10, row_w - 270, 0, C_TEXT, &valeos_font_16);
+        make_label(row, descs[i], 16, 34, row_w - 270, 0, C_MUTED, &valeos_font_14);
+        make_btn(row, lab, row_w - 240, 22, 224, 38, vals[i] ? 1 : 0, privacy_toggle_cb, (void *)(intptr_t)i);
+        y += 90;
+    }
+    make_btn(c, "Zurueck", 24, y + 6, 180, 44, 1, privacy_back_cb, NULL);
+    make_label(c, "Ohne Haken kein Kontakt. Updates nur nach Klick und Rueckfrage.", 220, y + 18, CW - 244, 0,
+               C_MUTED, &valeos_font_14);
+}
+
+static void privacy_open_cb(lv_event_t *e) {
+    (void)e;
+    install_page = IPAGE_PRIVACY;
+    render_window(WIN_INSTALL);
+}
+
+static void privacy_back_cb(lv_event_t *e) {
+    (void)e;
+    install_page = IPAGE_CONFIRM;
+    render_window(WIN_INSTALL);
+}
+
+static void privacy_toggle_cb(lv_event_t *e) {
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || i > 3) return;
+    if (i == 0) { settings.update_check = settings.update_check ? 0 : 1; saved_settings.update_check = settings.update_check; }
+    else if (i == 1) { settings.telemetry = settings.telemetry ? 0 : 1; saved_settings.telemetry = settings.telemetry; }
+    else if (i == 2) { settings.net_services = settings.net_services ? 0 : 1; saved_settings.net_services = settings.net_services; }
+    else { settings.store_online = settings.store_online ? 0 : 1; saved_settings.store_online = settings.store_online; }
+    int ok = settings_save() == 0;
+    fprintf(stderr, "valeos: privacy toggle %d update=%d telemetry=%d net=%d store=%d saved=%d\n",
+            i, settings.update_check, settings.telemetry, settings.net_services, settings.store_online, ok);
+    fflush(stderr);
+    render_window(WIN_INSTALL);
 }
 
 static void install_poll_cb(lv_timer_t *t);
@@ -648,6 +720,7 @@ static void render_install(lv_obj_t *c) {
     switch (install_page) {
         case IPAGE_DISKS: show_disks_page(c); break;
         case IPAGE_CONFIRM: show_confirm_page(c); break;
+        case IPAGE_PRIVACY: show_privacy_page(c); break;
         case IPAGE_INSTALLING: show_installing_page(c); break;
         case IPAGE_RESULT: show_result_page(c); break;
         case IPAGE_RESTORE: show_restore_page(c); break;

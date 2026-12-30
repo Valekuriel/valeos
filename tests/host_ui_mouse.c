@@ -1119,6 +1119,262 @@ static void run5(void) {
     next_at = now_s() + 0.16;
 }
 
+static lv_obj_t *find_label_contains(lv_obj_t *root, const char *needle) {
+    if (!root) return NULL;
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *t = lv_label_get_text(root);
+        if (t && strstr(t, needle)) return root;
+    }
+    uint32_t n = lv_obj_get_child_cnt(root);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *r = find_label_contains(lv_obj_get_child(root, i), needle);
+        if (r) return r;
+    }
+    return NULL;
+}
+
+static int upd_wait_idle(int max_ms) {
+    for (int i = 0; i < max_ms / 20; i++) {
+        pump();
+        if (upd_job == 0) return 1;
+        usleep(20000);
+    }
+    pump();
+    return upd_job == 0;
+}
+
+static void run6(void) {
+    lv_obj_t *uc = wins[WIN_UPDATE].content;
+    if (probe_step == 0) {
+        /* Automatic start check: scheduled shortly after start, no window. */
+        for (int i = 0; i < 300 && upd_last_check == 0; i++) {
+            pump();
+            usleep(20000);
+        }
+        pump();
+        check(upd_last_check > 0 && upd_status == 1 && upd_has_newer == 1 &&
+              !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
+              "automatic check finds newer beta release");
+        check(!wm.w[WIN_UPDATE].exists, "automatic check does not open the Updates window");
+        check(toast_obj != NULL && notify.count >= 1, "update notice is a toast and a notification entry");
+        check(file_has("/tmp/pf/update/state", "tag=v0.2.0-beta.1") &&
+              file_has("/tmp/pf/update/state", "last_check="),
+              "check result is written to the update state file");
+        check(!strcmp(notify.n[0].app, "Updates"), "notification centre entry is from Updates");
+        dump_ppm("out/probe_u1_notify.ppm");
+    } else if (probe_step == 1) {
+        if (!start_open) click_obj(start_btn);
+        click_obj(search_ta);
+        type_text("updates");
+        pump();
+        check(start_open && start_result_rows[0] != NULL, "start search finds Updates");
+        if (start_result_rows[0]) click_obj(start_result_rows[0]);
+        check(wm.w[WIN_UPDATE].exists && wm.active == WIN_UPDATE, "start search result opens Updates");
+        uc = wins[WIN_UPDATE].content;
+        check(find_btn(uc, "Check now") != NULL && find_btn(uc, "Download and install") != NULL,
+              "Updates window has Check now and Download and install");
+        check(find_btn(uc, "Stable") != NULL && find_btn(uc, "Beta") != NULL, "Updates window has channel buttons");
+        check(find_label_contains(uc, "ValeOS 0.1.0-beta.14") != NULL, "Updates window shows current version");
+        check(find_label_contains(uc, "v0.2.0-beta.1") != NULL, "Updates window shows found version");
+        check(find_label_contains(uc, "Notes beta") != NULL, "Updates window shows release notes");
+        dump_ppm("out/probe_u2_window.ppm");
+    } else if (probe_step == 2) {
+        click_obj(find_btn(uc, "Stable"));
+        check(settings.update_channel == 0 && conf_has("update_channel=0"), "Stable channel click is saved");
+        click_obj(find_btn(uc, "Check now"));
+        check(upd_job == 1 || upd_last_check > 0, "Check now starts a manual check");
+        upd_wait_idle(5000);
+        check(upd_status == 1 && upd_has_newer && !strcmp(upd_latest.tag, "v0.1.1"),
+              "Stable channel picks the newer stable release");
+        check(!strcmp(upd_latest.asset_name, "valeos-0.1.1.iso"), "stable release asset is selected");
+        uc = wins[WIN_UPDATE].content;
+        check(find_label_contains(uc, "v0.1.1") != NULL, "window updates to the stable result");
+        dump_ppm("out/probe_u3_stable.ppm");
+    } else if (probe_step == 3) {
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Beta"));
+        check(settings.update_channel == 1 && conf_has("update_channel=1"), "Beta channel click is saved");
+        click_obj(find_btn(uc, "Check now"));
+        upd_wait_idle(5000);
+        check(upd_status == 1 && upd_has_newer && !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
+              "Beta channel includes pre-releases");
+        check(file_has("/tmp/pf/update/state", "published=2026-12-30T10:00:00Z") &&
+              file_has("/tmp/pf/update/state", "notes=Notes beta"),
+              "version date and notes survive in the state file");
+    } else if (probe_step == 4) {
+        /* Failed check stays retryable: last successful check is not replaced. */
+        const char *orig = getenv("VALEOS_UPDATE_FEED");
+        char saved[300];
+        snprintf(saved, sizeof(saved), "%s", orig ? orig : "");
+        long long before = upd_last_check;
+        setenv("VALEOS_UPDATE_FEED", "file:///tmp/pf/update/missing.json", 1);
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Check now"));
+        upd_wait_idle(4000);
+        check(upd_status == 2 && upd_error[0] && upd_last_check == before,
+              "failed check reports an error and keeps the retry window");
+        uc = wins[WIN_UPDATE].content;
+        check(find_label_contains(uc, "fehlgeschlagen") != NULL, "window shows the check error");
+        dump_ppm("out/probe_u4_error.ppm");
+        setenv("VALEOS_UPDATE_FEED", saved, 1);
+    } else if (probe_step == 5) {
+        /* Privacy switch: automatic check off -> no request, Check now works. */
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Auto: An"));
+        check(settings.update_check == 0 && conf_has("update_check=0"), "auto check switch is saved off");
+        upd_last_check = 0;
+        upd_has_newer = 0;
+        memset(&upd_latest, 0, sizeof(upd_latest));
+        upd_state_write();
+        update_auto_reset();
+        for (int i = 0; i < 90; i++) { pump(); usleep(20000); }
+        check(upd_last_check == 0 && upd_job == 0, "with auto off no automatic request is made");
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Check now"));
+        upd_wait_idle(5000);
+        check(upd_has_newer && !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
+              "Check now still works with auto check off");
+    } else if (probe_step == 6) {
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Download and install"));
+        check(upd_confirm == 1, "Download and install opens the confirmation");
+        check(find_label_contains(uc, "v0.2.0-beta.1") != NULL &&
+              find_label_contains(uc, "installieren?") != NULL,
+              "confirmation names version and size");
+        check(upd_job == 0, "confirmation does not start a download");
+        dump_ppm("out/probe_u5_confirm.ppm");
+        click_obj(find_btn(uc, "Abbrechen"));
+        check(upd_confirm == 0 && upd_job == 0 && !upd_staged_tag[0],
+              "Abbrechen cancels the confirmation");
+    } else if (probe_step == 7) {
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Download and install"));
+        click_obj(find_btn(uc, "Installieren"));
+        check(upd_job == 2 || upd_job == 3, "Installieren starts the download");
+        for (int i = 0; i < 100 && upd_job != 3; i++) { pump(); usleep(20000); }
+        for (int i = 0; i < 100 && upd_progress == 0; i++) { pump(); usleep(20000); }
+        pump();
+        check(upd_job == 3 && upd_progress > 0, "download reports progress");
+        dump_ppm("out/probe_u6_progress.ppm");
+        uc = wins[WIN_UPDATE].content;
+        lv_obj_t *cb = find_btn(uc, "Abbrechen");
+        if (cb) click_obj(cb);
+        usleep(60000); pump();
+        check(upd_job == 0 && upd_status == 2 && strstr(upd_error, "abgebrochen") != NULL,
+              "Abbrechen stops the running download");
+        check(!file_exists("/tmp/pf/update/data/v0.2.0-beta.1/valeos-0.2.0-beta.1-update.tar.gz"),
+              "cancel leaves no staged file behind");
+        check(!upd_staged_tag[0], "cancel does not stage anything");
+        dump_ppm("out/probe_u7_cancel.ppm");
+    } else if (probe_step == 8) {
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Check now"));
+        upd_wait_idle(5000);
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Download and install"));
+        click_obj(find_btn(uc, "Installieren"));
+        upd_wait_idle(15000);
+        usleep(60000); pump();
+        check(upd_job == 0 && !strcmp(upd_staged_tag, "v0.2.0-beta.1"),
+              "download finishes and stages the release");
+        check(upd_verified == 1 && upd_expected_sha[0] && !strcmp(upd_staged_sha, upd_expected_sha),
+              "SHA-256 from the release asset is checked");
+        check(file_exists(upd_staged_path), "staged update file exists");
+        char hx[65] = "";
+        check(ui_sha256_file(upd_staged_path, hx) == 0 && !strcmp(hx, upd_staged_sha),
+              "staged file hash matches the verified hash");
+        check(file_has("/tmp/pf/update/data/stage.conf", "version=v0.2.0-beta.1") &&
+              file_has("/tmp/pf/update/data/stage.conf", "running=0.1.0-beta.14") &&
+              file_has("/tmp/pf/update/data/stage.conf", "verified=1"),
+              "stage.conf records version, running fallback and verification");
+        uc = wins[WIN_UPDATE].content;
+        check(find_btn(uc, "Jetzt neu starten") != NULL, "staged update offers a restart");
+        dump_ppm("out/probe_u8_staged.ppm");
+    } else if (probe_step == 9) {
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Jetzt neu starten"));
+        check(upd_restart_confirm == 1, "restart asks for confirmation");
+        dump_ppm("out/probe_u9_restart.ppm");
+        click_obj(find_btn(uc, "Neu starten"));
+        check(upd_reboot_requested == 1 && !upd_restart_confirm,
+              "restart confirmation records the request (no real reboot in the harness)");
+    } else if (probe_step == 10) {
+        /* Checksum mismatch: download is discarded, staged update untouched. */
+        const char *orig = getenv("VALEOS_UPDATE_FEED");
+        char saved[300];
+        snprintf(saved, sizeof(saved), "%s", orig ? orig : "");
+        char badurl[340];
+        snprintf(badurl, sizeof(badurl), "%s", saved);
+        char *rf = strstr(badurl, "/releases.json");
+        if (rf) snprintf(rf, sizeof(badurl) - (size_t)(rf - badurl), "/bad.json");
+        setenv("VALEOS_UPDATE_FEED", badurl, 1);
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Check now"));
+        upd_wait_idle(5000);
+        check(upd_has_newer && !strcmp(upd_latest.tag, "v0.2.0-beta.2"),
+              "bad-checksum feed offers a newer release");
+        uc = wins[WIN_UPDATE].content;
+        click_obj(find_btn(uc, "Download and install"));
+        click_obj(find_btn(uc, "Installieren"));
+        upd_wait_idle(12000);
+        usleep(60000); pump();
+        check(upd_job == 0 && upd_status == 2 && strstr(upd_error, "Pruefsumme") != NULL,
+              "checksum mismatch is rejected");
+        check(!strcmp(upd_staged_tag, "v0.2.0-beta.1") &&
+              !file_exists("/tmp/pf/update/data/v0.2.0-beta.2/valeos-0.2.0-beta.2-update.tar.gz"),
+              "rejected download is removed and old staged release stays");
+        uc = wins[WIN_UPDATE].content;
+        check(find_label_contains(uc, "Pruefsumme") != NULL, "window shows the checksum error");
+        dump_ppm("out/probe_u10_checksum_fail.ppm");
+        setenv("VALEOS_UPDATE_FEED", saved, 1);
+    } else if (probe_step == 11) {
+        /* Updates reachable from Settings. */
+        open_app(APP_SETTINGS);
+        pump();
+        wait_ms(40);
+        pump();
+        lv_obj_t *sc = wins[WIN_SETTINGS].content;
+        lv_obj_update_layout(sc);
+        check(find_btn(sc, "Updates") != NULL, "Settings has an Updates button");
+        click_obj(find_btn(sc, "Updates"));
+        check(wm.w[WIN_UPDATE].exists && wm.active == WIN_UPDATE, "Settings Updates button opens Updates");
+    } else if (probe_step == 12) {
+        /* Installer privacy page: all four switches, saved in settings.conf. */
+        if (!wm.w[WIN_INSTALL].exists) create_window(WIN_INSTALL);
+        install_page = IPAGE_PRIVACY;
+        focus_window(WIN_INSTALL);
+        render_window(WIN_INSTALL);
+        pump();
+        lv_obj_t *ic = wins[WIN_INSTALL].content;
+        lv_obj_update_layout(ic);
+        check(find_btn(ic, "Update-Pruefung: Aus") != NULL &&
+              find_btn(ic, "Telemetrie/Absturz: Aus") != NULL &&
+              find_btn(ic, "Netzwerk-/Zeitdienste: An") != NULL &&
+              find_btn(ic, "App-Store: Aus") != NULL,
+              "privacy page lists all four contacts with current switches");
+        dump_ppm("out/probe_u11_privacy.ppm");
+        click_obj(find_btn(ic, "Update-Pruefung: Aus"));
+        pump(); lv_obj_update_layout(ic);
+        check(settings.update_check == 1 && conf_has("update_check=1"), "privacy page turns update check on");
+        click_obj(find_btn(ic, "Telemetrie/Absturz: Aus"));
+        pump(); lv_obj_update_layout(ic);
+        check(settings.telemetry == 1 && conf_has("telemetry=1"), "privacy page turns telemetry on");
+        click_obj(find_btn(ic, "Netzwerk-/Zeitdienste: An"));
+        pump(); lv_obj_update_layout(ic);
+        check(settings.net_services == 0 && conf_has("net_services=0"), "privacy page turns network/time services off");
+        click_obj(find_btn(ic, "App-Store: Aus"));
+        pump(); lv_obj_update_layout(ic);
+        check(settings.store_online == 1 && conf_has("store_online=1"), "privacy page turns App-Store on");
+        dump_ppm("out/probe_u12_privacy_changed.ppm");
+    } else {
+        finish();
+        return;
+    }
+    probe_step++;
+    next_at = now_s() + 0.16;
+}
+
+
 static void bench_progress_hook(int done, int total) { (void)done; (void)total; }
 
 static void bench_hook(void) {
@@ -1128,6 +1384,7 @@ static void bench_hook(void) {
     else if (probe_mode == 3) run3();
     else if (probe_mode == 4) run4();
     else if (probe_mode == 5) run5();
+    else if (probe_mode == 6) run6();
     else run1();
 }
 
@@ -1179,6 +1436,6 @@ int __real_poll(struct pollfd *fds, nfds_t nfds, int timeout);
 int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout) { return __real_poll(fds, nfds, timeout); }
 
 int main(int argc, char **argv) {
-    if (argc > 1 && argv[1][0] >= '2' && argv[1][0] <= '5') probe_mode = argv[1][0] - '0';
+    if (argc > 1 && argv[1][0] >= '2' && argv[1][0] <= '6') probe_mode = argv[1][0] - '0';
     return valeos_main(argc, argv);
 }

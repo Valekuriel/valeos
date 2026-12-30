@@ -3,7 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #include "ui_logic.h"
+#include "ui_update.h"
 
 static int failures = 0;
 #define CHECK(cond) do { if (!(cond)) { \
@@ -133,7 +135,8 @@ int main(void) {
     CHECK(!strcmp(sfmt, "theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\ntaskbar_top=0\n"
                        "taskbar_size=1\nnotify_allowed=1\n"
                        "show_seconds=0\nsound=1\nvolume=60\nmuted=0\nnet_on=1\n"
-                       "timeout_min=0\nlang=0\nuser=valeos\n"));
+                       "timeout_min=0\nlang=0\nuser=valeos\n"
+                       "update_check=1\nupdate_channel=1\nnet_services=1\ntelemetry=0\nstore_online=0\n"));
     /* 0.5.1 keys survive a write/read round trip. */
     CHECK(ui_settings_parse("taskbar_top=1\nshow_seconds=1\nsound=0\nvolume=85\n"
                             "timeout_min=5\nlang=1\nuser=Valekuriel\n", &st) == 0);
@@ -663,6 +666,7 @@ int main(void) {
 #include "test_ui_logic_061.inc"
 #include "test_ui_logic_062.inc"
 #include "test_ui_logic_063.inc"
+#include "test_ui_logic_064.inc"
     printf("UI logic tests: OK\n");
     return 0;
 }

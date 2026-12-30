@@ -680,6 +680,16 @@ Kalender und Vorschau); die Startphase liegt wie oben. Die neuen Harness-Laeufe
 3 bis 5 (Dateien, Einstellungen, Start/Kontext/Taskleiste) sind reine Tests
 und nicht Teil der Messung.
 
+Nachtrag zur Runde Updates (0.1.0-beta.14): Die automatische Update-Pruefung
+legt nur einen einmaligen Timer bis zur naechsten faelligen Pruefung an (24 h
+nach Erfolg, 10 min nach Fehler); sie zeichnet im Leerlauf nichts neu. Im
+Host-Benchmark (`VALEOS_BENCH`) wird der Timer ohne Test-Feed nicht angelegt,
+damit die Messung nicht ins Netz greift. Der Host-Benchmark
+(`tests/bench_host.sh`, Animation aus) blieb im Leerlauf bei 0 Flushes und
+0 Pixeln in allen Drei-Fenster-Phasen; RSS stieg leicht durch den neuen
+Fensterplatz (rund 7,62 MB statt 7,61 MB). Der Update-Lauf 6 des Maus-Harness
+nutzt einen lokalen HTTP-Server und ist reiner Test, nicht Teil der Messung.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter

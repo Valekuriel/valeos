@@ -577,6 +577,32 @@ bis `out/probe_f14_trash_empty.png`, `out/probe_s1_look.png` bis
 `out/probe_s12_quick.png`, `out/probe_mm1_start_menu.png` bis
 `out/probe_mm8_network_ctx.png`.
 
+Erweiterung Runde 7 (Updates, 0.1.0-beta.14): Lauf 6 des Maus-Harness prueft
+das Fenster `Updates` und die Datenschutzseite des Installers. Als Testfeed
+dient `tests/update_feed_server.py` auf 127.0.0.1 (kein Internet): er liefert
+eine GitHub-aehnliche Release-Liste mit Beta-, Stable-, Entwurfs- und alten
+Eintraegen, ein langsames Beta-Asset (fuer Fortschritt und Abbruch), ein
+Stable-Asset und einen Feed mit falscher Pruefsumme. Der Lauf setzt
+`VALEOS_UPDATE_FEED`, `VALEOS_UPDATE_STATE` und `VALEOS_UPDATE_DIR` auf
+Testpfade (ohne diese Variablen gilt GitHub bzw. `/var/lib/valeos`). Geprueft
+werden: automatische Pruefung kurz nach dem Start, Kanal Stable/Beta,
+Speichern der Wahl, Fehlerfall ohne Tagesmarke, Abschalten der Automatik ohne
+Anfrage, `Check now` von Hand, Rueckfrage mit Version und Groesse, Fortschritt,
+Abbruch, SHA-256-Pruefung, Bereitstellung mit Rueckfall, Neustartdialog ohne
+echten Neustart im Testmodus, falsche Pruefsumme, Updates-Knopf in den
+Einstellungen sowie alle vier Schalter der Datenschutzseite mit Pruefung in
+`/tmp/valeos-settings.conf`. Die Unit-Tests pruefen Semver, Kanal-Logik,
+Feed-Auswertung, Notizen-Kuerzung, Tagesintervall und SHA-256
+(`tests/test_ui_logic_064.inc`). Sichtpruefungen: `out/probe_u1_notify.png`
+bis `out/probe_u12_privacy_changed.png`. Insgesamt 254 Maus-Pruefungen.
+
+Hinweis zum Wechsel auf eine neue Version: Diese Stufe laedt das Release-Asset,
+prueft die Pruefsumme und legt es mit `stage.conf` und dem laufenden Stand als
+Rueckfall unter `/var/lib/valeos/updates/<tag>/` ab; `Jetzt neu starten` ist
+vorbereitet. Ein vollstaendiger A/B-Wechsel des laufenden Systems (Kernel,
+Initramfs, Root-Dateisystem) braucht weiter einen ISO-Neubau und ist nicht
+Teil dieser Runde.
+
 ## Was nicht geprüft ist
 
 - LUKS: ValeOS hat keine LUKS-Verschlüsselung (`docs/ARCHITECTURE.md`:

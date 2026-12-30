@@ -387,6 +387,11 @@ void ui_settings_default(UiSettings *s) {
     s->net_on = 1;
     s->timeout_min = 0;
     s->lang = 0;
+    s->update_check = 1;
+    s->update_channel = 1;
+    s->net_services = 1;
+    s->telemetry = 0;
+    s->store_online = 0;
     snprintf(s->user, sizeof(s->user), "valeos");
 }
 
@@ -474,6 +479,11 @@ int ui_settings_parse(const char *text, UiSettings *s) {
         else if (sscanf(line, "timeout_min=%d", &v) == 1 && (v == 0 || v == 1 || v == 5 || v == 15))
             s->timeout_min = v;
         else if (sscanf(line, "lang=%d", &v) == 1) s->lang = v ? 1 : 0;
+        else if (sscanf(line, "update_check=%d", &v) == 1) s->update_check = v ? 1 : 0;
+        else if (sscanf(line, "update_channel=%d", &v) == 1) s->update_channel = v ? 1 : 0;
+        else if (sscanf(line, "net_services=%d", &v) == 1) s->net_services = v ? 1 : 0;
+        else if (sscanf(line, "telemetry=%d", &v) == 1) s->telemetry = v ? 1 : 0;
+        else if (sscanf(line, "store_online=%d", &v) == 1) s->store_online = v ? 1 : 0;
         else if (!strncmp(line, "user=", 5)) copy_user(s->user, sizeof(s->user), line + 5);
         if (!eol) break;
         p = eol + 1;
@@ -493,10 +503,13 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     snprintf(out, out_size,
              "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n"
              "taskbar_top=%d\ntaskbar_size=%d\nnotify_allowed=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
-             "muted=%d\nnet_on=%d\ntimeout_min=%d\nlang=%d\nuser=%s\n",
+             "muted=%d\nnet_on=%d\ntimeout_min=%d\nlang=%d\nuser=%s\n"
+             "update_check=%d\nupdate_channel=%d\nnet_services=%d\ntelemetry=%d\nstore_online=%d\n",
              theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu,
              s->taskbar_top ? 1 : 0, tsz, s->notify_allowed ? 1 : 0, s->show_seconds ? 1 : 0,
-             s->sound ? 1 : 0, vol, s->muted ? 1 : 0, s->net_on ? 1 : 0, tmo, s->lang ? 1 : 0, user);
+             s->sound ? 1 : 0, vol, s->muted ? 1 : 0, s->net_on ? 1 : 0, tmo, s->lang ? 1 : 0, user,
+             s->update_check ? 1 : 0, s->update_channel ? 1 : 0, s->net_services ? 1 : 0,
+             s->telemetry ? 1 : 0, s->store_online ? 1 : 0);
 }
 
 int ui_fmt_clock_ex(int hour, int minute, int second, int use12h, int with_seconds,
