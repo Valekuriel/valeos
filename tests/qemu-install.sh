@@ -5,6 +5,12 @@
 # installed system without the ISO.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
+QEMU_ACCEL="${QEMU_ACCEL:-tcg,thread=multi}"
+OVMF_DIR="${OVMF_DIR:-/usr/share/OVMF}"
+QEMU_L="${QEMU_L:-}"
+QEMU_EXTRA=()
+[ -n "$QEMU_L" ] && QEMU_EXTRA=(-L "$QEMU_L")
 cd "$ROOT"
 MODE="${1:-bios}"
 V=$(tr -d '\n' < VERSION)
@@ -23,8 +29,8 @@ else
 fi
 FWARGS=()
 if [ "$MODE" = uefi ]; then
-  cp /usr/share/OVMF/OVMF_VARS_4M.fd "$D/OVMF_VARS.fd" 2>/dev/null || cp /usr/share/OVMF/OVMF_VARS.fd "$D/OVMF_VARS.fd"
-  FW=/usr/share/OVMF/OVMF_CODE_4M.fd; [ -f "$FW" ] || FW=/usr/share/OVMF/OVMF_CODE.fd
+  cp $OVMF_DIR/OVMF_VARS_4M.fd "$D/OVMF_VARS.fd" 2>/dev/null || cp $OVMF_DIR/OVMF_VARS.fd "$D/OVMF_VARS.fd"
+  FW="$OVMF_DIR/OVMF_CODE_4M.fd"; [ -f "$FW" ] || FW="$OVMF_DIR/OVMF_CODE.fd"
   FWARGS=(-drive "if=pflash,format=raw,readonly=on,file=$FW" -drive "if=pflash,format=raw,file=$D/OVMF_VARS.fd")
 fi
 DISP=(-vga none -device VGA,id=vga0)
@@ -41,7 +47,7 @@ start_vm() {
   # though the shell renders, so the test saw a frozen screen and reported
   # lost clicks. bochs-display has no legacy VGA surface; QEMU dumps the
   # current linear framebuffer.
-  qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  "$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {
