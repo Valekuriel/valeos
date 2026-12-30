@@ -540,7 +540,8 @@ static void upd_finish_check(int rc) {
         upd_has_newer = pick;
         if (pick) {
             upd_latest = rel;
-            for (int i = 0; i < UI_UPD_MAX_PKGS; i++) upd_pkg_sel[i] = (i < rel.npkgs) ? 1 : 0;
+            for (int i = 0; i < UI_UPD_MAX_PKGS; i++)
+                upd_pkg_sel[i] = (i < rel.npkgs && !ui_pkg_type_restart(rel.pkgs[i].type)) ? 1 : 0;
             upd_log("found tag=%s channel=%d asset=%s size=%lld sha=%d pkgs=%d", rel.tag,
                     settings.update_channel, rel.asset_name, rel.asset_size, rel.has_sha, rel.npkgs);
             const char *short_tag = rel.tag;
@@ -831,7 +832,8 @@ static void update_init(void) {
     upd_boot_refresh();
     int pk_done = ui_pkg_mark_started(upd_data_dir);
     if (pk_done) upd_log("packages marked active after start count=%d", pk_done);
-    for (int i = 0; i < UI_UPD_MAX_PKGS; i++) upd_pkg_sel[i] = i < upd_latest.npkgs ? 1 : 0;
+    for (int i = 0; i < UI_UPD_MAX_PKGS; i++)
+        upd_pkg_sel[i] = (i < upd_latest.npkgs && !ui_pkg_type_restart(upd_latest.pkgs[i].type)) ? 1 : 0;
     update_auto_reset();
     if (upd_last_check > 0)
         upd_log("state loaded last_check=%lld newer=%d tag=%s", upd_last_check, upd_has_newer, upd_latest.tag);
@@ -1122,12 +1124,15 @@ static void update_page(lv_obj_t *c) {
     }
     int have_pkgs = upd_has_newer && upd_latest.npkgs > 0;
     int any_pkg_sel = 0;
+    int has_system_pkg = 0;
     if (have_pkgs) {
-        make_label(sc, L("Update-Pakete (einzeln waehlbar):", "Update packages (select individually):"),
+        make_label(sc, L("Update-Pakete (Klick auf eine Zeile waehlt ab oder aus):",
+                         "Update packages (click a row to select or deselect):"),
                    24, y, w, 0, C_MUTED, &valeos_font_14);
         y += 24;
         for (int i = 0; i < upd_latest.npkgs && i < UI_UPD_MAX_PKGS; i++) {
             UiPkgAsset *pa = &upd_latest.pkgs[i];
+            if (ui_pkg_type_restart(pa->type)) has_system_pkg = 1;
             char hs[48] = "?";
             if (pa->size > 0) {
                 char num[32];
@@ -1143,6 +1148,12 @@ static void update_page(lv_obj_t *c) {
             make_btn(sc, row, 24, y, w < 680 ? w : 680, 36, upd_pkg_sel[i] ? 1 : 0,
                      update_pkg_toggle_cb, (void *)(intptr_t)i);
             y += 42;
+        }
+        if (has_system_pkg) {
+            make_label(sc, L("Hinweis: Scheitert der Start nach dem Neustart, faellt ValeOS automatisch auf die alte Version zurueck.\nDie gesicherten Dateien werden wiederhergestellt.",
+                             "Note: If the start after reboot fails, ValeOS automatically falls back to the old version.\nThe backed-up files are restored."),
+                       24, y, w, 42, C_AMBER, &valeos_font_14);
+            y += 48;
         }
         y += 6;
     }
@@ -1196,7 +1207,19 @@ static void update_page(lv_obj_t *c) {
                      upd_latest.asset_name[0] ? upd_latest.asset_name : "update", L("installieren?", "install?"));
         }
         make_label(sc, q, 24, y, w, 44, C_TEXT, &valeos_font_16);
-        y += 48;
+        y += 44;
+        if (have_pkgs) {
+            int rs_sel = 0;
+            for (int i = 0; i < upd_latest.npkgs; i++)
+                if (upd_pkg_sel[i] && ui_pkg_type_restart(upd_latest.pkgs[i].type)) rs_sel = 1;
+            if (rs_sel) {
+                make_label(sc, L("Nach dem Neustart: Scheitert der Start, faellt ValeOS automatisch zurueck.",
+                                 "After reboot: if the start fails, ValeOS falls back automatically."),
+                           24, y, w, 40, C_AMBER, &valeos_font_14);
+                y += 42;
+            }
+        }
+        y += 4;
         make_btn(sc, L("Installieren", "Install"), 24, y, 160, 42, 1, update_confirm_yes_cb, NULL);
         make_btn(sc, L("Abbrechen", "Cancel"), 196, y, 140, 42, 0, update_confirm_no_cb, NULL);
         y += 56;

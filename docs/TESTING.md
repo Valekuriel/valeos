@@ -681,3 +681,23 @@ Erweiterung Runde 8 (echter GitHub-Test und Boot-Wechsel, 0.1.0-beta.14):
   `out/probe_p9_canceled.ppm`.
 - **Nicht automatisiert:** der komplette Release-Lauf in GitHub Actions und
   ein echter Neustart mit Systempaket in QEMU (Boot-Slot-Integration offen).
+
+
+## Runde 10 (0.1.0-beta.14): Boot-Wechsel fuer das Systempaket
+
+- **Unit-Test** `tests/test_ui_logic_067.inc`: Systempaket anlegen,
+  Pending-Slot mit Kernel/Initramfs und GRUB-Update/Rueckfall pruefen,
+  fehlender Marker fuehrt zu `rolled_back` und stellt Kernel, Initramfs und
+  Dateien wieder her, Marker + erfolgreicher Start setzt Paket auf `aktiv`
+  und committet den Slot (`previous` = alte Version).
+- **Harness Modus 9** (im Skript `tests/test_mouse_host.sh`): zusaetzlich
+  Boot-Testordner `/tmp/pf/pkg/update/boot` und GRUB-Fragment.
+  Faelle: Systempaket installieren (Pending-Slot, Slot-Kernel/Initramfs,
+  GRUB-Eintraege Update/Rueckfall, kein Marker), Start ohne Marker -> Slot
+  verworfen + Dateien wiederhergestellt + `rolled_back`, security+qol+system
+  zusammen -> nur `system` `Neustart noetig`, Start mit Marker -> `active`
+  und naechster Start committet Slot. Screenshots `out/probe_p1_list.ppm` bis
+  `out/probe_p11_canceled.ppm`, u. a. `probe_p7_combined.ppm` und
+  `probe_p8_boot_ok.ppm`.
+- **Nicht automatisiert:** echter Neustart in QEMU/BIOS/UEFI und der
+  Release-Workflow-Lauf in GitHub Actions.

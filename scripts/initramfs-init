@@ -54,7 +54,7 @@ if [ -n "$ROOT_UUID" ]; then
   case " $CMDLINE " in *" valeos.fallback=1 "*) FB="--fallback" ;; esac
   BSEL=""
   if [ -x /bin/valeos-boot ]; then
-    BOUT=$(VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" /bin/valeos-boot begin $FB 2>/dev/null || true)
+    BOUT=$(VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" VALEOS_SYSROOT=/newroot VALEOS_UPDATE_DIR=/newroot/var/lib/valeos/updates /bin/valeos-boot begin $FB 2>/dev/null || true)
     echo "valeos-init: boot slot: $(printf '%s' "$BOUT" | tr '\n' ' ')"
     BSEL=$(printf '%s\n' "$BOUT" | sed -n 's/^BOOT_SLOT=//p' | tail -n 1)
   fi
@@ -75,7 +75,7 @@ if [ -n "$ROOT_UUID" ]; then
     else
       echo "valeos-init: WARN slot mount failed, using base root"
       mount --move /base /newroot 2>/dev/null || true
-      VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" /bin/valeos-boot rollback 2>/dev/null || true
+      VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" VALEOS_SYSROOT=/newroot VALEOS_UPDATE_DIR=/newroot/var/lib/valeos/updates /bin/valeos-boot rollback 2>/dev/null || true
     fi
   fi
   mkdir -p /newroot/dev /newroot/proc /newroot/sys

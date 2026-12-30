@@ -4,6 +4,7 @@
  * /home, /etc/valeos and /var/lib/valeos are never part of a package. */
 #include "ui_pkg.h"
 #include "ui_update.h"
+#include "ui_boot.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -486,6 +487,30 @@ int ui_pkg_install(const char *archive, const char *expected_sha,
         rm_rf(tmp);
         return -1;
     }
+    /* System package: create the pending boot slot and GRUB entries from the
+     * extracted kernel/initramfs. No start marker is set here; the shell
+     * writes it after a successful start, otherwise the next boot rolls back. */
+    if (m.restart) {
+        char bdir[420], bgrub[440], broot[160], berr[200] = "";
+        ui_boot_dir_default(bdir, sizeof(bdir));
+        ui_boot_grub_path(bdir, bgrub, sizeof(bgrub));
+        ui_boot_root_default(broot, sizeof(broot));
+        char kfile[900], ifile[900];
+        snprintf(kfile, sizeof(kfile), "%s/boot/vmlinuz-lts", sysroot ? sysroot : "");
+        snprintf(ifile, sizeof(ifile), "%s/boot/initramfs.img", sysroot ? sysroot : "");
+        const char *btag = (expected_version && expected_version[0]) ? expected_version : m.version;
+        if (ui_boot_activate_pkg(bdir, bgrub, btag, kfile, ifile, running, broot,
+                                 berr, sizeof(berr)) < 0) {
+            UiPkgInstalled tmpi;
+            memset(&tmpi, 0, sizeof(tmpi));
+            copy_str(tmpi.backup, sizeof(tmpi.backup), backup);
+            restore_package(&tmpi, sysroot, NULL, 0);
+            rm_rf(backup);
+            rm_rf(tmp);
+            set_err(err, errn, berr[0] ? berr : "Boot-Slot nicht anlegbar.");
+            return -1;
+        }
+    }
     UiPkgInstalled list[UI_PKG_MAX];
     int n = ui_pkg_state_load(updates_dir, list, UI_PKG_MAX);
     int found = -1;
@@ -526,6 +551,18 @@ int ui_pkg_mark_started(const char *updates_dir) {
     }
     if (changed) state_save(updates_dir, list, n);
     return changed;
+}
+
+int ui_pkg_boot_begin(const char *boot_dir, const char *grub_path,
+                      const char *updates_dir, const char *sysroot,
+                      const char *running, int fallback_request,
+                      UiBootState *st, char *selected, size_t seln) {
+    int rc = ui_boot_begin(boot_dir, grub_path, running, fallback_request, st, selected, seln);
+    if (rc == UI_BOOT_ROLLED_BACK) {
+        char rolled[UI_PKG_TYPE_LEN] = "";
+        ui_pkg_failed_start(updates_dir, sysroot, rolled, sizeof(rolled));
+    }
+    return rc;
 }
 
 int ui_pkg_failed_start(const char *updates_dir, const char *sysroot,

@@ -952,3 +952,24 @@ dieses Releases (`valeos-0.1.0-beta.11-amd64.iso` und `.sha256`), dazu
 - **Offen.** Boot-Wechsel fuer das Systempaket (GRUB/Initramfs-Slot) und
   echter Neustart-Test in QEMU haengen noch an der Boot-Integration; der
   Release-Bau wurde nicht in Actions ausgefuehrt.
+
+
+## Runde 10 (0.1.0-beta.14): Systempaket im Boot-Wechsel
+
+- **Pending-Slot:** Das Systempaket legt nach dem Entpacken einen
+  Boot-Slot mit Kernel und Initramfs an, schreibt `boot.conf` und erzeugt
+  GRUB-Eintraege fuer Update und Rueckfall. Der Start-Marker wird erst nach
+  erfolgreichem Start gesetzt.
+- **Automatischer Rueckfall:** Fehlt der Marker beim naechsten Start,
+  verwirft `ui_boot_begin` den Slot und `ui_pkg_boot_begin` stellt die
+  gesicherten Dateien wieder her; das Paket wird `rolled_back`.
+  Erfolgreicher Start setzt das Paket auf `aktiv` und committet den Slot.
+- **Updater:** Systempakete sind nicht vorausgewaehlt; Liste und
+  Bestaetigung zeigen Art, Groesse, Neustart-Hinweis und die Meldung, dass
+  ein fehlgeschlagener Start automatisch zurueckfaellt.
+- **Release-Workflow:** neuer Pruefschritt vor dem Release (ISO + fuenf
+  `.vpkg` + `.sha256`, Pruefsummen, Manifeste, Systempaket-Inhalt,
+  Pfadschutz); Upload unveraendert an das Release. Nicht ausgeloest.
+- **Tests:** `test_ui_logic_067.inc` und Harness Modus 9 mit Boot-Testordner
+  (erfolgreicher Start mit Marker, fehlender Marker mit Rollback,
+  gemeinsame Installation security+qol+system). Kein QEMU/ISO-/Actions-Lauf.

@@ -1634,11 +1634,24 @@ static int ui_click_contains(lv_obj_t *uc, const char *needle) {
     return 1;
 }
 
+static int count_state_token(const char *path, const char *tok) {
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[1024];
+    int n = 0;
+    while (fgets(line, sizeof(line), f)) if (strstr(line, tok)) n++;
+    fclose(f);
+    return n;
+}
+
 static void run9(void) {
     lv_obj_t *uc = wins[WIN_UPDATE].content;
     const char *statef = "/tmp/pf/pkg/update/state";
     const char *pkgstate = "/tmp/pf/pkg/update/data/packages.conf";
     const char *root = "/tmp/pf/pkg/root";
+    const char *bootdir = "/tmp/pf/pkg/update/boot";
+    const char *grub = "/tmp/pf/pkg/update/grub-valeos.cfg";
+    const char *updates = "/tmp/pf/pkg/update/data";
     char path[512];
     if (probe_step == 0) {
         for (int i = 0; i < 400 && upd_last_check == 0; i++) {
@@ -1654,12 +1667,12 @@ static void run9(void) {
         int types_ok = 1, sel_ok = 1, meta_ok = 1;
         for (int i = 0; i < 5 && i < upd_latest.npkgs; i++) {
             if (strcmp(upd_latest.pkgs[i].type, want[i]) != 0) types_ok = 0;
-            if (!upd_pkg_sel[i]) sel_ok = 0;
+            if (ui_pkg_type_restart(want[i]) ? upd_pkg_sel[i] != 0 : upd_pkg_sel[i] != 1) sel_ok = 0;
             if (upd_latest.pkgs[i].size <= 0 || !upd_latest.pkgs[i].has_sha ||
                 !upd_latest.pkgs[i].sha_url[0]) meta_ok = 0;
         }
         check(types_ok, "packages list security, performance, qol, driver, system");
-        check(sel_ok, "all packages are selected by default");
+        check(sel_ok, "live packages are preselected, system package is not");
         check(meta_ok, "each package carries size and SHA-256 asset");
         check(file_has(statef, "npkgs=5") && file_has(statef, "pkg0_type=security"),
               "package list is persisted in update state");
@@ -1671,18 +1684,23 @@ static void run9(void) {
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(wm.w[WIN_UPDATE].exists && wm.active == WIN_UPDATE, "Updates window opens for packages");
-        check(find_label_contains(uc, "Update-Pakete") != NULL, "window has a package section");
+        check(find_label_contains(uc, "Update-Pakete") != NULL &&
+              find_label_contains(uc, "Klick auf eine Zeile") != NULL,
+              "window has a clear package list with click hint");
         check(find_btn_contains(uc, "[x] security v0.2.0-beta.1") != NULL &&
               find_btn_contains(uc, "[x] performance v0.2.0-beta.1") != NULL &&
               find_btn_contains(uc, "[x] qol v0.2.0-beta.1") != NULL &&
               find_btn_contains(uc, "[x] driver v0.2.0-beta.1") != NULL &&
-              find_btn_contains(uc, "[x] system v0.2.0-beta.1") != NULL,
-              "window lists all five packages with version and selected state");
+              find_btn_contains(uc, "[ ] system v0.2.0-beta.1") != NULL,
+              "window lists all five packages with version; system is not preselected");
         check(find_btn_contains(uc, "qol v0.2.0-beta.1") != NULL &&
               find_label_contains(uc, "kein Neustart") != NULL,
               "live packages show no-restart hint");
         check(find_btn_contains(uc, "Neustart noetig") != NULL,
               "system package shows restart hint");
+        check(find_label_contains(uc, "automatisch") != NULL &&
+              find_label_contains(uc, "gesicherten Dateien") != NULL,
+              "window explains automatic fallback and file restore after failed start");
         check(find_btn(uc, "Pakete installieren") != NULL, "package install button is present");
         check(find_btn(uc, "Stable") != NULL && find_btn(uc, "Beta") != NULL,
               "channel buttons stay available");
@@ -1694,13 +1712,12 @@ static void run9(void) {
         uc = wins[WIN_UPDATE].content;
         ui_click_contains(uc, "[ ] security");
         check(upd_pkg_sel[0] == 1, "clicking again selects the package");
-        /* Keep only security and qol selected. */
+        /* Keep only security and qol selected; system stays deselected. */
         uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] performance");
         uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] driver");
-        uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] system");
         check(upd_pkg_sel[0] == 1 && upd_pkg_sel[1] == 0 && upd_pkg_sel[2] == 1 &&
               upd_pkg_sel[3] == 0 && upd_pkg_sel[4] == 0,
-              "individual selection keeps only security and qol");
+              "individual selection keeps only security and qol, system remains off");
         uc = wins[WIN_UPDATE].content;
         ui_click_contains(uc, "Pakete installieren");
         uc = wins[WIN_UPDATE].content;
@@ -1721,8 +1738,9 @@ static void run9(void) {
         check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
               file_has(pkgstate, "qol 0.2.0-beta.1 active 0 "),
               "state records security and qol as active");
-        check(file_has(pkgstate, "performance") == 0 && file_has(pkgstate, "system") == 0,
-              "unselected packages are not installed");
+        check(count_state_token(pkgstate, " pending ") == 0 &&
+              !file_has(pkgstate, "performance"),
+              "live-only install has no pending package and leaves others untouched");
         snprintf(path, sizeof(path), "%s/usr/lib/valeos/security-policy.conf", root);
         check(file_has(path, "ValeOS security baseline"), "security policy file is installed");
         snprintf(path, sizeof(path), "%s/usr/share/valeos/qol/tips.txt", root);
@@ -1757,8 +1775,9 @@ static void run9(void) {
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(upd_confirm == 1 && find_label_contains(uc, "1 Paket") != NULL &&
-              find_label_contains(uc, "Neustart noetig") != NULL,
-              "confirmation warns that system needs a restart");
+              find_label_contains(uc, "Neustart noetig") != NULL &&
+              find_label_contains(uc, "automatisch zurueck") != NULL,
+              "system confirmation warns of restart and automatic fallback");
         dump_ppm("out/probe_p4_confirm_restart.ppm");
     } else if (probe_step == 5) {
         uc = wins[WIN_UPDATE].content;
@@ -1776,6 +1795,21 @@ static void run9(void) {
         check(file_equals_text("/tmp/pf/pkg/update/data/rollback/system-0.2.0-beta.1/boot/vmlinuz-lts",
                                "harness-old-kernel"),
               "previous kernel is kept as fallback");
+        /* Pending boot slot, slot kernel/initramfs and GRUB Update/Rueckfall. */
+        check(boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "pending=v0.2.0-beta.1") &&
+              boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "active=0.1.0-beta.14") &&
+              !file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
+              "install creates a pending boot slot without a start marker");
+        check(file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/vmlinuz-lts", "old-kernel") &&
+              file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/initramfs.img", "old-initramfs"),
+              "slot holds kernel and initramfs from the system package");
+        check(boot_file_has(grub, "ValeOS v0.2.0-beta.1 (Update)") &&
+              boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Rueckfall)") &&
+              boot_file_has(grub, "/boot/valeos/slots/v0.2.0-beta.1/vmlinuz-lts") &&
+              boot_file_has(grub, "/boot/valeos/slots/v0.2.0-beta.1/initramfs.img") &&
+              boot_file_has(grub, "valeos.slot=v0.2.0-beta.1") &&
+              boot_file_has(grub, "valeos.fallback=1"),
+              "GRUB fragment has Update slot entry and Rueckfall entry");
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(find_label_contains(uc, "system 0.2.0-beta.1: Neustart noetig") != NULL,
@@ -1783,15 +1817,26 @@ static void run9(void) {
         check(find_btn(uc, "Jetzt neu starten") != NULL, "restart button is offered after system update");
         dump_ppm("out/probe_p5_pending.ppm");
     } else if (probe_step == 6) {
-        /* Simulate a failed start: pending system package rolls back. */
-        char rolled[16] = "";
-        int rr = ui_pkg_failed_start("/tmp/pf/pkg/update/data", root, rolled, sizeof(rolled));
+        /* Boot test folder: first start tries the slot, no marker follows. */
+        UiBootState bst;
+        char sel[UI_BOOT_MAX_TAG] = "";
+        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+                                   &bst, sel, sizeof(sel));
+        check(rc == UI_BOOT_TRYING && !strcmp(sel, "v0.2.0-beta.1") && bst.tries == 1,
+              "first boot without marker tries the pending system slot");
+        /* Second boot: still no start marker -> automatic rollback. */
+        sel[0] = 0;
+        rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+                               &bst, sel, sizeof(sel));
         upd_ui_refresh();
         pump();
         lv_obj_update_layout(wins[WIN_UPDATE].content);
-        check(rr == 1 && !strcmp(rolled, "system"), "failed start rolls back the pending system package");
+        check(rc == UI_BOOT_ROLLED_BACK && !sel[0] && !bst.pending[0] &&
+              !strcmp(bst.active, "0.1.0-beta.14") &&
+              !strcmp(bst.rolled_back, "v0.2.0-beta.1"),
+              "missing start marker discards the pending slot and keeps the old version active");
         check(file_has(pkgstate, "system 0.2.0-beta.1 rolled_back 1 "),
-              "state marks system as rolled back");
+              "state marks system as rolled back after failed start");
         snprintf(path, sizeof(path), "%s/boot/vmlinuz-lts", root);
         check(file_equals_text(path, "harness-old-kernel"), "old kernel restored after failed start");
         snprintf(path, sizeof(path), "%s/usr/bin/valeos-shell", root);
@@ -1804,14 +1849,98 @@ static void run9(void) {
         check(!file_exists(path), "files added by system package are removed on rollback");
         snprintf(path, sizeof(path), "%s/usr/share/valeos/qol/tips.txt", root);
         check(file_has(path, "ValeOS quality-of-life tips"), "active qol package stays untouched by rollback");
-        uc = wins[WIN_UPDATE].content;
         check(file_has(pkgstate, "qol 0.2.0-beta.1 active 0 ") &&
               file_has(pkgstate, "security 0.2.0-beta.1 active 0 "),
               "active packages keep status active");
+        uc = wins[WIN_UPDATE].content;
         check(find_label_contains(uc, "system 0.2.0-beta.1: Rueckfall") != NULL,
               "window shows rolled-back status");
+        check(boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Aktiv)"),
+              "GRUB fragment switches back to the old active version");
         dump_ppm("out/probe_p6_rollback.ppm");
     } else if (probe_step == 7) {
+        /* Combined install: security + qol + system; only system must need a restart. */
+        uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[ ] security");
+        uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[ ] qol");
+        check(upd_pkg_sel[0] == 1 && upd_pkg_sel[2] == 1 && upd_pkg_sel[4] == 1 &&
+              upd_pkg_sel[1] == 0 && upd_pkg_sel[3] == 0,
+              "combined selection has security, qol and system");
+        uc = wins[WIN_UPDATE].content;
+        ui_click_contains(uc, "Pakete installieren");
+        uc = wins[WIN_UPDATE].content;
+        lv_obj_update_layout(uc);
+        check(upd_confirm == 1 && find_label_contains(uc, "3 Pakete") != NULL &&
+              find_label_contains(uc, "Neustart noetig") != NULL &&
+              find_label_contains(uc, "automatisch zurueck") != NULL,
+              "combined confirmation shows one restart hint and fallback message");
+        ui_click_contains(uc, "Installieren");
+        upd_wait_idle(18000);
+        usleep(100000);
+        pump();
+        check(upd_job == 0 && upd_status == 1 && upd_error[0] == 0,
+              "combined security, qol and system install finishes");
+        check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
+              file_has(pkgstate, "qol 0.2.0-beta.1 active 0 ") &&
+              file_has(pkgstate, "system 0.2.0-beta.1 pending 1 "),
+              "combined install leaves only system pending");
+        check(count_state_token(pkgstate, " pending ") == 1,
+              "exactly one package reports restart needed");
+        check(boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "pending=v0.2.0-beta.1") &&
+              file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/vmlinuz-lts", "old-kernel") &&
+              !file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
+              "combined install creates pending slot and no start marker");
+        uc = wins[WIN_UPDATE].content;
+        lv_obj_update_layout(uc);
+        check(find_label_contains(uc, "security 0.2.0-beta.1: aktiv") != NULL &&
+              find_label_contains(uc, "qol 0.2.0-beta.1: aktiv") != NULL &&
+              find_label_contains(uc, "system 0.2.0-beta.1: Neustart noetig") != NULL,
+              "window shows active live packages and restart hint only for system");
+        dump_ppm("out/probe_p7_combined.ppm");
+    } else if (probe_step == 8) {
+        /* Boot test folder: real start sequence with marker and commit. */
+        UiBootState bst;
+        char sel[UI_BOOT_MAX_TAG] = "";
+        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+                                   &bst, sel, sizeof(sel));
+        check(rc == UI_BOOT_TRYING && !strcmp(sel, "v0.2.0-beta.1") && bst.tries == 1,
+              "start tries the pending system slot");
+        /* Simulate the new shell after successful start: marker + active state. */
+        check(ui_boot_mark_ok(bootdir, "v0.2.0-beta.1") == 1 &&
+              file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
+              "successful start writes the boot start marker");
+        check(ui_pkg_mark_started(updates) == 1 &&
+              file_has(pkgstate, "system 0.2.0-beta.1 active 1 "),
+              "start marker marks the system package active");
+        sel[0] = 0;
+        rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "v0.2.0-beta.1", 0,
+                               &bst, sel, sizeof(sel));
+        upd_ui_refresh();
+        pump();
+        lv_obj_update_layout(wins[WIN_UPDATE].content);
+        check(rc == UI_BOOT_COMMITTED && !strcmp(sel, "v0.2.0-beta.1") &&
+              !strcmp(bst.active, "v0.2.0-beta.1") &&
+              !strcmp(bst.previous, "0.1.0-beta.14") && !bst.pending[0],
+              "marked start commits the pending slot and keeps the old version as fallback");
+        check(!file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
+              "start marker is cleared after commit");
+        check(boot_file_has(grub, "ValeOS v0.2.0-beta.1 (Aktiv)") &&
+              boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Rueckfall)") &&
+              boot_file_has(grub, "valeos.slot=v0.2.0-beta.1") &&
+              boot_file_has(grub, "valeos.fallback=1"),
+              "GRUB fragment now lists the new active slot and old fallback");
+        check(file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/vmlinuz-lts", "old-kernel") &&
+              file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/initramfs.img", "old-initramfs"),
+              "committed slot keeps kernel and initramfs");
+        check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
+              file_has(pkgstate, "qol 0.2.0-beta.1 active 0 "),
+              "live packages stay active through the system boot");
+        uc = wins[WIN_UPDATE].content;
+        check(find_label_contains(uc, "system 0.2.0-beta.1: aktiv") != NULL &&
+              find_label_contains(uc, "security 0.2.0-beta.1: aktiv") != NULL &&
+              find_label_contains(uc, "qol 0.2.0-beta.1: aktiv") != NULL,
+              "window shows all packages active after successful start");
+        dump_ppm("out/probe_p8_boot_ok.ppm");
+    } else if (probe_step == 9) {
         /* Wrong checksum in package feed: reject and leave state untouched. */
         const char *orig = getenv("VALEOS_UPDATE_FEED");
         static char saved[400];
@@ -1837,7 +1966,7 @@ static void run9(void) {
         check(upd_job == 0 && upd_status == 2 && strstr(upd_error, "Pruefsumme") != NULL,
               "package with wrong checksum is rejected");
         check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
-              file_has(pkgstate, "system 0.2.0-beta.1 rolled_back 1 "),
+              file_has(pkgstate, "system 0.2.0-beta.1 active 1 "),
               "rejected package leaves installed state unchanged");
         snprintf(path, sizeof(path), "%s/usr/lib/valeos/security-policy.conf", root);
         check(file_has(path, "ValeOS security baseline"), "active security file stays after rejection");
@@ -1845,9 +1974,9 @@ static void run9(void) {
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(find_label_contains(uc, "Pruefsumme") != NULL, "window shows the package checksum error");
-        dump_ppm("out/probe_p7_checksum.ppm");
+        dump_ppm("out/probe_p9_checksum.ppm");
         setenv("VALEOS_UPDATE_FEED", saved, 1);
-    } else if (probe_step == 8) {
+    } else if (probe_step == 10) {
         /* Slow performance package: cancel mid-download. */
         uc = wins[WIN_UPDATE].content;
         ui_click_contains(uc, "Check now");
@@ -1855,10 +1984,9 @@ static void run9(void) {
         uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] security");
         uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] qol");
         uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] driver");
-        uc = wins[WIN_UPDATE].content; ui_click_contains(uc, "[x] system");
         check(upd_pkg_sel[1] == 1 && upd_pkg_sel[0] == 0 && upd_pkg_sel[2] == 0 &&
               upd_pkg_sel[3] == 0 && upd_pkg_sel[4] == 0,
-              "only performance package selected for slow download");
+              "only performance package selected for slow download (system stays off)");
         uc = wins[WIN_UPDATE].content;
         ui_click_contains(uc, "Pakete installieren");
         uc = wins[WIN_UPDATE].content;
@@ -1866,7 +1994,7 @@ static void run9(void) {
         for (int i = 0; i < 500 && upd_job != 3; i++) { pump(); usleep(20000); }
         check(upd_job == 3 && upd_pkg_mode == 1, "slow performance package download is running");
         for (int i = 0; i < 12; i++) { pump(); usleep(20000); }
-        dump_ppm("out/probe_p8_downloading.ppm");
+        dump_ppm("out/probe_p10_downloading.ppm");
         toast_close();
         pump();
         uc = wins[WIN_UPDATE].content;
@@ -1877,12 +2005,12 @@ static void run9(void) {
               "cancel stops the package installation");
         check(!file_has(pkgstate, "performance"), "canceled performance package is not recorded");
         snprintf(path, sizeof(path), "%s/usr/share/valeos/performance/profile.conf", root);
-        check(file_equals_text(path, "old profile"), "canceled package leaves files untouched");
+        check(file_has(path, "ValeOS performance profile"), "canceled package leaves files as before");
         check(!file_exists("/tmp/pf/pkg/update/data/package.part"), "cancel leaves no package part behind");
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(find_label_contains(uc, "abgebrochen") != NULL, "window reports the canceled installation");
-        dump_ppm("out/probe_p9_canceled.ppm");
+        dump_ppm("out/probe_p11_canceled.ppm");
     } else {
         finish();
         return;

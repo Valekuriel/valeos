@@ -53,6 +53,16 @@ int ui_boot_activate(const char *dir, const char *grub_path, const char *tag,
                      const char *running, const char *root,
                      char *err, size_t errn);
 
+/* Activate a system update package as pending boot slot: copy kernel and
+ * initramfs into <dir>/slots/<tag>/ (vmlinuz-lts, initramfs.img), keep the old
+ * active version as fallback, write boot.conf and the Update/Rueckfall GRUB
+ * entries. No start marker is written here; the shell writes it after a
+ * successful start. Returns 0 activated, 2 already pending, -1 error. */
+int ui_boot_activate_pkg(const char *dir, const char *grub_path, const char *tag,
+                         const char *kernel_file, const char *initramfs_file,
+                         const char *running, const char *root,
+                         char *err, size_t errn);
+
 /* Boot decision, called early by the initramfs. With a pending slot:
  *  - boot.ok equals pending: commit it (active=pending, previous=old active);
  *  - no boot.ok and tries == 0: start it once (tries=1);

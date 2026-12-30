@@ -51,11 +51,14 @@
         CHECK(td != NULL);
         if (td) {
             char cmd[4096];
-            char qol[256], qolsrc[256], root[256], updates[256];
+            char qol[256], qolsrc[256], root[256], updates[256], bootslot[300];
             snprintf(qol, sizeof(qol), "%s/qol.vpkg", td);
             snprintf(qolsrc, sizeof(qolsrc), "%s/qsrc", td);
             snprintf(root, sizeof(root), "%s/root", td);
             snprintf(updates, sizeof(updates), "%s/updates", td);
+            snprintf(bootslot, sizeof(bootslot), "%s/bootslot", td);
+            setenv("VALEOS_BOOT_DIR", bootslot, 1);
+            setenv("VALEOS_BOOT_GRUB", "", 1);
             snprintf(cmd, sizeof(cmd),
                      "mkdir -p %s/files/usr/share/valeos %s/usr/share/valeos %s/boot %s/updates && "
                      "printf 'new tips\\n' > %s/files/usr/share/valeos/tips.txt && "
@@ -151,10 +154,11 @@
             snprintf(cmd, sizeof(cmd),
                      "mkdir -p %s/files/boot %s/files/usr/bin && "
                      "printf 'newkernel\\n' > %s/files/boot/vmlinuz-lts && "
+                     "printf 'newinitrd\\n' > %s/files/boot/initramfs.img && "
                      "printf 'newtool\\n' > %s/files/usr/bin/newtool && "
-                     "printf 'format=1\\ntype=system\\nversion=0.2.0-beta.1\\nsize=19\\nrequires=0.1.0-beta.14\\nrestart=1\\nmigration=1\\nfiles=2\\n' > %s/manifest && "
+                     "printf 'format=1\\ntype=system\\nversion=0.2.0-beta.1\\nsize=29\\nrequires=0.1.0-beta.14\\nrestart=1\\nmigration=1\\nfiles=3\\n' > %s/manifest && "
                      "tar --zstd -cf %s -C %s manifest files",
-                     syssrc, syssrc, syssrc, syssrc, syssrc, sysp, syssrc);
+                     syssrc, syssrc, syssrc, syssrc, syssrc, syssrc, sysp, syssrc);
             CHECK(system(cmd) == 0);
             char syssha[65] = "";
             CHECK(ui_sha256_file(sysp, syssha) == 0);

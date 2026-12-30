@@ -90,3 +90,25 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Release-Bau: `tools/build-update-packages.sh` erzeugt alle fuenf Pakete;
   `tools/build-iso-alpine.sh` legt sie unter `out/packages/` ab, der
   Release-Job laedt ISO und Pakete hoch. Details in `docs/UPDATES.md`.
+
+
+## Systempaket und Boot-Slot (0.1.0-beta.14 Runde 10)
+
+- `ui_pkg_install` legt fuer `restart=1` nach dem Entpacken mit
+  `ui_boot_activate_pkg` den Pending-Slot `<boot>/slots/<tag>/` an (Kernel
+  und Initramfs aus dem Paket), schreibt `boot.conf` und die GRUB-Eintraege
+  Update (`valeos.slot=<tag>`, Slot-Kernel) und Rueckfall
+  (`valeos.fallback=1`). Kein Start-Marker beim Installieren.
+- `ui_boot_begin` akzeptiert Slots mit `rootfs.squashfs` oder
+  Kernel+Initramfs. Erster Start setzt `tries=1`; `ui_boot_mark_ok` schreibt
+  nach erfolgreichem Start `boot.ok` (Tag-Vergleich mit/ohne `v` tolerant)
+  und `update_init` setzt `pending`-Pakete auf `active`. Naechster Start
+  committet den Slot (`active=pending`, `previous` alt).
+- Fehlt der Marker, verwirft `ui_boot_begin` den Pending-Slot; der neue
+  Wrapper `ui_pkg_boot_begin` (in `ui_pkg_boot_begin`, verwendet von
+  `valeos-boot begin` in der Initramfs) stellt die Sicherungen der
+  `pending`-Pakete wieder her und setzt sie auf `rolled_back`.
+- Updater: Systempakete sind nie vorausgewaehlt; Liste und Bestaetigung
+  nennen den automatischen Rueckfall.
+- Workflow `.github/workflows/iso.yml`: baut ISO und Pakete, prueft im Lauf
+  Existenz, SHA-256 und Manifeste und haengt alles an das Release.

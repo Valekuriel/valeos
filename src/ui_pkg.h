@@ -6,6 +6,7 @@
 #define VALEOS_UI_PKG_H
 
 #include <stddef.h>
+#include "ui_boot.h"
 
 #define UI_PKG_MAX 16
 #define UI_PKG_MIGRATION 1
@@ -63,5 +64,14 @@ int ui_pkg_mark_started(const char *updates_dir);
  * added and mark them rolled_back. Returns count rolled back. */
 int ui_pkg_failed_start(const char *updates_dir, const char *sysroot,
                         char *rolled_type, size_t n);
+
+/* Boot hook used by the initramfs helper (valeos-boot begin): run the normal
+ * ui_boot_begin decision and, when a pending update is rolled back (missing
+ * start marker, corrupt slot or GRUB fallback), restore the backed-up files
+ * of pending system packages and mark them rolled_back. Returns UI_BOOT_*. */
+int ui_pkg_boot_begin(const char *boot_dir, const char *grub_path,
+                      const char *updates_dir, const char *sysroot,
+                      const char *running, int fallback_request,
+                      UiBootState *st, char *selected, size_t seln);
 
 #endif

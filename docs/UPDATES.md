@@ -98,13 +98,26 @@ Fenster.
 
 Der Paketbau (`tools/build-update-packages.sh`) erzeugt im Release-Bau
 zusaetzlich zur ISO alle fuenf Pakete und ihre `.sha256`-Dateien unter
-`out/packages/`. Die CI traegt sie im Release hoch; der Lauf selbst wurde in
-dieser Runde nicht ausgefuehrt (kein Go, keine Actions-Laeufe).
+`out/packages/`. Der Workflow `.github/workflows/iso.yml` prueft vor dem
+Release, dass ISO und alle fuenf `.vpkg` samt `.sha256` vorhanden sind, die
+Pruefsummen stimmen, Manifeste (`format`, `type`, `version`, `migration`,
+`size`, `files`, `restart`) passen, das Systempaket Kernel und Initramfs
+enthaelt und kein Nutzerdatenpfad vorkommt. Danach haengt
+`gh release create` ISO, Pakete, Pruefsummen und `TESTING.md` an das Release.
+Der Workflow wurde in dieser Runde nicht ausgefuehrt (kein Actions-Lauf).
 
 ## Updater-Fenster
 
 - Paketliste mit `[x]`/`[ ]`, Art, Version, Groesse und Hinweis
-  `kein Neustart` bzw. `Neustart noetig`; Klick auf eine Zeile waehlt ab.
+  `kein Neustart` bzw. `Neustart noetig`; Klick auf eine Zeile waehlt ab oder
+  wieder aus. Die Liste traegt den Hinweis `Klick auf eine Zeile waehlt ab
+  oder aus`.
+- Keine Vorauswahl von Systempaketen: `security`, `performance`, `qol` und
+  `driver` sind vorgeschaltet, `system` ist immer abgewaehlt und muss bewusst
+  gewaehlt werden.
+- Die Liste und die Bestaetigung fuer ein Systempaket sagen klar: Scheitert
+  der Start nach dem Neustart, faellt ValeOS automatisch auf die alte Version
+  zurueck und stellt die gesicherten Dateien wieder her.
 - `Pakete installieren` zeigt eine Bestaetigung mit Anzahl, Groesse und
   Neustart-Hinweis; erst `Installieren` startet die Downloads.
 - Statuszeile unter `Installierte Pakete`: `aktiv`, `Neustart noetig` oder
@@ -112,14 +125,56 @@ dieser Runde nicht ausgefuehrt (kein Go, keine Actions-Laeufe).
 - Releases, die nur eine ISO enthielten, zeigen einen Hinweis und bieten
   keine Installation an; die ISO bleibt fuer Neuinstallation.
 
-## Offen (Boot-Integration)
+## Boot-Wechsel fuer das Systempaket
 
-- Das Systempaket legt Kernel und Initramfs unter `/boot` ab und setzt den
-  Status auf `pending`. Der eigentliche Boot-Wechsel (GRUB-Eintrag,
-  Initramfs-Slot, automatischer Rueckfall beim naechsten Start) haengt noch
-  an der bestehenden Boot-Slot-Integration (`valeos-boot`, `.squashfs`-Slots).
-  Der Paket-Rueckfall ist als Logik und im Harness getestet, aber nicht in
-  einem echten Neustart in QEMU.
+Das Systempaket haengt an der bestehenden `valeos-boot`-Slot-Logik:
+
+1. Nach dem Entpacken prueft `ui_pkg_install`, dass Kernel und Initramfs im
+   Paket sind, und ruft `ui_boot_activate_pkg` auf. Es legt den Pending-Slot
+   `<boot>/slots/<tag>/` mit `vmlinuz-lts`, `initramfs.img` und `slot.conf`
+   an, schreibt `boot.conf` (`active` = laufende Version, `pending` = Tag,
+   `tries=0`, `root`) und erzeugt das GRUB-Fragment mit Update-Eintrag
+   (`valeos.slot=<tag>`) und Rueckfall-Eintrag (`valeos.fallback=1`). Beim
+   Update-Eintrag zeigen `linux` und `initrd` auf die Dateien im Slot. Ein
+   Start-Marker (`boot.ok`) wird hier absichtlich noch nicht geschrieben.
+2. Erster Start: `valeos-boot begin` (Initramfs) ruft `ui_pkg_boot_begin`
+   auf; `ui_boot_begin` setzt `tries=1` und waehlt den Pending-Slot
+   (`UI_BOOT_TRYING`). Die Initramfs startet die Basis-Rootfs mit den bereits
+   getauschten Dateien.
+3. Erfolgreicher Start: Die Shell schreibt in `update_init` den Start-Marker
+   `boot.ok` (Tag-Vergleich mit/ohne `v` toleriert) und setzt das Paket von
+   `pending` auf `active` (`ui_pkg_mark_started`). Beim naechsten Start sieht
+   `ui_boot_begin` den Marker, schreibt `active=pending`,
+   `previous=<alte Version>` und entfernt den Marker (`UI_BOOT_COMMITTED`).
+4. Fehlgeschlagener Start: Fehlt `boot.ok` beim naechsten Start, verwirft
+   `ui_boot_begin` den Pending-Slot (`rolled_back`, `pending` leer, alte
+   Version bleibt `active`), schreibt das GRUB-Fragment auf die alte aktive
+   Version zurueck und `ui_pkg_boot_begin` stellt die gesicherten Dateien
+   aller `pending`-Pakete wieder her und setzt sie auf `rolled_back`
+   (`Rueckfall` im Fenster). Dasselbe passiert bei `valeos.fallback=1` oder
+   wenn Slot-Dateien fehlen.
+5. `valeos-boot begin` uebergibt der Initramfs die Pfade
+   `VALEOS_SYSROOT=/newroot` und
+   `VALEOS_UPDATE_DIR=/newroot/var/lib/valeos/updates`, damit die Sicherungen
+   auf der echten Root-Partition liegen.
+
+Im Harness (Modus 9, Boot-Testordner ohne QEMU) geprueft: Paketinstallation
+legt Pending-Slot, Kernel/Initramfs und GRUB-Eintraege an; Start ohne Marker
+verwirft den Slot und stellt die alten Dateien wieder her (`rolled_back`);
+Start mit Marker setzt das Paket auf `active` und schreibt beim naechsten
+Start den Slot fest (`previous` bleibt als Rueckfall). Ebenso geprueft:
+security + qol + system zusammen installiert, nur `system` meldet
+`Neustart noetig`, `security` und `qol` bleiben `aktiv`.
+
+## Offen
+
+- Der Boot-Wechsel ist als Logik und im Boot-Testordner vollstaendig
+  getestet, aber noch nicht in einem echten QEMU-Start (BIOS/UEFI) mit
+  Umbau der Initramfs und echtem Neustart.
+- Der komplette Release-Lauf in GitHub Actions (ISO + Pakete + Pruefung +
+  Upload) steht aus; der Workflow ist vorbereitet, aber nicht ausgeloest.
 - Prozess-Neustart nach Live-Paketen ist der UI-Reload; weitere Dienste
   (z. B. `valeosd`) uebernehmen neue Konfiguration erst beim naechsten Start
   oder Reload.
+- Eine kryptografische Signatur der Pakete ist noch offen; aktuell schuetzt
+  die SHA-256 aus dem Release-Asset.

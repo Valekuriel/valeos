@@ -3,6 +3,7 @@
  * activate <stage.conf>. Reads VALEOS_BOOT_DIR / VALEOS_BOOT_GRUB. */
 #define _GNU_SOURCE
 #include "ui_boot.h"
+#include "ui_pkg.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,7 +62,15 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(cmd, "begin")) {
         char sel[UI_BOOT_MAX_TAG] = "";
-        int rc = ui_boot_begin(dir, grub, VALEOS_VERSION, fallback, &st, sel, sizeof(sel));
+        char sysroot[420] = "", updates[460] = "";
+        const char *env_sys = getenv("VALEOS_SYSROOT");
+        if (env_sys && env_sys[0]) snprintf(sysroot, sizeof(sysroot), "%s", env_sys);
+        const char *env_upd = getenv("VALEOS_UPDATE_DIR");
+        if (env_upd && env_upd[0]) snprintf(updates, sizeof(updates), "%s", env_upd);
+        else if (sysroot[0]) snprintf(updates, sizeof(updates), "%s/var/lib/valeos/updates", sysroot);
+        else snprintf(updates, sizeof(updates), "%s", "/var/lib/valeos/updates");
+        int rc = ui_pkg_boot_begin(dir, grub, updates, sysroot, VALEOS_VERSION, fallback,
+                                   &st, sel, sizeof(sel));
         const char *name = rc == UI_BOOT_TRYING ? "trying" : rc == UI_BOOT_COMMITTED ? "committed" :
                            rc == UI_BOOT_ROLLED_BACK ? "rolled_back" : "active";
         printf("BOOT_RESULT=%s\nBOOT_SLOT=%s\n", name, sel);
