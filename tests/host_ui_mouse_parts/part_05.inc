@@ -4,14 +4,14 @@
               "previous kernel is kept as fallback");
         /* Pending boot slot, slot kernel/initramfs and GRUB Update/Rueckfall. */
         check(boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "pending=v0.2.0-beta.1") &&
-              boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "active=0.1.0-beta.14") &&
+              boot_file_has("/tmp/pf/pkg/update/boot/boot.conf", "active=" VALEOS_VERSION) &&
               !file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
               "install creates a pending boot slot without a start marker");
         check(file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/vmlinuz-lts", "old-kernel") &&
               file_equals_text("/tmp/pf/pkg/update/boot/slots/v0.2.0-beta.1/initramfs.img", "old-initramfs"),
               "slot holds kernel and initramfs from the system package");
         check(boot_file_has(grub, "ValeOS v0.2.0-beta.1 (Update)") &&
-              boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Rueckfall)") &&
+              boot_file_has(grub, "ValeOS " VALEOS_VERSION " (Rueckfall)") &&
               boot_file_has(grub, "/boot/valeos/slots/v0.2.0-beta.1/vmlinuz-lts") &&
               boot_file_has(grub, "/boot/valeos/slots/v0.2.0-beta.1/initramfs.img") &&
               boot_file_has(grub, "valeos.slot=v0.2.0-beta.1") &&
@@ -41,19 +41,19 @@
         /* Boot test folder: first start tries the slot, no marker follows. */
         UiBootState bst;
         char sel[UI_BOOT_MAX_TAG] = "";
-        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, VALEOS_VERSION, 0,
                                    &bst, sel, sizeof(sel));
         check(rc == UI_BOOT_TRYING && !strcmp(sel, "v0.2.0-beta.1") && bst.tries == 1,
               "first boot without marker tries the pending system slot");
         /* Second boot: still no start marker -> automatic rollback. */
         sel[0] = 0;
-        rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+        rc = ui_pkg_boot_begin(bootdir, grub, updates, root, VALEOS_VERSION, 0,
                                &bst, sel, sizeof(sel));
         upd_ui_refresh();
         pump();
         lv_obj_update_layout(wins[WIN_UPDATE].content);
         check(rc == UI_BOOT_ROLLED_BACK && !sel[0] && !bst.pending[0] &&
-              !strcmp(bst.active, "0.1.0-beta.14") &&
+              !strcmp(bst.active, VALEOS_VERSION) &&
               !strcmp(bst.rolled_back, "v0.2.0-beta.1"),
               "missing start marker discards the pending slot and keeps the old version active");
         check(file_has(pkgstate, "system 0.2.0-beta.1 rolled_back 1 "),
@@ -76,7 +76,7 @@
         uc = wins[WIN_UPDATE].content;
         check(find_label_contains(uc, "system 0.2.0-beta.1: Rueckfall") != NULL,
               "window shows rolled-back status");
-        check(boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Aktiv)"),
+        check(boot_file_has(grub, "ValeOS " VALEOS_VERSION " (Aktiv)"),
               "GRUB fragment switches back to the old active version");
         dump_ppm("out/probe_p6_rollback.ppm");
     } else if (probe_step == 7) {
@@ -121,7 +121,7 @@
         /* Boot test folder: real start sequence with marker and commit. */
         UiBootState bst;
         char sel[UI_BOOT_MAX_TAG] = "";
-        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, "0.1.0-beta.14", 0,
+        int rc = ui_pkg_boot_begin(bootdir, grub, updates, root, VALEOS_VERSION, 0,
                                    &bst, sel, sizeof(sel));
         check(rc == UI_BOOT_TRYING && !strcmp(sel, "v0.2.0-beta.1") && bst.tries == 1,
               "start tries the pending system slot");
@@ -140,14 +140,14 @@
         lv_obj_update_layout(wins[WIN_UPDATE].content);
         check(rc == UI_BOOT_COMMITTED && !strcmp(sel, "v0.2.0-beta.1") &&
               !strcmp(bst.active, "v0.2.0-beta.1") &&
-              !strcmp(bst.previous, "0.1.0-beta.14") && !bst.pending[0],
+              !strcmp(bst.previous, VALEOS_VERSION) && !bst.pending[0],
               "marked start commits the pending slot and keeps the old version as fallback");
         check(!file_exists("/tmp/pf/pkg/update/boot/boot.ok"),
               "start marker is cleared after commit");
         check(file_has(pkgstate, "system 0.2.0-beta.1 active 1 "),
               "boot slot commit marks the system package active");
         check(boot_file_has(grub, "ValeOS v0.2.0-beta.1 (Aktiv)") &&
-              boot_file_has(grub, "ValeOS 0.1.0-beta.14 (Rueckfall)") &&
+              boot_file_has(grub, "ValeOS " VALEOS_VERSION " (Rueckfall)") &&
               boot_file_has(grub, "valeos.slot=v0.2.0-beta.1") &&
               boot_file_has(grub, "valeos.fallback=1"),
               "GRUB fragment now lists the new active slot and old fallback");
