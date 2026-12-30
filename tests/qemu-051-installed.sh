@@ -136,9 +136,9 @@ sleep 5
 python3 tests/qemu_actions.py click 66 321; sleep 2
 python3 tests/qemu_actions.py click 943 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/34-defaults-page.png"
-python3 tests/qemu_actions.py click 258 243; sleep 1
+python3 tests/qemu_actions.py click 258 363; sleep 1
 python3 tests/qemu_actions.py capture "$D/35-reset-armed.png"
-python3 tests/qemu_actions.py click 258 243; sleep 1
+python3 tests/qemu_actions.py click 258 363; sleep 1
 python3 tests/qemu_actions.py capture "$D/36-reset-done.png"
 fail_if_same "$D/35-reset-armed.png" "$D/36-reset-done.png" "reset to defaults (installed)"
 python3 tests/qemu_actions.py click 87 139; sleep 2
