@@ -121,7 +121,7 @@ ROOT_UUID=$(blkid -s UUID -o value "$ROOTDEV"); [ -n "$ROOT_UUID" ] || fail "Roo
 ROOTFS_TAR=/iso/valeos/rootfs.tar
 [ -f "$ROOTFS_TAR" ] || fail "rootfs.tar nicht gefunden. Live-ISO unvollstaendig?"
 run tar -xpf "$ROOTFS_TAR" -C /mnt/valeos
-mkdir -p /mnt/valeos/boot /mnt/valeos/boot/efi /mnt/valeos/var/lib/valeos/backups
+mkdir -p /mnt/valeos/boot /mnt/valeos/boot/efi /mnt/valeos/boot/valeos/slots /mnt/valeos/var/lib/valeos/backups
 cp /iso/valeos/vmlinuz-lts /mnt/valeos/boot/vmlinuz-lts || fail "Kernel nicht kopierbar"
 cp /iso/valeos/initramfs.img /mnt/valeos/boot/initramfs.img || fail "Initramfs nicht kopierbar"
 cp "$BASE"* /mnt/valeos/var/lib/valeos/backups/ || fail "Sicherung nicht kopierbar"
@@ -225,6 +225,9 @@ menuentry "ValeOS (Sichere Grafik)" {
   linux /boot/vmlinuz-lts nomodeset quiet loglevel=3 vt.global_cursor_default=0 valeos.root=$ROOT_UUID console=ttyS0,115200 fbcon=nodefer initcall_blacklist=simpledrm_platform_driver_init
   initrd /boot/initramfs.img
 }
+if [ -f /boot/grub/valeos-update.cfg ]; then
+  source /boot/grub/valeos-update.cfg
+fi
 $WIN_ENTRY
 EOF
 sync

@@ -301,6 +301,7 @@ static void pick_assets(const char *obj, UiRelease *r) {
             if (!suffix_ci(an, ".sha256") && !suffix_ci(an, ".sig") && !suffix_ci(an, ".asc")) {
                 int score = 1;
                 if (strstr(an, "update") || strstr(an, "Update")) score = 3;
+                else if (suffix_ci(an, ".squashfs") || suffix_ci(an, ".sqfs")) score = 3;
                 else if (suffix_ci(an, ".tar.gz") || suffix_ci(an, ".tgz") || suffix_ci(an, ".tar")) score = 3;
                 else if (suffix_ci(an, ".iso")) score = 2;
                 r->has_asset = 1;

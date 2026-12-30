@@ -13,7 +13,7 @@ cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
 gcc -O2 -Wall -Wextra -Werror -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -DVALEOS_BENCH -DVALEOS_VERSION="\"$VERSION\"" \
-  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c \
+  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c \
   build/fonts/valeos_font_*.c build/liblvgl.a -lm \
   -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
   -Wl,--wrap=usleep -Wl,--wrap=poll \
@@ -45,6 +45,8 @@ for i in $(seq 1 100); do [ -s /tmp/pf/update/port ] && break; sleep 0.05; done
 PORT=$(cat /tmp/pf/update/port)
 VALEOS_UPDATE_STATE=/tmp/pf/update/state \
 VALEOS_UPDATE_DIR=/tmp/pf/update/data \
+VALEOS_BOOT_DIR=/tmp/pf/update/boot \
+VALEOS_BOOT_GRUB=/tmp/pf/update/grub-valeos.cfg \
 VALEOS_UPDATE_FEED="http://127.0.0.1:$PORT/releases.json" \
   timeout 120 ./out/host_ui_mouse 6
 kill "$SRV" 2>/dev/null || true
@@ -53,3 +55,15 @@ trap - EXIT
 
 rm -f /tmp/valeos-settings.conf
 rm -f /tmp/pf/update/state
+# Mode 7: boot slot switch, start marker, automatic and manual fallback.
+rm -rf /tmp/pf/boot
+mkdir -p /tmp/pf/boot/data
+rm -f /tmp/valeos-settings.conf
+VALEOS_UPDATE_STATE=/tmp/pf/boot/state \
+VALEOS_UPDATE_DIR=/tmp/pf/boot/data \
+VALEOS_BOOT_DIR=/tmp/pf/boot/boot \
+VALEOS_BOOT_GRUB=/tmp/pf/boot/grub-valeos.cfg \
+VALEOS_BOOT_ROOT=test-root-uuid \
+  timeout 90 ./out/host_ui_mouse 7
+rm -f /tmp/valeos-settings.conf
+rm -rf /tmp/pf/boot

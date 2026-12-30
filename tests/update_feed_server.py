@@ -72,8 +72,8 @@ def main_feed():
             "2026-12-30T10:00:00Z",
             "Notes beta: test release with a slow asset.\nSecond line.",
             [
-                ("valeos-0.2.0-beta.1-update.tar.gz", BETA_SIZE, "beta.bin"),
-                ("valeos-0.2.0-beta.1-update.tar.gz.sha256", 80, "beta.bin.sha256"),
+                ("valeos-0.2.0-beta.1-rootfs.squashfs", BETA_SIZE, "beta.bin"),
+                ("valeos-0.2.0-beta.1-rootfs.squashfs.sha256", 80, "beta.bin.sha256"),
             ],
         ),
         release(
@@ -104,8 +104,8 @@ def bad_feed():
             "v0.2.0-beta.2", "Beta 0.2.0-beta.2", True,
             "2026-12-31T10:00:00Z", "Checksum mismatch test.",
             [
-                ("valeos-0.2.0-beta.2-update.tar.gz", BAD_SIZE, "bad.bin"),
-                ("valeos-0.2.0-beta.2-update.tar.gz.sha256", 80, "bad.bin.sha256"),
+                ("valeos-0.2.0-beta.2-rootfs.squashfs", BAD_SIZE, "bad.bin"),
+                ("valeos-0.2.0-beta.2-rootfs.squashfs.sha256", 80, "bad.bin.sha256"),
             ],
         ),
     ])

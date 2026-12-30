@@ -699,3 +699,12 @@ nutzt einen lokalen HTTP-Server und ist reiner Test, nicht Teil der Messung.
   Eingabegeräte; er misst die UI-Schleife, Flush-Aufrufe und RSS.
 - RSS ist der Wert des Shell-Prozesses (`VmRSS`), nicht der gesamte
   Systemspeicher.
+
+Nachtrag zur Runde Boot-Wechsel (0.1.0-beta.14): `ui_boot.c` arbeitet nur bei
+Aktivierung, Rueckfall und beim Start-Marker auf Dateien; im Leerlauf der
+Shell gibt es keinen neuen Timer und keine zusaetzlichen Flushes. Der
+Host-Benchmark (`tests/bench_host.sh`, Animation aus) bleibt im Leerlauf bei
+0 Flushes und 0 Pixeln in allen Drei-Fenster-Phasen; der Boot-Testordner und
+Lauf 7 des Maus-Harness sind reine Tests. Die Initramfs-Auswahl kostet beim
+Boot nur Dateizugriffe auf `/boot/valeos` (kein Netz, kein SHA-256 des
+grossen Rootfs beim Start).

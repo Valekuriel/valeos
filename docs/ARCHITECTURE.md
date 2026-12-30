@@ -42,3 +42,30 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Die Wiederherstellung schreibt nur die Partitionstabelle zurueck, keine Dateien; ohne vorhandene Sicherung gibt es nichts wiederherzustellen.
 - Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
 - Store, Flatpak und Netzwerkdialog sind nicht gebaut; nur vorbereitet.
+
+## Boot-Wechsel fuer Updates (0.1.0-beta.14)
+
+- Update-Paket: Rootfs-Update `.squashfs`/`.sqfs` aus dem Release. Der
+  Installer legt `/boot/valeos/slots` an; die GRUB-Konfiguration bindet
+  `/boot/grub/valeos-update.cfg` per `source` ein.
+- Aktivierung (`ui_boot_activate`, CLI `valeos-boot activate <stage.conf>`):
+  SHA-256 gegen `stage.conf` pruefen, Datei nach
+  `/boot/valeos/slots/<tag>/rootfs.squashfs` kopieren, `boot.conf` mit
+  `active`, `previous`, `pending`, `tries`, `rolled_back`, `root` schreiben und
+  das GRUB-Fragment mit neuem Eintrag (`valeos.slot=<tag>`) und Rueckfall-
+  Eintrag (`valeos.fallback=1`) neu erzeugen. Doppelte Aktivierung derselben
+  Version ist ein No-op; falsche Pruefsumme oder ein Nicht-Rootfs-Asset wird
+  abgelehnt.
+- Start: Die Initramfs ruft `valeos-boot begin` auf. Ohne `pending` bootet die
+  aktive Version (Slot, falls vorhanden, sonst die Basis-Rootfs). Mit
+  `pending` und `tries=0` wird der Slot einmal gestartet (`tries=1`). Fehlt
+  `boot.ok` beim naechsten Start, wird `pending` verworfen (`rolled_back`) und
+  die alte Version startet. Steht `boot.ok` mit dem Pending-Tag, wird der Slot
+  festgeschrieben (`active=pending`, `previous=alt`). Die Shell schreibt
+  `boot.ok` in `update_init()` nach erfolgreichem Start.
+- Rueckfall von Hand: Fensterknopf `Rueckfall` verwirft `pending` oder tauscht
+  `active` und `previous`; das GRUB-Menue hat denselben Weg ueber
+  `valeos.fallback=1`. Der Boot-Ordner wird in die Slot-Rootfs eingebunden,
+  damit der Marker auf der Basispartition bleibt.
+- Grenze: Der komplette Boot-Test braucht QEMU und eine neue ISO; die
+  aktuellen GitHub-Releases liefern nur ISO-Dateien, keine `.squashfs`.

@@ -626,3 +626,32 @@ Teil dieser Runde.
 - VirtualBox headless (im Build-Umfeld nicht verfügbar).
 - Echte schwache 32-Bit-Hardware; Messungen laufen auf dem Host und in QEMU
   mit TCG (Werte in `docs/PERFORMANCE.md`).
+
+Erweiterung Runde 8 (echter GitHub-Test und Boot-Wechsel, 0.1.0-beta.14):
+- Echter Feed: `tests/fixtures/github_releases_2026-12-30.json` ist die
+  einmalige Antwort von
+  `https://api.github.com/repos/Valekuriel/valeos/releases` (User-Agent
+  gesetzt, kein Token). Die Unit-Tests (`tests/test_ui_logic_065.inc`)
+  pruefen die Einordnung von `v0.1.0-beta.13` (Pre-Release, neuestes
+  veroeffentlichtes Release) und `v0.4.3` (hoechstes Stable) sowie den
+  Pre-Release-Filter im Stable-Kanal. Lauf 8 des Maus-Harness fragt das echte
+  GitHub-Repo ab und prueft das Fenster (nicht Teil von
+  `test_mouse_host.sh`, nur von Hand, um das Rate Limit zu schonen).
+- Boot-Wechsel im Testordner: Lauf 7 des Maus-Harness setzt
+  `VALEOS_BOOT_DIR=/tmp/pf/boot/boot`, `VALEOS_BOOT_GRUB` und
+  `VALEOS_BOOT_ROOT` und prueft: Aktivierung mit falscher Pruefsumme wird
+  abgelehnt, ISO-Asset wird abgelehnt, gueltige Aktivierung kopiert den Slot
+  und schreibt das GRUB-Fragment mit neuem und Rueckfall-Eintrag, doppelte
+  Aktivierung derselben Version aendert nichts, erster Start setzt `tries=1`,
+  fehlender Start-Marker fuehrt beim naechsten Start zum automatischen
+  Rueckfall, `boot.ok` fuehrt beim naechsten Start zum Festschreiben,
+  manueller Rueckfall im Fenster tauscht die Versionen, fehlender Slot faellt
+  zurueck, `valeos.fallback=1` verwirft ein wartendes Update. Insgesamt 289
+  Maus-Pruefungen; Unit-Tests zusaetzlich mit `src/ui_boot.c` gebaut.
+- Was fuer den echten Boot-Test fehlt: ein QEMU-Lauf mit neu gebauter ISO
+  (BIOS und UEFI), in dem ein Rootfs-Update als Slot aktiviert, gestartet,
+  per fehlendem Marker zum Rueckfall gebracht und der GRUB-Eintrag gesehen
+  wird. Dafuer muessen die Releases kuenftig ein Rootfs-Update (`.squashfs`)
+  mitliefern; die aktuellen Releases enthalten nur die ISO. Ohne QEMU/ISO
+  sind Initramfs-Overlay, Einbinden des Boot-Ordners und die
+  GRUB-`source`-Zeile nicht real gebootet geprueft.

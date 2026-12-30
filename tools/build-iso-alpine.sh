@@ -22,10 +22,11 @@ cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl
 cp /build/assets/valeos-shell /usr/bin/valeos-shell
 cp /build/assets/valeos-passwd /usr/bin/valeos-passwd
+cp /build/assets/valeos-boot /usr/bin/valeos-boot
 cp /build/scripts/valeos-*.sh /usr/lib/valeos/
 rm -f /sbin/init
 cp /build/scripts/root-init /sbin/init
-chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/lib/valeos/*.sh /sbin/init
+chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/bin/valeos-boot /usr/lib/valeos/*.sh /sbin/init
 cat > /etc/valeos/os-release <<EOF
 NAME="ValeOS"
 VERSION="$VERSION"
@@ -137,7 +138,8 @@ else
 fi
 cp -a /lib/modules /tmp/initrd/lib/
 cp /build/scripts/initramfs-init /tmp/initrd/init
-chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox
+cp /build/assets/valeos-boot /tmp/initrd/bin/valeos-boot
+chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox /tmp/initrd/bin/valeos-boot
 ( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
 echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
 rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos

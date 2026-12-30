@@ -357,6 +357,43 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     falsche Pruefsumme, Einstellungen-Knopf und Datenschutzseite. Insgesamt
     254 Maus-Pruefungen. Sichtpruefungen: `out/probe_u1_notify.png` bis
     `out/probe_u12_privacy_changed.png`.
+- **Echter GitHub-Test und Boot-Wechsel (Runde 8, 0.1.0-beta.14).**
+  - **Echter Feed.** Die echte Release-Liste vom 30.12.2026 liegt als
+    `tests/fixtures/github_releases_2026-12-30.json` bei (drei Releases:
+    `v0.1.0-beta.13` als neuestes veroeffentlichtes Pre-Release, `v0.4.3` als
+    hoechstes Stable, `v0.4.2`). Der Unit-Test prueft die Einordnung: Stable
+    filtert das Pre-Release, `v0.4.3` gewinnt nach Semver; `v0.1.0-beta.13`
+    ist aelter als das installierte `0.1.0-beta.14` und wird deshalb nicht
+    angeboten. Ein einmaliger Live-Lauf des Fensters (Stable und Beta, ohne
+    Token) fand beide Male `v0.4.3`, Veroeffentlichung 2026-12-27T21:31:51Z,
+    Asset `valeos-0.4.3-amd64.iso` (1.708.072.960 Bytes).
+  - **Boot-Ziel und Rueckfall.** `src/ui_boot.c` und `valeos-boot` pruefen die
+    Stufe erneut (SHA-256 und Endung `.squashfs`/`.sqfs`), legen das neue
+    Rootfs unter `/boot/valeos/slots/<tag>/rootfs.squashfs` ab und setzen
+    `pending=<tag>`; die laufende Version bleibt `active` und wird
+    `previous`. Die Datei `/boot/grub/valeos-update.cfg` bekommt einen
+    Eintrag fuer die neue Version und einen sichtbaren Rueckfall-Eintrag mit
+    `valeos.fallback=1`; die Installer-`grub.cfg` bindet sie ein. Die
+    Initramfs ruft beim Start `valeos-boot begin` auf: ohne Start-Marker darf
+    die neue Version einmal starten; fehlt der Marker beim naechsten Start,
+    wird sie verworfen und die alte Version startet. Schreibt die Shell nach
+    erfolgreichem Start `boot.ok`, wird der Slot beim naechsten Start
+    festgeschrieben. Die Shell bindet den Boot-Ordner in die neue Rootfs ein,
+    damit der Marker erhalten bleibt.
+  - **Rueckfall von Hand.** Das Update-Fenster zeigt `Boot-Ziel` und
+    `Rueckfall auf <alte Version>`; ein Klick verwirft ein wartendes Update
+    oder tauscht aktive und vorherige Version. Im GRUB-Menue steht der
+    Rueckfall-Eintrag. `valeos-install.sh` legt `/boot/valeos/slots` an und
+    bindet den GRUB-Fragment ein. Release-Assets, die kein Rootfs-Update sind
+    (ISO), werden beim Aktivieren mit klarer Meldung abgelehnt.
+  - **Tests.** `tests/test_ui_logic_065.inc` prueft den echten Feed sowie
+    Aktivierung mit falscher Pruefsumme, doppelte Aktivierung, Start-Marker,
+    fehlgeschlagenen Start, automatischen und manuellen Rueckfall und einen
+    fehlenden Slot. Maus-Lauf 7 prueft dieselben Faelle im Boot-Testordner
+    und ueber die Fenster-Knoepfe (35 Pruefungen). Insgesamt 289
+    Maus-Pruefungen. Sichtpruefungen: `out/probe_b1_pending.png` bis
+    `out/probe_b4_manual_fallback.png`, `out/probe_gh_stable.png`,
+    `out/probe_gh_beta.png`. Ein echter Boot-Test in QEMU/ISO steht aus.
 
 ## Enthalten aus 0.1.0-beta.13
 

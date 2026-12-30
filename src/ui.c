@@ -29,6 +29,7 @@
 #include "lvgl.h"
 #include "ui_logic.h"
 #include "ui_update.h"
+#include "ui_boot.h"
 
 #ifndef VALEOS_VERSION
 #define VALEOS_VERSION "dev"

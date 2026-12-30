@@ -46,6 +46,38 @@ if [ -n "$ROOT_UUID" ]; then
   echo "valeos-init: root device=${DEV:-none} dev=$(ls /dev | tr '\n' ' ')"
   [ -n "$DEV" ] || { echo "valeos-init: root not found"; exec /bin/sh; }
   mount -t ext4 -o rw "$DEV" /newroot || { echo "valeos-init: root mount failed"; dmesg | tail -15; exec /bin/sh; }
+  # Boot slot choice (update round 2): valeos-boot begin commits a marked new
+  # slot, gives an untried slot one attempt, or falls back to the old system.
+  BOOTDIR=/newroot/boot/valeos
+  BOOTGRUB=/newroot/boot/grub/valeos-update.cfg
+  FB=""
+  case " $CMDLINE " in *" valeos.fallback=1 "*) FB="--fallback" ;; esac
+  BSEL=""
+  if [ -x /bin/valeos-boot ]; then
+    BOUT=$(VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" /bin/valeos-boot begin $FB 2>/dev/null || true)
+    echo "valeos-init: boot slot: $(printf '%s' "$BOUT" | tr '\n' ' ')"
+    BSEL=$(printf '%s\n' "$BOUT" | sed -n 's/^BOOT_SLOT=//p' | tail -n 1)
+  fi
+  if [ -n "$BSEL" ] && [ -f "$BOOTDIR/slots/$BSEL/rootfs.squashfs" ]; then
+    echo "valeos-init: booting slot $BSEL"
+    mkdir -p /base /slotroot
+    if mount --move /newroot /base && mount -t squashfs -o ro,loop "/base/boot/valeos/slots/$BSEL/rootfs.squashfs" /slotroot; then
+      mkdir -p "/base/boot/valeos/slots/$BSEL/upper" "/base/boot/valeos/slots/$BSEL/work"
+      if mount -t overlay overlay -o "lowerdir=/slotroot,upperdir=/base/boot/valeos/slots/$BSEL/upper,workdir=/base/boot/valeos/slots/$BSEL/work" /newroot; then
+        mkdir -p /newroot/boot /newroot/home /newroot/var/lib/valeos
+        mount --bind /base/boot /newroot/boot 2>/dev/null || true
+        mount --bind /base/home /newroot/home 2>/dev/null || true
+        mount --bind /base/var/lib/valeos /newroot/var/lib/valeos 2>/dev/null || true
+      else
+        echo "valeos-init: WARN slot overlay failed, using base root"
+        mount --move /base /newroot || true
+      fi
+    else
+      echo "valeos-init: WARN slot mount failed, using base root"
+      mount --move /base /newroot 2>/dev/null || true
+      VALEOS_BOOT_DIR="$BOOTDIR" VALEOS_BOOT_GRUB="$BOOTGRUB" /bin/valeos-boot rollback 2>/dev/null || true
+    fi
+  fi
   mkdir -p /newroot/dev /newroot/proc /newroot/sys
   mount --move /dev /newroot/dev
   mount --move /proc /newroot/proc

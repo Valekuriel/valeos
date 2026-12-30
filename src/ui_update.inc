@@ -23,6 +23,11 @@ static char upd_staged_tag[48] = "";
 static char upd_staged_path[700] = "";
 static char upd_staged_sha[65] = "";
 static char upd_prev_tag[48] = "";
+static UiBootState upd_boot;
+static char upd_boot_dir[320] = "";
+static char upd_boot_grub[420] = "";
+static int upd_boot_ready = 0;
+static char upd_boot_err[160] = "";
 
 static int upd_confirm = 0;       /* install confirmation visible */
 static int upd_restart_confirm = 0;
@@ -203,6 +208,39 @@ static void upd_log(const char *fmt, ...) {
 
 static void upd_ui_refresh(void) {
     if (wm.w[WIN_UPDATE].exists && !wm.w[WIN_UPDATE].minimized) render_window(WIN_UPDATE);
+}
+
+static void upd_boot_refresh(void) {
+    ui_boot_load(upd_boot_dir, &upd_boot);
+    if (!upd_boot.active[0]) snprintf(upd_boot.active, sizeof(upd_boot.active), "%s", VALEOS_VERSION);
+}
+
+static void upd_boot_paths_init(void) {
+    if (upd_boot_dir[0]) return;
+    ui_boot_dir_default(upd_boot_dir, sizeof(upd_boot_dir));
+    ui_boot_grub_path(upd_boot_dir, upd_boot_grub, sizeof(upd_boot_grub));
+}
+
+static int upd_boot_activate_staged(void) {
+    upd_boot_paths_init();
+    char root[160] = "";
+    ui_boot_root_default(root, sizeof(root));
+    char err[160] = "";
+    int r = ui_boot_activate(upd_boot_dir, upd_boot_grub, upd_staged_tag, upd_staged_path,
+                             upd_staged_sha, VALEOS_VERSION, root, err, sizeof(err));
+    if (r >= 0) {
+        upd_boot_ready = 1;
+        upd_boot_err[0] = 0;
+        upd_boot_refresh();
+        upd_log("boot activate rc=%d active=%s previous=%s pending=%s", r,
+                upd_boot.active, upd_boot.previous, upd_boot.pending);
+    } else {
+        upd_boot_ready = 0;
+        snprintf(upd_boot_err, sizeof(upd_boot_err), "%s", err[0] ? err : "Aktivierung fehlgeschlagen.");
+        upd_log("boot activate failed tag=%s err=\"%s\"", upd_staged_tag, upd_boot_err);
+        upd_boot_refresh();
+    }
+    return r;
 }
 
 static void upd_ui_progress(void) {
@@ -459,8 +497,10 @@ static void upd_finish_asset(int rc) {
     upd_error[0] = 0;
     upd_log("staged tag=%s path=%s verified=%d previous=%s fallback=%s",
             upd_latest.tag, final, upd_verified, upd_prev_tag, VALEOS_VERSION);
+    int boot_rc = upd_boot_activate_staged();
     upd_state_write();
-    toast_show("Update bereitgestellt. Neustart angeboten.", 1);
+    if (boot_rc >= 0) toast_show("Update bereitgestellt und fuer den Neustart aktiviert.", 1);
+    else toast_show("Update bereitgestellt, aber nicht bootfaehig.", 0);
     upd_ui_refresh();
 }
 
@@ -583,6 +623,10 @@ static void update_auto_reset(void) {
 static void update_init(void) {
     upd_paths_init();
     upd_state_load();
+    upd_boot_paths_init();
+    if (ui_boot_mark_ok(upd_boot_dir, VALEOS_VERSION))
+        upd_log("boot start marker written tag=%s", VALEOS_VERSION);
+    upd_boot_refresh();
     update_auto_reset();
     if (upd_last_check > 0)
         upd_log("state loaded last_check=%lld newer=%d tag=%s", upd_last_check, upd_has_newer, upd_latest.tag);
@@ -693,8 +737,53 @@ static void update_restart_no_cb(lv_event_t *e) {
     upd_ui_refresh();
 }
 
+static void update_rollback_cb(lv_event_t *e) {
+    (void)e;
+    if (upd_job != 0) return;
+    upd_boot_paths_init();
+    char from[UI_BOOT_MAX_TAG] = "";
+    int r = ui_boot_rollback(upd_boot_dir, upd_boot_grub, VALEOS_VERSION, &upd_boot, from, sizeof(from));
+    if (r == 1) {
+        upd_staged_tag[0] = 0;
+        upd_staged_path[0] = 0;
+        upd_staged_sha[0] = 0;
+        upd_prev_tag[0] = 0;
+        upd_boot_ready = 0;
+        upd_boot_err[0] = 0;
+        char sc[420];
+        snprintf(sc, sizeof(sc), "%s/stage.conf", upd_data_dir);
+        unlink(sc);
+        upd_state_write();
+        upd_boot_refresh();
+        upd_log("boot rollback canceled pending tag=%s active=%s", from, upd_boot.active);
+        toast_show("Bereitgestelltes Update verworfen. Die alte Version bleibt aktiv.", 1);
+    } else if (r == 2) {
+        upd_staged_tag[0] = 0;
+        upd_staged_path[0] = 0;
+        upd_staged_sha[0] = 0;
+        upd_prev_tag[0] = 0;
+        upd_boot_ready = 0;
+        upd_boot_err[0] = 0;
+        upd_state_write();
+        upd_boot_refresh();
+        upd_log("boot rollback switched active=%s previous=%s", upd_boot.active, upd_boot.previous);
+        char msg[200];
+        snprintf(msg, sizeof(msg), "Rueckfall: %s wird beim naechsten Start aktiv.", from);
+        toast_show(msg, 1);
+    } else {
+        toast_show("Kein Rueckfall verfuegbar.", 0);
+    }
+    upd_ui_refresh();
+}
+
 static void update_restart_yes_cb(lv_event_t *e) {
     (void)e;
+    if (!upd_boot_ready && !upd_boot.pending[0]) {
+        upd_restart_confirm = 0;
+        toast_show("Kein startbares Update aktiviert.", 0);
+        upd_ui_refresh();
+        return;
+    }
     upd_restart_confirm = 0;
     upd_reboot_requested = 1;
     upd_log("reboot requested staged=%s", upd_staged_tag);
@@ -783,17 +872,18 @@ static void update_page(lv_obj_t *c) {
                  upd_latest.published[0] ? upd_latest.published : "-");
         make_label(sc, date, 24, y, w, 0, C_MUTED, &valeos_font_14);
         y += 24;
-        char ex[640];
+        char ex[420];
         ui_update_notes_excerpt(upd_latest.notes, ex, sizeof(ex));
-        if (!ex[0]) snprintf(ex, sizeof(ex), "%s", L("Keine Release-Notizen.", "No release notes."));
-        make_label(sc, ex, 24, y, w, 150, C_TEXT, &valeos_font_14);
-        y += 156;
+        int has_notes = ex[0] != 0;
+        if (!has_notes) snprintf(ex, sizeof(ex), "%s", L("Keine Release-Notizen.", "No release notes."));
+        make_label(sc, ex, 24, y, w, has_notes ? 126 : 24, C_TEXT, &valeos_font_14);
+        y += has_notes ? 132 : 30;
     } else {
         make_label(sc, L("Kein neueres Release auf diesem Kanal.", "No newer release on this channel."),
                    24, y, w, 0, C_MUTED, &valeos_font_16);
         y += 34;
     }
-    if (y < 340) y = 340;
+    if (y < 280) y = 280;
     int can_install = upd_has_newer && upd_latest.has_asset && upd_job == 0;
     make_btn(sc, "Check now", 24, y, 136, 42, 0, update_check_cb, NULL);
     lv_obj_t *di = make_btn(sc, "Download and install", 172, y, 232, 42, can_install, update_install_click_cb, NULL);
@@ -841,21 +931,52 @@ static void update_page(lv_obj_t *c) {
         y += 58;
         upd_ui_progress();
     } else if (upd_staged_tag[0]) {
+        upd_boot_refresh();
         char sb[520];
         snprintf(sb, sizeof(sb), "%s: %s  (%s %s)", L("Bereitgestellt", "Staged"), upd_staged_tag,
-                 L("Rueckfall", "Fallback"), VALEOS_VERSION);
+                 L("Rueckfall", "Fallback"),
+                 upd_boot.previous[0] ? upd_boot.previous : VALEOS_VERSION);
         make_label(sc, sb, 24, y, w, 44, C_GREEN, &valeos_font_16);
-        y += 48;
-        if (upd_restart_confirm) {
-            make_label(sc, L("Jetzt neu starten? Das laufende System bleibt als Rueckfall erhalten.",
-                             "Restart now? The running system stays available as fallback."),
-                       24, y, w, 44, C_TEXT, &valeos_font_16);
-            y += 48;
-            make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
-            make_btn(sc, L("Abbrechen", "Cancel"), 196, y, 140, 42, 0, update_restart_no_cb, NULL);
-            y += 56;
-        } else {
-            make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1, update_restart_click_cb, NULL);
+        y += 44;
+        if (upd_boot_ready) {
+            char bl[420];
+            snprintf(bl, sizeof(bl), "%s: %s %s. %s: %s.",
+                     L("Boot-Ziel", "Boot target"), upd_staged_tag, L("wird beim Neustart aktiv", "becomes active on restart"),
+                     L("Alter Stand", "Old system"), upd_boot.previous[0] ? upd_boot.previous : VALEOS_VERSION);
+            make_label(sc, bl, 24, y, w, 44, C_TEXT, &valeos_font_16);
+            y += 46;
+        } else if (upd_boot_err[0]) {
+            char eb[420];
+            snprintf(eb, sizeof(eb), "%s: %s", L("Nicht bootfaehig", "Not bootable"), upd_boot_err);
+            make_label(sc, eb, 24, y, w, 44, C_RED, &valeos_font_16);
+            y += 46;
+        }
+        if (upd_boot_ready) {
+            if (upd_restart_confirm) {
+                make_label(sc, L("Jetzt neu starten? Die neue Version wird beim Start aktiv; der alte Stand bleibt als Rueckfall.",
+                                 "Restart now? The new version becomes active at boot; the old system stays as fallback."),
+                           24, y, w, 44, C_TEXT, &valeos_font_16);
+                y += 48;
+                make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
+                make_btn(sc, L("Abbrechen", "Cancel"), 196, y, 140, 42, 0, update_restart_no_cb, NULL);
+                y += 56;
+            } else {
+                make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1, update_restart_click_cb, NULL);
+                y += 56;
+            }
+        }
+    }
+    if (upd_job == 0) {
+        upd_boot_refresh();
+        char fb_label[240] = "";
+        if (upd_boot.pending[0]) {
+            const char *old = upd_boot.active[0] ? upd_boot.active : VALEOS_VERSION;
+            snprintf(fb_label, sizeof(fb_label), "%s: %s %s", L("Rueckfall", "Fallback"), old, L("starten", "boot"));
+        } else if (upd_boot.previous[0] && strcmp(upd_boot.previous, upd_boot.active) != 0) {
+            snprintf(fb_label, sizeof(fb_label), "%s %s", L("Rueckfall auf", "Fallback to"), upd_boot.previous);
+        }
+        if (fb_label[0]) {
+            make_btn(sc, fb_label, 24, y, 320, 42, 0, update_rollback_cb, NULL);
             y += 56;
         }
     }
