@@ -53,6 +53,9 @@ jobs:
           V=$(tr -d '\n' < VERSION)
           test -s "out/valeos-$V-amd64.iso"
           test -s "out/valeos-$V-amd64.iso.sha256"
+          keytar=$(tar -tf out/rootfs.tar | grep 'usr/lib/valeos/keys/valeos-pkg-signing.pub.pem$' | head -1)
+          test -n "$keytar"
+          tar -xOf out/rootfs.tar "$keytar" | cmp -s - keys/valeos-pkg-signing.pub.pem
           for t in security performance qol driver system; do
             p="out/packages/valeos-$V-$t.vpkg"
             test -s "$p"
@@ -72,6 +75,7 @@ jobs:
               grep -qx 'restart=1' <<<"$man"
               grep -qx 'files/boot/vmlinuz-lts' <<<"$list"
               grep -qx 'files/boot/initramfs.img' <<<"$list"
+              grep -qx 'files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem' <<<"$list"
             else
               grep -qx 'restart=0' <<<"$man"
             fi
@@ -99,6 +103,18 @@ jobs:
       - name: QEMU UEFI install and reboot test (headless)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         run: bash tests/qemu-install.sh uefi
+      - name: QEMU BIOS update test (headless, signed packages)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
+        env:
+          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
+          VALEOS_REQUIRE_PKG_SIG: "1"
+        run: bash tests/qemu-updates.sh bios
+      - name: QEMU UEFI update test (headless, signed packages)
+        if: github.event_name != 'workflow_dispatch' || inputs.qemu
+        env:
+          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
+          VALEOS_REQUIRE_PKG_SIG: "1"
+        run: bash tests/qemu-updates.sh uefi
       - name: Show test evidence in log
         if: always()
         run: |
