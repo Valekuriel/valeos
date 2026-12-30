@@ -185,3 +185,19 @@
         CHECK(ui_volume_value(60, 500) == 100);
         CHECK(ui_volume_value(60, -5) == 0);
     }
+    {
+        /* Scroll follow for the files list (0.1.0-beta.14): row height 30,
+         * view 434 px. A visible row leaves the scroll position alone, a row
+         * above scrolls to its top, a row below scrolls to its bottom. */
+        CHECK(ui_scroll_follow(50, 30, 434, 1200) == 1200);   /* 1500..1530 visible */
+        CHECK(ui_scroll_follow(39, 30, 434, 1200) == 1170);   /* top 1170 < 1200 */
+        CHECK(ui_scroll_follow(56, 30, 434, 1200) == 1276);   /* bottom 1710 > 1634 */
+        CHECK(ui_scroll_follow(0, 30, 434, 0) == 0);
+        CHECK(ui_scroll_follow(0, 30, 434, 1200) == 0);
+        CHECK(ui_scroll_follow(1, 30, 434, 0) == 0);          /* 30..60 inside 0..434 */
+        CHECK(ui_scroll_follow(14, 30, 434, 0) == 16);        /* 420..450 -> 450-434 */
+        CHECK(ui_scroll_follow(5, 30, 434, -50) == 0);        /* negative scroll counts as 0 */
+        CHECK(ui_scroll_follow(-1, 30, 434, 120) == 120);     /* invalid row */
+        CHECK(ui_scroll_follow(5, 0, 434, 120) == 120);       /* invalid row height */
+        CHECK(ui_scroll_follow(5, 30, 0, -5) == 0);
+    }

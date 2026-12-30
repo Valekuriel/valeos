@@ -150,6 +150,16 @@ int ui_volume_value(int volume, int code) {
     return volume;
 }
 
+int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y) {
+    if (scroll_y < 0) scroll_y = 0;
+    if (row < 0 || row_h <= 0 || view_h <= 0) return scroll_y;
+    int top = row * row_h;
+    int bot = top + row_h;
+    if (top < scroll_y) return top;
+    if (bot > scroll_y + view_h) return bot - view_h;
+    return scroll_y;
+}
+
 void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task_bar_height) {
     if (!g || !g->valid || screen_w <= 0 || screen_h <= 0) return;
     const int min_w = 420, min_h = 260;

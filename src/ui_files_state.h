@@ -71,6 +71,14 @@ typedef struct {
     char crumb_paths[16][512];
     /* widgets of the current page of this window */
     lv_obj_t *list, *ta_path, *ta_search, *input_ta, *dialog;
+    /* Incremental selection update (0.1.0-beta.14): row buttons of the drawn
+     * listing, their drawn selected state, the scroll position and the action
+     * bar status label, so a selection change does not rebuild every row. */
+    lv_obj_t *rows[UI_FILE_MAX];
+    unsigned char rows_sel[UI_FILE_MAX];
+    int rows_built;
+    int scroll_y;
+    lv_obj_t *status_lbl;
     int dialog_mode; /* 0 none, 1 new folder, 2 rename, 3 delete, 4 empty trash */
     char pending[UI_FILE_NAME];
     int kb_which; /* 0 none, 1 path field, 2 search field, 3 dialog input */
@@ -138,6 +146,11 @@ static int fl_drives_n;
 #define fl_side_paths (F->side_paths)
 #define fl_side_paths_n (F->side_paths_n)
 #define fl_list (F->list)
+#define fl_rows (F->rows)
+#define fl_rows_sel (F->rows_sel)
+#define fl_rows_built (F->rows_built)
+#define fl_scroll_y (F->scroll_y)
+#define fl_status_lbl (F->status_lbl)
 #define fl_ta_path (F->ta_path)
 #define fl_ta_search (F->ta_search)
 #define fl_input_ta (F->input_ta)

@@ -46,6 +46,12 @@ void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task
  * steps down by 10, any other code sets the value directly. Always 0..100. */
 int ui_volume_value(int volume, int code);
 
+/* New vertical scroll position that makes the row (rows row_h high, row
+ * starting at row * row_h) fully visible in a view of view_h pixels
+ * (0.1.0-beta.14). The scroll position stays when the row is already fully
+ * visible; the result is never negative. */
+int ui_scroll_follow(int row, int row_h, int view_h, int scroll_y);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

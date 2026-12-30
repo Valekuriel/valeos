@@ -36,6 +36,7 @@ static void files_reload_all(void);
 static void fl_trash_meta_fill(int n);
 static int files_ctx_keyboard(int id);
 static void fl_restore_rows(int row);
+static void files_sel_update(void);
 
 /* ---------- two-window contexts (0.1.0-beta.3) ---------- */
 static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
@@ -163,6 +164,11 @@ static void files_load(int keep) {
     static UiFileEntry old_e[UI_FILE_MAX];
     static UiSelection old_sel;
     int raw_n = 0;
+    if (!keep) {
+        /* New folder or new listing: start at the top, the rows are rebuilt. */
+        fl_scroll_y = 0;
+        fl_rows_built = 0;
+    }
     int old_n = 0;
     if (keep) {
         old_n = fl_count;
@@ -244,8 +250,12 @@ static void fl_redraw_async(void *p) {
 }
 
 /* Rebuild the window on the next timer pass (never delete a widget from inside
- * its own event callback). */
-static void fl_redraw(void) { lv_async_call(fl_redraw_async, (void *)(intptr_t)((int)(F - flw) + 1)); }
+ * its own event callback). The list scroll position is kept across the
+ * rebuild (0.1.0-beta.14): clicking a scrolled row no longer jumps to the top. */
+static void fl_redraw(void) {
+    if (fl_list) fl_scroll_y = (int)lv_obj_get_scroll_y(fl_list);
+    lv_async_call(fl_redraw_async, (void *)(intptr_t)((int)(F - flw) + 1));
+}
 
 /* Reload the listing of another Files window (used after a drop). */
 static void files_reload_window(int id) {
@@ -490,7 +500,7 @@ static void fl_row_cb(lv_event_t *e) { fl_event_use(e);
     ui_sel_click(&fl_sel, idx, ctrl_down, shift_down);
     fprintf(stderr, "valeos: files sel count=%d anchor=%d\n", ui_sel_count(&fl_sel), fl_sel.anchor);
     fflush(stderr);
-    fl_redraw();
+    files_sel_update();
 }
 
 static void fl_dlg_ok_cb(lv_event_t *e) { fl_event_use(e); (void)e; files_dialog_ok(); }
@@ -653,6 +663,23 @@ static void files_draw_sidebar(lv_obj_t *c) {
     }
 }
 
+/* Selected rows use a warm amber-brown fill and an amber border so the
+ * selection stays visible even while the pointer hovers the row. */
+static void fl_style_row(lv_obj_t *row, int i, int sel) {
+    uint32_t rowbg = (i & 1) ? C_PANEL : C_BG;
+    style_button(row, sel ? PAL_SEL : rowbg, sel ? C_AMBER : rowbg, sel ? PAL_SEL_HOVER : C_HOVER);
+}
+
+/* Scroll the list so that row is fully visible. When the row is already in
+ * view the scroll position is left alone (0.1.0-beta.14): arrow keys no longer
+ * pull a scrolled list back to the bottom row. */
+static void files_scroll_to_row(int row) {
+    if (!fl_list || row < 0 || row >= fl_count) return;
+    int sy = (int)lv_obj_get_scroll_y(fl_list);
+    int ny = ui_scroll_follow(row, FL_ROW_H, (int)lv_obj_get_height(fl_list), sy);
+    if (ny != sy) lv_obj_scroll_to_y(fl_list, (lv_coord_t)ny, LV_ANIM_OFF);
+}
+
 static void files_draw_list(lv_obj_t *c) {
     int lw = CW - FL_SIDE_W - 22;
     int rw = lw - 12;
@@ -691,17 +718,17 @@ static void files_draw_list(lv_obj_t *c) {
             make_label(fl_list, "Tipp: \"Unterordner: An\" durchsucht auch alle Unterordner.",
                        12, 42, rw - 24, 0, C_MUTED, &valeos_font_14);
     }
-    for (int i = 0; i < fl_count; i++) {
+    fl_rows_built = 0;
+    for (int i = 0; i < fl_count && i < UI_FILE_MAX; i++) {
         const UiFileEntry *e = &fl_entries[i];
         int sel = ui_sel_has(&fl_sel, i);
         lv_obj_t *row = lv_btn_create(fl_list);
         lv_obj_set_pos(row, 0, i * FL_ROW_H);
         lv_obj_set_size(row, rw, FL_ROW_H - 2);
-        /* Warm zebra stripes: odd rows one step lighter than the list ground.
-         * Selected rows use a warm amber-brown fill and an amber border so the
-         * selection stays visible even while the pointer hovers the row. */
-        uint32_t rowbg = (i & 1) ? C_PANEL : C_BG;
-        style_button(row, sel ? PAL_SEL : rowbg, sel ? C_AMBER : rowbg, sel ? PAL_SEL_HOVER : C_HOVER);
+        /* Warm zebra stripes: odd rows one step lighter than the list ground. */
+        fl_style_row(row, i, sel);
+        fl_rows[i] = row;
+        fl_rows_sel[i] = (unsigned char)sel;
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(row, fl_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         lv_obj_add_event_cb(row, fl_row_pressed_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);
@@ -729,15 +756,19 @@ static void files_draw_list(lv_obj_t *c) {
         lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
         make_label(row, tm, 698, 7, 200, 0, C_MUTED, &valeos_font_14);
     }
+    fl_rows_built = fl_count < UI_FILE_MAX ? fl_count : UI_FILE_MAX;
     /* Folders with more entries than the list can hold say so (0.1.0-beta.10). */
     if (fl_trunc && !trash)
         make_label(fl_list, "Nur die ersten 512 Einträge werden angezeigt.", 12, fl_count * FL_ROW_H + 8, rw - 24, 0,
                    C_MUTED, &valeos_font_14);
-    /* Keyboard navigation: scroll the row under the keyboard cursor into view. */
+    /* Keep the view: the keyboard cursor row is scrolled into view, otherwise
+     * the saved scroll position is restored (clamped to the new content). */
     if (fl_kb_cur >= 0 && fl_kb_cur < fl_count) {
-        int bot = (fl_kb_cur + 1) * FL_ROW_H;
-        int ny = bot > lh ? bot - lh : 0;
-        if (ny > 0) lv_obj_scroll_to_y(fl_list, (lv_coord_t)ny, LV_ANIM_OFF);
+        files_scroll_to_row(fl_kb_cur);
+    } else if (fl_scroll_y > 0) {
+        int maxsy = fl_count * FL_ROW_H + ((fl_trunc && !trash) ? 30 : 0) - lh;
+        if (maxsy < 0) maxsy = 0;
+        lv_obj_scroll_to_y(fl_list, (lv_coord_t)(fl_scroll_y > maxsy ? maxsy : fl_scroll_y), LV_ANIM_OFF);
     }
 }
 
@@ -749,6 +780,8 @@ static void files_page(lv_obj_t *c, int ctx) {
     if (!fl_path[0]) snprintf(fl_path, sizeof(fl_path), "%s", files_home());
     files_scan_drives();
     fl_list = NULL;
+    fl_rows_built = 0;
+    fl_status_lbl = NULL;
     fl_ta_path = NULL;
     fl_ta_search = NULL;
     fl_input_ta = NULL;
@@ -801,6 +834,9 @@ static void files_reset_ctx(int ctx) {
     fl_dialog = NULL;
     fl_input_ta = NULL;
     fl_list = NULL;
+    fl_rows_built = 0;
+    fl_status_lbl = NULL;
+    fl_scroll_y = 0;
     fl_ta_path = NULL;
     fl_ta_search = NULL;
     fl_img_obj = NULL;

@@ -639,7 +639,7 @@ static int files_ctx_keyboard(int id) {
     if (row >= 0 && !ui_sel_has(&fl_sel, row)) {
         fl_kb_cur = row;
         ui_sel_click(&fl_sel, row, 0, 0);
-        fl_redraw();
+        files_sel_update();
     }
     if (context_is_open) context_close();
     UiRect r = wm.w[id].cur;
@@ -695,7 +695,7 @@ static int files_key_nav(uint32_t code, int ctrl, int shift) {
         if (fl_kb_cur < 0) fl_kb_cur = 0;
         fprintf(stderr, "valeos: files sel all count=%d\n", ui_sel_count(&fl_sel));
         fflush(stderr);
-        fl_redraw();
+        files_sel_update();
         return 1;
     }
     if (code == KEY_MENU || code == KEY_COMPOSE || (shift && code == KEY_F10)) return files_ctx_keyboard(id);
@@ -712,7 +712,7 @@ static int files_key_nav(uint32_t code, int ctrl, int shift) {
         fprintf(stderr, "valeos: files kb row=%d sel count=%d anchor=%d\n", next,
                 ui_sel_count(&fl_sel), fl_sel.anchor);
         fflush(stderr);
-        fl_redraw();
+        files_sel_update();
         return 1;
     }
     if (code == KEY_ENTER || code == KEY_KPENTER) {
@@ -724,6 +724,23 @@ static int files_key_nav(uint32_t code, int ctrl, int shift) {
     if (code == KEY_DELETE) {
         if (ui_sel_count(&fl_sel) < 1) return 0;
         fl_do_delete();
+        return 1;
+    }
+    /* F2 renames the selected entry (or the row under the keyboard cursor);
+     * the dialog opens with the current name filled in (0.1.0-beta.14). */
+    if (code == KEY_F2) {
+        if (files_in_trash()) {
+            fl_say("Papierkorb", "Im Papierkorb gibt es kein Umbenennen. Bitte den Eintrag erst wiederherstellen.", 0);
+            fl_redraw();
+            return 1;
+        }
+        int row = fl_kb_cur >= 0 && fl_kb_cur < fl_count ? fl_kb_cur : -1;
+        if (ui_sel_count(&fl_sel) < 1) {
+            if (row < 0) return 0;
+            ui_sel_click(&fl_sel, row, 0, 0);
+            fl_kb_cur = row;
+        }
+        fl_do_rename();
         return 1;
     }
     return 0;
@@ -837,6 +854,73 @@ static void fl_act_restore_cb(lv_event_t *e) { fl_event_use(e);
     fl_restore_rows(-1);
 }
 
+/* Colour of the action bar status line for a status kind. */
+static uint32_t files_status_color(int kind) {
+    return kind == 1 ? C_GREEN : (kind == 2 ? C_RED : (kind == 3 ? C_AMBER : C_MUTED));
+}
+
+/* Text and kind of the action bar status line. Extracted (0.1.0-beta.14) so
+ * the incremental selection update refreshes the line without rebuilding the
+ * page. kind: 0 muted, 1 green, 2 red, 3 amber. */
+static void files_status_line(char *st, size_t cap, int *kind) {
+    if (!st || cap == 0) return;
+    st[0] = 0;
+    if (kind) *kind = 0;
+    if (fl_err[0]) {
+        snprintf(st, cap, "%s", fl_err);
+        if (kind) *kind = 2;
+    } else if (files_in_trash() && !fl_search[0]) {
+        /* The trash view always shows its size (0.1.0-beta.8): number of
+         * entries and used space; action results appear as notifications. */
+        char ts[64];
+        ui_trash_size_text(fl_count, fl_trash_bytes, ts, sizeof(ts));
+        snprintf(st, cap, "%s", ts);
+    } else if (fl_status[0]) {
+        snprintf(st, cap, "%s", fl_status);
+        if (kind) *kind = fl_status_kind;
+    } else if (fl_search[0]) {
+        snprintf(st, cap, "%d Treffer für \"%s\"", fl_count, fl_search);
+    } else {
+        int sel = ui_sel_count(&fl_sel);
+        if (sel > 0) snprintf(st, cap, "%d %s · %d ausgewählt", fl_count, fl_count == 1 ? "Eintrag" : "Einträge", sel);
+        else snprintf(st, cap, "%d %s", fl_count, fl_count == 1 ? "Eintrag" : "Einträge");
+        /* A filled clipboard shows in amber next to the count (0.1.0-beta.10). */
+        if (fl_clip_n > 0) {
+            char more[48];
+            snprintf(more, sizeof(more), " · %d %s", fl_clip_n, fl_clip_cut ? "ausgeschnitten" : "kopiert");
+            if (strlen(st) + strlen(more) < cap - 1) strcat(st, more);
+            if (kind) *kind = 3;
+        }
+    }
+}
+
+/* Selection changed without changing the listing (mouse click, arrow keys,
+ * Ctrl+A, right click): redraw only the rows whose state differs and refresh
+ * the status line, instead of rebuilding the page with every row button
+ * (0.1.0-beta.14, long folders stay responsive on weak hardware). Falls back
+ * to a full redraw when the list widgets are not built. */
+static void files_sel_update(void) {
+    if (fl_view != 0 || fl_dialog_mode != 0 || !fl_list || fl_rows_built != fl_count) {
+        fl_redraw();
+        return;
+    }
+    for (int i = 0; i < fl_count && i < UI_FILE_MAX; i++) {
+        int sel = ui_sel_has(&fl_sel, i);
+        lv_obj_t *row = fl_rows[i];
+        if (!row || fl_rows_sel[i] == (unsigned char)sel) continue;
+        fl_rows_sel[i] = (unsigned char)sel;
+        fl_style_row(row, i, sel);
+    }
+    if (fl_kb_cur >= 0 && fl_kb_cur < fl_count) files_scroll_to_row(fl_kb_cur);
+    if (fl_status_lbl) {
+        char st[240];
+        int kind = 0;
+        files_status_line(st, sizeof(st), &kind);
+        lv_label_set_text(fl_status_lbl, st);
+        lv_obj_set_style_text_color(fl_status_lbl, lv_color_hex(files_status_color(kind)), 0);
+    }
+}
+
 static void files_actions_bar(lv_obj_t *c) {
     int y = CH - FL_BAR_H + 2;
     int x = 8;
@@ -867,40 +951,15 @@ static void files_actions_bar(lv_obj_t *c) {
     }
     char st[240];
     int kind = 0;
-    if (fl_err[0]) {
-        snprintf(st, sizeof(st), "%s", fl_err);
-        kind = 2;
-    } else if (files_in_trash() && !fl_search[0]) {
-        /* The trash view always shows its size (0.1.0-beta.8): number of
-         * entries and used space; action results appear as notifications. */
-        char ts[64];
-        ui_trash_size_text(fl_count, fl_trash_bytes, ts, sizeof(ts));
-        snprintf(st, sizeof(st), "%s", ts);
-    } else if (fl_status[0]) {
-        snprintf(st, sizeof(st), "%s", fl_status);
-        kind = fl_status_kind;
-    } else if (fl_search[0]) {
-        snprintf(st, sizeof(st), "%d Treffer für \"%s\"", fl_count, fl_search);
-    } else {
-        int sel = ui_sel_count(&fl_sel);
-        if (sel > 0) snprintf(st, sizeof(st), "%d %s · %d ausgewählt", fl_count, fl_count == 1 ? "Eintrag" : "Einträge", sel);
-        else snprintf(st, sizeof(st), "%d %s", fl_count, fl_count == 1 ? "Eintrag" : "Einträge");
-        /* A filled clipboard shows in amber next to the count (0.1.0-beta.10). */
-        if (fl_clip_n > 0) {
-            char more[48];
-            snprintf(more, sizeof(more), " · %d %s", fl_clip_n, fl_clip_cut ? "ausgeschnitten" : "kopiert");
-            if (strlen(st) + strlen(more) < sizeof(st) - 1) strcat(st, more);
-            kind = 3;
-        }
-    }
+    files_status_line(st, sizeof(st), &kind);
     /* Keep a usable width on narrow windows: the buttons end at x = 688, the
      * minimum window width is 420 (0.1.0-beta.14). */
     int sw = CW - x - 34;
     if (sw < 60) sw = 60;
-    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, sw, 0,
-                              kind == 1 ? C_GREEN : (kind == 2 ? C_RED : (kind == 3 ? C_AMBER : C_MUTED)), &valeos_font_14);
+    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, sw, 0, files_status_color(kind), &valeos_font_14);
     lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);
+    fl_status_lbl = sl;
 }
 
 /* ---------- dialog (new folder, rename, confirm delete / empty trash) ---------- */
@@ -1417,7 +1476,7 @@ static int files_right_click(int px, int py) {
     if (idx >= 0) {
         if (!ui_sel_has(&fl_sel, idx)) {
             ui_sel_click(&fl_sel, idx, 0, 0);
-            fl_redraw();
+            files_sel_update();
         }
         if (files_in_trash()) {
             const int acts[4] = { CTX_FILE_OPEN, CTX_FILE_RESTORE, CTX_FILE_DELETE, CTX_FILE_UNDO };

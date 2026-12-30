@@ -129,6 +129,24 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
   - **Sicherungsliste.** `valeosd` merkt sich bis zu 64 Namen fuer die
     Dublettenpruefung; weitere Sicherungen werden ausgelassen statt doppelt
     gelistet.
+- **Dateien-Liste: Auswahl ohne Neuaufbau.** Klick, Pfeiltasten, Pos1/Ende,
+  Umschalt+Pfeil, Strg+A und Rechtsklick bauen das Fenster nicht mehr neu.
+  Die neue Funktion `files_sel_update` frischt nur die Zeilen auf, deren
+  Auswahl sich aendert, und die Statuszeile (Text aus der herausgeloesten
+  Funktion `files_status_line`). Der Listenaufbau mit allen Zeilen-Knopfen
+  entfaellt beim Wechsel der Auswahl also; lange Ordner bleiben auch auf
+  schwacher Hardware bedienbar. Fehlt die Liste (Dialog, Viewer), wird wie
+  bisher neu gezeichnet.
+  - **Scrollposition.** Ein Klick auf eine gescrollte Zeile springt nicht
+    mehr an den Listenanfang; ein Neuaufbau stellt die Scrollposition wieder
+    her (geklemmt auf den neuen Inhalt), ein Ordnerwechsel beginnt oben.
+    Die Pfeiltasten scrollen nur, wenn die Zeile ausserhalb des sichtbaren
+    Bereichs liegt, und schieben eine gescrollte Liste nicht mehr ans Ende
+    (neue reine Funktion `ui_scroll_follow`, unit-getestet).
+  - **F2 benennt um.** F2 oeffnet in der Dateiliste den Umbenennen-Dialog mit
+    dem bisherigen Namen (auch ohne vorherige Auswahl, dann die Zeile unter
+    dem Tastaturzeiger). Im Papierkorb erscheint ein Hinweis; dort gibt es
+    kein Umbenennen. Bisher war F2 nicht belegt.
 
 ## Enthalten aus 0.1.0-beta.13
 

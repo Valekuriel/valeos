@@ -589,7 +589,12 @@ nur beim Oeffnen. Fenster-Groesse und -Position werden in
 beim Ziehen-Ende, Groesse-Aendern, Einrasten und Schliessen leise
 geschrieben; das Lesen passiert einmal beim Start. Die neue Seite `Ton &
 Leiste` schreibt `settings.conf` bei jedem Klick (kleine Datei, kein Timer,
-kein Prozess) und wendet die Aenderung sofort an. Die Fehlerbehebungen (Taskleistenbreite, Seitenleiste,
+kein Prozess) und wendet die Aenderung sofort an. Die Dateien-Liste baut
+bei einer Auswahlaenderung (Klick, Pfeiltasten, Strg+A) nicht mehr das ganze
+Fenster neu, sondern frischt nur die betroffenen Zeilen und die Statuszeile
+auf (Host-Probe mit 300 Eintraegen: Klick und Pfeiltasten lassen die
+Zeilen-Objekte unveraendert, nur die Bernstein-Markierung wechselt; kein
+Zeitwert gemessen). Die Fehlerbehebungen (Taskleistenbreite, Seitenleiste,
 Brotkrume, Ruecktaste, Passwortdatei, Installationsplan) aendern weder Timer
 noch Prozesse; `valeos-plan.sh` schreibt den Plan ueber eine neue Hilfsdatei
 `valeos-plan-env.sh`. Das Restore-Skript laeuft nur auf Klick als eigener

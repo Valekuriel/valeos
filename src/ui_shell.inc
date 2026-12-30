@@ -854,10 +854,11 @@ static int shell_key_event(uint32_t code, int value) {
     if (code == KEY_ENTER || code == KEY_KPENTER) {
         if (files_dialog_enter()) return 1;
     }
-    /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, Ctrl+A;
-     * menu key, compose key or Shift+F10 opens the context menu (0.1.0-beta.7). */
+    /* File list keys (0.1.0-beta.6): arrows, Pos1/Ende, Enter, Entf, F2
+     * (rename), Ctrl+A; menu key, compose key or Shift+F10 opens the context
+     * menu (0.1.0-beta.7). */
     if (code == KEY_UP || code == KEY_DOWN || code == KEY_HOME || code == KEY_END ||
-        code == KEY_DELETE || code == KEY_ENTER || code == KEY_KPENTER ||
+        code == KEY_DELETE || code == KEY_ENTER || code == KEY_KPENTER || code == KEY_F2 ||
         code == KEY_MENU || code == KEY_COMPOSE || (shift_down && code == KEY_F10) ||
         (ctrl_down && code == KEY_A)) {
         if (files_key_nav(code, ctrl_down, shift_down)) return 1;
