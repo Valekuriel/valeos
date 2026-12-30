@@ -64,10 +64,14 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c -o out/test_ui_logic && ./out/test_ui_logic`
   Prueft unter anderem Semver, Feed-Auswertung, Manifest, Pruefsumme,
   Pfadschutz, Pending/Active, Boot-Slot, Commit und Rueckfall.
+- **Sicherheitsrichtlinie und Reload:** `bash tests/test_policy.sh` prueft
+  den `RELOAD`-Befehl und `SIGHUP` von `valeosd` sowie die Passwortpruefung
+  mit `password_min_length` im `COMMIT`-Befehl.
 - **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
   Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
   Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
-  `Jetzt neu starten` und des Commits.
+  `Jetzt neu starten` und des Commits; nach Live-Paketen prueft er auch den
+  `RELOAD`-Aufruf an den Daemon.
 - **Paketbau:** `bash tests/test_update_packages.sh` baut alle fuenf `.vpkg`
   mit `.sha256` und prueft Manifest, Typen, Neustartregeln und Pfadschutz.
 - **QEMU-Update-Test (headless, BIOS und UEFI):**

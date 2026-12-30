@@ -177,10 +177,54 @@ static void list_backups(int fd) {
         closedir(d);
     }
 }
-/* Same rule as ui_password_valid(): 4..64 printable chars, no spaces. */
+/* Security policy: password_min_length (4..64) from security-policy.conf.
+ * Reloaded at start, on SIGHUP and on the RELOAD command. */
+static int pw_min = 4;
+static volatile sig_atomic_t reload_pending = 0;
+
+static void on_sighup(int sig) {
+    (void)sig;
+    reload_pending = 1;
+}
+
+static int policy_read_min(void) {
+    const char *path = getenv("VALEOS_SECURITY_POLICY");
+    if (!path || !path[0]) path = "/usr/lib/valeos/security-policy.conf";
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[256];
+    int found = 0;
+    while (fgets(line, sizeof(line), f)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (strncmp(p, "password_min_length", 19) != 0) continue;
+        p += 19;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p != '=') continue;
+        p++;
+        char *end = NULL;
+        long v = strtol(p, &end, 10);
+        if (end == p) continue;
+        while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') end++;
+        if (*end) continue;
+        if (v >= 4 && v <= 64) { found = (int)v; break; }
+    }
+    fclose(f);
+    return found;
+}
+
+static int reload_policy(void) {
+    int m = policy_read_min();
+    if (m) pw_min = m;
+    fprintf(stderr, "valeosd: reload password_min_length=%d\n", pw_min);
+    fflush(stderr);
+    return pw_min;
+}
+
+/* Same rule as ui_password_valid(): policy minimum..64 printable chars, no spaces. */
 static int safe_password(const char *s) {
     size_t n = strlen(s);
-    if (n < 4 || n > 64) return 0;
+    if (n < (size_t)pw_min || n > 64) return 0;
     for (const char *p = s; *p; p++) {
         unsigned char c = (unsigned char)*p;
         if (c < 0x21 || c > 0x7e) return 0;
@@ -192,6 +236,11 @@ static void handle(int fd, char *req) {
     char *nl = strpbrk(req, "\r\n");
     if (nl) *nl = 0;
     if (!strcmp(req, "VERSION")) { reply(fd, "OK|ValeOS " VALEOS_VERSION "|valeosd\n"); return; }
+    if (!strcmp(req, "RELOAD")) {
+        int m = reload_policy();
+        reply(fd, "OK|reload password_min_length=%d\n", m);
+        return;
+    }
     if (!strcmp(req, "SCAN")) {
         char *out = NULL; size_t len = 0;
         run_script("valeos-scan.sh", NULL, NULL, NULL, &out, &len);
@@ -221,7 +270,8 @@ static void handle(int fd, char *req) {
         const char *pw = req + 7 + used;
         while (*pw == ' ') pw++;
         if (!safe_password(pw)) {
-            reply(fd, "ERR|Anmeldepasswort fehlt oder ist ungueltig (4 bis 64 Zeichen, ohne Leerzeichen).\n"); return;
+            reply(fd, "ERR|Anmeldepasswort fehlt oder ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen).\n", pw_min);
+            return;
         }
         /* Hand the password to the installer through a root-only file, never
          * through the shell command line or the log. */
@@ -274,6 +324,8 @@ static void handle(int fd, char *req) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     signal(SIGPIPE, SIG_IGN);
+    signal(SIGHUP, on_sighup);
+    reload_policy();
     mkdir("/run/valeos", 0700);
     int srv = socket(AF_UNIX, SOCK_STREAM, 0);
     if (srv < 0) { perror("socket"); return 1; }
@@ -290,8 +342,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "valeosd: ready up=%.2fs\n", up);
     }
     for (;;) {
+        if (reload_pending) { reload_pending = 0; reload_policy(); }
         int c = accept(srv, NULL, NULL);
         if (c < 0) { if (errno == EINTR) continue; perror("accept"); return 1; }
+        if (reload_pending) { reload_pending = 0; reload_policy(); }
         char req[MAX_REQ]; ssize_t n = read(c, req, sizeof(req) - 1);
         if (n > 0) { req[n] = 0; handle(c, req); }
         close(c);
