@@ -1134,3 +1134,38 @@ grep -qF 'valeos: taskmgr open' "$D/live-serial.log" || { echo "TASK MANAGER NOT
 python3 tests/qemu_actions.py click 1106 323; sleep 2
 python3 tests/qemu_actions.py capture "$D/z90-taskmanager-open.png"
 grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=6' || { echo "TASK MANAGER DID NOT FOCUS DATEIEN"; exit 1; }
+
+# ---- 0.1.0-beta.14: partition table restore (live system, no backup yet) ----
+# Open "Laufwerke" from the start menu search: same window as the installer,
+# titled "Laufwerke". No install has run on this live system, so the restore
+# page has no backup to show. Window geometry: x=64 y=70 w=1152 h=642,
+# content origin (64,112), CW=1152, CH=600.
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type laufwerke; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py capture "$D/z91-live-laufwerke.png"
+grep 'valeos: recent app=' "$D/live-serial.log" | tail -1 | grep -qF 'app=1' || { echo "LAUFWERKE NOT OPENED (LIVE)"; exit 1; }
+# Header button "Wiederherstellen": local x=CW-200..CW-24, y=14..50.
+python3 tests/qemu_actions.py click 1104 144; sleep 2
+python3 tests/qemu_actions.py capture "$D/z92-live-restore-empty.png"
+fail_if_same "$D/z91-live-laufwerke.png" "$D/z92-live-restore-empty.png" "restore page opens from Laufwerke"
+# Token field (local 24..364, y=CH-102..CH-62; screen box 89,611-428,648).
+# Typing the word without a selected backup keeps the button disabled: a
+# click on it starts nothing.
+python3 tests/qemu_actions.py click 258 629; sleep 0.5
+python3 tests/qemu_actions.py type WIEDERHERSTELLEN; sleep 1
+python3 tests/qemu_actions.py capture "$D/z93-live-restore-typed.png"
+fail_if_same "$D/z92-live-restore-empty.png" "$D/z93-live-restore-typed.png" "token field accepts typing"
+python3 tests/qemu_actions.py click 208 680; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z94-live-restore-ignored.png"
+if grep -q 'valeos: restore ' "$D/live-serial.log"; then echo "RESTORE STARTED WITHOUT A SELECTED BACKUP"; exit 1; fi
+# "Zurueck" (local 280..440, y=CH-52..CH-12; screen box 345,661-504,700)
+# returns to the disk list.
+python3 tests/qemu_actions.py click 424 680; sleep 1.5
+python3 tests/qemu_actions.py capture "$D/z95-live-restore-back.png"
+fail_if_same "$D/z94-live-restore-ignored.png" "$D/z95-live-restore-back.png" "Zurueck returns to the disk list"
+# Close the window; the four windows of the beta.13 block stay open.
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/z96-live-restore-closed.png"
+fail_if_same "$D/z95-live-restore-back.png" "$D/z96-live-restore-closed.png" "Laufwerke window closes"

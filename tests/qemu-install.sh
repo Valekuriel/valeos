@@ -399,4 +399,37 @@ python3 tests/qemu_actions.py click 48 776; sleep 1
 python3 tests/qemu_actions.py capture "$D/17-installed-click.png"
 fail_if_same "$D/16-installed-typed.png" "$D/17-installed-click.png" "mouse after login"
 
+# ---- 0.1.0-beta.14: partition table restore on the installed system ----
+# The installer copied the table of /dev/vda to /var/lib/valeos/backups, so
+# the restore page lists it. Taskbar bottom, window geometry x=64 y=70
+# w=1152 h=642, content origin (64,112), CW=1152, CH=600.
+python3 tests/qemu_actions.py click 48 776; sleep 1
+python3 tests/qemu_actions.py click 200 110; sleep 1
+python3 tests/qemu_actions.py type laufwerke; sleep 1
+python3 tests/qemu_actions.py key ret; sleep 3
+python3 tests/qemu_actions.py capture "$D/z97-installed-laufwerke.png"
+grep 'valeos: recent app=' "$D/installed-serial.log" | tail -1 | grep -qF 'app=1' || { echo "LAUFWERKE NOT OPENED (INSTALLED)"; stop_vm; exit 1; }
+# Header button "Wiederherstellen" -> list with the install backup.
+python3 tests/qemu_actions.py click 1104 144; sleep 2
+python3 tests/qemu_actions.py capture "$D/z98-installed-restore-list.png"
+fail_if_same "$D/z97-installed-laufwerke.png" "$D/z98-installed-restore-list.png" "restore page lists the install backup"
+# Select the first backup (row 0: screen box 89,211-1192,264), click the
+# token field (centre 258,629) and type the word: the button turns amber.
+python3 tests/qemu_actions.py click 400 237; sleep 1
+python3 tests/qemu_actions.py click 258 629; sleep 0.5
+python3 tests/qemu_actions.py type WIEDERHERSTELLEN; sleep 1
+python3 tests/qemu_actions.py capture "$D/z99-installed-restore-armed.png"
+fail_if_same "$D/z98-installed-restore-list.png" "$D/z99-installed-restore-armed.png" "backup selected and token typed"
+# The installed system runs from /dev/vda, so the restore is refused with a
+# clear message; nothing is written. Red result line and toast.
+# The "Wiederherstellen" button centre is (208,680).
+python3 tests/qemu_actions.py click 208 680; sleep 3
+python3 tests/qemu_actions.py capture "$D/z100-installed-restore-refused.png"
+fail_if_same "$D/z99-installed-restore-armed.png" "$D/z100-installed-restore-refused.png" "restore on a mounted disk is refused"
+grep 'valeos: restore name=' "$D/installed-serial.log" | tail -1 | grep -qF 'ok=0' || { echo "RESTORE REFUSAL NOT LOGGED"; stop_vm; exit 1; }
+# Close the window; the settings block continues on the desktop.
+python3 tests/qemu_actions.py click 87 91; sleep 2
+python3 tests/qemu_actions.py capture "$D/z101-installed-restore-closed.png"
+fail_if_same "$D/z100-installed-restore-refused.png" "$D/z101-installed-restore-closed.png" "Laufwerke window closes (installed)"
+
 source "$ROOT/tests/qemu-051-installed.sh"
