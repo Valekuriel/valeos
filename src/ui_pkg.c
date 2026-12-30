@@ -354,10 +354,23 @@ int ui_pkg_state_load(const char *updates_dir, UiPkgInstalled *out, int max) {
     return n;
 }
 
+/* Backup paths in packages.conf are guest-absolute (/var/lib/valeos/...).
+ * The initramfs helper runs before switch_root, so retry under sysroot when
+ * the direct path is not present there (host tests use paths outside root). */
+static void backup_root(const UiPkgInstalled *p, const char *sysroot, char *out, size_t n) {
+    snprintf(out, n, "%s", p->backup);
+    if (sysroot && sysroot[0] && p->backup[0] == '/') {
+        char pf[1400];
+        snprintf(pf, sizeof(pf), "%s/paths", out);
+        if (access(pf, R_OK) != 0) snprintf(out, n, "%s%s", sysroot, p->backup);
+    }
+}
+
 static int restore_package(const UiPkgInstalled *p, const char *sysroot, char *err, size_t errn) {
     if (!p->backup[0]) return 0;
-    char pf[700];
-    snprintf(pf, sizeof(pf), "%s/paths", p->backup);
+    char broot[1300], pf[1400];
+    backup_root(p, sysroot, broot, sizeof(broot));
+    snprintf(pf, sizeof(pf), "%s/paths", broot);
     FILE *f = fopen(pf, "r");
     if (!f) { set_err(err, errn, "Rueckfall-Liste fehlt."); return -1; }
     char line[900];
@@ -366,8 +379,8 @@ static int restore_package(const UiPkgInstalled *p, const char *sysroot, char *e
         trim(line);
         if (!strncmp(line, "old ", 4)) {
             const char *rel = line + 4;
-            char src[1300], dst[1300];
-            snprintf(src, sizeof(src), "%s/%s", p->backup, rel);
+            char src[2300], dst[1300];
+            snprintf(src, sizeof(src), "%s/%s", broot, rel);
             snprintf(dst, sizeof(dst), "%s/%s", sysroot, rel);
             char parent[1300];
             snprintf(parent, sizeof(parent), "%s", dst);
@@ -558,7 +571,9 @@ int ui_pkg_boot_begin(const char *boot_dir, const char *grub_path,
                       const char *running, int fallback_request,
                       UiBootState *st, char *selected, size_t seln) {
     int rc = ui_boot_begin(boot_dir, grub_path, running, fallback_request, st, selected, seln);
-    if (rc == UI_BOOT_ROLLED_BACK) {
+    if (rc == UI_BOOT_COMMITTED)
+        ui_pkg_mark_started(updates_dir);
+    else if (rc == UI_BOOT_ROLLED_BACK) {
         char rolled[UI_PKG_TYPE_LEN] = "";
         ui_pkg_failed_start(updates_dir, sysroot, rolled, sizeof(rolled));
     }
