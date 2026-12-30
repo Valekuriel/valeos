@@ -188,12 +188,14 @@ python3 tests/qemu_actions.py capture "$D/d01-moved.png"
 fail_if_same "$D/d00-two-windows.png" "$D/d01-moved.png" "drag moves the file out of Bilder"
 grep -qF 'valeos: files dnd from="Bilder" to="valeos" n=1 copy=0 moved=1 failed=0' "$D/live-serial.log" || { echo "DRAG MOVE NOT LOGGED"; exit 1; }
 # Same folder: drag Muster.png (row 0 after the move) onto the Bilder row of
-# window 2 (row 0: y=352+14=366); nothing happens and no new log line appears.
-COUNT_BEFORE=$(grep -c 'valeos: files dnd' "$D/live-serial.log")
+# window 2 (row 0: y=352+14=366); nothing happens: the drop is rejected with
+# a reject line and no new successful dnd line appears.
+COUNT_BEFORE=$(grep -c 'valeos: files dnd from=' "$D/live-serial.log")
 python3 tests/qemu_actions.py drag 320 236 800 366; sleep 3
 python3 tests/qemu_actions.py capture "$D/d02-same-folder.png"
-COUNT_AFTER=$(grep -c 'valeos: files dnd' "$D/live-serial.log")
+COUNT_AFTER=$(grep -c 'valeos: files dnd from=' "$D/live-serial.log")
 [ "$COUNT_BEFORE" = "$COUNT_AFTER" ] || { echo "SAME FOLDER DROP DID SOMETHING"; exit 1; }
+grep -qF 'valeos: files dnd reject reason="Quelle und Ziel sind derselbe Ordner."' "$D/live-serial.log" || { echo "SAME FOLDER DROP NOT REJECTED"; exit 1; }
 # Copy: hold Ctrl and drag the remaining Muster.png onto the Downloads row of
 # window 2 (row 2: y=352+60+14=426).
 python3 tests/qemu_actions.py keydown ctrl; sleep 0.2
