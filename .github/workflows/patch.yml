@@ -1,0 +1,28 @@
+name: Patch
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+      message:
+        required: true
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        env:
+          URL: ${{ inputs.url }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -e
+          git config user.name "Valekuriel"
+          git config user.email "Valekuriel@users.noreply.github.com"
+          curl -fsSL "$URL" -o /tmp/p.diff
+          git apply /tmp/p.diff
+          git add -A
+          git commit -m "$MSG"
+          git push origin HEAD:main

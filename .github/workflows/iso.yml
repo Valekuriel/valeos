@@ -31,6 +31,41 @@ jobs:
           set -o pipefail
           mkdir -p out
           docker run --rm -v "$PWD:/build" -w /build alpine:3.22 sh /build/tools/build-iso-alpine.sh 2>&1 | tee out/build.log
+      - name: Verify update packages
+        run: |
+          set -euo pipefail
+          command -v zstd >/dev/null || {
+            sudo apt-get update -qq >/dev/null 2>&1
+            sudo apt-get install -y -qq zstd >/dev/null 2>&1
+          }
+          V=$(tr -d '\n' < VERSION)
+          test -s "out/valeos-$V-amd64.iso"
+          test -s "out/valeos-$V-amd64.iso.sha256"
+          for t in security performance qol driver system; do
+            p="out/packages/valeos-$V-$t.vpkg"
+            test -s "$p"
+            test -s "$p.sha256"
+            ( cd out/packages && sha256sum -c "valeos-$V-$t.vpkg.sha256" )
+            man=$(tar --zstd -xOf "$p" manifest)
+            echo "$man" | grep -qx 'format=1'
+            echo "$man" | grep -qx "type=$t"
+            echo "$man" | grep -qx "version=$V"
+            echo "$man" | grep -qx 'migration=1'
+            echo "$man" | grep -q '^size=[1-9][0-9]*$'
+            echo "$man" | grep -q '^files=[1-9][0-9]*$'
+            if [ "$t" = system ]; then
+              echo "$man" | grep -qx 'restart=1'
+              tar --zstd -tf "$p" | grep -qx 'files/boot/vmlinuz-lts'
+              tar --zstd -tf "$p" | grep -qx 'files/boot/initramfs.img'
+            else
+              echo "$man" | grep -qx 'restart=0'
+            fi
+            if tar --zstd -tf "$p" | grep -Eq '^files/(home|etc/valeos|var/lib/valeos)(/|$)'; then
+              echo "user data path in $p" >&2
+              exit 1
+            fi
+            echo "verified $p"
+          done
       - name: Install QEMU test tools
         run: |
           sudo apt-get update -qq >/dev/null 2>&1
