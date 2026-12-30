@@ -671,6 +671,15 @@ Phasen mit offenem Schnellzugriff, Kalender und Vorschau liegen wie oben.
 Der Maus-Harness (`tests/test_mouse_host.sh`) ist ein reiner Test und nicht
 Teil der Messung.
 
+Nachtrag zur Runde Maus 2 (0.1.0-beta.14): Die Korrektur der Mausrad-Richtung
+aendert nur das Vorzeichen der Scrollbewegung; sie legt keinen Timer und keine
+zusaetzliche Neuzeichnung an. Der Host-Benchmark (`tests/bench_host.sh`,
+Animation aus, mit frischer Ausweich-Einstellungsdatei) blieb im Leerlauf bei
+0 Flushes und 0 Pixeln in allen Phasen mit drei Fenstern (auch Schnellzugriff,
+Kalender und Vorschau); die Startphase liegt wie oben. Die neuen Harness-Laeufe
+3 bis 5 (Dateien, Einstellungen, Start/Kontext/Taskleiste) sind reine Tests
+und nicht Teil der Messung.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter

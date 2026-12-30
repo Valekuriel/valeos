@@ -193,9 +193,11 @@ static void read_evdev(void) {
                         if (start_results && !lv_obj_has_flag(start_results, LV_OBJ_FLAG_HIDDEN)) sc = start_results;
                         else if (start_scroll) sc = start_scroll;
                     }
-                    if (sc) lv_obj_scroll_by(sc, 0, ev.value > 0 ? -96 : 96, LV_ANIM_OFF);
+                    /* Wheel up (positive value) moves the view up: children
+                     * down, so the scroll offset grows (0.1.0-beta.14 fix). */
+                    if (sc) lv_obj_scroll_by(sc, 0, ev.value > 0 ? 96 : -96, LV_ANIM_OFF);
                     else {
-                        int wd = ev.value > 0 ? -1 : 1;
+                        int wd = ev.value > 0 ? 1 : -1;
                         if (!files_view_wheel(wd)) files_list_wheel(wd);
                     }
                 }

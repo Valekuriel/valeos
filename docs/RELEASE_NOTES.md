@@ -288,6 +288,30 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     und System, `win_notes`/`win_system` in der Einstellungsdatei sowie die
     Wiederherstellung nach Neustart. Sichtpruefungen: `out/probe_m1_start.png`
     bis `out/probe_m24_restart.png`.
+- **Weitere Fehlerbehebungen (Runde 6, Maus).**
+  - **Mausrad-Richtung.** Im Startmenue (Programmliste und Trefferliste) und
+    in Dateien (Liste und Textansicht) war das Mausrad vertauscht: Rad nach
+    unten scrollte nach oben, Rad nach oben nach unten. Jetzt bewegt Rad hoch
+    die Ansicht hoch und Rad runter die Ansicht runter (`ui_runtime.inc`).
+    Der Maus-Harness prueft die Scrollrichtung in der Dateiliste und im
+    Startmenue (vorher wurde nur "hat sich bewegt" geprueft).
+  - **Maus-Harness fuer die uebrigen Apps.** `tests/host_ui_mouse.c` hat jetzt
+    fuenf Laeufe mit 201 Pruefungen (`tests/test_mouse_host.sh`):
+    Dateien (Zeile anklicken, Strg-/Umschalt-Mehrfachauswahl, Doppelklick auf
+    Ordner und Textdatei, Textansicht zurueck, Zurueck/Vor/Start, Pfadleiste
+    mit Enter, Pfadkruemel, Mausrad, Neuer Ordner, Loeschen mit Klick daneben,
+    Esc und `Ja, loeschen`, Papierkorb mit `Abbrechen` und `Ja, leeren`,
+    Datei-Kontextmenue), Einstellungen (alle sieben Reiter, jede Zeile und
+    jeder Schalter, Uebernehmen/Zurueck mit Dateipruefung in
+    `/tmp/valeos-settings.conf`), Startmenue (alle App-Kacheln inklusive
+    Scrollen, Suche, Treffer, Klick auf freie Flaeche), Kontextmenues
+    (Taskleiste frei und je App, Desktop mit Klemmen an den Rand, Einstellungen,
+    Netzwerk), Taskleiste (jeder App-Knopf, Vorschau per Hover und Klick) und
+    Dialoge. Fuer den Dateien-Lauf gibt es die Test-Umgebungsvariable
+    `VALEOS_FILES_HOME` (nur Testpfad, Standard bleibt `/home/valeos`).
+    Sichtpruefungen: `out/probe_f1_list.png` bis `out/probe_f14_trash_empty.png`,
+    `out/probe_s1_look.png` bis `out/probe_s12_quick.png` und
+    `out/probe_mm1_start_menu.png` bis `out/probe_mm8_network_ctx.png`.
 
 ## Enthalten aus 0.1.0-beta.13
 

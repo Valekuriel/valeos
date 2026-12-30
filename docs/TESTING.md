@@ -556,6 +556,27 @@ einem Klick; Doppelklick auf die Titelleiste maximiert und stellt wieder her.
 Lauf 2 startet neu und prueft die wiederhergestellten Fensterrechtecke.
 Screenshots: `out/probe_m1_start.png` bis `out/probe_m24_restart.png`.
 
+Erweiterung Runde 6 (0.1.0-beta.14): `tests/host_ui_mouse.c` hat die Laeufe 3
+bis 5; `tests/test_mouse_host.sh` legt dafuer `/tmp/pf/files` mit `Ordner/`
+und 30 Textdateien an und setzt `VALEOS_FILES_HOME=/tmp/pf/files` (der
+Standardpfad `/home/valeos` ist im Harness nicht beschreibbar). Lauf 3
+(Dateien) klickt Zeilen einzeln, mit Strg und Umschalt, doppelklickt Ordner
+und Textdatei, prueft Textansicht, Zurueck/Vor/Start, Pfadleiste, Pfadkruemel,
+Mausrad (Richtung), Neuer Ordner, Loeschen mit Klick daneben/Esc/`Ja,
+loeschen`, Papierkorb mit `Abbrechen`/`Ja, leeren` und das Datei-Kontextmenue.
+Lauf 4 (Einstellungen) klickt alle sieben Reiter, jede Zeile und jeden
+Schalter, `Uebernehmen`/`Zurueck` und prueft die Werte in
+`/tmp/valeos-settings.conf`. Lauf 5 klickt alle Start-Kacheln (mit Scrollen
+per Mausrad), Suche und Treffer, schliesst das Startmenue per Klick auf freie
+Flaeche, prueft Taskleisten-Knoepfe, Vorschau per Hover und Klick,
+Rechtsklick-Menues der Taskleiste (frei und je App), des Desktops (mit
+Klemmen), der Einstellungen und des Netzwerks; der Eintrag
+`Bildschirm sperren` wird nicht geklickt, weil der Harness kein Passwort zum
+Entsperren hat. Insgesamt 201 Pruefungen. Screenshots: `out/probe_f1_list.png`
+bis `out/probe_f14_trash_empty.png`, `out/probe_s1_look.png` bis
+`out/probe_s12_quick.png`, `out/probe_mm1_start_menu.png` bis
+`out/probe_mm8_network_ctx.png`.
+
 ## Was nicht geprüft ist
 
 - LUKS: ValeOS hat keine LUKS-Verschlüsselung (`docs/ARCHITECTURE.md`:

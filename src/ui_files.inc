@@ -79,6 +79,9 @@ static void fl_copy(char *dst, size_t n, const char *src) {
 
 static const char *files_home(void) {
     static char h[128];
+    /* Host test harness only: point the Files app at a temporary folder. */
+    const char *ov = getenv("VALEOS_FILES_HOME");
+    if (ov && ov[0]) return ov;
     snprintf(h, sizeof(h), "/home/%s", ui_user_valid(settings.user) ? settings.user : "valeos");
     return h;
 }
