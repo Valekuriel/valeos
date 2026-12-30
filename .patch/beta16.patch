@@ -1,0 +1,235 @@
+diff --git a/.github/workflows/iso.yml b/.github/workflows/iso.yml
+index df5f445..9dcaa92 100644
+--- a/.github/workflows/iso.yml
++++ b/.github/workflows/iso.yml
+@@ -53,6 +53,9 @@ jobs:
+           V=$(tr -d '\n' < VERSION)
+           test -s "out/valeos-$V-amd64.iso"
+           test -s "out/valeos-$V-amd64.iso.sha256"
++          keytar=$(tar -tf out/rootfs.tar | grep 'usr/lib/valeos/keys/valeos-pkg-signing.pub.pem$' | head -1)
++          test -n "$keytar"
++          tar -xOf out/rootfs.tar "$keytar" | cmp -s - keys/valeos-pkg-signing.pub.pem
+           for t in security performance qol driver system; do
+             p="out/packages/valeos-$V-$t.vpkg"
+             test -s "$p"
+@@ -72,6 +75,7 @@ jobs:
+               grep -qx 'restart=1' <<<"$man"
+               grep -qx 'files/boot/vmlinuz-lts' <<<"$list"
+               grep -qx 'files/boot/initramfs.img' <<<"$list"
++              grep -qx 'files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem' <<<"$list"
+             else
+               grep -qx 'restart=0' <<<"$man"
+             fi
+@@ -99,6 +103,18 @@ jobs:
+       - name: QEMU UEFI install and reboot test (headless)
+         if: github.event_name != 'workflow_dispatch' || inputs.qemu
+         run: bash tests/qemu-install.sh uefi
++      - name: QEMU BIOS update test (headless, signed packages)
++        if: github.event_name != 'workflow_dispatch' || inputs.qemu
++        env:
++          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
++          VALEOS_REQUIRE_PKG_SIG: "1"
++        run: bash tests/qemu-updates.sh bios
++      - name: QEMU UEFI update test (headless, signed packages)
++        if: github.event_name != 'workflow_dispatch' || inputs.qemu
++        env:
++          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
++          VALEOS_REQUIRE_PKG_SIG: "1"
++        run: bash tests/qemu-updates.sh uefi
+       - name: Show test evidence in log
+         if: always()
+         run: |
+diff --git a/README.md b/README.md
+index c281f86..3ffb980 100644
+--- a/README.md
++++ b/README.md
+@@ -2,12 +2,12 @@
+ 
+ ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware, einem kleinen Userland und einer eigenen Oberflaeche. Kein GNOME, kein KDE, kein X11, kein Wayland.
+ 
+-- Version: `0.1.0-beta.15`
++- Version: `0.1.0-beta.16`
+ - Nummerierung: 0.1.0-beta.1 ist der erste Stand der neuen Beta-Reihe (vormals 0.5.x); danach zaehlt jede Veroeffentlichung genau +1 (0.1.0-beta.2, ..., 0.1.0, 0.1.1 ...).
+ - Alter Stand: Tag `legacy/0.0.37` (Ubuntu/GNOME/Calamares)
+ - Ziel: Live-ISO fuer UEFI und BIOS, Installation auf eine geloeschte Partition, Schutz von Windows-Partitionen.
+ - Oberflaeche: Desktop aus Windows-10-Leiste unten und Startmenue links, duenner Statusleiste oben, Fenstern mit drei Knoepfen oben links (Mix aus Windows 10 und Apple), flach in Dunkelgrau/Bernstein.
+-  In Arbeit (noch kein Release): Update-Pakete mit Ed25519 signiert und beim Installieren geprueft (`.vpkg.sig`, oeffentlicher Schluessel in `keys/README.md` und `/usr/lib/valeos/keys/`; ungueltige oder fehlende Signatur = Installation abgelehnt); `password_min_length` aus `security-policy.conf` gilt jetzt auch in Shell, Passwort-aendern, `valeos-passwd` und Installer-Skript.
++  Neu in 0.1.0-beta.16: Update-Pakete mit Ed25519 signiert und beim Installieren geprueft (`.vpkg.sig`, oeffentlicher Schluessel in `keys/README.md` und `/usr/lib/valeos/keys/`; ungueltige oder fehlende Signatur = Installation abgelehnt); `password_min_length` aus `security-policy.conf` gilt jetzt auch in Shell, Passwort-aendern, `valeos-passwd` und Installer-Skript.
+   Neu in 0.1.0-beta.15: Neustart-Knopf nach Paketinstallation repariert; Paketstatus erst nach bestaetigtem Boot-Slot; Rueckfall stellt Dateien und Status wieder her; Backup-Pfad im initramfs.
+   Neu in 0.1.0-beta.14: Partitionstabelle aus der Sicherung des Installers wiederherstellen (Fenster `Laufwerke` oder Fehlerseite der Installation; Sicherung auswaehlen, `WIEDERHERSTELLEN` tippen; Dienst `BACKUPS`/`RESTORE`, Skript `valeos-restore.sh` prueft Platte, Pruefsumme und Groesse und schreibt Kopf, Fuss und Tabelle zurueck); Fehlerbehebungen (Taskleiste mit vielen Fenstern laeuft nicht mehr unter Status/Uhr, Vorschau-Kopfzeile der Dateien-Gruppe, Papierkorb-Index, teilweises Rueckgaengig, eingebundene FAT-Partitionen sind geschuetzt).
+   Neu in 0.1.0-beta.8: Papierkorb mit gezieltem Wiederherstellen (Kontextmenue oder Knopf "Wiederherstellen"; der Eintrag geht an seinen urspruenglichen Ort zurueck) und Groessenanzeige in der Statuszeile (Anzahl Eintraege und belegter Platz); Kontextmenue per Tastatur (Menuestaste, Kompositionstaste oder Umschalt+F10) jetzt auch in Einstellungen (Uebernehmen, Vorschau verwerfen, Schliessen), Netzwerk (Aktualisieren, Schliessen) und in der Startmenue-Suche (Oeffnen, Suche leeren) sowie im Suchfeld der Dateien; Bug-Sweep Datei-Ansicht und Suche (Bildbetrachter mit Vergroessern, Verkleinern, Drehen und Naechstes Bild, Tastatur +, -, R und Pfeil rechts; Textbetrachter mit Scrollen per Bild auf/ab, Pfeiltasten, Pos1/Ende und Mausrad, Esc verlaesst jede Ansicht; leere Suche, keine Treffer und viele Treffer in Startmenue und Dateien mit klaren Meldungen und stabilem Fokus; alle Kontextmenues bleiben auch bei schmalem Fenster am Bildschirmrand vollstaendig sichtbar).
+diff --git a/VERSION b/VERSION
+index a69a80e..272186b 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-0.1.0-beta.15
++0.1.0-beta.16
+diff --git a/docs/RELEASE_NOTES.md b/docs/RELEASE_NOTES.md
+index 4103b9a..929c785 100644
+--- a/docs/RELEASE_NOTES.md
++++ b/docs/RELEASE_NOTES.md
+@@ -1,32 +1,45 @@
+-# ValeOS 0.1.0-beta.15
+-
+-> **Naechste Runde (in Arbeit, noch kein Release/Tag):** Update-Pakete werden
+-> mit Ed25519 signiert (`.vpkg.sig`, oeffentlicher Schluessel im ISO und im
+-> Systempaket, ungueltige oder fehlende Signatur lehnt die Installation mit
+-> klarer Meldung ab; Schluessel in `keys/README.md`), und
+-> `password_min_length` aus `security-policy.conf` gilt jetzt auch in der
+-> Shell, im Passwort-aendern, in `valeos-passwd` und im Installer-Skript.
+-> Die Doku ist nachgezogen; ein neues Release oder Tag gibt es in dieser
+-> Runde nicht.
++# ValeOS 0.1.0-beta.16
+ 
+ Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
+ dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
+ fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
+ `LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
+ 
+-Fuenfzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+-enthaelt die ISO fuer Neuinstallationen sowie fuenf Update-Pakete fuer
+-bestehende Systeme:
++Sechzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
++enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
++fuer bestehende Systeme:
+ 
+-- `valeos-0.1.0-beta.15-amd64.iso` und `.sha256` (Neuinstallation)
+-- `valeos-0.1.0-beta.15-security.vpkg` und `.sha256`
+-- `valeos-0.1.0-beta.15-performance.vpkg` und `.sha256`
+-- `valeos-0.1.0-beta.15-qol.vpkg` und `.sha256`
+-- `valeos-0.1.0-beta.15-driver.vpkg` und `.sha256`
+-- `valeos-0.1.0-beta.15-system.vpkg` und `.sha256`
++- `valeos-0.1.0-beta.16-amd64.iso` und `.sha256` (Neuinstallation)
++- `valeos-0.1.0-beta.16-security.vpkg`, `.sha256` und `.sig`
++- `valeos-0.1.0-beta.16-performance.vpkg`, `.sha256` und `.sig`
++- `valeos-0.1.0-beta.16-qol.vpkg`, `.sha256` und `.sig`
++- `valeos-0.1.0-beta.16-driver.vpkg`, `.sha256` und `.sig`
++- `valeos-0.1.0-beta.16-system.vpkg`, `.sha256` und `.sig`
+ - `TESTING.md`
+ 
+-## Fehlerbehebungen in 0.1.0-beta.15
++## Neu in 0.1.0-beta.16
++
++- **Paket-Signatur:** Jedes `.vpkg`-Paket wird mit Ed25519 signiert
++  (`<name>.vpkg.sig`, 64 Byte). Der Updater laedt Signatur und Paket, prueft
++  SHA-256 und Signatur vor dem Entpacken und lehnt fehlende, ungueltige oder
++  nicht pruefbare Signaturen mit klarer Meldung ab, bevor eine Datei geaendert
++  wird. Der oeffentliche Schluessel liegt in `keys/valeos-pkg-signing.pub.pem`,
++  im ISO unter `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` und im
++  Systempaket. Schluessel, Fingerabdruck, Secret und Rotation stehen in
++  `keys/README.md`.
++- **Passwort-Policy in der Shell:** `password_min_length` aus
++  `/usr/lib/valeos/security-policy.conf` gilt jetzt ueberall fuer neue
++  Passwoerter: Shell-Installer, Einstellungen `Passwort aendern`,
++  `valeos-passwd`, `valeos-install.sh` und `valeosd` (`COMMIT`). Die Shell
++  liest die Datei beim Start und nach jedem Paketabschluss neu; `valeosd`
++  liest sie per `RELOAD`/`SIGHUP` neu. Vorhandene Logins mit 4 Zeichen bleiben
++  anmeldbar. Die Hinweise in der Oberflaeche nennen das aktuelle Minimum.
++- **Release-Bau und CI:** Der Bau bricht ohne Signierschluessel ab; der
++  Workflow prueft alle `.sig`-Dateien gegen den oeffentlichen Schluessel,
++  prueft den Schluessel im ISO und fuehrt die QEMU-Update-Tests fuer BIOS und
++  UEFI aus.
++
++## Fehlerbehebungen aus 0.1.0-beta.15
+ 
+ - **Neustart-Knopf nach Paketinstallation:** `Jetzt neu starten` prueft den
+   aktuellen Boot-Zustand und oeffnet nach der Installation eines Systempakets
+@@ -54,8 +67,9 @@ keinen Zwang, ein Paket zu installieren.
+ - **`performance`** - Performance-Profil; ohne Neustart.
+ - **`qol`** - Qualitaetsverbesserungen und Tipps; ohne Neustart.
+ - **`driver`** - Benutzermodus-Treiberkonfiguration; ohne Neustart.
+-- **`system`** - Kernel, Initramfs und Systemdateien; braucht einen Neustart.
+-  Das Systempaket ist nie vorausgewaehlt.
++- **`system`** - Kernel, Initramfs und Systemdateien inklusive oeffentlichem
++  Paketschluessel; braucht einen Neustart. Das Systempaket ist nie
++  vorausgewaehlt.
+ 
+ Jedes Paket traegt Version, Format, SHA-256 und eine Ed25519-Signatur. Vor
+ der Installation werden Pruefsumme, Signatur und Manifest geprueft; ein
+diff --git a/docs/TESTING.md b/docs/TESTING.md
+index 47ee73a..7db05fd 100644
+--- a/docs/TESTING.md
++++ b/docs/TESTING.md
+@@ -1,4 +1,4 @@
+-# ValeOS testen (0.1.0-beta.15)
++# ValeOS testen (0.1.0-beta.16)
+ 
+ Stand: 30.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
+@@ -6,7 +6,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
+ ## ISO in einer VM starten (BIOS, empfohlen)
+ 
+ - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
+-- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.15 starten".
++- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.16 starten".
+ - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
+   dokumentierte Standardpasswort `valeos`; das installierte System nutzt das
+   im Installer gewaehlte Passwort. Passwort tippen, Enter. Esc und Klick auf
+@@ -21,7 +21,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
+ - OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
+ - Grafikkarte: `-device bochs-display` (UEFI) bzw. `-device VGA` (BIOS).
+   Beide nutzen den linearen Framebuffer mit 1280x800, 32 bpp.
+-- GRUB-Eintrag "ValeOS 0.1.0-beta.15 starten" waehlen.
++- GRUB-Eintrag "ValeOS 0.1.0-beta.16 starten" waehlen.
+ - Der UEFI-Lauf prueft denselben Ablauf wie BIOS inklusive Screenshots,
+   Anmeldung, Installation und Start des installierten Systems.
+ 
+@@ -35,7 +35,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
+ 4. Das installierte System zeigt den Anmeldebildschirm. Das Installer-Passwort
+    entsperrt den Desktop; Tastatur und Maus arbeiten sofort.
+ 
+-## Updates (0.1.0-beta.15)
++## Updates (0.1.0-beta.16)
+ 
+ - Das Fenster `Updates` oeffnen. Die automatische Pruefung laeuft hoechstens
+   einmal pro Tag und nur mit gesetztem Haken. Ohne Zustimmung wird nichts
+diff --git a/docs/UPDATES.md b/docs/UPDATES.md
+index 41cd1e9..fe6e7d1 100644
+--- a/docs/UPDATES.md
++++ b/docs/UPDATES.md
+@@ -1,4 +1,4 @@
+-# ValeOS Update-Pakete (Stand 30.12.2026)
++# ValeOS Update-Pakete (0.1.0-beta.16)
+ 
+ Updates sind eigene Pakete (`.vpkg`), keine ISO. Die ISO
+ bleibt nur fuer Neuinstallation. Es gibt keine Pflicht-Updates, keine
+diff --git a/tests/prepare_qemu_update_packages.py b/tests/prepare_qemu_update_packages.py
+index 84e3169..d6f4a0e 100644
+--- a/tests/prepare_qemu_update_packages.py
++++ b/tests/prepare_qemu_update_packages.py
+@@ -98,11 +98,20 @@ def make_packages(outdir, srcver, testver):
+         with open(os.path.join(out, name + ".sha256"), "w") as sf:
+             sf.write(h.hexdigest() + "  " + name + "\n")
+         signkey = os.environ.get("VALEOS_PKG_SIGNING_KEY", "")
++        tempkey = None
++        if signkey and not os.path.isfile(signkey):
++            # GitHub secret passes the PEM content, not a path.
++            fd, tempkey = tempfile.mkstemp(prefix="valeos-sign-", suffix=".pem")
++            with os.fdopen(fd, "w") as kf:
++                kf.write(signkey.rstrip("\n") + "\n")
++            signkey = tempkey
+         if signkey and os.path.isfile(signkey):
+             subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", signkey, "-rawin",
+                             "-in", os.path.join(out, name), "-out", os.path.join(out, name + ".sig")], check=True)
+         elif signkey or os.environ.get("VALEOS_REQUIRE_PKG_SIG"):
+             raise SystemExit("VALEOS_PKG_SIGNING_KEY is not readable: " + signkey)
++        if tempkey:
++            os.unlink(tempkey)
+         shutil.rmtree(stage)
+         print("package: %s %s (%d bytes, files=%d)" % (testver, t, os.path.getsize(os.path.join(out, name)), count))
+ 
+diff --git a/tests/qemu-updates.sh b/tests/qemu-updates.sh
+index bffbfb3..45b9b1b 100644
+--- a/tests/qemu-updates.sh
++++ b/tests/qemu-updates.sh
+@@ -42,7 +42,8 @@ die() { echo "UPDATE TEST $MODE FAILED: $*"; exit 1; }
+ 
+ [ -f "$ISO" ] || die "missing ISO $ISO"
+ for V in 0.2.0-beta.1 0.2.0-beta.2; do
+-  [ -f "out/update-feed/v$V/valeos-$V-system.vpkg" ] || \
++  [ -f "out/update-feed/v$V/valeos-$V-system.vpkg" ] && \
++    [ -f "out/update-feed/v$V/valeos-$V-system.vpkg.sig" ] || \
+     python3 tests/prepare_qemu_update_packages.py out/update-feed "$VERSION" "$V" || die "package build $V"
+ done
+ 

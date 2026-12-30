@@ -1,0 +1,19 @@
+name: apply-beta16
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          git apply --index .patch/beta16.patch
+          git rm -q .patch/beta16.patch .github/workflows/apply-beta16.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release 0.1.0-beta.16: signed ISO, CI update tests, notes"
+          git push
