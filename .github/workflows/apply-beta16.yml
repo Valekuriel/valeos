@@ -11,9 +11,10 @@ jobs:
       - name: Apply patch
         run: |
           set -euo pipefail
+          sed -i 's|ISO als CD/CD\.|ISO als CD/DVD.|' .patch/beta16.patch
           git apply --index .patch/beta16.patch
           git rm -q .patch/beta16.patch .github/workflows/apply-beta16.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Release 0.1.0-beta.16: signed ISO, CI update tests, notes"
+          git commit -m "Release 0.1.0-beta.16: version, notes, CI update test support"
           git push
