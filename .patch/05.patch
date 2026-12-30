@@ -1,4 +1,90 @@
---- /dev/null
-+++ b/.patch/05.patch.tmp
-@@ -0,0 +1,1 @@
-+x
+--- a/tools/build-iso-alpine.sh
++++ b/tools/build-iso-alpine.sh
+@@ -9,7 +9,7 @@
+ mkdir -p "$OUT"
+ echo "== ValeOS ISO build $VERSION =="
+ apk update >/dev/null
+-apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz zstd findutils grep sed gawk file kmod >/dev/null
++apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz zstd findutils grep sed gawk file kmod openssl >/dev/null
+ echo "== packages installed =="
+ # Generate module dependency indexes for the kernel we ship (depmod from kmod).
+ for d in /lib/modules/*; do
+@@ -24,6 +24,9 @@
+ cp /build/assets/valeos-passwd /usr/bin/valeos-passwd
+ cp /build/assets/valeos-boot /usr/bin/valeos-boot
+ cp /build/scripts/valeos-*.sh /usr/lib/valeos/
++mkdir -p /usr/lib/valeos/keys
++cp /build/keys/valeos-pkg-signing.pub.pem /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
++chmod 0644 /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
+ rm -f /sbin/init
+ cp /build/scripts/root-init /sbin/init
+ chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/bin/valeos-boot /usr/lib/valeos/*.sh /sbin/init
+@@ -143,8 +146,15 @@
+ ( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
+ echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
+ echo "== creating update packages =="
++if [ -n "${VALEOS_PKG_SIGNING_KEY:-}" ] && [ ! -r "$VALEOS_PKG_SIGNING_KEY" ]; then
++  printf '%s\n' "$VALEOS_PKG_SIGNING_KEY" > /tmp/valeos-pkg-signing.key
++  chmod 0600 /tmp/valeos-pkg-signing.key
++  VALEOS_PKG_SIGNING_KEY=/tmp/valeos-pkg-signing.key
++  export VALEOS_PKG_SIGNING_KEY
++fi
+ bash /build/tools/build-update-packages.sh "$OUT/packages" / "$OUT" "$VERSION"
+-ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256
++rm -f /tmp/valeos-pkg-signing.key
++ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256 "$OUT"/packages/*.vpkg.sig
+ rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos
+ cp "$OUT/vmlinuz-lts" "$OUT/initramfs.img" "$OUT/rootfs.squashfs" "$OUT/rootfs.tar" /tmp/isoroot/valeos/
+ cat > /tmp/isoroot/boot/grub/grub.cfg <<EOF
+--- a/tools/build-update-packages.sh
++++ b/tools/build-update-packages.sh
+@@ -15,6 +15,12 @@
+ SYSROOT="$(cd "$SYSROOT" && pwd)"
+ BOOTDIR="$(cd "$BOOTDIR" && pwd)"
+ PAYLOAD="$ROOT/tools/update-payload"
++SIGNKEY="${VALEOS_PKG_SIGNING_KEY:-}"
++if [ -z "$SIGNKEY" ] || [ ! -r "$SIGNKEY" ]; then
++  echo "VALEOS_PKG_SIGNING_KEY must point to the Ed25519 signing key (see keys/README.md)" >&2
++  exit 1
++fi
++command -v openssl >/dev/null || { echo "openssl missing" >&2; exit 1; }
+ 
+ copy_payload() {
+   local type="$1" dest="$2"
+@@ -41,6 +47,10 @@
+       [ -f "$f" ] && cp -a "$f" "$dest/usr/lib/valeos/"
+     done
+   fi
++  if [ -f "$ROOT/keys/valeos-pkg-signing.pub.pem" ]; then
++    mkdir -p "$dest/usr/lib/valeos/keys"
++    cp -a "$ROOT/keys/valeos-pkg-signing.pub.pem" "$dest/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem"
++  fi
+   mkdir -p "$dest/boot"
+   for f in vmlinuz-lts initramfs.img; do
+     if [ -f "$BOOTDIR/$f" ]; then
+@@ -79,11 +89,12 @@
+ files=$files
+ MANIFEST
+   local name="valeos-$PKGVER-$type.vpkg"
+-  rm -f "$OUT/$name" "$OUT/$name.sha256"
++  rm -f "$OUT/$name" "$OUT/$name.sha256" "$OUT/$name.sig"
+   tar --zstd --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
+     -cf "$OUT/$name" -C "$stage" manifest files
+   ( cd "$OUT" && sha256sum "$name" > "$name.sha256" )
+-  echo "package: $name ($(stat -c %s "$OUT/$name") bytes, files=$files)"
++  openssl pkeyutl -sign -inkey "$SIGNKEY" -rawin -in "$OUT/$name" -out "$OUT/$name.sig"
++  echo "package: $name ($(stat -c %s "$OUT/$name") bytes, files=$files, sig=Ed25519)"
+ }
+ 
+ for t in security performance qol driver system; do
+--- a/tools/build-userland.sh
++++ b/tools/build-userland.sh
+@@ -20,7 +20,7 @@
+ bash tools/gen-fonts.sh
+ VERSION=$(tr -d '\n' < VERSION)
+ gcc -O2 -Wall -Wextra -Werror -DLV_CONF_INCLUDE_SIMPLE -DVALEOS_VERSION=\"$VERSION\" -Ibuild/lvgl -Isrc \
+-  src/ui.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c build/fonts/valeos_font_*.c build/liblvgl.a -lm -static -o assets/valeos-shell
++  src/ui.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c build/fonts/valeos_font_*.c build/liblvgl.a -lm -static -o assets/valeos-shell
+ gcc -O2 -Wall -Wextra -Werror -DVALEOS_VERSION=\"$VERSION\" src/valeos-boot.c src/ui_boot.c src/ui_update.c src/ui_pkg.c -static -o assets/valeos-boot
+ gcc -O2 -Wall -Wextra -Werror -DVALEOS_VERSION=\"$VERSION\" src/valeosd.c -static -o assets/valeosd
+ gcc -O2 -Wall -Wextra -Werror src/valeosctl.c -static -o assets/valeosctl
