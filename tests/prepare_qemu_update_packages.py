@@ -31,18 +31,19 @@ def build_binaries(version, bdir, srcver):
         raise SystemExit("build/lvgl, build/liblvgl.a or build/fonts missing; run tools/build-userland.sh first")
     font_srcs = [os.path.join(fonts, f) for f in sorted(os.listdir(fonts))
                  if f.startswith("valeos_font_") and f.endswith(".c")]
+    verdef = '-DVALEOS_VERSION="' + version + '"'
     shell_cmd = ["gcc", "-O2", "-Wall", "-Wextra", "-Werror", "-DLV_CONF_INCLUDE_SIMPLE",
-                 "-DVALEOS_VERSION=" + version, "-I" + inc, "-I" + os.path.join(ROOT, "src"),
+                 verdef, "-I" + inc, "-I" + os.path.join(ROOT, "src"),
                  os.path.join(ROOT, "src/ui.c"), os.path.join(ROOT, "src/ui_logic.c"),
                  os.path.join(ROOT, "src/ui_logic_files.c"), os.path.join(ROOT, "src/ui_update.c"),
                  os.path.join(ROOT, "src/ui_boot.c"), os.path.join(ROOT, "src/ui_pkg.c"),
                  *font_srcs, lib, "-lm", "-static", "-o", os.path.join(bdir, "valeos-shell")]
     subprocess.run(shell_cmd, check=True)
-    subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", "-DVALEOS_VERSION=" + version,
+    subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", verdef,
                     os.path.join(ROOT, "src/valeos-boot.c"), os.path.join(ROOT, "src/ui_boot.c"),
                     os.path.join(ROOT, "src/ui_update.c"), os.path.join(ROOT, "src/ui_pkg.c"),
                     "-static", "-o", os.path.join(bdir, "valeos-boot")], check=True)
-    subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", "-DVALEOS_VERSION=" + version,
+    subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", verdef,
                     os.path.join(ROOT, "src/valeosd.c"), "-static",
                     "-o", os.path.join(bdir, "valeosd")], check=True)
     _ = srcver

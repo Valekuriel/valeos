@@ -105,11 +105,12 @@
                                     &st, sel, sizeof(sel)) == UI_BOOT_TRYING);
             CHECK(ui_boot_mark_ok(bootdir, "0.2.0-beta.1") == 1);
             CHECK(access(marker, R_OK) == 0);
-            CHECK(ui_pkg_mark_started(updates) == 1);
             n = ui_pkg_state_load(updates, ins, UI_PKG_MAX);
-            CHECK(n == 1 && !strcmp(ins[0].status, "active"));
+            CHECK(n == 1 && !strcmp(ins[0].status, "pending"));
             CHECK(ui_pkg_boot_begin(bootdir, grub, updates, root, "v0.2.0-beta.1", 0,
                                     &st, sel, sizeof(sel)) == UI_BOOT_COMMITTED);
+            n = ui_pkg_state_load(updates, ins, UI_PKG_MAX);
+            CHECK(n == 1 && !strcmp(ins[0].status, "active"));
             CHECK(!strcmp(sel, "v0.2.0-beta.1") && !strcmp(st.active, "v0.2.0-beta.1") &&
                   !strcmp(st.previous, "0.1.0-beta.14") && !st.pending[0]);
             CHECK(access(marker, F_OK) != 0);
