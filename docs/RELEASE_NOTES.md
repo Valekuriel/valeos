@@ -1,21 +1,37 @@
-# ValeOS 0.1.0-beta.14
+# ValeOS 0.1.0-beta.15
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
 fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
 
-Vierzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+Fuenfzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
 enthaelt die ISO fuer Neuinstallationen sowie fuenf Update-Pakete fuer
 bestehende Systeme:
 
-- `valeos-0.1.0-beta.14-amd64.iso` und `.sha256` (Neuinstallation)
-- `valeos-0.1.0-beta.14-security.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.14-performance.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.14-qol.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.14-driver.vpkg` und `.sha256`
-- `valeos-0.1.0-beta.14-system.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.15-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.15-security.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.15-performance.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.15-qol.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.15-driver.vpkg` und `.sha256`
+- `valeos-0.1.0-beta.15-system.vpkg` und `.sha256`
 - `TESTING.md`
+
+## Fehlerbehebungen in 0.1.0-beta.15
+
+- **Neustart-Knopf nach Paketinstallation:** `Jetzt neu starten` prueft den
+  aktuellen Boot-Zustand und oeffnet nach der Installation eines Systempakets
+  wieder die Rueckfrage. `Neu starten` loest den Neustart direkt aus, ohne
+  Stromaus und Einschalten.
+- **Paketstatus erst nach bestaetigtem Boot-Slot:** Ein Systempaket bleibt
+  `pending`, bis der naechste Start den Boot-Slot mit `committed` bestaetigt.
+  Erst dann steht es in `packages.conf` als `active`.
+- **Rueckfall stellt Dateien und Status wieder her:** Bei `rolled_back`
+  entfernt ValeOS die neuen Dateien, kopiert die gesicherten alten Dateien
+  zurueck und setzt den Paketstatus auf `rolled_back`. Die Oberflaeche zeigt
+  `Rueckfall`, nicht `aktiv`.
+- **Backup-Pfad im initramfs:** Die Sicherung wird auch unter dem `sysroot`
+  gefunden, wenn der direkte Pfad im fruehen Start nicht lesbar ist.
 
 ## Update-Pakete
 
@@ -40,14 +56,17 @@ Die Pakete aendern keine Nutzerdaten: `home`, `etc/valeos` und
 ## Boot-Wechsel und Rueckfall
 
 Beim Systempaket legt ValeOS einen wartenden Boot-Slot mit Kernel und
-Initramfs an und erzeugt GRUB-Eintraege fuer Update und Rueckfall. Erst nach
-einem erfolgreichen Start wird der Start-Marker gesetzt und das Paket
-`aktiv`. Fehlt der Marker beim naechsten Start, startet ValeOS automatisch
-die alte Version, verwirft den wartenden Slot und stellt die gesicherten
-Dateien wieder her. Das Fenster zeigt diesen Zustand als `Rueckfall`.
+Initramfs an und erzeugt GRUB-Eintraege fuer Update und Rueckfall. Ein
+erfolgreicher Start setzt den Start-Marker; das Paket bleibt bis zum naechsten
+Start `pending`. Bestaetigt der naechste Start den Slot mit `committed`, wird
+das Paket `active`. Fehlt der Marker, startet ValeOS automatisch die alte
+Version, verwirft den wartenden Slot, stellt die gesicherten Dateien wieder
+her und setzt den Status auf `rolled_back`. Das Fenster zeigt diesen Zustand
+als `Rueckfall`.
 
-Weitere Neuerungen dieser Beta: Update-Pruefung direkt von GitHub mit
-taeglicher Pruefung und Beta/Stable-Kanal, Wiederherstellung der
+Die Updates-Pruefung kommt direkt von GitHub, mit taeglicher Pruefung und
+Beta/Stable-Kanal. Ohne Zustimmung wird nichts heruntergeladen oder
+installiert. Weitere Funktionen aus der Beta-Reihe: Wiederherstellung der
 Partitionstabelle, Notizen-App, Dateisuche, Drag and Drop zwischen zwei
 Dateien-Fenstern, Einstellungsseite `Ton & Leiste`, Laufzeit im Fenster
 `System` und gespeicherte Fenstergroessen. Einzelheiten und Testhinweise
