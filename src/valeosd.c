@@ -140,7 +140,10 @@ static void list_backups(int fd) {
     const char *env = getenv("VALEOS_BACKUP_DIRS");
     char roots[512];
     snprintf(roots, sizeof(roots), "%s", env && *env ? env : "/run/valeos/backups:/var/lib/valeos/backups");
-    char seen[32][80];
+/* Names already listed; beyond this cap a backup is left out instead of
+ * being listed twice (0.1.0-beta.14). */
+#define BACKUP_SEEN_MAX 64
+    char seen[BACKUP_SEEN_MAX][80];
     int nseen = 0, source = 0;
     reply(fd, "OK|\n");
     char *rsave = NULL;
@@ -167,7 +170,8 @@ static void list_backups(int fd) {
             int digits = sectors[0] != 0;
             for (const char *p = sectors; *p; p++) if (!isdigit((unsigned char)*p)) digits = 0;
             if (!digits) continue;
-            if (nseen < 32) snprintf(seen[nseen++], sizeof(seen[0]), "%s", name);
+            if (nseen >= BACKUP_SEEN_MAX) continue;
+            snprintf(seen[nseen++], sizeof(seen[0]), "%s", name);
             reply(fd, "BK|%s|%s|%s|%s|%d\n", name, disk, stamp, sectors, source > 0 ? 1 : 0);
         }
         closedir(d);

@@ -893,7 +893,11 @@ static void files_actions_bar(lv_obj_t *c) {
             kind = 3;
         }
     }
-    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, CW - x - 34, 0,
+    /* Keep a usable width on narrow windows: the buttons end at x = 688, the
+     * minimum window width is 420 (0.1.0-beta.14). */
+    int sw = CW - x - 34;
+    if (sw < 60) sw = 60;
+    lv_obj_t *sl = make_label(c, st, x + 6, y + 10, sw, 0,
                               kind == 1 ? C_GREEN : (kind == 2 ? C_RED : (kind == 3 ? C_AMBER : C_MUTED)), &valeos_font_14);
     lv_label_set_long_mode(sl, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(sl, LV_TEXT_ALIGN_RIGHT, 0);

@@ -107,6 +107,28 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     damit sie keine zusaetzlichen Schluesselzeilen einschleusen koennen.
   - **Installationsende.** `install_finish` arbeitet mit einem festen Puffer
     statt `strdup` und kann bei Speichermangel nicht mehr abstuerzen.
+- **Neue Seite `Ton & Leiste` in den Einstellungen.** Sieben Reiter; der neue
+  letzte Reiter buendelt die haeufigsten Schalter auf einer Seite:
+  Lautstaerke (`-`, `+`, Leise/Mittel/Laut), `Stumm`, Taskleiste
+  unten/oben, Groesse klein/mittel/gross und bewegter Hintergrund an/aus.
+  Jeder Klick wirkt sofort und wird sofort in `/etc/valeos/settings.conf`
+  gespeichert; es gibt keinen Vorschau-Schritt und keinen Neustart. Die
+  Reiter bleiben auf dem Standardfenster an ihren alten Positionen und
+  schrumpfen nur auf schmalen Fenstern gleichmaessig. Die Lautstaerke-Codes
+  rechnet die neue reine Funktion `ui_volume_value` (unit-getestet).
+- **Weitere Fehlerbehebungen (Runde 2).**
+  - **Startmenue.** Oeffnen von `Start` schliesst jetzt Schnellzugriff und
+    Kalender; vorher konnten beide uebereinander stehen.
+  - **Schnellzugriff.** Ein Themenwechsel baut das Panel nur noch einmal auf
+    (vorher zweimal, mit Loeschen im eigenen Callback).
+  - **Wiederherstellung.** Die Partitionszahl im Ergebnis war bei einer
+    Tabelle ohne Partitionen `0\n0` (`grep -c ... || echo 0`); jetzt zaehlt
+    `awk` sauber.
+  - **Dateien-Aktionsleiste.** Die Statuszeile hat auf schmalen Fenstern
+    mindestens 60 px Breite und wird nicht mehr abgeschnitten.
+  - **Sicherungsliste.** `valeosd` merkt sich bis zu 64 Namen fuer die
+    Dublettenpruefung; weitere Sicherungen werden ausgelassen statt doppelt
+    gelistet.
 
 ## Enthalten aus 0.1.0-beta.13
 

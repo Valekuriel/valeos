@@ -587,7 +587,9 @@ Token-Feld und den Status um. Das neue Fenster `System` liest `/proc/uptime`
 nur beim Oeffnen. Fenster-Groesse und -Position werden in
 `/etc/valeos/settings.conf` gemerkt (`win_<name>=...`, ein paar Zeilen) und
 beim Ziehen-Ende, Groesse-Aendern, Einrasten und Schliessen leise
-geschrieben; das Lesen passiert einmal beim Start. Die Fehlerbehebungen (Taskleistenbreite, Seitenleiste,
+geschrieben; das Lesen passiert einmal beim Start. Die neue Seite `Ton &
+Leiste` schreibt `settings.conf` bei jedem Klick (kleine Datei, kein Timer,
+kein Prozess) und wendet die Aenderung sofort an. Die Fehlerbehebungen (Taskleistenbreite, Seitenleiste,
 Brotkrume, Ruecktaste, Passwortdatei, Installationsplan) aendern weder Timer
 noch Prozesse; `valeos-plan.sh` schreibt den Plan ueber eine neue Hilfsdatei
 `valeos-plan-env.sh`. Das Restore-Skript laeuft nur auf Klick als eigener

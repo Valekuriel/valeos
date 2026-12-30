@@ -42,6 +42,10 @@ int ui_geom_format(const UiWinGeom *g, char *out, size_t out_size);
  * ui_clamp_window. Keeps the maximized flag. */
 void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task_bar_height);
 
+/* Volume after a settings code (0.1.0-beta.14): 1000 steps up by 10, -1000
+ * steps down by 10, any other code sets the value directly. Always 0..100. */
+int ui_volume_value(int volume, int code);
+
 /* Format a clock value in 24h ("21:05") or 12h ("9:05 PM") mode. */
 int ui_fmt_clock_mode(int hour, int minute, int use12h, char *out, size_t out_size);
 

@@ -395,9 +395,11 @@ static void quick_theme_cb(lv_event_t *e) {
     int t = (int)(intptr_t)lv_event_get_user_data(e);
     if (t < 0 || t > 2) t = 0;
     settings.theme = t;
-    settings_apply();
+    /* Save first, then apply: settings_apply() rebuilds the open quick panel
+     * once (chrome_layout_apply), so no second rebuild is queued here
+     * (0.1.0-beta.14). */
     quick_save_fields(1, 0, 0, 0, 0);
-    lv_async_call(quick_rebuild_async, NULL);
+    settings_apply();
 }
 
 static void quick_notify_cb(lv_event_t *e) {

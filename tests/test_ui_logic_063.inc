@@ -174,3 +174,14 @@
         ui_window_rect(1280, 800, 78, 0, &rx, &ry, &rw, &rh);
         CHECK(rx == 64 && ry == 118 && rw == 1152 && rh == 642);
     }
+    {
+        /* Volume codes of the settings pages (0.1.0-beta.14). */
+        CHECK(ui_volume_value(60, 1000) == 70);
+        CHECK(ui_volume_value(100, 1000) == 100);
+        CHECK(ui_volume_value(60, -1000) == 50);
+        CHECK(ui_volume_value(0, -1000) == 0);
+        CHECK(ui_volume_value(60, 25) == 25);
+        CHECK(ui_volume_value(60, 0) == 0);
+        CHECK(ui_volume_value(60, 500) == 100);
+        CHECK(ui_volume_value(60, -5) == 0);
+    }

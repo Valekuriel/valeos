@@ -306,10 +306,12 @@ static void palette_apply(int light, int mode) {
 }
 
 /* ---------- settings pages ----------
- * Six pages share one window. Every change is a live preview of the `settings`
- * struct; "Uebernehmen" copies it to `saved_settings` and writes the file,
- * "Zurueck" (or closing the window) restores `saved_settings`. */
-enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_COUNT };
+ * Seven pages share one window. Every change is a live preview of the
+ * `settings` struct; "Uebernehmen" copies it to `saved_settings` and writes
+ * the file, "Zurueck" (or closing the window) restores `saved_settings`.
+ * The last page ("Ton & Leiste", 0.1.0-beta.14) has no preview step: every
+ * click applies at once and is written to settings.conf at once. */
+enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_QUICK, ST_COUNT };
 static lv_obj_t *set_user_ta, *set_pw_old, *set_pw_new, *set_pw_rep, *set_pw_msg;
 
 static void settings_note(const char *de, const char *en) {
@@ -397,11 +399,7 @@ static void settings_sound_cb(lv_event_t *e) {
 
 static void settings_volume_cb(lv_event_t *e) {
     int code = (int)(intptr_t)lv_event_get_user_data(e);
-    if (code == 1000) settings.volume += 10;
-    else if (code == -1000) settings.volume -= 10;
-    else settings.volume = code;
-    if (settings.volume < 0) settings.volume = 0;
-    if (settings.volume > 100) settings.volume = 100;
+    settings.volume = ui_volume_value(settings.volume, code);
     settings.muted = 0; /* changing the volume also unmutes */
     settings_preview_done();
 }
@@ -437,6 +435,92 @@ static void settings_accent_step_cb(lv_event_t *e) {
     else b = (unsigned)v;
     accent_apply((r << 16) | (g << 8) | b);
     settings_preview_done();
+}
+
+static void set_row_label(lv_obj_t *c, const char *de, const char *en, int y);
+
+/* ---------- quick page "Ton & Leiste" (0.1.0-beta.14) ---------- */
+/* Every click on this page applies the setting live, copies it into
+ * saved_settings and writes settings.conf at once; there is no preview step
+ * and no restart. A write error keeps the live value and shows a note. */
+static void settings_quick_saved(void) {
+    saved_settings = settings;
+    settings_dirty = 0;
+    reset_armed = 0;
+    settings_apply();
+    if (settings_save() != 0) {
+        settings_note("Dateizugriff fehlgeschlagen: Einstellungen nicht gespeichert.",
+                      "File access error: settings were not saved.");
+        notify_push(L("Dateizugriff", "File access"), L("Einstellungen nicht gespeichert", "Settings not saved"),
+                    "/etc/valeos/settings.conf ist nicht schreibbar.", 2);
+    } else {
+        settings_note("Gespeichert und sofort aktiv.", "Saved and active at once.");
+    }
+    render_window(WIN_SETTINGS);
+    update_chrome();
+}
+
+static void quick_volume_cb(lv_event_t *e) {
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    settings.volume = ui_volume_value(settings.volume, code);
+    settings.muted = 0; /* changing the volume also unmutes */
+    settings_quick_saved();
+}
+
+static void quick_mute_cb(lv_event_t *e) {
+    (void)e;
+    settings.muted = settings.muted ? 0 : 1;
+    settings_quick_saved();
+}
+
+static void quick_taskbar_cb(lv_event_t *e) {
+    settings.taskbar_top = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_quick_saved();
+}
+
+static void quick_taskbar_size_cb(lv_event_t *e) {
+    settings.taskbar_size = (int)(intptr_t)lv_event_get_user_data(e);
+    if (settings.taskbar_size < 0 || settings.taskbar_size > 2) settings.taskbar_size = 1;
+    settings_quick_saved();
+}
+
+static void quick_anim_cb(lv_event_t *e) {
+    settings.anim = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    settings_quick_saved();
+}
+
+static void tab_quick(lv_obj_t *c) {
+    set_row_label(c, "LAUTSTÄRKE", "VOLUME", 96);
+    make_btn(c, "-", 24, 114, 44, 40, 0, quick_volume_cb, (void *)(intptr_t)(-1000));
+    char vol[24];
+    if (settings.muted) snprintf(vol, sizeof(vol), "%s", L("Aus", "Off"));
+    else snprintf(vol, sizeof(vol), "%d %%", settings.volume);
+    make_label(c, vol, 76, 126, 80, 0, settings.muted ? C_RED : C_TEXT, &valeos_font_16);
+    make_btn(c, "+", 164, 114, 44, 40, 0, quick_volume_cb, (void *)(intptr_t)1000);
+    make_btn(c, L("Leise", "Low"), 232, 114, 104, 40, settings.volume == 25, quick_volume_cb, (void *)(intptr_t)25);
+    make_btn(c, L("Mittel", "Medium"), 344, 114, 104, 40, settings.volume == 60, quick_volume_cb, (void *)(intptr_t)60);
+    make_btn(c, L("Laut", "High"), 456, 114, 104, 40, settings.volume == 100, quick_volume_cb, (void *)(intptr_t)100);
+    make_btn(c, settings.muted ? L("Stumm: An", "Muted: On") : L("Stumm: Aus", "Muted: Off"),
+             584, 114, 150, 40, settings.muted, quick_mute_cb, NULL);
+
+    set_row_label(c, "TASKLEISTE", "TASKBAR", 176);
+    make_btn(c, L("Unten", "Bottom"), 24, 194, 150, 40, !settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Oben", "Top"), 182, 194, 150, 40, settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Klein", "Small"), 356, 194, 100, 40, settings.taskbar_size == 0, quick_taskbar_size_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Mittel", "Medium"), 464, 194, 100, 40, settings.taskbar_size == 1, quick_taskbar_size_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Groß", "Large"), 572, 194, 100, 40, settings.taskbar_size == 2, quick_taskbar_size_cb, (void *)(intptr_t)2);
+
+    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 256);
+    make_btn(c, L("An", "On"), 24, 274, 110, 40, settings.anim, quick_anim_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 142, 274, 110, 40, !settings.anim, quick_anim_cb, (void *)(intptr_t)0);
+
+    make_label(c, L("Jede Änderung gilt sofort und wird in /etc/valeos/settings.conf gespeichert.\n"
+                    "Der Ton ist ein kurzer Signalton bei neuen Benachrichtigungen; Lautstärke 0 ist stumm.\n"
+                    "Diese Seite braucht kein \"Übernehmen\".",
+                    "Every change applies at once and is saved in /etc/valeos/settings.conf.\n"
+                    "Sound is a short tone for new notifications; volume 0 is silent.\n"
+                    "This page needs no \"Apply\"."),
+               24, 334, CW - 48, 0, C_MUTED, &valeos_font_14);
 }
 
 static void settings_apply_cb(lv_event_t *e) {
@@ -828,13 +912,17 @@ static void tab_default(lv_obj_t *c) {
 static void settings_page(lv_obj_t *c) {
     set_user_ta = set_pw_old = set_pw_new = set_pw_rep = set_pw_msg = NULL;
     if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
-    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard" };
-    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults" };
+    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste" };
+    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar" };
     make_label(c, L("Einstellungen", "Settings"), 24, 8, 260, 0, C_TEXT, &valeos_font_24);
-    /* Six tabs of 142 px with 148 px step end at 906 px: they fit a 944 px wide
-     * window (1024 px screen). */
+    /* 142 px tabs with a 148 px step end at 1054 px: they fit the default
+     * 1152 px wide window and keep the old tab positions. On a narrower
+     * window (down to 944 px on a 1024 px screen) every tab shrinks evenly. */
+    int tab_step = (CW - 48) / ST_COUNT;
+    int tab_w = tab_step - 6;
+    if (tab_step > 148) { tab_step = 148; tab_w = 142; }
     for (int i = 0; i < ST_COUNT; i++) {
-        lv_obj_t *b = make_btn(c, L(tab_de[i], tab_en[i]), 24 + i * 148, 44, 142, 32, 0, settings_tab_cb, (void *)(intptr_t)i);
+        lv_obj_t *b = make_btn(c, L(tab_de[i], tab_en[i]), 24 + i * tab_step, 44, tab_w, 32, 0, settings_tab_cb, (void *)(intptr_t)i);
         if (settings_tab == i) {
             lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), 0);
             lv_obj_set_style_border_width(b, 2, 0);
@@ -852,6 +940,7 @@ static void settings_page(lv_obj_t *c) {
         case ST_SOUND: tab_sound(c); break;
         case ST_SCREEN: tab_screen(c); break;
         case ST_ACCOUNT: tab_account(c); break;
+        case ST_QUICK: tab_quick(c); break;
         default: tab_default(c); break;
     }
     int fy = CH - 140;

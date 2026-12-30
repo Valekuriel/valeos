@@ -104,7 +104,9 @@ NOW=$(sfdisk --dump "$DISK" 2>/dev/null | sha256sum | awk '{print $1}')
 if [ "$NOW" != "$SHA" ]; then
   fail "Partitionstabelle geschrieben, aber die Pruefsumme weicht ab. Bitte nicht neu starten, sondern Protokoll pruefen."
 fi
-PARTS=$(grep -c '^/' "$BASE.sfdisk" 2>/dev/null || echo 0)
+# awk never prints two numbers: grep -c prints 0 and exits 1 on no match, so
+# "grep -c ... || echo 0" gave "0\n0" for a table without partitions.
+PARTS=$(awk '/^\// { n++ } END { print n + 0 }' "$BASE.sfdisk" 2>/dev/null)
 log "FERTIG: $DISK wiederhergestellt ($PARTS Partitionen, Pruefsumme stimmt)"
 cat <<EOF
 OK|Partitionstabelle wiederhergestellt.

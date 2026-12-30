@@ -272,7 +272,12 @@ static int start_ctx_keyboard(void) {
 static void start_menu_set_open(int open) {
     if (!start_menu) return;
     context_close();
-    if (open && notif_is_open) notif_close();
+    if (open) {
+        if (notif_is_open) notif_close();
+        /* Quick panel and calendar are exclusive with the start menu
+         * (0.1.0-beta.14): opening Start closes them. */
+        top_panels_close();
+    }
     start_open = open ? 1 : 0;
     if (start_open) {
         lv_obj_clear_flag(start_menu, LV_OBJ_FLAG_HIDDEN);

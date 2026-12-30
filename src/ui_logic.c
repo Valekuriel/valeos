@@ -141,6 +141,15 @@ int ui_geom_format(const UiWinGeom *g, char *out, size_t out_size) {
     return n;
 }
 
+int ui_volume_value(int volume, int code) {
+    if (code == 1000) volume += 10;
+    else if (code == -1000) volume -= 10;
+    else volume = code;
+    if (volume < 0) volume = 0;
+    if (volume > 100) volume = 100;
+    return volume;
+}
+
 void ui_geom_fit(UiWinGeom *g, int screen_w, int screen_h, int top_bar, int task_bar_height) {
     if (!g || !g->valid || screen_w <= 0 || screen_h <= 0) return;
     const int min_w = 420, min_h = 260;
