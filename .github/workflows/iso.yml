@@ -47,20 +47,21 @@ jobs:
             test -s "$p.sha256"
             ( cd out/packages && sha256sum -c "valeos-$V-$t.vpkg.sha256" )
             man=$(tar --zstd -xOf "$p" manifest)
-            echo "$man" | grep -qx 'format=1'
-            echo "$man" | grep -qx "type=$t"
-            echo "$man" | grep -qx "version=$V"
-            echo "$man" | grep -qx 'migration=1'
-            echo "$man" | grep -q '^size=[1-9][0-9]*$'
-            echo "$man" | grep -q '^files=[1-9][0-9]*$'
+            list=$(tar --zstd -tf "$p")
+            grep -qx 'format=1' <<<"$man"
+            grep -qx "type=$t" <<<"$man"
+            grep -qx "version=$V" <<<"$man"
+            grep -qx 'migration=1' <<<"$man"
+            grep -q '^size=[1-9][0-9]*$' <<<"$man"
+            grep -q '^files=[1-9][0-9]*$' <<<"$man"
             if [ "$t" = system ]; then
-              echo "$man" | grep -qx 'restart=1'
-              tar --zstd -tf "$p" | grep -qx 'files/boot/vmlinuz-lts'
-              tar --zstd -tf "$p" | grep -qx 'files/boot/initramfs.img'
+              grep -qx 'restart=1' <<<"$man"
+              grep -qx 'files/boot/vmlinuz-lts' <<<"$list"
+              grep -qx 'files/boot/initramfs.img' <<<"$list"
             else
-              echo "$man" | grep -qx 'restart=0'
+              grep -qx 'restart=0' <<<"$man"
             fi
-            if tar --zstd -tf "$p" | grep -Eq '^files/(home|etc/valeos|var/lib/valeos)(/|$)'; then
+            if grep -Eq '^files/(home|etc/valeos|var/lib/valeos)(/|$)' <<<"$list"; then
               echo "user data path in $p" >&2
               exit 1
             fi
