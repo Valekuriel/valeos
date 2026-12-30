@@ -4,6 +4,7 @@
  * Usage: valeos-passwd hash [salt-hex]
  * Without a salt, 8 random bytes from /dev/urandom are used. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "ui_logic.h"
 
@@ -19,8 +20,20 @@ int main(int argc, char **argv) {
     }
     size_t n = strlen(pw);
     while (n && (pw[n - 1] == '\n' || pw[n - 1] == '\r')) pw[--n] = 0;
+    const char *pp = getenv("VALEOS_SECURITY_POLICY");
+    if (!pp || !pp[0]) pp = "/usr/lib/valeos/security-policy.conf";
+    FILE *pf = fopen(pp, "r");
+    if (pf) {
+        char pt[4096];
+        size_t pn = fread(pt, 1, sizeof(pt) - 1, pf);
+        pt[pn] = 0;
+        fclose(pf);
+        int m = ui_password_parse_min_length(pt);
+        if (m) ui_password_set_min_length(m);
+    }
     if (!ui_password_valid(pw)) {
-        fprintf(stderr, "valeos-passwd: password must be 4 to 64 printable characters without spaces\n");
+        fprintf(stderr, "valeos-passwd: password must be %d to 64 printable characters without spaces\n",
+                ui_password_min_length());
         return 1;
     }
     char salt[24];

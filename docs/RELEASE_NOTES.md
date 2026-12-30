@@ -1,5 +1,14 @@
 # ValeOS 0.1.0-beta.15
 
+> **Naechste Runde (in Arbeit, noch kein Release/Tag):** Update-Pakete werden
+> mit Ed25519 signiert (`.vpkg.sig`, oeffentlicher Schluessel im ISO und im
+> Systempaket, ungueltige oder fehlende Signatur lehnt die Installation mit
+> klarer Meldung ab; Schluessel in `keys/README.md`), und
+> `password_min_length` aus `security-policy.conf` gilt jetzt auch in der
+> Shell, im Passwort-aendern, in `valeos-passwd` und im Installer-Skript.
+> Die Doku ist nachgezogen; ein neues Release oder Tag gibt es in dieser
+> Runde nicht.
+
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
 fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
@@ -48,10 +57,11 @@ keinen Zwang, ein Paket zu installieren.
 - **`system`** - Kernel, Initramfs und Systemdateien; braucht einen Neustart.
   Das Systempaket ist nie vorausgewaehlt.
 
-Jedes Paket traegt Version, Format und SHA-256. Vor der Installation werden
-Pruefsumme und Manifest geprueft; ein fehlerhaftes Paket wird abgelehnt.
-Die Pakete aendern keine Nutzerdaten: `home`, `etc/valeos` und
-`var/lib/valeos` sind nicht Teil der Pakete.
+Jedes Paket traegt Version, Format, SHA-256 und eine Ed25519-Signatur. Vor
+der Installation werden Pruefsumme, Signatur und Manifest geprueft; ein
+fehlerhaftes, unsigniertes oder falsch signiertes Paket wird abgelehnt, ohne
+Dateien zu aendern. Die Pakete aendern keine Nutzerdaten: `home`,
+`etc/valeos` und `var/lib/valeos` sind nicht Teil der Pakete.
 
 ## Boot-Wechsel und Rueckfall
 

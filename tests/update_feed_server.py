@@ -155,12 +155,14 @@ def bad_feed():
     ])
 
 
-def packages_feed(bad=False):
+def packages_feed(bad=False, bad_sig=False):
     assets = []
     for (n, sz, u, t) in PKG_ASSETS:
-        if bad and t != "security":
+        if (bad or bad_sig) and t != "security":
             continue
         url = "/slow/" + u if t == "performance" else "/" + u
+        if bad_sig and t == "security":
+            url = "/badsig/" + u
         sha_url = "/badpkg.sha256" if (bad and t == "security") else "/" + n + ".sha256"
         assets.append((n, sz, url.lstrip("/")))
         assets.append((n + ".sha256", 80, sha_url.lstrip("/")))
@@ -202,6 +204,39 @@ class Handler(BaseHTTPRequestHandler):
             body = packages_feed(True)
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/packages-badsig.json":
+            body = packages_feed(False, True)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path.startswith("/badsig/"):
+            name = path[len("/badsig/"):]
+            if "/" in name or name.startswith("."):
+                self.send_error(404)
+                return
+            if name.endswith(".sig"):
+                body = b"\x00" * 64
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            fp = os.path.join(ROOT, name)
+            if not os.path.isfile(fp):
+                self.send_error(404)
+                return
+            with open(fp, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

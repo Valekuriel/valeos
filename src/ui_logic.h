@@ -250,7 +250,8 @@ void ui_anim_step(UiDot *dots, int count, int width, int height, int size);
  * The password comes from the installation and is stored only as a salted
  * iterated SHA-256 hash in /etc/valeos/login.conf:
  *   valeos-pw-v1 <16 hex salt> <64 hex hash>
- * Valid passwords: 4 to 64 printable ASCII characters, no spaces. */
+ * Valid passwords: policy minimum (default 4) to 64 printable ASCII
+ * characters, no spaces. Existing login records stay checkable from 4. */
 #define UI_PW_MIN 4
 #define UI_PW_MAX 64
 #define UI_PW_ITER 4096
@@ -270,7 +271,14 @@ typedef struct {
 /* 1 when salt is exactly 16 lowercase hex characters. */
 int ui_password_salt_valid(const char *salt);
 
-/* 1 when pw has 4..64 printable characters and no spaces. */
+/* Policy minimum (4..64) for new passwords; loaded from security-policy.conf. */
+int ui_password_min_length(void);
+/* Parse password_min_length from policy text. Returns 4..64 or 0 if invalid. */
+int ui_password_parse_min_length(const char *text);
+/* Set the minimum for new passwords. Returns 1 when accepted (4..64). */
+int ui_password_set_min_length(int min);
+
+/* 1 when pw has policy minimum..64 printable characters and no spaces. */
 int ui_password_valid(const char *pw);
 
 /* Mask pw with one '*' per character into out (always NUL-terminated). */

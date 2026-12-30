@@ -234,6 +234,63 @@
         lv_obj_update_layout(uc);
         check(find_label_contains(uc, "abgebrochen") != NULL, "window reports the canceled installation");
         dump_ppm("out/probe_p11_canceled.ppm");
+    } else if (probe_step == 11) {
+        /* Shell policy reload: password_min_length from a policy file applies
+         * to new passwords; existing 4-char login records stay checkable. */
+        const char *oldpol = getenv("VALEOS_SECURITY_POLICY");
+        static char savedpol[300];
+        snprintf(savedpol, sizeof(savedpol), "%s", oldpol ? oldpol : "");
+        snprintf(path, sizeof(path), "%s/policy-test.conf", updates);
+        FILE *pf = fopen(path, "w");
+        if (pf) { fputs("password_min_length=8\n", pf); fclose(pf); }
+        setenv("VALEOS_SECURITY_POLICY", path, 1);
+        check(security_policy_reload(1) == 8, "shell reloads password_min_length from policy file");
+        check(!ui_password_valid("abcd") && ui_password_valid("langgenug"),
+              "shell enforces the policy minimum for new passwords");
+        if (savedpol[0]) setenv("VALEOS_SECURITY_POLICY", savedpol, 1);
+        else unsetenv("VALEOS_SECURITY_POLICY");
+        security_policy_reload(0);
+    } else if (probe_step == 12) {
+        /* Wrong signature: checksum passes, signature is rejected and the
+         * installed state stays unchanged. */
+        const char *orig = getenv("VALEOS_UPDATE_FEED");
+        static char saved[400];
+        snprintf(saved, sizeof(saved), "%s", orig ? orig : "");
+        char badurl[440];
+        snprintf(badurl, sizeof(badurl), "%s", saved);
+        char *rf = strstr(badurl, "/packages.json");
+        if (rf) snprintf(rf, sizeof(badurl) - (size_t)(rf - badurl), "/packages-badsig.json");
+        setenv("VALEOS_UPDATE_FEED", badurl, 1);
+        uc = wins[WIN_UPDATE].content;
+        ui_click_contains(uc, "Check now");
+        upd_wait_idle(5000);
+        check(upd_has_newer && upd_latest.npkgs == 1 &&
+              !strcmp(upd_latest.pkgs[0].type, "security"),
+              "bad-signature feed offers one security package");
+        uc = wins[WIN_UPDATE].content;
+        ui_click_contains(uc, "Pakete installieren");
+        uc = wins[WIN_UPDATE].content;
+        ui_click_contains(uc, "Installieren");
+        upd_wait_idle(12000);
+        usleep(100000);
+        pump();
+        check(upd_job == 0 && upd_status == 2 && strstr(upd_error, "Signatur ungueltig") != NULL,
+              "package with invalid signature is rejected with a clear message");
+        check(file_has(pkgstate, "security 0.2.0-beta.1 active 0 ") &&
+              file_has(pkgstate, "system 0.2.0-beta.1 active 1 "),
+              "invalid-signature package leaves installed state unchanged");
+        snprintf(path, sizeof(path), "%s/usr/lib/valeos/security-policy.conf", root);
+        check(file_has(path, "ValeOS security baseline"),
+              "active security file stays after invalid signature");
+        check(!file_exists("/tmp/pf/pkg/update/data/package.part") &&
+              !file_exists("/tmp/pf/pkg/update/data/package.sig"),
+              "rejected package and signature are removed");
+        uc = wins[WIN_UPDATE].content;
+        lv_obj_update_layout(uc);
+        check(find_label_contains(uc, "Signatur ungueltig") != NULL,
+              "window shows the signature error");
+        dump_ppm("out/probe_p12_badsig.ppm");
+        setenv("VALEOS_UPDATE_FEED", saved, 1);
     } else {
         finish();
         return;

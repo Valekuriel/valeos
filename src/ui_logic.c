@@ -928,15 +928,59 @@ int ui_password_salt_valid(const char *salt) {
     return salt && strlen(salt) == 16 && lower_hex_n(salt, 16);
 }
 
-int ui_password_valid(const char *pw) {
+static int g_pw_min = UI_PW_MIN;
+
+int ui_password_min_length(void) {
+    return g_pw_min;
+}
+
+int ui_password_parse_min_length(const char *text) {
+    if (!text) return 0;
+    const char *p = text;
+    while (*p) {
+        const char *line = p;
+        while (*p && *p != '\n') p++;
+        size_t len = (size_t)(p - line);
+        if (*p == '\n') p++;
+        while (len && (line[0] == ' ' || line[0] == '\t')) { line++; len--; }
+        if (len < 19 || strncmp(line, "password_min_length", 19) != 0) continue;
+        const char *q = line + 19;
+        size_t rem = len - 19;
+        while (rem && (*q == ' ' || *q == '\t')) { q++; rem--; }
+        if (!rem || *q != '=') continue;
+        q++; rem--;
+        while (rem && (*q == ' ' || *q == '\t')) { q++; rem--; }
+        char vb[16];
+        size_t vn = 0;
+        while (rem && *q >= '0' && *q <= '9' && vn + 1 < sizeof(vb)) { vb[vn++] = *q++; rem--; }
+        vb[vn] = 0;
+        while (rem && (*q == ' ' || *q == '\t' || *q == '\r')) { q++; rem--; }
+        if (!vn || rem) continue;
+        int v = atoi(vb);
+        if (v >= UI_PW_MIN && v <= UI_PW_MAX) return v;
+    }
+    return 0;
+}
+
+int ui_password_set_min_length(int min) {
+    if (min < UI_PW_MIN || min > UI_PW_MAX) return 0;
+    g_pw_min = min;
+    return 1;
+}
+
+static int password_chars_ok(const char *pw, int min) {
     if (!pw) return 0;
     size_t n = strlen(pw);
-    if (n < UI_PW_MIN || n > UI_PW_MAX) return 0;
+    if (n < (size_t)min || n > UI_PW_MAX) return 0;
     for (size_t i = 0; i < n; i++) {
         unsigned char c = (unsigned char)pw[i];
         if (c < 0x21 || c > 0x7e) return 0;
     }
     return 1;
+}
+
+int ui_password_valid(const char *pw) {
+    return password_chars_ok(pw, g_pw_min);
 }
 
 void ui_password_mask(const char *pw, char *out, size_t out_size) {
@@ -993,7 +1037,7 @@ int ui_password_check(const char *pw, const char *conf_text) {
     if (!pw || !conf_text) return -1;
     UiPasswordRecord rec;
     if (ui_password_parse(conf_text, &rec) != 0) return -1;
-    if (!ui_password_valid(pw)) return 0;
+    if (!password_chars_ok(pw, UI_PW_MIN)) return 0;
     char h[65];
     if (ui_password_hash(pw, rec.salt, h, sizeof(h)) != 0) return -1;
     unsigned diff = 0;

@@ -9,7 +9,7 @@ OUT=/build/out
 mkdir -p "$OUT"
 echo "== ValeOS ISO build $VERSION =="
 apk update >/dev/null
-apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz zstd findutils grep sed gawk file kmod >/dev/null
+apk add --no-cache bash coreutils util-linux parted e2fsprogs e2fsprogs-extra dosfstools grub grub-efi grub-bios efibootmgr os-prober ntfs-3g jq squashfs-tools xorriso mtools busybox-static linux-lts linux-firmware ca-certificates wpa_supplicant iw curl tar gzip xz zstd findutils grep sed gawk file kmod openssl >/dev/null
 echo "== packages installed =="
 # Generate module dependency indexes for the kernel we ship (depmod from kmod).
 for d in /lib/modules/*; do
@@ -24,6 +24,9 @@ cp /build/assets/valeos-shell /usr/bin/valeos-shell
 cp /build/assets/valeos-passwd /usr/bin/valeos-passwd
 cp /build/assets/valeos-boot /usr/bin/valeos-boot
 cp /build/scripts/valeos-*.sh /usr/lib/valeos/
+mkdir -p /usr/lib/valeos/keys
+cp /build/keys/valeos-pkg-signing.pub.pem /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
+chmod 0644 /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
 rm -f /sbin/init
 cp /build/scripts/root-init /sbin/init
 chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/bin/valeos-boot /usr/lib/valeos/*.sh /sbin/init
@@ -143,8 +146,15 @@ chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox /tmp/initrd/bin/valeos-boot
 ( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
 echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
 echo "== creating update packages =="
+if [ -n "${VALEOS_PKG_SIGNING_KEY:-}" ] && [ ! -r "$VALEOS_PKG_SIGNING_KEY" ]; then
+  printf '%s\n' "$VALEOS_PKG_SIGNING_KEY" > /tmp/valeos-pkg-signing.key
+  chmod 0600 /tmp/valeos-pkg-signing.key
+  VALEOS_PKG_SIGNING_KEY=/tmp/valeos-pkg-signing.key
+  export VALEOS_PKG_SIGNING_KEY
+fi
 bash /build/tools/build-update-packages.sh "$OUT/packages" / "$OUT" "$VERSION"
-ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256
+rm -f /tmp/valeos-pkg-signing.key
+ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256 "$OUT"/packages/*.vpkg.sig
 rm -rf /tmp/isoroot && mkdir -p /tmp/isoroot/boot/grub /tmp/isoroot/valeos
 cp "$OUT/vmlinuz-lts" "$OUT/initramfs.img" "$OUT/rootfs.squashfs" "$OUT/rootfs.tar" /tmp/isoroot/valeos/
 cat > /tmp/isoroot/boot/grub/grub.cfg <<EOF

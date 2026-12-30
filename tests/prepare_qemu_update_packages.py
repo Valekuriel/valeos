@@ -37,6 +37,7 @@ def build_binaries(version, bdir, srcver):
                  os.path.join(ROOT, "src/ui.c"), os.path.join(ROOT, "src/ui_logic.c"),
                  os.path.join(ROOT, "src/ui_logic_files.c"), os.path.join(ROOT, "src/ui_update.c"),
                  os.path.join(ROOT, "src/ui_boot.c"), os.path.join(ROOT, "src/ui_pkg.c"),
+                 os.path.join(ROOT, "src/ui_pkg_sig.c"),
                  *font_srcs, lib, "-lm", "-static", "-o", os.path.join(bdir, "valeos-shell")]
     subprocess.run(shell_cmd, check=True)
     subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", verdef,
@@ -96,6 +97,12 @@ def make_packages(outdir, srcver, testver):
                 h.update(chunk)
         with open(os.path.join(out, name + ".sha256"), "w") as sf:
             sf.write(h.hexdigest() + "  " + name + "\n")
+        signkey = os.environ.get("VALEOS_PKG_SIGNING_KEY", "")
+        if signkey and os.path.isfile(signkey):
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", signkey, "-rawin",
+                            "-in", os.path.join(out, name), "-out", os.path.join(out, name + ".sig")], check=True)
+        elif signkey or os.environ.get("VALEOS_REQUIRE_PKG_SIG"):
+            raise SystemExit("VALEOS_PKG_SIGNING_KEY is not readable: " + signkey)
         shutil.rmtree(stage)
         print("package: %s %s (%d bytes, files=%d)" % (testver, t, os.path.getsize(os.path.join(out, name)), count))
 

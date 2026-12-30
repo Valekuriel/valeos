@@ -1,6 +1,6 @@
-# ValeOS Update-Pakete (0.1.0-beta.14)
+# ValeOS Update-Pakete (Stand 30.12.2026)
 
-Stand: 30.12.2026. Updates sind eigene Pakete (`.vpkg`), keine ISO. Die ISO
+Updates sind eigene Pakete (`.vpkg`), keine ISO. Die ISO
 bleibt nur fuer Neuinstallation. Es gibt keine Pflicht-Updates, keine
 Versionssperre und keine automatische Installation: Der Updater prueft auf
 Wunsch (oder mit eingeschaltetem Haekchen hoechstens einmal pro Tag) und
@@ -16,8 +16,8 @@ installiert nur, was der Nutzer auswaehlt und bestaetigt.
   `restart=0`. Sie werden live getauscht und die Oberflaeche neu geladen.
 - Nur das Systempaket traegt `restart=1` (Kernel, Initramfs, Boot-relevante
   Dateien). Es zeigt im Fenster klar `Neustart noetig`.
-- Jedes Paket traegt Art, Version, Groesse, SHA-256, `requires`, `replaces`
-  und die Neustart-Kennung.
+- Jedes Paket traegt Art, Version, Groesse, SHA-256, eine Ed25519-Signatur
+  (`.vpkg.sig`), `requires`, `replaces` und die Neustart-Kennung.
 
 ## Format
 
@@ -51,18 +51,25 @@ Eigentuemer 0:0, `tar --zstd`. Symlinks und Pfade ausserhalb von `usr/`
 ## Pruefsumme und Signatur
 
 - Jedes Release-Asset `<name>.vpkg` hat ein Nachbarasset `<name>.vpkg.sha256`
-  (Zeile `<sha256>  <name>`). Der Updater laedt die Pruefsumme zuerst, prueft
-  die Archiv-SHA-256 vor dem Entpacken und lehnt jedes Paket ohne oder mit
-  falscher Pruefsumme ab, bevor eine Datei geaendert wird.
-- Eine kryptografische Signatur (`.sig`/`.asc`) ist im Feed-Leser vorgesehen
-  und als naechster Schritt geplant; aktuell schuetzt die SHA-256 aus dem
-  Release vor Uebertragungsfehlern und falschen Dateien, nicht vor einem
-  kompromittierten Release-Kanal.
+  (Zeile `<sha256>  <name>`) und `<name>.vpkg.sig` (64 Byte Ed25519). Der
+  Updater laedt die Pruefsumme zuerst, prueft die Archiv-SHA-256 vor dem
+  Entpacken und lehnt jedes Paket ohne oder mit falscher Pruefsumme ab, bevor
+  eine Datei geaendert wird.
+- Zusaetzlich laedt der Updater die Signatur von `<paket-url>.sig` (bei
+  GitHub-Release-Assets ist das `<name>.vpkg.sig`) und prueft sie mit
+  `openssl pkeyutl -verify` gegen den oeffentlichen Schluessel
+  `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` (im ISO und im
+  Systempaket; fuer Tests via `VALEOS_PKG_PUBKEY`). Fehlt die Signatur,
+  fehlt der Schluessel oder ist die Signatur ungueltig, wird die Installation
+  mit klarer Meldung abgelehnt, bevor `ui_pkg_install` etwas entpackt oder
+  tauscht. Schluessel, Fingerabdruck, Secret und Rotation stehen in
+  `keys/README.md`.
 
 ## Ablauf beim Installieren
 
 1. Fuer jedes ausgewaehlte Paket: Pruefsumme laden, Paket nach
-   `<updates>/package.part` laden, SHA-256 pruefen.
+   `<updates>/package.part` und Signatur nach `<updates>/package.sig` laden,
+   SHA-256 pruefen, Ed25519-Signatur pruefen.
 2. Manifest lesen und pruefen: Format, Art, Version muss zum Release passen,
    `requires` gegen die laufende Version, `migration`, `restart` passend zur
    Art, Dateianzahl und erlaubte Pfade.
@@ -95,17 +102,19 @@ Fenster.
 | `performance` | `/usr/share/valeos/performance/profile.conf` | nein | ja | ja (Download, Abbruch) |
 | `qol` | `/usr/share/valeos/qol/tips.txt` | nein | ja | ja (live, Sicherung) |
 | `driver` | `/usr/lib/valeos/drivers/userspace.conf` | nein | ja | ja (Bau, Manifest, Auswahl im Fenster; kein Live-Install im Harness) |
-| `system` | Userland-Binaries, ValeOS-Skripte, alle Payloads, `/boot/vmlinuz-lts`, `/boot/initramfs.img` | ja | ja | ja (pending, Neustart-Hinweis, Rollback) |
+| `system` | Userland-Binaries, ValeOS-Skripte, alle Payloads, oeffentlicher Paketschluessel, `/boot/vmlinuz-lts`, `/boot/initramfs.img` | ja | ja | ja (pending, Neustart-Hinweis, Rollback) |
 
 Der Paketbau (`tools/build-update-packages.sh`) erzeugt im Release-Bau
-zusaetzlich zur ISO alle fuenf Pakete und ihre `.sha256`-Dateien unter
-`out/packages/`. Der Workflow `.github/workflows/iso.yml` prueft vor dem
-Release, dass ISO und alle fuenf `.vpkg` samt `.sha256` vorhanden sind, die
-Pruefsummen stimmen, Manifeste (`format`, `type`, `version`, `migration`,
-`size`, `files`, `restart`) passen, das Systempaket Kernel und Initramfs
-enthaelt und kein Nutzerdatenpfad vorkommt. Danach haengt
-`gh release create` ISO, Pakete, Pruefsummen und `TESTING.md` an das Release.
-Der Workflow wurde in dieser Runde nicht ausgefuehrt (kein Actions-Lauf).
+zusaetzlich zur ISO alle fuenf Pakete, ihre `.sha256`-Dateien und
+`.vpkg.sig`-Signaturen unter `out/packages/`. Der Schluessel kommt aus dem
+GitHub-Secret `VALEOS_PKG_SIGNING_KEY`; ohne Schluessel bricht der Bau ab.
+Der Workflow `.github/workflows/iso.yml` prueft vor dem Release, dass ISO und
+alle fuenf `.vpkg` samt `.sha256` und `.sig` vorhanden sind, die Pruefsummen
+und Signaturen gegen `keys/valeos-pkg-signing.pub.pem` stimmen, Manifeste
+(`format`, `type`, `version`, `migration`, `size`, `files`, `restart`)
+passen, das Systempaket Kernel, Initramfs und den oeffentlichen Schluessel
+enthaelt und kein Nutzerdatenpfad vorkommt. Danach haengt `gh release create`
+ISO, Pakete, Pruefsummen, Signaturen und `TESTING.md` an das Release.
 
 ## Updater-Fenster
 
@@ -167,24 +176,28 @@ Start den Slot fest (`previous` bleibt als Rueckfall). Ebenso geprueft:
 security + qol + system zusammen installiert, nur `system` meldet
 `Neustart noetig`, `security` und `qol` bleiben `aktiv`.
 
-## Sicherheitsrichtlinie und Reload (naechste Runde)
+## Sicherheitsrichtlinie und Reload
 
-- `valeosd` liest `/usr/lib/valeos/security-policy.conf` beim Start, bei
-  `SIGHUP` und beim Socket-Befehl `RELOAD`. Gueltig ist
-  `password_min_length` von 4 bis 64; der Wert gilt fuer die Passwortpruefung
-  im `COMMIT`-Befehl (Installation). Die Shell validiert neue Passwoerter
-  weiter mit 4 bis 64 Zeichen.
+- `valeosd` und die Shell lesen `/usr/lib/valeos/security-policy.conf` beim
+  Start. Gueltig ist `password_min_length` von 4 bis 64. `valeosd` liest die
+  Datei bei `SIGHUP` und beim Socket-Befehl `RELOAD` neu; die Shell liest sie
+  nach jedem Paketabschluss neu (`valeos: policy reload
+  password_min_length=<n>`).
+- Das Minimum gilt ueberall fuer neue Passwoerter: Shell-Installer,
+  Passwort-aendern, `valeos-passwd`, `valeos-install.sh` und den
+  `COMMIT`-Befehl von `valeosd`. Vorhandene Login-Hashes mit 4 Zeichen
+  bleiben weiter anmeldbar; `login_hash_iterations` bleibt 4096.
 - `RELOAD` antwortet `OK|reload password_min_length=<n>` und protokolliert
   `valeosd: reload password_min_length=<n>`. Fehlt die Datei oder ist der
   Wert ungueltig, bleibt das bisherige Minimum erhalten.
 - Nach einem Paketabschluss meldet sich die Shell per `RELOAD` bei
   `valeosd` (Socket-Pfad ueber `VALEOS_DAEMON_SOCK` testbar) und
   protokolliert `valeos: update daemon reload ok` bzw. `unavailable`.
-  `login_hash_iterations` bleibt der dokumentierte Standard 4096.
 
 ## Offen
 
-- Eine kryptografische Signatur der Pakete ist noch offen; aktuell schuetzt
-  die SHA-256 aus dem Release-Asset.
+- Schluesselrotation (neuer oeffentlicher Schluessel parallel) ist in
+  `keys/README.md` beschrieben, aber noch nicht als Mehrfach-Trust-Store
+  umgesetzt.
 - App-Store (Flathub), Netzwerkdialog und Buildroot-Umstieg stehen noch aus
   (siehe `docs/PLAN.md`).

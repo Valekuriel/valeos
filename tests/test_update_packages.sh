@@ -6,19 +6,30 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/root/usr/bin" "$TMP/root/usr/sbin" "$TMP/root/usr/lib/valeos" "$TMP/boot" "$TMP/out"
+openssl genpkey -algorithm ED25519 -out "$TMP/sign.key"
+openssl pkey -in "$TMP/sign.key" -pubout -out "$TMP/sign.pub"
 for b in valeos-shell valeos-boot valeosctl valeos-passwd; do echo "old-$b" > "$TMP/root/usr/bin/$b"; done
 echo "old-valeosd" > "$TMP/root/usr/sbin/valeosd"
 echo "old-script" > "$TMP/root/usr/lib/valeos/helper.sh"
 echo "old-kernel" > "$TMP/boot/vmlinuz-lts"
 echo "old-initramfs" > "$TMP/boot/initramfs.img"
 
-bash "$ROOT/tools/build-update-packages.sh" "$TMP/out" "$TMP/root" "$TMP/boot" 0.2.0-beta.1 0.1.0-beta.14
+VALEOS_PKG_SIGNING_KEY="$TMP/sign.key" bash "$ROOT/tools/build-update-packages.sh" "$TMP/out" "$TMP/root" "$TMP/boot" 0.2.0-beta.1 0.1.0-beta.14
 
 for t in security performance qol driver system; do
   p="$TMP/out/valeos-0.2.0-beta.1-$t.vpkg"
   [ -f "$p" ] || { echo "missing package $t" >&2; exit 1; }
   [ -f "$p.sha256" ] || { echo "missing checksum $t" >&2; exit 1; }
+  [ -s "$p.sig" ] || { echo "missing signature $t" >&2; exit 1; }
+  [ "$(stat -c %s "$p.sig")" = 64 ] || { echo "$t: signature must be 64 bytes" >&2; exit 1; }
   ( cd "$TMP/out" && sha256sum -c "valeos-0.2.0-beta.1-$t.vpkg.sha256" >/dev/null )
+  openssl pkeyutl -verify -pubin -inkey "$TMP/sign.pub" -rawin -in "$p" -sigfile "$p.sig" >/dev/null
+  # A corrupted signature must not verify.
+  cp "$p.sig" "$TMP/tampered.sig"
+  printf '\001' | dd of="$TMP/tampered.sig" bs=1 seek=0 conv=notrunc status=none
+  if openssl pkeyutl -verify -pubin -inkey "$TMP/sign.pub" -rawin -in "$p" -sigfile "$TMP/tampered.sig" >/dev/null 2>&1; then
+    echo "$t: corrupted signature verified" >&2; exit 1
+  fi
   list="$(tar --zstd -tf "$p")"
   printf '%s\n' "$list" | grep -qx 'manifest' || { echo "$t: no manifest" >&2; exit 1; }
   printf '%s\n' "$list" | grep -q '^files/usr/' || { echo "$t: no files/usr" >&2; exit 1; }
@@ -35,6 +46,8 @@ for t in security performance qol driver system; do
     printf '%s\n' "$list" | grep -qx 'files/boot/initramfs.img' || { echo "system: no initramfs" >&2; exit 1; }
     printf '%s\n' "$list" | grep -qx 'files/usr/bin/valeos-shell' || { echo "system: no shell" >&2; exit 1; }
     printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/security-policy.conf' || { echo "system: no payload" >&2; exit 1; }
+    printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem' || { echo "system: no signing public key" >&2; exit 1; }
+    tar --zstd -xOf "$p" files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem | cmp -s - "$ROOT/keys/valeos-pkg-signing.pub.pem" || { echo "system: public key mismatch" >&2; exit 1; }
     printf '%s\n' "$man" | grep -q '^files=' || { echo "system: no files count" >&2; exit 1; }
   else
     printf '%s\n' "$man" | grep -qx 'restart=0' || { echo "$t: restart must be 0" >&2; exit 1; }

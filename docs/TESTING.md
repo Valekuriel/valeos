@@ -28,8 +28,9 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 ## Installation und erster Start
 
 1. Kachel "Installieren" oeffnen. "LOESCHEN" waehlen und `LOESCHEN` tippen.
-2. Anmeldepasswort eintragen (mindestens 4 Zeichen, ohne Leerzeichen) und
-   "LOESCHEN & INSTALLIEREN" starten.
+2. Anmeldepasswort eintragen (mindestens `password_min_length` aus
+   `/usr/lib/valeos/security-policy.conf`, Standard 4 Zeichen, hoechstens 64,
+   ohne Leerzeichen) und "LOESCHEN & INSTALLIEREN" starten.
 3. Nach der Erfolgsseite "Neu starten" klicken und die ISO entfernen.
 4. Das installierte System zeigt den Anmeldebildschirm. Das Installer-Passwort
    entsperrt den Desktop; Tastatur und Maus arbeiten sofort.
@@ -55,25 +56,40 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 - **Nutzerdaten:** `/home/valeos/...` bleibt in allen Faellen unveraendert.
   Die Pakete enthalten keine Pfade unter `home`, `etc/valeos` oder
   `var/lib/valeos`.
-- Pruefsumme und Manifest werden vor der Installation geprueft; ein Paket mit
-  falscher Pruefsumme wird abgelehnt. Ein Abbruch laesst keinen Rest zurueck.
+- Pruefsumme, Ed25519-Signatur (`.vpkg.sig`) und Manifest werden vor der
+  Installation geprueft; ein Paket mit falscher Pruefsumme, fehlender oder
+  ungueltiger Signatur wird mit klarer Meldung abgelehnt. Ein Abbruch laesst
+  keinen Rest zurueck. Der oeffentliche Schluessel liegt unter
+  `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` (Details in
+  `keys/README.md`).
+- `password_min_length` aus `security-policy.conf` gilt auch in der Shell:
+  Installer, Einstellungen `Passwort aendern`, `valeos-passwd` und
+  `valeos-install.sh` nutzen dasselbe Minimum; die Shell liest die Datei nach
+  jedem Paketabschluss neu.
 
 ## Automatische Tests
 
 - **UI-Logik (Host, `-Werror`):**
-  `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c -o out/test_ui_logic && ./out/test_ui_logic`
+  `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c -o out/test_ui_logic && ./out/test_ui_logic`
   Prueft unter anderem Semver, Feed-Auswertung, Manifest, Pruefsumme,
-  Pfadschutz, Pending/Active, Boot-Slot, Commit und Rueckfall.
+  Pfadschutz, Pending/Active, Boot-Slot, Commit, Rueckfall, Signaturpruefung
+  und die Passwort-Policy (Parser, Minimum, alte 4-Zeichen-Logins).
+- **Paketsignatur:** `bash tests/test_pkg_sig.sh` prueft den Ed25519-Verifier
+  mit gueltiger, veraenderter, fehlender und falsch signierter Datei.
 - **Sicherheitsrichtlinie und Reload:** `bash tests/test_policy.sh` prueft
-  den `RELOAD`-Befehl und `SIGHUP` von `valeosd` sowie die Passwortpruefung
-  mit `password_min_length` im `COMMIT`-Befehl.
+  den `RELOAD`-Befehl und `SIGHUP` von `valeosd`, die Passwortpruefung mit
+  `password_min_length` im `COMMIT`-Befehl, `valeos-passwd` mit Policy 8 und
+  die Syntax von `valeos-install.sh`.
 - **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
   Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
   Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
   `Jetzt neu starten` und des Commits; nach Live-Paketen prueft er auch den
-  `RELOAD`-Aufruf an den Daemon.
+  `RELOAD`-Aufruf an den Daemon, das Neuladen von `password_min_length` in der
+  Shell und die Ablehnung eines Pakets mit ungueltiger Signatur.
 - **Paketbau:** `bash tests/test_update_packages.sh` baut alle fuenf `.vpkg`
-  mit `.sha256` und prueft Manifest, Typen, Neustartregeln und Pfadschutz.
+  mit `.sha256` und `.sig`, prueft Manifest, Typen, Neustartregeln,
+  Pfadschutz, gueltige und manipulierte Signaturen sowie den oeffentlichen
+  Schluessel im Systempaket.
 - **QEMU-Update-Test (headless, BIOS und UEFI):**
   `bash tests/qemu-updates.sh bios` bzw. `bash tests/qemu-updates.sh uefi`.
   Der Lauf installiert die ISO auf eine Platte, startet das installierte

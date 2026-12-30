@@ -1,8 +1,7 @@
 #!/bin/bash
-# Host test for the security policy reload in valeosd (next round):
-# password_min_length from security-policy.conf is applied to COMMIT, reloaded
-# by the RELOAD socket command and by SIGHUP, and invalid files keep the old
-# minimum.
+# Host test for the shared password policy: valeosd COMMIT policy reload via
+# RELOAD/SIGHUP, valeos-passwd uses the same minimum, and the installer
+# script parses the policy file.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d /tmp/valeos-policy-test.XXXXXX)"
@@ -19,6 +18,21 @@ EOF
 chmod +x "$T/scripts/valeos-install.sh"
 gcc -O2 -Wall -Wextra -Werror -DSOCK_PATH="\"$SOCK\"" -DSCRIPT_DIR="\"$T/scripts\"" \
   "$ROOT/src/valeosd.c" -o "$T/valeosd" || exit 1
+gcc -O2 -Wall -Wextra -Werror -I"$ROOT/src" "$ROOT/src/valeos-passwd.c" "$ROOT/src/ui_logic.c" \
+  -o "$T/valeos-passwd" || exit 1
+bash -n "$ROOT/scripts/valeos-install.sh" || exit 1
+printf 'password_min_length=8\n' > "$T/passwd-min8.conf"
+if printf 'kurz\n' | VALEOS_SECURITY_POLICY="$T/passwd-min8.conf" "$T/valeos-passwd" hash 0123456789abcdef >/dev/null 2>&1; then
+  echo "FAIL: valeos-passwd accepted a short password under policy 8"; FAIL=1
+fi
+printf 'langgenug\n' | VALEOS_SECURITY_POLICY="$T/passwd-min8.conf" "$T/valeos-passwd" hash 0123456789abcdef >/dev/null || {
+  echo "FAIL: valeos-passwd rejected a valid password under policy 8"; FAIL=1
+}
+printf 'password_min_length=4\n' > "$T/passwd-min4.conf"
+printf 'nacht\n' | VALEOS_SECURITY_POLICY="$T/passwd-min4.conf" "$T/valeos-passwd" hash 0123456789abcdef >/dev/null || {
+  echo "FAIL: valeos-passwd rejected a 5-char password under policy 4"; FAIL=1
+}
+check "valeos-passwd uses policy minimum 8" '! printf "kurz\n" | VALEOS_SECURITY_POLICY="$T/passwd-min8.conf" "$T/valeos-passwd" hash 0123456789abcdef >/dev/null 2>&1'
 printf 'password_min_length=4\n' > "$T/policy.conf"
 VALEOS_SECURITY_POLICY="$T/policy.conf" "$T/valeosd" > "$T/daemon.out" 2>&1 &
 DPID=$!

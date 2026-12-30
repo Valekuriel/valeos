@@ -452,6 +452,7 @@ int main(int argc, char **argv) {
     ui_notify_init(&notify);
     last_activity_ms = ui_mono_ms();
     settings_load();
+    security_policy_reload(0);
     /* Real update notice: the version on disk differs from the running shell. */
     {
         char old[32] = "", msg[128];

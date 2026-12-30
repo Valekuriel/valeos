@@ -56,7 +56,8 @@ static void install_async_start(void) {
          * the confirm page (and with it the textarea) was destroyed. */
         const char *pw = install_pw;
         if (!ui_password_valid(pw)) {
-            snprintf(install_reply, install_cap, "ERR|Anmeldepasswort fehlt oder ist ungueltig (4 bis 64 Zeichen, ohne Leerzeichen).\n");
+            snprintf(install_reply, install_cap, "ERR|Anmeldepasswort fehlt oder ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen).\n",
+                     ui_password_min_length());
             install_len = strlen(install_reply);
             ok = -1;
         } else if (connect(fd, (struct sockaddr *)&a, sizeof(a)) == 0) {
@@ -259,9 +260,17 @@ static void confirm_state_from_text(void) {
     lv_obj_set_style_border_color(confirm_text, lv_color_hex(confirm_active ? C_LINE : C_AMBER), 0);
     lv_obj_set_style_border_width(confirm_text, confirm_active ? 1 : 2, 0);
     if (confirm_pw_hint) {
-        if (!pw[0]) lv_label_set_text(confirm_pw_hint, "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten (mind. 4 Zeichen, ohne Leerzeichen).");
-        else if (pw_ok) lv_label_set_text(confirm_pw_hint, "Passwort ok. Es wird nur als gesalzener Hash gespeichert.");
-        else lv_label_set_text(confirm_pw_hint, "Zu kurz oder ungueltig: 4 bis 64 Zeichen, ohne Leerzeichen.");
+        char pwhint[180];
+        if (!pw[0]) {
+            snprintf(pwhint, sizeof(pwhint), "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten (mind. %d Zeichen, ohne Leerzeichen).",
+                     ui_password_min_length());
+            lv_label_set_text(confirm_pw_hint, pwhint);
+        } else if (pw_ok) lv_label_set_text(confirm_pw_hint, "Passwort ok. Es wird nur als gesalzener Hash gespeichert.");
+        else {
+            snprintf(pwhint, sizeof(pwhint), "Zu kurz oder ungueltig: %d bis 64 Zeichen, ohne Leerzeichen.",
+                     ui_password_min_length());
+            lv_label_set_text(confirm_pw_hint, pwhint);
+        }
         lv_obj_set_style_text_color(confirm_pw_hint,
             lv_color_hex(!pw[0] ? C_MUTED : (pw_ok ? C_GREEN : C_RED)), 0);
     }

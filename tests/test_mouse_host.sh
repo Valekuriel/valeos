@@ -14,13 +14,18 @@ cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
 gcc -O2 -Wall -Wextra -Werror -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -DVALEOS_BENCH -DVALEOS_VERSION="\"$VERSION\"" \
-  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c \
+  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c \
   build/fonts/valeos_font_*.c build/liblvgl.a -lm \
   -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
   -Wl,--wrap=usleep -Wl,--wrap=poll \
   -o out/host_ui_mouse
-rm -rf /tmp/pf/notizen /tmp/pf/files
-mkdir -p /tmp/pf/notizen /tmp/pf/files/Ordner out
+rm -rf /tmp/pf/notizen /tmp/pf/files /tmp/pf/keys
+mkdir -p /tmp/pf/notizen /tmp/pf/files/Ordner /tmp/pf/keys out
+# Ephemeral test signing key; the host shell verifies with the matching public key.
+openssl genpkey -algorithm ED25519 -out /tmp/pf/keys/test-sign.key
+openssl pkey -in /tmp/pf/keys/test-sign.key -pubout -out /tmp/pf/keys/test-sign.pub
+export VALEOS_PKG_SIGNING_KEY=/tmp/pf/keys/test-sign.key
+export VALEOS_PKG_PUBKEY=/tmp/pf/keys/test-sign.pub
 printf 'Brot\nMilch\n' > /tmp/pf/notizen/Arbeit.txt
 printf 'Rezept\n' > /tmp/pf/files/Ordner/Rezept.txt
 for i in $(seq -w 1 30); do echo "Datei $i" > "/tmp/pf/files/f$i.txt"; done
@@ -71,6 +76,7 @@ rm -rf /tmp/pf/boot
 
 # Mode 9: update packages against the local package feed (no internet access).
 rm -rf /tmp/pf/pkg
+mkdir -p /tmp/pf/pkg
 mkdir -p /tmp/pf/pkg/feed /tmp/pf/pkg/update/data /tmp/pf/pkg/root/usr/bin \
   /tmp/pf/pkg/root/usr/sbin /tmp/pf/pkg/root/usr/lib/valeos \
   /tmp/pf/pkg/root/usr/share/valeos/qol /tmp/pf/pkg/root/usr/share/valeos/performance \
@@ -123,4 +129,5 @@ kill "$SRV" "$DAEMON" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 trap - EXIT
 grep -q "RELOAD" /tmp/pf/pkg/daemon.log || { echo "FAIL: daemon did not receive RELOAD"; exit 1; }
+unset VALEOS_PKG_SIGNING_KEY VALEOS_PKG_PUBKEY
 rm -f /tmp/valeos-settings.conf

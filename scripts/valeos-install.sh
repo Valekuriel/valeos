@@ -26,7 +26,22 @@ if [ -n "$PWFILE" ] && [ -f "$PWFILE" ]; then
   PW="$(cat "$PWFILE")"
   rm -f "$PWFILE"
 fi
-[ "${#PW}" -ge 4 ] && [ "${#PW}" -le 64 ] || fail "Anmeldepasswort fehlt oder ist zu kurz (4 bis 64 Zeichen)."
+POLICY_FILE="${VALEOS_SECURITY_POLICY:-/usr/lib/valeos/security-policy.conf}"
+PW_MIN=4
+if [ -r "$POLICY_FILE" ]; then
+  while IFS= read -r pline; do
+    case "$pline" in
+      password_min_length=*)
+        pv="${pline#*=}"
+        case "$pv" in
+          ''|*[!0-9]*) ;;
+          *) if [ "$pv" -ge 4 ] && [ "$pv" -le 64 ]; then PW_MIN="$pv"; fi ;;
+        esac
+        ;;
+    esac
+  done < "$POLICY_FILE"
+fi
+[ "${#PW}" -ge "$PW_MIN" ] && [ "${#PW}" -le 64 ] || fail "Anmeldepasswort fehlt oder ist zu kurz ($PW_MIN bis 64 Zeichen)."
 case "$PW" in *[!\ -~]*) fail "Anmeldepasswort enthaelt ungueltige Zeichen." ;; esac
 # shellcheck disable=SC1090
 source "$PFILE"

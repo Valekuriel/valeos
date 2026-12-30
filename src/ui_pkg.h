@@ -44,6 +44,12 @@ int ui_pkg_parse_manifest(const char *text, UiPkgManifest *out);
  * success and fills out. */
 int ui_pkg_read_manifest(const char *archive, UiPkgManifest *out, char *err, size_t errn);
 
+/* Verify the Ed25519 signature sig_path over the archive with pubkey_path.
+ * Returns 0 when valid, -1 on a missing/invalid signature or missing key
+ * (err has the clear reason). */
+int ui_pkg_verify_signature(const char *archive, const char *sig_path,
+                            const char *pubkey_path, char *err, size_t errn);
+
 /* Verify SHA-256 against expected_sha, extract, validate manifest and paths,
  * back up replaced files under <updates>/rollback/<type>-<version>/ and swap
  * files atomically under sysroot. <updates> gets packages.conf. status is

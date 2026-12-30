@@ -340,6 +340,7 @@ static void upd_job_cancel(int quiet) {
     upd_job = 0;
     if (was == 3 || was == 2) {
         if (upd_asset_tmp[0]) { unlink(upd_asset_tmp); upd_asset_tmp[0] = 0; }
+        if (upd_pkg_sig_tmp[0]) { unlink(upd_pkg_sig_tmp); upd_pkg_sig_tmp[0] = 0; }
         if (upd_sha_tmp[0]) { unlink(upd_sha_tmp); upd_sha_tmp[0] = 0; }
         upd_status = 2;
         if (was_pkg) {
@@ -402,6 +403,7 @@ static void upd_pkg_start_next(void) {
     snprintf(upd_pkg_type, sizeof(upd_pkg_type), "%s", pa->type);
     snprintf(upd_pkg_name, sizeof(upd_pkg_name), "%s", pa->name);
     snprintf(upd_pkg_url, sizeof(upd_pkg_url), "%s", pa->url);
+    snprintf(upd_pkg_sig_url, sizeof(upd_pkg_sig_url), "%s.sig", upd_pkg_url);
     upd_pkg_size = pa->size;
     upd_pkg_has_sha = pa->has_sha;
     upd_expected_sha[0] = 0;
@@ -431,18 +433,20 @@ static void upd_pkg_start_next(void) {
 static void upd_pkg_start_download(void) {
     snprintf(upd_asset_tmp, sizeof(upd_asset_tmp), "%s/package.part", upd_data_dir);
     unlink(upd_asset_tmp);
+    snprintf(upd_pkg_sig_tmp, sizeof(upd_pkg_sig_tmp), "%s/package.sig", upd_data_dir);
+    unlink(upd_pkg_sig_tmp);
     upd_total = upd_pkg_size > 0 ? upd_pkg_size : 0;
     upd_progress = 0;
     upd_progress_pct = 0;
     upd_job_start_ms = upd_mono_ms();
     if (upd_timer) { lv_timer_del(upd_timer); upd_timer = NULL; }
-    upd_pid = upd_spawn_curl(upd_pkg_url, upd_asset_tmp, 300);
+    upd_pid = upd_spawn_curl2(upd_pkg_url, upd_asset_tmp, upd_pkg_sig_url, upd_pkg_sig_tmp, 300);
     if (upd_pid < 0) {
         upd_pkg_err_msg(L("Download konnte nicht gestartet werden.", "Download could not be started."));
         return;
     }
     upd_job = 3;
-    upd_log("package download start type=%s url=%s size=%lld", upd_pkg_type, upd_pkg_url, upd_total);
+    upd_log("package download start type=%s url=%s sig=%s size=%lld", upd_pkg_type, upd_pkg_url, upd_pkg_sig_url, upd_total);
     upd_timer = lv_timer_create(upd_timer_cb, 80, NULL);
     upd_ui_refresh();
 }
@@ -451,23 +455,43 @@ static void upd_pkg_finish_asset(int rc) {
     if (rc != 0) {
         if (upd_asset_tmp[0]) unlink(upd_asset_tmp);
         upd_asset_tmp[0] = 0;
-        upd_pkg_err_msg(L("Paket-Download fehlgeschlagen.", "Package download failed."));
+        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
+        upd_pkg_sig_tmp[0] = 0;
+        if (rc == 20) upd_pkg_err_msg(L("Signatur fehlt. Installation abgelehnt.", "Signature missing. Installation rejected."));
+        else upd_pkg_err_msg(L("Paket-Download fehlgeschlagen.", "Package download failed."));
         return;
     }
     char actual[65] = "";
     if (ui_sha256_file(upd_asset_tmp, actual) != 0) {
         unlink(upd_asset_tmp);
         upd_asset_tmp[0] = 0;
+        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
+        upd_pkg_sig_tmp[0] = 0;
         upd_pkg_err_msg(L("Paket nicht lesbar.", "Package not readable."));
         return;
     }
     if (!upd_expected_sha[0] || strcmp(actual, upd_expected_sha) != 0) {
         unlink(upd_asset_tmp);
         upd_asset_tmp[0] = 0;
+        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
+        upd_pkg_sig_tmp[0] = 0;
         upd_log("package checksum mismatch type=%s expected=%s actual=%s", upd_pkg_type, upd_expected_sha, actual);
         upd_pkg_err_msg(L("Pruefsumme stimmt nicht. Installation abgelehnt.", "Checksum mismatch. Installation rejected."));
         return;
     }
+    char sigerr[200] = "";
+    if (ui_pkg_verify_signature(upd_asset_tmp, upd_pkg_sig_tmp, upd_pkg_pubkey_path(), sigerr, sizeof(sigerr)) != 0) {
+        unlink(upd_asset_tmp);
+        upd_asset_tmp[0] = 0;
+        if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
+        upd_pkg_sig_tmp[0] = 0;
+        upd_log("package signature rejected type=%s err=\"%s\"", upd_pkg_type, sigerr);
+        upd_pkg_err_msg(sigerr[0] ? sigerr : L("Signatur ungueltig. Installation abgelehnt.", "Invalid signature. Installation rejected."));
+        return;
+    }
+    upd_log("package signature ok type=%s", upd_pkg_type);
+    if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
+    upd_pkg_sig_tmp[0] = 0;
     char sysroot[320] = "";
     const char *sr = getenv("VALEOS_SYSROOT");
     if (sr && sr[0]) snprintf(sysroot, sizeof(sysroot), "%s", sr);

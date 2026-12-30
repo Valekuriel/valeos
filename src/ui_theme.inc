@@ -662,8 +662,14 @@ static void settings_pw_cb(lv_event_t *e) {
     switch (res) {
         case UI_PWCHANGE_OK: ok = 1; break;
         case UI_PWCHANGE_OLD_WRONG: msg = L("Das aktuelle Passwort ist falsch.", "The current password is wrong."); break;
-        case UI_PWCHANGE_INVALID: msg = L("Neues Passwort: 4 bis 64 Zeichen ohne Leerzeichen.",
-                                          "New password: 4 to 64 characters without spaces."); break;
+        case UI_PWCHANGE_INVALID: {
+            static char pwmsg[128];
+            snprintf(pwmsg, sizeof(pwmsg), L("Neues Passwort: %d bis 64 Zeichen ohne Leerzeichen.",
+                                             "New password: %d to 64 characters without spaces."),
+                     ui_password_min_length());
+            msg = pwmsg;
+            break;
+        }
         case UI_PWCHANGE_MISMATCH: msg = L("Die neuen Passwörter stimmen nicht überein.",
                                            "The new passwords do not match."); break;
         case UI_PWCHANGE_NO_RECORD: msg = L("Kein gültiges Passwort gespeichert.", "No valid password record."); break;
@@ -889,8 +895,13 @@ static void tab_account(lv_obj_t *c) {
     set_pw_new = settings_text_field(c, 326, 232, 280, UI_PW_MAX, 1, "", L("Neues Passwort", "New password"));
     set_pw_rep = settings_text_field(c, 628, 232, 280, UI_PW_MAX, 1, "", L("Wiederholen", "Repeat"));
     make_btn(c, L("Passwort ändern", "Change password"), 24, 288, 220, 44, 1, settings_pw_cb, NULL);
-    make_label(c, L("4 bis 64 Zeichen, ohne Leerzeichen.", "4 to 64 characters, no spaces."),
-               260, 302, 400, 0, C_MUTED, &valeos_font_14);
+    {
+        char pwhint[96];
+        snprintf(pwhint, sizeof(pwhint), L("%d bis 64 Zeichen, ohne Leerzeichen.",
+                                           "%d to 64 characters, no spaces."),
+                 ui_password_min_length());
+        make_label(c, pwhint, 260, 302, 400, 0, C_MUTED, &valeos_font_14);
+    }
     set_pw_msg = make_label(c, "", 24, 344, CW - 48, 44, C_MUTED, &valeos_font_16);
 }
 
