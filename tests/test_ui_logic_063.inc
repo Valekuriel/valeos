@@ -240,4 +240,46 @@
         CHECK(ui_search_row(0, -1, 5, -1) == 0);
         CHECK(ui_search_row(2, -1, 5, -1) == 1);
         CHECK(ui_search_row(-1, 3, 5, -1) == 2);
+    /* Notes app helpers (0.1.0-beta.14). */
+    {
+        char b[80];
+        CHECK(ui_note_words(NULL) == 0);
+        CHECK(ui_note_words("") == 0);
+        CHECK(ui_note_words("Hallo") == 1);
+        CHECK(ui_note_words("Hallo Welt") == 2);
+        CHECK(ui_note_words("  a\n b\tc  ") == 3);
+        CHECK(ui_note_words("eins\nzwei\ndrei") == 3);
+        CHECK(ui_note_words("\xc3\xa4 \xc3\xb6") == 2);
+
+        CHECK(ui_note_name("", b, sizeof(b)) == 5 && strcmp(b, "Notiz") == 0);
+        CHECK(ui_note_name(NULL, b, sizeof(b)) == 5 && strcmp(b, "Notiz") == 0);
+        CHECK(ui_note_name("  Hallo Welt  ", b, sizeof(b)) == 10 && strcmp(b, "Hallo Welt") == 0);
+        CHECK(ui_note_name("a/b:c", b, sizeof(b)) == 5 && strcmp(b, "a-b-c") == 0);
+        CHECK(ui_note_name("../../etc/passwd", b, sizeof(b)) == 10 && strcmp(b, "etc-passwd") == 0);
+        CHECK(ui_note_name(".versteckt", b, sizeof(b)) == 9 && strcmp(b, "versteckt") == 0);
+        CHECK(ui_note_name("a--b", b, sizeof(b)) == 3 && strcmp(b, "a-b") == 0);
+        CHECK(ui_note_name("a  b", b, sizeof(b)) == 3 && strcmp(b, "a b") == 0);
+        CHECK(ui_note_name("a - b", b, sizeof(b)) == 3 && strcmp(b, "a-b") == 0);
+        CHECK(ui_note_name("Name...", b, sizeof(b)) == 4 && strcmp(b, "Name") == 0);
+        CHECK(ui_note_name("a\tb", b, sizeof(b)) == 3 && strcmp(b, "a-b") == 0);
+        CHECK(ui_note_name("\xc3\xa4/t", b, sizeof(b)) == 4 && strcmp(b, "\xc3\xa4-t") == 0);
+        CHECK(ui_note_name("Hallo Welt", b, 6) == 5 && strcmp(b, "Hallo") == 0);
+        CHECK(ui_note_name("Hallo Welt", b, 1) == 0 && b[0] == 0);
+        CHECK(ui_note_name("Hallo", NULL, 0) == 0);
+        CHECK(ui_note_name("\xc3\xa4\xc3\xb6\xc3\xbc", b, 3) == 2 && strcmp(b, "\xc3\xa4") == 0);
+        CHECK(ui_note_name("\xc3\xa4\xc3\xb6\xc3\xbc", b, 2) == 1 && strcmp(b, "N") == 0);
+        CHECK(ui_note_name("abc", b, 4) == 3 && strcmp(b, "abc") == 0);
+        CHECK(ui_note_name("abc", b, 3) == 2 && strcmp(b, "ab") == 0);
+
+        CHECK(ui_note_status_text(0, 0, 2, b, sizeof(b)) > 0);
+        CHECK(strcmp(b, "0 Wörter · 0 Zeichen · neu") == 0);
+        CHECK(ui_note_status_text(1, 1, 0, b, sizeof(b)) > 0);
+        CHECK(strcmp(b, "1 Wort · 1 Zeichen · gespeichert") == 0);
+        CHECK(ui_note_status_text(4, 23, 1, b, sizeof(b)) > 0);
+        CHECK(strcmp(b, "4 Wörter · 23 Zeichen · ungespeichert") == 0);
+        CHECK(ui_note_status_text(-2, -3, 9, b, sizeof(b)) > 0);
+        CHECK(strcmp(b, "0 Wörter · 0 Zeichen · gespeichert") == 0);
+        CHECK(ui_note_status_text(1, 1, 0, NULL, 0) == 0);
+        CHECK(ui_note_status_text(1, 1, 0, b, 0) == 0);
+    }
     }

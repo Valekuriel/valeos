@@ -1392,3 +1392,78 @@ int ui_taskbar_btn_width(int count, int win_w) {
     if (bw < min_w) bw = min_w;
     return bw;
 }
+
+size_t ui_note_name(const char *in, char *out, size_t out_size) {
+    if (!out || out_size == 0) return 0;
+    out[0] = 0;
+    if (!in) in = "";
+    char tmp[512];
+    size_t n = 0;
+    int started = 0, prev_sep = 0; /* 0 none, 1 space, 2 dash */
+    for (const unsigned char *p = (const unsigned char *)in; *p && n < sizeof(tmp) - 1; p++) {
+        unsigned char c = *p;
+        int dash = (c == '-' || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
+                    c == '"' || c == '<' || c == '>' || c == '|' || c == 0x7f || c < 0x20);
+        if (!started && (dash || c == ' ' || c == '.')) continue;
+        if (dash) {
+            if (prev_sep == 1 && n > 0 && tmp[n - 1] == ' ') {
+                tmp[n - 1] = '-';
+                prev_sep = 2;
+            } else if (prev_sep != 2 && n < sizeof(tmp) - 1) {
+                tmp[n++] = '-';
+                prev_sep = 2;
+            }
+            started = 1;
+            continue;
+        }
+        if (c == ' ') {
+            if (prev_sep != 1 && prev_sep != 2 && n < sizeof(tmp) - 1) { tmp[n++] = ' '; prev_sep = 1; }
+            started = 1;
+            continue;
+        }
+        if (n < sizeof(tmp) - 1) {
+            tmp[n++] = (char)c;
+            prev_sep = 0;
+            started = 1;
+        }
+    }
+    while (n > 0 && (tmp[n - 1] == ' ' || tmp[n - 1] == '-' || tmp[n - 1] == '.')) n--;
+    if (n == 0) {
+        snprintf(tmp, sizeof(tmp), "Notiz");
+        n = strlen(tmp);
+    }
+    size_t lim = out_size - 1;
+    if (n > lim) {
+        n = lim;
+        while (n > 0 && ((unsigned char)tmp[n] & 0xC0) == 0x80) n--;
+    }
+    while (n > 0 && (tmp[n - 1] == ' ' || tmp[n - 1] == '-' || tmp[n - 1] == '.')) n--;
+    if (n == 0 && lim > 0) {
+        size_t k = lim < 5 ? lim : 5;
+        memcpy(tmp, "Notiz", k);
+        n = k;
+    }
+    memcpy(out, tmp, n);
+    out[n] = 0;
+    return n;
+}
+
+int ui_note_words(const char *text) {
+    int words = 0, in_word = 0;
+    for (const unsigned char *p = (const unsigned char *)(text ? text : ""); *p; p++) {
+        int sp = (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t' || *p == '\f' || *p == '\v');
+        if (sp) in_word = 0;
+        else if (!in_word) { in_word = 1; words++; }
+    }
+    return words;
+}
+
+int ui_note_status_text(int words, int chars, int state, char *out, size_t out_size) {
+    if (!out || out_size == 0) return 0;
+    if (words < 0) words = 0;
+    if (chars < 0) chars = 0;
+    const char *st = state == 1 ? "ungespeichert" : (state == 2 ? "neu" : "gespeichert");
+    snprintf(out, out_size, "%d %s · %d %s · %s", words, words == 1 ? "Wort" : "Wörter",
+             chars, chars == 1 ? "Zeichen" : "Zeichen", st);
+    return (int)strlen(out);
+}

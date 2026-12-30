@@ -228,13 +228,44 @@ Asset dieses Releases (`valeos-0.1.0-beta.14-amd64.iso` und `.sha256`), dazu
     Dateien-Fenster einen neuen Ordnerscan und im Startmenue einen neuen
     Kachelaufbau. Bis zu drei Scans fuer ein einzelnes `r` im Harness-Log.
     Die Tastatur fuegt jetzt ein Zeichen an der Cursorposition ein bzw.
-    loescht eines (`lv_textarea_add_char`/`lv_textarea_del_char`, ein
-    Ereignis, ganze UTF-8-Zeichen) und beide Suchfelder ignorieren
+    loescht eines (`lv_textarea_add_text` mit einem UTF-8-Zeichen bzw.
+    `lv_textarea_del_char`, ein Ereignis, ganze UTF-8-Zeichen) und beide Suchfelder ignorieren
     Meldungen fuer unveraenderten Text. Im Harness-Log erzeugt jedes
     Zeichen und die Ruecktaste jetzt genau einen Scan.
   - **Startmenue-Suche.** Das Leeren ueber den X-Knopf filterte doppelt
     (Ereignis aus `set_text` plus direkter Aufruf); jetzt genuegt das
     Ereignis.
+
+- **Notizen-App.** Eigenes Fenster `Notizen` (Startmenue unter `Weitere
+  Programme`, Startmenue-Suche nach `notiz`, Taskleiste, eigene gespeicherte
+  Fenstergroesse `win_notes`): links die Liste der Notizen, rechts Titel und
+  Text, unten die Statuszeile `N Wort/Woerter · M Zeichen · gespeichert/
+  ungespeichert/neu`. Knoepfe `Neu`, `Speichern`, `Loeschen`; Strg+S
+  speichert, Strg+N beginnt eine neue Notiz, Enter im Titel springt in den
+  Text, Enter im Text macht eine neue Zeile. Ein Klick in Titel oder Text
+  setzt den bernsteinfarbenen Fokusrahmen. Notizen liegen als UTF-8-
+  Textdateien in `~/Notizen` (`<Titel>.txt`; `VALEOS_NOTES_DIR` nur fuer den
+  Host-Test). Speichern schreibt ueber eine Temp-Datei und benennt beim
+  neuen Titel um; ein belegter Titel bekommt automatisch ` 2`, ` 3` usw.,
+  statt eine andere Notiz zu ueberschreiben. Wechseln oder Neu bei
+  ungespeicherten Aenderungen fragt `Aenderungen speichern?` (Speichern,
+  Verwerfen, Abbrechen; Esc bricht ab); Loeschen fragt nach und entfernt
+  die Datei. Umlaute im Titel bleiben als UTF-8 erhalten. Dateinamen
+  bereinigt die neue reine Funktion `ui_note_name`, Wortzahl und Status
+  kommen aus `ui_note_words` und `ui_note_status_text` (alle
+  unit-getestet). Sichtpruefung im Host-Harness: leere Notiz, Tippen mit
+  Zeilenumbruch, Speichern mit Strg+S, zweite Notiz mit Umlaut im Titel
+  (`Gr[ue]ne`), Oeffnen von `Arbeit`, Rueckfrage beim Wechsel, Verwerfen,
+  Loeschen mit Rueckfrage, Startmenue-Suche `notiz`.
+- **Weitere Fehlerbehebungen (Runde 4).**
+  - **Fensterarray.** `UI_WIN_MAX` steigt von 9 auf 12: das neue Fenster hat
+    Platz und es bleibt Luft fuer weitere Programme.
+  - **Enter und Fokus in Textfeldern.** Enter im Titel oder Text einer Notiz
+    gehoert jetzt dem Feld, auch wenn vorher per Tab ein Knopf den
+    Tastaturfokus hatte (vorher loeste Enter den alten Knopf aus). Ein Klick
+    in Titel oder Text entfernt den Knopf-Fokus und setzt den Rahmen neu.
+  - **Fokus beim ersten Oeffnen.** Eine neue Notiz startet mit dem Fokus im
+    Titel; vorher landete der erste Buchstabe im Text.
 
 ## Enthalten aus 0.1.0-beta.13
 

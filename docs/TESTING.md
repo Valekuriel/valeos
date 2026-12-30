@@ -72,7 +72,10 @@ Stand: 30.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
    die Kacheln; das × leert die Suche.
 3. Kachel „Installieren“ öffnet das Fenster „Installation“; das Startmenü
    schließt sich. „System“, „Einstellungen“, „Netzwerk“, „Hilfe“ und
-   „App-Store“ öffnen eigene Fenster. „Sperren“ zeigt den Sperrbildschirm.
+   „App-Store“ und „Notizen“ öffnen eigene Fenster. „Sperren“ zeigt den
+   Sperrbildschirm. Notizen: Text schreiben, Strg+S speichert in
+   `~/Notizen`, Strg+N beginnt eine neue Notiz, die Statuszeile zeigt
+   Wort- und Zeichenzahl.
    Das Netzwerkfenster zeigt nur den Status der Anschlüsse aus
    `/sys/class/net` (keine Verwaltung).
 4. Fenster: Titelleiste ziehen verschiebt (bleibt über der Taskleiste und im

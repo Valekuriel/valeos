@@ -21,6 +21,7 @@ static int win_app_id(int id) {
         case WIN_NET: return APP_NET;
         case WIN_FILES: case WIN_FILES2: return APP_FILES;
         case WIN_TASKS: return APP_SYSTEM;
+        case WIN_NOTES: return APP_NOTES;
         default: return APP_HELP;
     }
 }
@@ -36,6 +37,7 @@ static void win_title_for(int id, char *out, size_t n) {
     else if (id == WIN_FILES) t = "Dateien";
     else if (id == WIN_FILES2) t = "Dateien 2";
     else if (id == WIN_TASKS) t = "Task-Manager";
+    else if (id == WIN_NOTES) t = "Notizen";
     snprintf(out, n, "%s", t);
 }
 
@@ -124,6 +126,7 @@ static void render_window(int id) {
     else if (id == WIN_NET) render_network(w->content);
     else if (id == WIN_FILES || id == WIN_FILES2) files_page(w->content, id == WIN_FILES ? 0 : 1);
     else if (id == WIN_TASKS) render_tasks(w->content);
+    else if (id == WIN_NOTES) notes_page(w->content);
     else render_store(w->content);
     wm_apply_rect(id);
     update_focus_for_input();
@@ -738,6 +741,7 @@ static void close_window(int id) {
         confirm_pw = confirm_pw_hint = NULL;
     }
     if (id == WIN_FILES || id == WIN_FILES2) files_reset_window(id);
+    if (id == WIN_NOTES) notes_reset_ui();
     preview_hide();
     windows_sync();
     update_focus_for_input();
@@ -747,6 +751,8 @@ static void update_focus_for_input(void) {
     if (lock_is_active()) { lock_update_focus(); return; }
     /* Amber border marks the field that keys go to (0.1.0-beta.14). */
     if (search_ta) lv_obj_clear_state(search_ta, LV_STATE_FOCUSED);
+    if (notes_ta_title) lv_obj_clear_state(notes_ta_title, LV_STATE_FOCUSED);
+    if (notes_ta_body) lv_obj_clear_state(notes_ta_body, LV_STATE_FOCUSED);
     if (start_open) {
         kb_focus = search_ta;
         if (search_ta) lv_obj_add_state(search_ta, LV_STATE_FOCUSED);
@@ -786,6 +792,16 @@ static void update_focus_for_input(void) {
             return;
         }
         kb_focus = NULL;
+        return;
+    }
+    if (wm.active == WIN_NOTES && wm.w[WIN_NOTES].exists && !wm.w[WIN_NOTES].minimized) {
+        if (notes_prompt != NOTES_PROMPT_NONE) {
+            kb_focus = NULL;
+            return;
+        }
+        lv_obj_t *ta = notes_focus == 0 && notes_ta_title ? notes_ta_title : notes_ta_body;
+        kb_focus = ta;
+        if (ta) lv_obj_add_state(ta, LV_STATE_FOCUSED);
         return;
     }
     kb_focus = NULL;
@@ -833,6 +849,10 @@ static void open_app(int app) {
         if (!wm.w[WIN_NET].exists) create_window(WIN_NET);
         focus_window(WIN_NET);
         render_window(WIN_NET);
+    } else if (app == APP_NOTES) {
+        if (!wm.w[WIN_NOTES].exists) create_window(WIN_NOTES);
+        focus_window(WIN_NOTES);
+        render_window(WIN_NOTES);
     } else if (app == APP_STORE) {
         if (!wm.w[WIN_STORE].exists) create_window(WIN_STORE);
         focus_window(WIN_STORE);

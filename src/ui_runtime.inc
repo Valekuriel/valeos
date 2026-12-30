@@ -95,6 +95,7 @@ static void keyboard_key(uint32_t code, int shift) {
         return;
     }
     if (code == KEY_ENTER || code == KEY_KPENTER) {
+        if (notes_key_enter()) return;
         if (kb_focus == search_ta) start_activate_first();
         else if (kb_focus == restore_ta) restore_commit();
         else if (kb_focus && files_key_enter()) { }
@@ -106,18 +107,26 @@ static void keyboard_key(uint32_t code, int shift) {
     }
     char c = key_to_char(code, shift);
     if (!c) return;
-    /* Append one character in place (0.1.0-beta.14). lv_textarea_add_char takes
-     * the Unicode code point (Latin-1 from key_to_char), stores it as UTF-8
-     * and sends one VALUE_CHANGED. Before, set_text sent one event per
-     * character of the whole text and lost umlauts in some fields. */
+    /* Append one UTF-8 character in place (0.1.0-beta.14). key_to_char
+     * returns Latin-1 for umlauts and sharp s; encode it as UTF-8 and add it
+     * with lv_textarea_add_text, which sends one VALUE_CHANGED for the single
+     * character. Before, set_text sent one event per character of the whole
+     * text, so every key ran the folder scan or tile rebuild many times. */
     unsigned char uc = (unsigned char)c;
-    size_t el = uc < 0x80 ? 1 : 2;
+    char enc[3];
+    size_t el;
+    if (uc < 0x80) { enc[0] = (char)uc; enc[1] = 0; el = 1; }
+    else { enc[0] = (char)(0xC0 | (uc >> 6)); enc[1] = (char)(0x80 | (uc & 0x3F)); enc[2] = 0; el = 2; }
     const char *cur = lv_textarea_get_text(kb_focus);
     size_t n = cur ? strlen(cur) : 0;
-    /* Names may be up to 99 bytes; passwords are checked where they are used. */
-    if (n + el <= 99) {
+    /* Names may be up to 99 bytes; passwords are checked where they are used.
+     * The note text takes up to a whole note and the title a note name. */
+    size_t limit = 99;
+    if (kb_focus == notes_ta_body) limit = UI_NOTE_BUF - 1;
+    else if (kb_focus == notes_ta_title) limit = UI_NOTE_NAME_MAX - 1;
+    if (n + el <= limit) {
         lv_textarea_set_cursor_pos(kb_focus, LV_TEXTAREA_CURSOR_LAST);
-        lv_textarea_add_char(kb_focus, (uint32_t)uc);
+        lv_textarea_add_text(kb_focus, enc);
         keyboard_apply_text();
     }
 }

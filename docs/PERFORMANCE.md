@@ -655,6 +655,14 @@ Tippen und bei der Auswahl neu. Die Tastatureingabe in Suchfeldern erzeugt
 im Host-Harness jetzt einen Ordnerscan je Zeichen statt bis zu drei (siehe
 Release Notes); eine Zeitmessung auf grossen Ordnern steht aus.
 
+Nachtrag zur Runde Notizen (0.1.0-beta.14): Die Notizen-App fuegt keinen
+Timer hinzu; sie zeichnet nur beim Tippen, Speichern, Oeffnen und bei den
+Rueckfragen neu, nicht im Leerlauf. Der Textpuffer (64 KiB) liegt statisch
+im Shell-Prozess; der Host-Benchmark (`tests/bench_host.sh`) blieb im
+Leerlauf bei 0 Flushes und 0 Pixeln, die Phasen mit offenem Schnellzugriff,
+Kalender und Vorschau liegen wie oben (34/35 Aufweckungen, 60 Flushes,
+16 830 Pixel), RSS 7,61 MB statt 7,57 MB zuvor.
+
 ## Grenzen der Messung
 
 - QEMU/TCG-Zeiten sind keine echten Hardware-Zeiten. Die Startzeit unter

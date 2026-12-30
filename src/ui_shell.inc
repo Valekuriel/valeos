@@ -62,7 +62,7 @@ static const char *settings_read_path(void) {
 static UiWinGeom saved_geoms[WIN_COUNT];
 static int geom_restored[WIN_COUNT];
 static const char *const win_geom_keys[WIN_COUNT] = {
-    "install", "system", "store", "settings", "help", "net", "files", "files2", "tasks"
+    "install", "system", "store", "settings", "help", "net", "files", "files2", "tasks", "notes"
 };
 
 static void geom_load_lines(const char *text) {
@@ -302,6 +302,16 @@ static lv_obj_t *make_app_icon_obj(lv_obj_t *parent, int app, int x, int y, int 
             icon_part(box, 2, 6, s - 4, s - 10, color);
             icon_part(box, 2, 2, s / 2 - 1, 5, color);
             break;
+        case APP_NOTES: {
+            /* A sheet of paper with three text lines. */
+            lv_obj_t *pg = icon_part(box, 5, 2, s - 10, s - 4, color);
+            lv_obj_set_style_bg_opa(pg, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(pg, 2, 0);
+            icon_part(box, 8, 7, s - 16, 2, color);
+            icon_part(box, 8, 11, s - 16, 2, color);
+            icon_part(box, 8, 15, (s - 16) * 2 / 3, 2, color);
+            break;
+        }
         case APP_LOCK:
             icon_part(box, 5, 2, 3, 9, color);
             icon_part(box, s - 8, 2, 3, 9, color);
@@ -375,6 +385,7 @@ static void help_page(lv_obj_t *c) {
                "  Super                         Startmenü öffnen und schließen\n"
                "  Pfeiltasten, Enter           Kacheln im Startmenü wählen und öffnen\n"
                "  Tippen im Startmenü           Suche nach Programmen und Einstellungen;  Enter startet den ersten Treffer\n"
+               "  Strg+S / Strg+N               Notizen speichern / neue Notiz (im Notizen-Fenster)\n"
                "  Super + Pfeil links/rechts    Fenster links/rechts andocken\n"
                "  Super + Pfeil oben/unten      Maximieren / Minimieren\n"
                "  Super + L                     Bildschirm sperren\n"
@@ -847,6 +858,8 @@ static int shell_key_event(uint32_t code, int value) {
         code == KEY_MINUS || code == KEY_R || code == KEY_RIGHT) {
         if (files_view_key(code)) return 1;
     }
+    /* Notes shortcuts: Ctrl+S saves, Ctrl+N starts a new note (0.1.0-beta.14). */
+    if (ctrl_down && notes_shortcut(code)) return 1;
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;
     }
@@ -874,6 +887,7 @@ static int shell_key_event(uint32_t code, int value) {
         if (notif_is_open) { notif_close(); return 1; }
         if (context_is_open) { context_close(); return 1; }
         if (start_open) { start_menu_set_open(0); return 1; }
+        if (notes_key_esc()) return 1;
         if (files_key_esc()) return 1;
         if (kb_focus && wm.active == WIN_SETTINGS && lv_obj_is_valid(kb_focus)) {
             lv_obj_clear_state(kb_focus, LV_STATE_FOCUSED);
@@ -899,6 +913,9 @@ static int shell_key_event(uint32_t code, int value) {
         }
     }
     if (code == KEY_ENTER || code == KEY_KPENTER) {
+        /* While a note title or text has the typing focus, Enter belongs to
+         * the field even if a button was focused earlier (0.1.0-beta.14). */
+        if (notes_key_enter()) return 1;
         if (key_focus && lv_obj_check_type(key_focus, &lv_btn_class)) {
             lv_event_send(key_focus, LV_EVENT_CLICKED, NULL);
             return 1;

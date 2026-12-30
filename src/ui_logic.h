@@ -296,7 +296,7 @@ int ui_lockout_fail(UiLockout *l, long now_ms);
  * Pure state for open windows: z-order, the active window, the MRU list used
  * by Alt+Tab, minimize/restore, snap, move and resize. Integer only, so all
  * rules can be unit-tested on the host. */
-#define UI_WIN_MAX 9
+#define UI_WIN_MAX 12
 
 /* A double click on a title bar within this many milliseconds toggles maximize. */
 #define UI_DOUBLE_CLICK_MS 600
@@ -620,5 +620,24 @@ int ui_format_uptime(long seconds, char *out, size_t out_size);
  * px) so `count` buttons fit between the Start button (x = 96) and the
  * status area (x = win_w - 430). */
 int ui_taskbar_btn_width(int count, int win_w);
+
+/* ---------- 0.1.0-beta.14: notes app helpers ---------- */
+
+#define UI_NOTE_NAME_MAX 64
+
+/* Clean a note title into a safe file name base: trim spaces, dots and dashes
+ * at both ends, map control characters and / \ : * ? " < > | to one dash
+ * (runs collapsed), collapse spaces, cap at out_size-1 bytes without cutting
+ * a UTF-8 sequence. An empty result becomes "Notiz". Returns the length. */
+size_t ui_note_name(const char *in, char *out, size_t out_size);
+
+/* Number of words in a text: runs of non-whitespace bytes (space, tab, CR, LF,
+ * form feed, vertical tab). UTF-8 bytes count as part of a word. */
+int ui_note_words(const char *text);
+
+/* Status line of the notes window: "N Wort/Wörter · M Zeichen · state" with
+ * state 0 = gespeichert, 1 = ungespeichert, 2 = neu. Returns the written
+ * length (0 on bad arguments). */
+int ui_note_status_text(int words, int chars, int state, char *out, size_t out_size);
 
 #endif

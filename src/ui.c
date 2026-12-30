@@ -143,10 +143,11 @@ static lv_obj_t *start_btn, *search_ta, *search_clear, *start_empty_lbl;
 static int start_open = 0;
 
 /* ---------- app registry ---------- */
-enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_FILES, APP_STORE, APP_HELP, APP_LOCK, APP_COUNT };
+enum { APP_INSTALL, APP_DISKS, APP_SYSTEM, APP_SETTINGS, APP_NET, APP_FILES, APP_STORE, APP_NOTES, APP_HELP,
+       APP_LOCK, APP_COUNT };
 static const char *const app_names[APP_COUNT] = {
     "Installieren", "Laufwerke", "System", "Einstellungen",
-    "Netzwerk", "Dateien", "App-Store", "Hilfe", "Sperren"
+    "Netzwerk", "Dateien", "App-Store", "Notizen", "Hilfe", "Sperren"
 };
 static const char *const app_subs[APP_COUNT] = {
     "Partition löschen, ValeOS installieren",
@@ -156,10 +157,11 @@ static const char *const app_subs[APP_COUNT] = {
     "Status der Netzwerkanschlüsse",
     "Ordner, Dateien und Papierkorb",
     "Flathub · folgt als nächstes Stück",
+    "Texte schreiben und merken",
     "Tastatur, Maus und Shortcuts",
     "Sperrt die Oberfläche"
 };
-static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 0, 1, 1, 1 };
+static const int app_group[APP_COUNT] = { 0, 0, 0, 0, 0, 0, 1, 1, 1, 1 };
 static const char *const group_names[APP_GROUP_COUNT] = { "System & Geräte", "Weitere Programme" };
 
 /* Start-menu search: applications and settings pages with extra keywords.
@@ -179,6 +181,7 @@ static const StartItem start_items[] = {
     { "Netzwerk", "Status der Netzwerkanschlüsse", "netzwerk netz lan internet verbindung status", APP_NET, -1 },
     { "Dateien", "Ordner, Dateien und Papierkorb", "dateien files ordner explorer durchsuchen papierkorb laufwerk", APP_FILES, -1 },
     { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
+    { "Notizen", "Texte schreiben und merken", "notizen notes notiz text schreiben zettel merken speichern tagebuch", APP_NOTES, -1 },
     { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
     { "Sperren", "Sperrt die Oberfläche", "sperren lock bildschirm", APP_LOCK, -1 },
     { "Ton", "Einstellungen · Benachrichtigungston", "ton signalton lautstärke lautstaerke glocke benachrichtigung", -1, 2 },
@@ -234,7 +237,8 @@ static const char *L(const char *de, const char *en) { return settings.lang ? en
 /* ---------- windows ----------
  * Window state (exists, minimized, rect, z-order, active window, MRU) lives
  * in wm (ui_logic.c) and is unit-tested; AppWin only holds the LVGL objects. */
-enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_TASKS, WIN_COUNT };
+enum { WIN_INSTALL, WIN_SYSTEM, WIN_STORE, WIN_SETTINGS, WIN_HELP, WIN_NET, WIN_FILES, WIN_FILES2, WIN_TASKS,
+       WIN_NOTES, WIN_COUNT };
 /* Context-menu actions of the Files window (see ui_shell.inc and ui_files_view.inc). */
 enum {
     CTX_FILE_BASE = 20, CTX_FILE_OPEN = CTX_FILE_BASE, CTX_FILE_RENAME, CTX_FILE_COPY,
@@ -518,6 +522,7 @@ static int files_view_wheel(int dir);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
+#include "ui_notes.inc"
 #include "ui_desktop.inc"
 #include "ui_shell.inc"
 #include "ui_notify.inc"
