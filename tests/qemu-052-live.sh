@@ -1075,11 +1075,12 @@ fail_if_same "$D/z76-beta13-windows.png" "$D/z77-preview-single.png" "hover open
 python3 tests/qemu_actions.py move 608 776; sleep 1
 python3 tests/qemu_actions.py capture "$D/z78-preview-group.png"
 fail_if_same "$D/z77-preview-single.png" "$D/z78-preview-group.png" "hover groups both Files windows"
-# Move up into the preview list (pointer stays inside the panel) and click the
-# second row (Dateien): that window comes to the front.
-python3 tests/qemu_actions.py move 700 710; sleep 1
+# Move up into the preview list (pointer stays inside the 268 px panel at
+# x=429..696) and click the second row (Dateien, row centre 560,714): that
+# window comes to the front.
+python3 tests/qemu_actions.py move 560 714; sleep 1
 python3 tests/qemu_actions.py capture "$D/z79-preview-hover-row.png"
-python3 tests/qemu_actions.py click 700 710; sleep 2
+python3 tests/qemu_actions.py click 560 714; sleep 2
 python3 tests/qemu_actions.py capture "$D/z80-preview-click.png"
 grep 'valeos: win focus id=' "$D/live-serial.log" | tail -1 | grep -qF 'id=6' || { echo "PREVIEW CLICK DID NOT FOCUS DATEIEN"; exit 1; }
 # Single preview of System: click brings it to the front as well.
