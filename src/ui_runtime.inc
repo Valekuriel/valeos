@@ -397,12 +397,29 @@ static int fb_open_dev(void) {
     return 0;
 }
 
+/* Guest memory (0.1.0-beta.20): idle RAM reference measurement in /proc/meminfo. */
+static long perf_mem_kb(const char *key) {
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (!f) return -1;
+    char line[160];
+    long kb = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (!strncmp(line, key, strlen(key))) {
+            if (sscanf(line + strlen(key), " %ld", &kb) != 1) kb = -1;
+            break;
+        }
+    }
+    fclose(f);
+    return kb;
+}
+
 static void perf_log(const char *tag) {
     char buf[128];
     snprintf(buf, sizeof(buf), "valeos-shell: perf %s", tag);
-    fprintf(stderr, "%s loop_ms=%ld wakeups=%llu flushes=%llu pixels=%llu rss_kb=%ld\n",
+    fprintf(stderr, "%s loop_ms=%ld wakeups=%llu flushes=%llu pixels=%llu rss_kb=%ld mem_total_kb=%ld mem_avail_kb=%ld\n",
             buf, perf_now_ms(), (unsigned long long)perf_frames,
-            (unsigned long long)perf_flushes, (unsigned long long)perf_pixels, perf_rss_kb());
+            (unsigned long long)perf_flushes, (unsigned long long)perf_pixels, perf_rss_kb(),
+            perf_mem_kb("MemTotal:"), perf_mem_kb("MemAvailable:"));
 }
 
 static void perf_log_cb(lv_timer_t *t) {

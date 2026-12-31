@@ -1,13 +1,48 @@
-# ValeOS testen (0.1.0-beta.19)
+# ValeOS testen (0.1.0-beta.20)
 
 Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
-Neu in 0.1.0-beta.19: Windows-11-Vergleich. Anmeldepasswort im Installer
-optional (leer = kein Login), Datenschutz-Opt-in als Standard,
-Taskleisten-Symbole und Auto-Ausblenden, Startmenue-Anpassung, Dateisuche in
-Start, Einstellungen-Suche und Erhaltungstest fuer `settings.conf` bei
-Updates. Audit und Roadmap stehen in `docs/WINDOWS11.md`; die frueheren
-Beta-18-Funktionen (Store, Netzwerk, Updates) bleiben unten beschrieben.
-Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
+Neu in 0.1.0-beta.20: die restlichen fuenf Windows-11-Punkte: Datei-Explorer
+mit Tabs, Pfad kopieren und Rechte/Besitzer (12), Programm-Update-Rollback
+mit erhaltenen Nutzerdaten (14), lokale Update-Quelle fuer Ordner und
+USB-Stick (15), Shell-Apps einzeln entfernen und wiederherstellen (16) und
+die QEMU-Referenzmessung mit 2 GB RAM / 20 GB Platte (6). Audit und offener
+Rest stehen in `docs/WINDOWS11.md`; die frueheren Beta-Funktionen (Store,
+Netzwerk, Updates, Login-Opt-in) bleiben unten beschrieben. Fruehere
+Testrunden und Einzelheiten stehen in der Git-Historie.
+
+## Referenzmessung Alt-Hardware-Ersatz (QEMU, 2 GB RAM / 20 GB Platte)
+
+Methode (Punkt 6, verbindlich fuer 0.1.0-beta.20): `tests/qemu-measure.sh`
+startet ein frisches Live-ISO in QEMU mit `-m 2048`, einer leeren 20-GB-Qcow2-
+Platte, 2 virtuellen CPUs und Softwareemulation (TCG, `tcg,thread=multi`,
+keine Hardwarebeschleunigung). Gemessen werden:
+
+- **Bootzeit:** Wanduhr vom QEMU-Start bis zur Serial-Marke
+  `valeos: starting shell` und zusaetzlich die Kernel-Uptime an dieser Marke.
+- **RAM im Leerlauf:** `/proc/meminfo` (`MemTotal`, `MemAvailable`) sowie
+  Shell-RSS aus dem Gast-Protokoll 10 s nach dem Start, ohne geoeffnete
+  Fenster.
+- **Reaktionszeit Taskleiste:** ein echter Zeigerklick auf den Start-Knopf
+  (`48,776`); die Shell misst die Zeit vom Klick-Callback bis zum fertigen
+  Neuzeichnen des Startmenues (`lv_refr_now`) und schreibt
+  `valeos: measure taskbar_start_ms=...` ins Serial-Log.
+
+Messwerte aus dem QEMU-Lauf (BIOS, TCG, gleicher Laeufertyp wie die CI):
+
+| Messgroesse | Wert |
+| --- | ---: |
+| Bootzeit Wanduhr bis Shell | MESSUNG_OFFEN |
+| Kernel-Uptime bei `starting shell` | MESSUNG_OFFEN |
+| Shell-Setup (`ready setup_ms`) | MESSUNG_OFFEN |
+| RAM im Leerlauf (verfuegbar von gesamt) | MESSUNG_OFFEN |
+| Shell-RSS nach 10 s | MESSUNG_OFFEN |
+| Taskleiste Startmenue (Klick bis fertig gezeichnet) | MESSUNG_OFFEN |
+
+**Offener Rest:** Das ist eine ehrliche QEMU-TCG-Referenz, keine Messung auf
+echter Alt-Hardware. Ein reales Geraet (z. B. Dual-Core x86-64, 2-4 GB RAM,
+SATA oder USB-Speicher) stand im Projekt nicht zur Verfuegung. Die Werte
+sind daher eine Vergleichsbasis und keine Zusage fuer jede alte Maschine;
+TCG ist typischerweise deutlich langsamer als echte CPU-Hardware.
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
@@ -46,7 +81,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
    und in `Einstellungen > Konto` entfernt `Passwort entfernen (ohne Login)`
    den Hash. Tastatur und Maus arbeiten sofort.
 
-## Updates (0.1.0-beta.19)
+## Updates (0.1.0-beta.20)
 
 - Das Fenster `Updates` oeffnen. Die automatische Pruefung ist standardmaessig
   aus (Opt-in ueber `Auto: Aus`), laeuft nur mit gesetztem Haken hoechstens
@@ -56,6 +91,13 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Installer bzw. `Einstellungen > Ton & Leiste`).
 - Pakete: `security`, `performance`, `qol` und `driver` brauchen keinen
   Neustart; `system` braucht einen Neustart und ist nie vorausgewaehlt.
+- **Lokale Quelle (Punkt 15):** Im Updates-Fenster unter `Lokale Quelle`
+  `Ordner scannen` waehlen (oder `USB-Stick`, erkennt eingehaengte
+  Wechselmedien unter `/media` und `/run/media`) und einen Ordner mit
+  `.vpkg`-Dateien und `.vpkg.sig` angeben. Die Liste zeigt Paket, Version und
+  Typ ohne jeden Netzzugriff; `Installieren` prueft Pruefsumme, Ed25519-
+  Signatur, `key_id` und Manifest und installiert erst auf Klick. Fehler wie
+  fehlende Signatur oder falsche Pruefsumme erscheinen klar in der Liste.
 - **Neustart-Knopf:** Ein Systempaket installieren, dann `Jetzt neu starten`
   klicken. Die Rueckfrage `Jetzt neu starten?` erscheint; `Neu starten`
   loest den Neustart aus. Ein Stromaus/-ein ist nicht noetig.
@@ -138,6 +180,13 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   installiert wie ein Paket (Signatur, Abhaengigkeiten) und ueberlagert die
   Dateien; Nutzerdaten in der App und unter `/home` bleiben erhalten. Kein
   Pflicht-Update, gleiche/aeltere Versionen werden abgelehnt.
+- **Rollback (Punkt 14):** Vor jedem App-Update sichert der Store die
+  vorherige Version unter `/var/lib/valeos/store/rollback/<id>/` (`files/`,
+  `meta`, `icon.ppm`). In `Installiert` erscheint `Auf vorherige Version
+  zurueck`; ein Klick stellt die alte Programmversion wieder her. Dateien
+  der alten Version werden ueberlagert, zusaetzliche Nutzerdateien im
+  App-Ordner und `/home` bleiben erhalten; danach ist wieder ein Update
+  moeglich (eine Rollback-Stufe pro Programm).
 - Starten: Klick auf die installierte Zeile im Store oder auf den Eintrag
   `Installierte Programme` im Startmenue startet `entry`. Fehlt die Datei
   oder fehlt das Ausfuehrungsrecht, erscheint eine klare Meldung. Das
@@ -187,11 +236,13 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Hinzufuegen der Update-Quelle ueber die Oberflaeche, Update auf 1.1.0 mit
   erhaltenen Nutzerdaten, Start aus der Startmenue-Liste,
   Einzelaktualisierung der reparierten Quelle und Entfernen einer Quelle.
-  Modus 11 prueft die Runde beta.19: Startmenue-Anpassung (Hoch/Runter,
-  Ausblenden, Standard, `start.conf`), Einstellungen-Suche, Passwort
-  entfernen ohne Login, Taskleisten-Symbole und Auto-Ausblenden mit
-  Einstiegskante, Dateisuche in Start mit Oeffnen im Dateien-Fenster und
-  leeres Installer-Passwort. Modus 9 prueft zusaetzlich, dass
+  Modus 11 prueft die Runden beta.19/beta.20: Startmenue-Anpassung
+  (Hoch/Runter, Ausblenden, Standard, `start.conf`), Einstellungen-Suche,
+  Passwort entfernen ohne Login, Taskleisten-Symbole und Auto-Ausblenden mit
+  Einstiegskante, Dateisuche in Start mit Oeffnen im Dateien-Fenster, leeres
+  Installer-Passwort sowie Shell-Apps einzeln entfernen und wiederherstellen
+  (Punkt 16: verschwindet aus Start/Suche/Zuletzt, Shell bleibt bedienbar,
+  `removed=` in `start.conf`). Modus 9 prueft zusaetzlich, dass
   `settings.conf` und Home-Daten bei Live- und Systempaketen unveraendert
   bleiben (Punkt 13).
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den

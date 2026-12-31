@@ -699,8 +699,12 @@ static void start_activate_first(void) {
 
 static void start_btn_cb(lv_event_t *e) {
     (void)e;
+    long t0 = ui_mono_ms();
     context_close();
     start_menu_set_open(!start_open);
+    lv_refr_now(NULL);
+    fprintf(stderr, "valeos: measure taskbar_start_ms=%ld open=%d\n", ui_mono_ms() - t0, start_open);
+    fflush(stderr);
 }
 
 static void desktop_click_cb(lv_event_t *e) {
