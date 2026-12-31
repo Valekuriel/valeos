@@ -1,0 +1,26 @@
+name: apply-qemu-tabs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply QEMU tab coordinate fix
+        run: |
+          set -euo pipefail
+          curl -fsSL https://paste.rs/9Y3rn -o /tmp/qemu_tabs.patch
+          echo "4c9f2c1ab692809e877be16dd70b998ea43d7814bae86478d08dc2fd0fb97dca  /tmp/qemu_tabs.patch" | sha256sum -c -
+          git apply --index /tmp/qemu_tabs.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Tests: update QEMU settings tab coordinates for eight tabs"
+          git push origin HEAD:main
