@@ -299,6 +299,14 @@ verify_user_file "after commit"
 echo "case 1 OK"
 
 # Fresh update state for case 2: with auto check off, no stale beta.1 result.
+# Drop the saved Updates window geometry from case 1 so the fixed click
+# coordinates in case 2 match the fresh default window position.
+debugfs -R "cat /etc/valeos/settings.conf" "$D/part.img" 2>/dev/null | grep -v '^win_update=' > "$D/settings.conf.reset" || true
+if [ -s "$D/settings.conf.reset" ]; then
+  debugfs -w -R "rm /etc/valeos/settings.conf" "$D/part.img" >/dev/null 2>&1 || true
+  debugfs -w -R "write $D/settings.conf.reset /etc/valeos/settings.conf" "$D/part.img" >/dev/null 2>&1
+  debugfs -w -R "sif /etc/valeos/settings.conf mode 0100644" "$D/part.img" >/dev/null 2>&1
+fi
 debugfs -w -R "rm /var/lib/valeos/update.state" "$D/part.img" >/dev/null 2>&1 || true
 write_part
 
