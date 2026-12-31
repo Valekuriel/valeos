@@ -50,13 +50,12 @@ SETUP_MS=$(sed -n 's/.*setup_ms=\([0-9]*\).*/\1/p' <<<"$READY_LINE" | head -1)
 wait_line "valeos: login required" 120 || true
 sleep 2
 $ACT type valeos; sleep 0.5; $ACT key ret; sleep 11
-wait_line "valeos: perf t10s" 120 || { tail -40 "$D/serial.log"; echo "measure: t10s perf log missing" >&2; exit 1; }
-PERF_LINE=$(grep -m1 "valeos: perf t10s" "$D/serial.log" || true)
+wait_line "valeos-shell: perf t10s" 120 || { tail -40 "$D/serial.log"; echo "measure: t10s perf log missing" >&2; exit 1; }
+PERF_LINE=$(grep -m1 "valeos-shell: perf t10s" "$D/serial.log" || true)
 RSS_KB=$(sed -n 's/.* rss_kb=\([0-9]*\).*/\1/p' <<<"$PERF_LINE" | head -1)
 MEM_TOTAL=$(sed -n 's/.* mem_total_kb=\([0-9]*\).*/\1/p' <<<"$PERF_LINE" | head -1)
 MEM_AVAIL=$(sed -n 's/.* mem_avail_kb=\([0-9]*\).*/\1/p' <<<"$PERF_LINE" | head -1)
 # Open the start menu from the taskbar with a real pointer click.
-MEASURE_BEFORE=$(grep -c "measure taskbar_start_ms=" "$D/serial.log" 2>/dev/null || true)
 $ACT click 48 776; sleep 2
 MEASURE_LINE=$(grep "valeos: measure taskbar_start_ms=" "$D/serial.log" | tail -1 || true)
 TASKBAR_MS=$(sed -n 's/.*taskbar_start_ms=\([0-9]*\).*/\1/p' <<<"$MEASURE_LINE" | head -1)
