@@ -124,8 +124,10 @@ jobs:
             out/valeos-*-amd64.iso
             out/update-feed/v0.2.0-beta.1/*.vpkg
             out/update-feed/v0.2.0-beta.1/*.sig
+            out/update-feed/v0.2.0-beta.1/*.sha256
             out/update-feed/v0.2.0-beta.2/*.vpkg
             out/update-feed/v0.2.0-beta.2/*.sig
+            out/update-feed/v0.2.0-beta.2/*.sha256
       - name: Show build evidence in log
         if: always()
         run: |
