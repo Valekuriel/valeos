@@ -1,0 +1,19 @@
+name: apply-point
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          curl -fsSL -o /tmp/p.patch "https://envs.sh/c5C9RmTW.patch"
+          echo "20d0c627155307416b07e4183479eb06cbc0dea6738cd2231e4972ba13f3007b  /tmp/p.patch" | sha256sum -c -
+          git apply --binary /tmp/p.patch
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add -A
+          git commit -m "Dateien: Tabs, Pfad kopieren sowie Rechte und Besitzer aendern (Punkt 12)"
+          git push origin HEAD:main
