@@ -24,7 +24,7 @@ jobs:
       - name: Host unit tests (UI logic)
         run: |
           mkdir -p out
-          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c -o out/test_ui_logic
+          gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c src/ui_store.c -o out/test_ui_logic
           ./out/test_ui_logic
       - name: Host policy and daemon reload tests
         run: bash tests/test_policy.sh
@@ -32,6 +32,7 @@ jobs:
         run: |
           bash tests/test_pkg_sig.sh
           bash tests/test_update_packages.sh
+          bash tests/test_store.sh
       - name: Build userland (static UI, daemon, ctl)
         run: bash tools/build-userland.sh
       - name: Host UI benchmark (idle wakeups, flushes, RSS)
@@ -105,6 +106,32 @@ jobs:
             fi
             echo "verified $p"
           done
+          # Local store shipped in the ISO rootfs (0.1.0-beta.18).
+          test -s out/store/store.idx
+          grep -qx 'format=1' out/store/store.idx
+          for p in out/store/*.vapp; do
+            test -s "$p"
+            test -s "$p.sha256"
+            test -s "$p.sig"
+            ( cd out/store && sha256sum -c "$(basename "$p").sha256" )
+            man=$(tar --zstd -xOf "$p" manifest)
+            grep -qx 'format=1' <<<"$man"
+            pkg_key=$(grep '^key_id=' <<<"$man" | cut -d= -f2)
+            sigok=0
+            for key in "${keyfiles[@]}"; do
+              kid=$(openssl pkey -pubin -in "$key" -outform DER | sha256sum | awk '{print $1}')
+              [ "$kid" = "$pkg_key" ] || continue
+              openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$p" -sigfile "$p.sig"
+              sigok=1
+            done
+            test "$sigok" = 1 || { echo "no public key matches key_id=$pkg_key for $p" >&2; exit 1; }
+            grep -qx 'icon.ppm' <(tar --zstd -tf "$p")
+            grep -q '^files/usr/share/valeos/apps/' <(tar --zstd -tf "$p")
+            echo "verified store $p"
+          done
+          grep -q '^APP\tbasis\t1.0.0\t' out/store/store.idx
+          grep -q '^APP\tnotizen\t1.0.0\t.*\tbasis>=1.0.0$' out/store/store.idx
+          grep -q '^APP\trechner\t1.2.0\t' out/store/store.idx
       - name: Build QEMU update test feed packages
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         env:
@@ -122,6 +149,7 @@ jobs:
           if-no-files-found: error
           path: |
             out/valeos-*-amd64.iso
+            out/store/store.idx
             out/update-feed/v0.2.0-beta.1/*.vpkg
             out/update-feed/v0.2.0-beta.1/*.sig
             out/update-feed/v0.2.0-beta.1/*.sha256
