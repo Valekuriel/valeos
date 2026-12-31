@@ -126,12 +126,13 @@ jobs:
             done
             test "$sigok" = 1 || { echo "no public key matches key_id=$pkg_key for $p" >&2; exit 1; }
             grep -qx 'icon.ppm' <(tar --zstd -tf "$p")
+            grep -q '^category=.' <<<"$man"
             grep -q '^files/usr/share/valeos/apps/' <(tar --zstd -tf "$p")
             echo "verified store $p"
           done
-          grep -q '^APP[[:space:]]basis[[:space:]]1.0.0[[:space:]]' out/store/store.idx
-          grep -q '^APP[[:space:]]notizen[[:space:]]1.0.0[[:space:]].*[[:space:]]basis>=1.0.0$' out/store/store.idx
-          grep -q '^APP[[:space:]]rechner[[:space:]]1.2.0[[:space:]]' out/store/store.idx
+          grep -q '^APP[[:space:]]basis[[:space:]]1.0.0[[:space:]].*[[:space:]]System$' out/store/store.idx
+          grep -q '^APP[[:space:]]notizen[[:space:]]1.0.0[[:space:]].*[[:space:]]basis>=1.0.0[[:space:]]Buero$' out/store/store.idx
+          grep -q '^APP[[:space:]]rechner[[:space:]]1.2.0[[:space:]].*[[:space:]]Werkzeuge$' out/store/store.idx
       - name: Build QEMU update test feed packages
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         env:
