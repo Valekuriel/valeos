@@ -168,9 +168,11 @@ PY
   $ACT click 178 "$y"; sleep 0.8
 }
 scroll_bottom() {
-  $ACT drag 1000 600 1000 150; sleep 0.4
-  $ACT drag 1000 600 1000 150; sleep 0.4
-  $ACT drag 1000 600 1000 150; sleep 0.4
+  # x=600 is inside the scrollable content; x=1000 dragged the window itself
+  # and moved it for the next boot, breaking the fixed click coordinates.
+  $ACT drag 600 600 600 150; sleep 0.4
+  $ACT drag 600 600 600 150; sleep 0.4
+  $ACT drag 600 600 600 150; sleep 0.4
 }
 wait_packages_done() { # serial count
   wait_serial "$1" "packages done count=$2 restart=$3" 120
@@ -273,7 +275,7 @@ if grep -qE 'package (checksum start|download start|install start|staged|active)
 fi
 select_system_only
 $ACT click 352 674; sleep 1
-$ACT drag 1000 550 1000 250; sleep 1
+$ACT drag 600 550 600 250; sleep 1
 click_lowest_amber
 wait_packages_done "$D/serial-b1-boot.log" 1 1
 [ "$(grep -c 'update package download start type=system' "$D/serial-b1-boot.log")" = 1 ] || die "system download did not start exactly once"
@@ -317,7 +319,7 @@ if grep -qE 'package (checksum start|download start|install start|staged|active)
 fi
 select_system_only
 $ACT click 352 674; sleep 1
-$ACT drag 1000 550 1000 250; sleep 1
+$ACT drag 600 550 600 250; sleep 1
 click_lowest_amber
 wait_packages_done "$D/serial-b2-boot.log" 1 1
 restart_via_ui "$D/serial-b2-boot.log" v0.2.0-beta.2
