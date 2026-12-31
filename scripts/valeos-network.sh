@@ -307,6 +307,7 @@ cmd_connect() {
     wpa_rewrite "$ssid" "$block" || err "wpa_failed" "WLAN-Konfiguration nicht schreibbar."
     ip link set "$iface" up 2>/dev/null || err "wpa_failed" "Schnittstelle nicht aktivierbar."
     wpa_stop "$iface"
+    mkdir -p /run/wpa_supplicant 2>/dev/null || true
     wpa_supplicant -B -i "$iface" -c "$WPA_CONF" -P "$PID_PREFIX.$iface.pid" >/dev/null 2>&1 || \
         err "wpa_failed" "wpa_supplicant startet nicht."
     local ok=0
@@ -345,8 +346,18 @@ cmd_wifi() {
         write_state 1 || err "wpa_failed" "Zustand nicht schreibbar."
         ip link set "$iface" up 2>/dev/null || err "wpa_failed" "Schnittstelle nicht aktivierbar."
         if [ -s "$WPA_CONF" ] && command -v wpa_supplicant >/dev/null 2>&1; then
+            mkdir -p /run/wpa_supplicant 2>/dev/null || true
             if ! ([ -r "$PID_PREFIX.$iface.pid" ] && kill -0 "$(cat "$PID_PREFIX.$iface.pid" 2>/dev/null)" 2>/dev/null); then
                 wpa_supplicant -B -i "$iface" -c "$WPA_CONF" -P "$PID_PREFIX.$iface.pid" >/dev/null 2>&1 || true
+            fi
+            if command -v iw >/dev/null 2>&1; then
+                for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+                    iw dev "$iface" link 2>/dev/null | grep -q "Connected to" && break
+                    sleep 0.5
+                done
+                if iw dev "$iface" link 2>/dev/null | grep -q "Connected to" && command -v udhcpc >/dev/null 2>&1; then
+                    udhcpc -i "$iface" -q -n -t 4 -T 2 >/dev/null 2>&1 || true
+                fi
             fi
         fi
         printf 'OK\twifi_on\n'
