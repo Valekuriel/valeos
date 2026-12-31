@@ -93,35 +93,25 @@ jobs:
           echo "tools installed"
       - name: QEMU BIOS smoke test (headless)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          QEMU_ACCEL: kvm
         run: bash tests/qemu-smoke.sh bios
       - name: QEMU UEFI smoke test (headless)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          QEMU_ACCEL: kvm
         run: bash tests/qemu-smoke.sh uefi
       - name: QEMU BIOS install and reboot test (headless)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          QEMU_ACCEL: kvm
         run: bash tests/qemu-install.sh bios
       - name: QEMU UEFI install and reboot test (headless)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          QEMU_ACCEL: kvm
         run: bash tests/qemu-install.sh uefi
       - name: QEMU BIOS update test (headless, signed packages)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         env:
-          QEMU_ACCEL: kvm
           VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
           VALEOS_REQUIRE_PKG_SIG: "1"
         run: bash tests/qemu-updates.sh bios
       - name: QEMU UEFI update test (headless, signed packages)
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         env:
-          QEMU_ACCEL: kvm
           VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
           VALEOS_REQUIRE_PKG_SIG: "1"
         run: bash tests/qemu-updates.sh uefi
