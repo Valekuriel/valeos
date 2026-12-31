@@ -292,6 +292,10 @@ debugfs -R "cat /var/lib/valeos/updates/packages.conf" "$D/part.img" 2>/dev/null
 verify_user_file "after commit"
 echo "case 1 OK"
 
+# Fresh update state for case 2: with auto check off, no stale beta.1 result.
+debugfs -w -R "rm /var/lib/valeos/updates/state" "$D/part.img" >/dev/null 2>&1 || true
+write_part
+
 say "case 2: system package 0.2.0-beta.2, missing start marker, rollback"
 start_feed 0.2.0-beta.2
 start_vm b2-boot "$D/serial-b2-boot.log" installed
