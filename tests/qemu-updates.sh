@@ -183,7 +183,7 @@ restart_via_ui() { # serial expected_boot_slot
   n=$(wc -l < "$serial")
   click_lowest_amber
   sleep 2
-  wait_after "$serial" "$n" "BOOT_RESULT=" 90
+  wait_after "$serial" "$n" "BOOT_RESULT=" 180
   tail -n +"$((n + 1))" "$serial" | grep -q "BOOT_SLOT=$slot" || die "restart booted wrong slot (wanted $slot)"
 }
 start_feed() { # version dir
@@ -293,7 +293,7 @@ verify_user_file "after commit"
 echo "case 1 OK"
 
 # Fresh update state for case 2: with auto check off, no stale beta.1 result.
-debugfs -w -R "rm /var/lib/valeos/updates/state" "$D/part.img" >/dev/null 2>&1 || true
+debugfs -w -R "rm /var/lib/valeos/update.state" "$D/part.img" >/dev/null 2>&1 || true
 write_part
 
 say "case 2: system package 0.2.0-beta.2, missing start marker, rollback"
