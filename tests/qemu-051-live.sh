@@ -111,7 +111,7 @@ python3 tests/qemu_actions.py key esc; sleep 1
 # With the taskbar on top the settings window opens at work top 78 (content y 160).
 python3 tests/qemu_actions.py click 66 321; sleep 2
 python3 tests/qemu_actions.py capture "$D/s23-settings-top.png"
-python3 tests/qemu_actions.py click 844 220; sleep 1
+python3 tests/qemu_actions.py click 756 220; sleep 1
 python3 tests/qemu_actions.py capture "$D/s24-defaults-page.png"
 fail_if_same "$D/s23-settings-top.png" "$D/s24-defaults-page.png" "Standard page"
 python3 tests/qemu_actions.py click 258 403; sleep 1
