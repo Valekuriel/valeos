@@ -204,15 +204,30 @@ security + qol + system zusammen installiert, nur `system` meldet
   `valeosd` (Socket-Pfad ueber `VALEOS_DAEMON_SOCK` testbar) und
   protokolliert `valeos: update daemon reload ok` bzw. `unavailable`.
 
+## Programm-Updates im Store (0.1.0-beta.18)
+
+- Programm-Updates folgen denselben Regeln wie System-Updates: kein
+  Pflicht-Update, kein automatischer Download, Installation nur auf
+  Knopfdruck. Der Store vergleicht die installierte Version mit dem Index
+  und zeigt `Update von <alt>`; der Klick prueft Abhaengigkeiten, laedt
+  Paket, Pruefsumme und Signatur und prueft SHA-256, Ed25519-Signatur und
+  `key_id` wie bei einer Neuinstallation.
+- Die Paketdateien werden ueberlagert; Nutzerdaten der App (im App-Ordner
+  und unter `/home`) bleiben erhalten. Gleiche oder aeltere Versionen werden
+  abgelehnt. Details in `docs/STORE.md`.
+- System-Updates bleiben beim Updater (`ui_pkg`, `.vpkg`, Boot-Slot,
+  Rueckfall) und aendern nichts an `/home`, `/etc/valeos` oder
+  `/var/lib/valeos`.
+
 ## Offen
 
 - Die Schluesselrotation ist als Mehrfach-Trust-Store umgesetzt und getestet
   (parallel gueltige `*.pub.pem`, `key_id` im Manifest, alter Schluessel
   entfernen); die praktische Rotation mit einem neuen GitHub-Secret und einem
   Release steht noch aus.
-- Die Store-Grundlage fuer ValeOS-Programme ist gebaut (0.1.0-beta.18:
-  eigenes `.vapp`-Format, lokale Quelle, gleiche Signaturpruefung wie bei
-  Updates, `Einstellungen > Store`, siehe `docs/STORE.md`). Flatpak/Flathub,
-  entfernte Quellen und das Starten installierter Programme stehen noch aus.
+- Der Store fuer ValeOS-Programme ist gebaut (0.1.0-beta.18: eigenes
+  `.vapp`-Format, mehrere Quellen, Suche/Kategorien, Starten,
+  Programm-Updates, `Einstellungen > Store`, siehe `docs/STORE.md`).
+  Flatpak/Flathub, Sandbox/Portale und Fortschrittsanzeige stehen noch aus.
 - Der Netzwerkdialog ist gebaut (0.1.0-beta.17); der Buildroot-Umstieg steht
   noch aus (siehe `docs/PLAN.md`).

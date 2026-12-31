@@ -39,7 +39,7 @@ static void manifest_text(const char *id, const char *version, const char *icon,
                           const char *depends, const char *key_id, char *out, size_t n) {
     snprintf(out, n,
              "format=1\nid=%s\nname=Test\ndescription=Test app\nversion=%s\nicon=%s\n"
-             "entry=usr/share/valeos/apps/%s/run.sh\ndepends=%s\nrequires=0.1.0-beta.14\n"
+             "entry=usr/share/valeos/apps/%s/run.sh\ndepends=%s\ncategory=System\nrequires=0.1.0-beta.14\n"
              "key_id=%s\nsize=10\nfiles=1\n",
              id, version, icon, id, depends, key_id);
 }
@@ -54,10 +54,10 @@ static void fresh_dirs(const char *work, const char *tag, char *store, size_t sn
 }
 
 int main(int argc, char **argv) {
-    if (argc < 12) {
+    if (argc < 13) {
         printf("usage: test_store <feed> <work> <pubkey> <wrong_pub> <key_id> "
                "<badkeyid.vapp> <badkeyid.sig> <badpath.vapp> <badpath.sig> "
-               "<badicon.vapp> <badicon.sig>\n");
+               "<badicon.vapp> <badicon.sig> <updates_feed>\n");
         return 2;
     }
     const char *feed = argv[1], *work = argv[2], *pub = argv[3], *wrong_pub = argv[4];
@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
     const char *badkeyid = argv[6], *badkeyid_sig = argv[7];
     const char *badpath = argv[8], *badpath_sig = argv[9];
     const char *badicon = argv[10], *badicon_sig = argv[11];
+    const char *updates = argv[12];
     char err[240] = "";
 
     /* ---- manifest parsing ---- */
@@ -74,6 +75,15 @@ int main(int argc, char **argv) {
     CHECK(ui_store_parse_manifest(txt, &m) == 1);
     CHECK(!strcmp(m.id, "basis") && !strcmp(m.version, "1.0.0") && !strcmp(m.icon, "icon.ppm"));
     CHECK(m.files == 1 && m.size == 10 && !strcmp(m.key_id, key_id));
+    CHECK(!strcmp(m.category, "System"));
+    {
+        char badcat[2048];
+        snprintf(badcat, sizeof(badcat), "%s", txt);
+        char *c = strstr(badcat, "category=System");
+        CHECK(c != NULL);
+        if (c) c[9] = '\x01';
+        CHECK(ui_store_parse_manifest(badcat, &m) == 0);
+    }
     manifest_text("basis", "1.0.0", "icon.ppm", "notizen>=1.0.0,rechner", key_id, txt, sizeof(txt));
     CHECK(ui_store_parse_manifest(txt, &m) == 1 && m.depends[0]);
     manifest_text("Basis", "1.0.0", "icon.ppm", "", key_id, txt, sizeof(txt));
@@ -121,10 +131,85 @@ int main(int argc, char **argv) {
     int n = ui_store_parse_index(idxbuf, apps, UI_STORE_MAX);
     CHECK(n == 3);
     CHECK(!strcmp(apps[0].id, "basis") && !strcmp(apps[0].version, "1.0.0") && !apps[0].depends[0]);
+    CHECK(!strcmp(apps[0].category, "System"));
     CHECK(!strcmp(apps[1].id, "notizen") && !strcmp(apps[1].depends, "basis>=1.0.0"));
+    CHECK(!strcmp(apps[1].category, "Buero"));
     CHECK(!strcmp(apps[2].id, "rechner") && !strcmp(apps[2].version, "1.2.0"));
+    CHECK(!strcmp(apps[2].category, "Werkzeuge"));
     for (int i = 0; i < n; i++) {
         CHECK(strlen(apps[i].sha256) == 64 && apps[i].size > 0 && strstr(apps[i].file, ".vapp"));
+    }
+    /* Old 9-field index lines stay readable (empty category). */
+    {
+        UiStoreApp old[2];
+        char oldidx[512];
+        snprintf(oldidx, sizeof(oldidx), "format=1\nAPP\tbasis\t1.0.0\tB\tD\tx.vapp\t%s\t1\t\n", apps[0].sha256);
+        CHECK(ui_store_parse_index(oldidx, old, 2) == 1 && !old[0].category[0]);
+    }
+
+    /* ---- multi-source config, merge, filter, categories, update detect ---- */
+    CHECK(ui_store_source_valid("/usr/share/valeos/store"));
+    CHECK(ui_store_source_valid("https://example.test/store"));
+    CHECK(ui_store_source_valid("file:///srv/store"));
+    CHECK(!ui_store_source_valid("") && !ui_store_source_valid("relative/path") &&
+          !ui_store_source_valid("http://") && !ui_store_source_valid("/tmp/with space"));
+    {
+        char cfg[700], line2[8192], cfg2[700];
+        snprintf(cfg, sizeof(cfg), "%s/sources.conf", work);
+        FILE *cf = fopen(cfg, "w");
+        CHECK(cf != NULL);
+        if (cf) {
+            fprintf(cf, "# comment\nsource=/tmp/one/\nsource=/tmp/two\nsource=/tmp/one\nsource=bad\nsource=/tmp/with space\n");
+            fclose(cf);
+        }
+        UiStoreSource srcs[UI_STORE_SOURCES_MAX];
+        int sn = ui_store_sources_load(cfg, srcs, UI_STORE_SOURCES_MAX);
+        CHECK(sn == 2 && !strcmp(srcs[0].source, "/tmp/one") && !strcmp(srcs[1].source, "/tmp/two"));
+        srcs[0].ok = 1;
+        CHECK(ui_store_sources_save(cfg, srcs, 2) == 0);
+        UiStoreSource reload[UI_STORE_SOURCES_MAX];
+        CHECK(ui_store_sources_load(cfg, reload, UI_STORE_SOURCES_MAX) == 2);
+        CHECK(ui_store_sources_save(cfg, reload, 0) == 0);
+        CHECK(ui_store_sources_load(cfg, reload, UI_STORE_SOURCES_MAX) == 0);
+        snprintf(cfg2, sizeof(cfg2), "%s/missing.conf", work);
+        CHECK(ui_store_sources_load(cfg2, reload, UI_STORE_SOURCES_MAX) == 1);
+        CHECK(!strcmp(reload[0].source, "/usr/share/valeos/store"));
+        snprintf(line2, sizeof(line2), "%s/store.idx", updates);
+        char upbuf[8192];
+        CHECK(read_text(line2, upbuf, sizeof(upbuf)) == 0);
+        UiStoreApp upapps[UI_STORE_MAX];
+        int upn = ui_store_parse_index(upbuf, upapps, UI_STORE_MAX);
+        CHECK(upn == 3);
+        UiStoreApp merged[UI_STORE_MAX];
+        memset(merged, 0, sizeof(merged));
+        int mn = ui_store_merge_apps(merged, 0, UI_STORE_MAX, apps, n, "/feed/base");
+        mn = ui_store_merge_apps(merged, mn, UI_STORE_MAX, upapps, upn, "/feed/updates");
+        CHECK(mn == 3);
+        CHECK(!strcmp(merged[0].version, "1.1.0") && !strcmp(merged[0].source, "/feed/updates"));
+        CHECK(!strcmp(merged[1].version, "1.1.0") && !strcmp(merged[2].version, "1.3.0"));
+        /* Merging the older feed again keeps the newer versions. */
+        mn = ui_store_merge_apps(merged, mn, UI_STORE_MAX, apps, n, "/feed/base");
+        CHECK(mn == 3 && !strcmp(merged[0].version, "1.1.0") && !strcmp(merged[0].source, "/feed/updates"));
+        /* Filter by name (case-insensitive) and category. */
+        int flt[UI_STORE_MAX];
+        CHECK(ui_store_filter_apps(merged, mn, "BASIS", "", flt, UI_STORE_MAX) == 1 && flt[0] == 0);
+        CHECK(ui_store_filter_apps(merged, mn, "", "Buero", flt, UI_STORE_MAX) == 1 && flt[0] == 1);
+        CHECK(ui_store_filter_apps(merged, mn, "er", "", flt, UI_STORE_MAX) == 1 && flt[0] == 2);
+        CHECK(ui_store_filter_apps(merged, mn, "nope", "", flt, UI_STORE_MAX) == 0);
+        char cats[8][UI_STORE_CATEGORY_LEN];
+        int cn = ui_store_categories(merged, mn, cats, 8);
+        CHECK(cn == 3 && !strcmp(cats[0], "System") && !strcmp(cats[1], "Buero") &&
+              !strcmp(cats[2], "Werkzeuge"));
+        UiStoreInstalled insts[2];
+        memset(insts, 0, sizeof(insts));
+        snprintf(insts[0].id, sizeof(insts[0].id), "basis");
+        snprintf(insts[0].version, sizeof(insts[0].version), "1.0.0");
+        CHECK(ui_store_update_available(&merged[0], insts, 1) == 1);
+        CHECK(ui_store_update_available(&merged[1], insts, 1) == 0);
+        snprintf(insts[0].version, sizeof(insts[0].version), "1.1.0");
+        CHECK(ui_store_update_available(&merged[0], insts, 1) == 0);
+        snprintf(insts[0].version, sizeof(insts[0].version), "2.0.0");
+        CHECK(ui_store_update_available(&merged[0], insts, 1) == 0);
     }
     UiStoreApp badapps[4];
     CHECK(ui_store_parse_index("format=1\nAPP\tbad\n", badapps, 4) == -1);
@@ -138,7 +223,7 @@ int main(int argc, char **argv) {
     snprintf(rechner_vapp, sizeof(rechner_vapp), "%s/%s", feed, apps[2].file);
     CHECK(ui_store_read_manifest(basis_vapp, &m, err, sizeof(err)) == 0);
     CHECK(!strcmp(m.id, "basis") && !strcmp(m.icon, "icon.ppm") && m.files == 2 && m.size > 0);
-    CHECK(!strcmp(m.key_id, key_id) && !m.depends[0]);
+    CHECK(!strcmp(m.key_id, key_id) && !m.depends[0] && !strcmp(m.category, "System"));
     CHECK(ui_store_read_manifest(notizen_vapp, &m, err, sizeof(err)) == 0);
     CHECK(!strcmp(m.id, "notizen") && !strcmp(m.depends, "basis>=1.0.0"));
 
@@ -181,8 +266,81 @@ int main(int argc, char **argv) {
                            VALEOS_TEST_VER, store, root, &m, err, sizeof(err)) != 0);
     CHECK(strstr(err, "bereits installiert") != NULL);
 
+    /* Update: newer signed package overlays files and keeps user data. */
+    char upbasis_vapp[700], upbasis_sig[720], upbuf2[8192], upidx[700];
+    snprintf(upidx, sizeof(upidx), "%s/store.idx", updates);
+    CHECK(read_text(upidx, upbuf2, sizeof(upbuf2)) == 0);
+    UiStoreApp upapps[UI_STORE_MAX];
+    int upn = ui_store_parse_index(upbuf2, upapps, UI_STORE_MAX);
+    CHECK(upn == 3);
+    snprintf(upbasis_vapp, sizeof(upbasis_vapp), "%s/%s", updates, upapps[0].file);
+    snprintf(upbasis_sig, sizeof(upbasis_sig), "%s.sig", upbasis_vapp);
+    snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/userdata.txt", root);
+    {
+        FILE *uf = fopen(p, "w");
+        CHECK(uf != NULL);
+        if (uf) { fputs("keep me\n", uf); fclose(uf); }
+    }
+    snprintf(p, sizeof(p), "%s/home/valeos/.local/share/valeos/apps/basis", root);
+    {
+        char cmd[2400];
+        snprintf(cmd, sizeof(cmd), "mkdir -p '%.900s' && printf 'home data\\n' > '%.900s/user.txt'", p, p);
+        CHECK(system(cmd) == 0);
+    }
+    err[0] = 0;
+    CHECK(ui_store_install(upbasis_vapp, upbasis_sig, upapps[0].sha256, upapps[0].version, pub,
+                           VALEOS_TEST_VER, store, root, &m, err, sizeof(err)) == 0);
+    CHECK(!strcmp(m.version, "1.1.0"));
+    CHECK(ui_store_installed_load(store, list, UI_STORE_MAX) == 1);
+    CHECK(!strcmp(list[0].version, "1.1.0"));
+    snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/README.txt", root);
+    CHECK(file_has(p, "Basis-Demo 1.1.0"));
+    snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/UPDATE.txt", root);
+    CHECK(file_exists(p));
+    snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/userdata.txt", root);
+    CHECK(file_has(p, "keep me"));
+    snprintf(p, sizeof(p), "%s/home/valeos/.local/share/valeos/apps/basis/user.txt", root);
+    CHECK(file_has(p, "home data"));
+    /* Downgrade to the old version is rejected and leaves 1.1.0 in place. */
+    err[0] = 0;
+    CHECK(ui_store_install(basis_vapp, basis_sig, apps[0].sha256, apps[0].version, pub,
+                           VALEOS_TEST_VER, store, root, &m, err, sizeof(err)) != 0);
+    CHECK(strstr(err, "bereits installiert") != NULL);
+    CHECK(ui_store_installed_load(store, list, UI_STORE_MAX) == 1 && !strcmp(list[0].version, "1.1.0"));
+
+    /* Launch checks: entry exists, is executable, missing/not executable errors. */
+    {
+        char ldir[800], lpath[900], script[1400], mark[800];
+        snprintf(ldir, sizeof(ldir), "%s/usr/share/valeos/apps/launchtest", root);
+        snprintf(mark, sizeof(mark), "%s/launched.txt", work);
+        unlink(mark);
+        char cmd[3600];
+        snprintf(cmd, sizeof(cmd), "mkdir -p '%.600s' && printf '#!/bin/sh\\necho launched > \"%.600s\"\\n' > '%.600s/run.sh' && chmod 0755 '%.600s/run.sh'",
+                 ldir, mark, ldir, ldir);
+        CHECK(system(cmd) == 0);
+        snprintf(lpath, sizeof(lpath), "usr/share/valeos/apps/launchtest/run.sh");
+        char lerr[260] = "";
+        CHECK(ui_store_entry_check(lpath, root, lerr, sizeof(lerr)) == 0);
+        CHECK(ui_store_launch(lpath, root, lerr, sizeof(lerr)) == 0);
+        for (int i = 0; i < 100 && !file_exists(mark); i++) usleep(20000);
+        CHECK(file_exists(mark));
+        snprintf(script, sizeof(script), "%s/usr/share/valeos/apps/launchtest/missing.sh", root);
+        snprintf(lpath, sizeof(lpath), "usr/share/valeos/apps/launchtest/missing.sh");
+        lerr[0] = 0;
+        CHECK(ui_store_entry_check(lpath, root, lerr, sizeof(lerr)) != 0 && strstr(lerr, "fehlt") != NULL);
+        snprintf(cmd, sizeof(cmd), "printf '#!/bin/sh\\necho no\\n' > '%.600s' && chmod 0644 '%.600s'", script, script);
+        CHECK(system(cmd) == 0);
+        snprintf(lpath, sizeof(lpath), "usr/share/valeos/apps/launchtest/missing.sh");
+        lerr[0] = 0;
+        CHECK(ui_store_entry_check(lpath, root, lerr, sizeof(lerr)) != 0 &&
+              strstr(lerr, "nicht ausfuehrbar") != NULL);
+        lerr[0] = 0;
+        CHECK(ui_store_launch("usr/share/valeos/apps/basis/run.sh", root, lerr, sizeof(lerr)) == 0);
+    }
+
     /* Dependency is now installed: notizen installs. */
     err[0] = 0;
+    /* notizen 1.0.0 still installs next to basis 1.1.0 (depends basis>=1.0.0). */
     CHECK(ui_store_install(notizen_vapp, notizen_sig, apps[1].sha256, apps[1].version, pub,
                            VALEOS_TEST_VER, store, root, &m, err, sizeof(err)) == 0);
     CHECK(ui_store_installed_load(store, list, UI_STORE_MAX) == 2);

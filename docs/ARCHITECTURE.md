@@ -41,7 +41,7 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Kein Verkleinern von Windows, kein manueller Partitionierer, keine mehreren Luecken, kein RAID/LVM/LUKS.
 - Die Wiederherstellung schreibt nur die Partitionstabelle zurueck, keine Dateien; ohne vorhandene Sicherung gibt es nichts wiederherzustellen.
 - Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
-- Store-Grundlage fuer ValeOS-Programme (`.vapp`, lokale Quelle, Signaturpruefung, `Einstellungen > Store`) ist gebaut (0.1.0-beta.18, siehe unten). Flatpak/Flathub, Starten der Programme und entfernte Quellen stehen noch aus.
+- Store fuer ValeOS-Programme (`.vapp`, mehrere Quellen, Suche/Kategorien, Starten, Updates, Signaturpruefung, `Einstellungen > Store`) ist gebaut (0.1.0-beta.18, siehe unten). Flatpak/Flathub, Sandbox/Portale und Fortschrittsanzeige stehen noch aus.
 
 ## Boot-Wechsel fuer Updates (0.1.0-beta.14)
 
@@ -172,18 +172,35 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   Pfadpruefung vor dem Entpacken. Installierte Programme liegen unter
   `<sysroot>/usr/share/valeos/apps/<id>/`, Zustand unter
   `<store_dir>` (Standard `/var/lib/valeos/store`).
-- Quelle: `VALEOS_STORE_SOURCE`, sonst `source=` aus `VALEOS_STORE_CONFIG`
-  bzw. `/etc/valeos/store.conf`, sonst `/usr/share/valeos/store`; lokale
-  Pfade werden als `file://` gelesen, `http(s)` nur mit dem
-  Datenschutz-Schalter `App-Store`.
+- Quellen: mehrere `source=`-Zeilen in `/etc/valeos/store.conf` (bzw.
+  `VALEOS_STORE_CONFIG`), sonst `/usr/share/valeos/store`;
+  `VALEOS_STORE_SOURCE` setzt eine feste Einzelquelle. Jede Quelle wird
+  einzeln geladen und zusammengefuehrt (hoechste Version je Kennung); eine
+  kaputte Quelle hat nur in ihrer Zeile einen Fehler. Lokale Pfade werden
+  als `file://` gelesen, `http(s)` nur mit dem Datenschutz-Schalter
+  `App-Store`.
+- Index: zehnte Spalte `category`; Manifestfeld `category` ist optional,
+  alte Indexzeilen mit neun Feldern bleiben lesbar.
 - Oberflaeche: neunter Reiter `Store` in den Einstellungen (`ST_STORE`,
   `src/ui_store.inc`, Tab-Leiste in `ui_theme.inc`); die Kachel
-  `App-Store` der Startseite oeffnet diesen Reiter. Downloads laufen als
+  `App-Store` der Startseite oeffnet diesen Reiter. Er verwaltet Quellen
+  (Hinzufuegen, Entfernen, einzelne Aktualisierung), filtert nach Name
+  (`store_search`) und Kategorie (`store_cat`), zeigt installierte und
+  verfuegbare Programme samt `Update`-Knopf. Downloads laufen als
   Hintergrundprozess (`curl` fuer Index, Paket und Signatur) mit
   LVGL-Timer und `waitpid(WNOHANG)`; Abhaengigkeiten werden vor dem
   Download geprueft, `Entfernen` lehnt ab, wenn ein anderes Programm das
   Paket braucht. Ein abgelehnter Klick aendert keine Datei.
+- Starten: installierte Zeile im Store oder Liste `Installierte Programme`
+  im Startmenue (`ui_start.inc`) ruft `store_launch_id` /
+  `ui_store_launch`; `entry` muss existieren und ausfuehrbar sein, sonst
+  klare Meldung. Start per doppeltem `fork` und `setsid`.
+- Updates: `ui_store_update_available` vergleicht Semver; `ui_store_install`
+  akzeptiert nur eine hoehere Version und ueberlagert die App-Dateien,
+  sodass Nutzerdaten in der App und unter `/home` erhalten bleiben.
 - Das ISO baut mit `tools/build-store-packages.sh` drei signierte Testpakete
   (`basis` 1.0.0, `notizen` 1.0.0 mit `depends=basis>=1.0.0`, `rechner`
-  1.2.0) nach `/usr/share/valeos/store` und legt `/etc/valeos/store.conf`
-  an. Plattform und Grenzen stehen in `docs/STORE.md`.
+  1.2.0, Kategorien `System`, `Buero`, `Werkzeuge`) nach
+  `/usr/share/valeos/store` und legt `/etc/valeos/store.conf` an. Das Set
+  `updates` liefert neuere Fassungen fuer Tests. Plattform und Grenzen
+  stehen in `docs/STORE.md`.

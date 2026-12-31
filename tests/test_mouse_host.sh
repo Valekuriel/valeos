@@ -140,10 +140,15 @@ grep -q "RELOAD" /tmp/pf/pkg/daemon.log || { echo "FAIL: daemon did not receive 
 
 # Mode 10: local store in Settings with a configurable local source.
 rm -rf /tmp/pf/store
-mkdir -p /tmp/pf/store/root /tmp/pf/store/feed /tmp/pf/store/state
+mkdir -p /tmp/pf/store/root /tmp/pf/store/feed /tmp/pf/store/updates /tmp/pf/store/state \
+  /tmp/pf/store/root/home/valeos/.local/share/valeos/apps/basis
 bash tools/build-store-packages.sh /tmp/pf/store/feed /tmp/pf/keys/test-sign.key 0.1.0-beta.14 \
   >/tmp/pf/store/build.log
-printf 'source=/tmp/pf/store/feed\n' > /tmp/pf/store/config
+bash tools/build-store-packages.sh /tmp/pf/store/updates /tmp/pf/keys/test-sign.key 0.1.0-beta.14 "" updates \
+  >>/tmp/pf/store/build.log
+cp -r /tmp/pf/store/feed /tmp/pf/store/broken-later
+printf 'home data\n' > /tmp/pf/store/root/home/valeos/.local/share/valeos/apps/basis/user.txt
+printf '# ValeOS store sources\nsource=/tmp/pf/store/feed\nsource=/tmp/pf/store/broken\n' > /tmp/pf/store/config
 unset VALEOS_STORE_SOURCE
 rm -f /tmp/valeos-settings.conf
 VALEOS_STORE_CONFIG=/tmp/pf/store/config \

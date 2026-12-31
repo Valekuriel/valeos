@@ -1,23 +1,32 @@
 # ValeOS Store (0.1.0-beta.18)
 
-Die App-Store-Grundlage ist gebaut: ein eigenes Format (`.vapp`), ein
-eigenes Verzeichnis, eine konfigurierbare Quelle und ein schlanker Bereich
-`Einstellungen > Store`. Flatpak/Flathub ist nicht Voraussetzung und in
-dieser Runde nicht gebaut.
+Der Store ist gebaut: eigenes Format (`.vapp`), mehrere konfigurierbare
+Quellen, Suche und Kategorien, Starten installierter Programme,
+Programm-Updates und der Bereich `Einstellungen > Store`. Flatpak/Flathub
+ist nicht Voraussetzung und in dieser Runde nicht gebaut.
 
-## Verzeichnisse und Quelle
+## Verzeichnisse und Quellen
 
-- Quelle: Umgebungsvariable `VALEOS_STORE_SOURCE`, sonst Konfigurationsdatei
-  `VALEOS_STORE_CONFIG` bzw. `/etc/valeos/store.conf` mit einer Zeile
-  `source=<Verzeichnis oder URL>`, sonst `/usr/share/valeos/store`.
-  Ein lokales Verzeichnis wird als `file://<Pfad>` gelesen; `http://` und
-  `https://` sind nur erlaubt, wenn der Datenschutz-Schalter `App-Store` in
+- Quellen: `/etc/valeos/store.conf` (bzw. `VALEOS_STORE_CONFIG`) mit einer
+  oder mehreren Zeilen `source=<Verzeichnis oder URL>`; zusaetzlich
+  `VALEOS_STORE_SOURCE` fuer eine einzelne, feste Quelle (dann sind
+  Hinzufuegen/Entfernen in der Oberflaeche gesperrt). Fehlt die
+  Konfigurationsdatei, gilt `/usr/share/valeos/store`; eine vorhandene
+  Datei ohne `source=`-Zeilen bedeutet keine Quelle. Ein lokales Verzeichnis
+  wird als `file://<Pfad>` gelesen; `http://` und `https://` sind nur
+  erlaubt, wenn der Datenschutz-Schalter `App-Store` in
   `Einstellungen > Standard` eingeschaltet ist.
+- Jede Quelle wird einzeln gelesen. Eine nicht erreichbare oder ungueltige
+  Quelle bekommt in ihrer Zeile `Fehler: ...` (`nicht erreichbar`,
+  `Index nicht lesbar`, `Index ungueltig`), die anderen Quellen laden
+  weiter. Angezeigt wird der zusammengefuehrte Index; bei gleicher Kennung
+  gewinnt die hoechste Version.
 - Index: `<quelle>/store.idx` mit `format=1` und je Programm einer
   Tab-getrennten Zeile
-  `APP\tid\tversion\tname\tdescription\tdatei\tsha256\tgroesse\tdepends`.
-  Die letzte Spalte darf leer sein (keine Abhaengigkeiten), die Zeile endet
-  dann mit einem Tab.
+  `APP\tid\tversion\tname\tdescription\tdatei\tsha256\tgroesse\tdepends\tcategory`.
+  `depends` darf leer sein (die Zeile enthaelt dann trotzdem den Tab vor der
+  Kategorie). Alte Zeilen mit neun Feldern (ohne Kategorie) werden weiter
+  gelesen.
 - Installierte Programme: `<sysroot>/usr/share/valeos/apps/<id>/...`
   (Standard-Sysroot `/`, testbar ueber `VALEOS_STORE_SYSROOT`).
 - Zustand: `<store_dir>/installed.conf` (Zeilen
@@ -48,11 +57,12 @@ Manifest (`format=1`):
 | `icon` | relativer Name der Icon-Datei im Archiv (z. B. `icon.ppm`) |
 | `entry` | Startdatei relativ zum System, z. B. `usr/share/valeos/apps/basis/run.sh` |
 | `depends` | Komma-Liste `id` oder `id>=version` (z. B. `basis>=1.0.0`) |
+| `category` | optionale Kategorie fuer die Kategorie-Zeile (z. B. `System`) |
 | `requires` | Mindestversion von ValeOS (Semver) |
 | `key_id` | SHA-256-Fingerabdruck des signierenden Schluessels (64 Hexzeichen) |
 | `size`, `files` | Summe der Nutzdateigroessen und Anzahl der Dateien unter `files/` |
 
-## Pruefung und Installation
+## Pruefung, Installation, Updates und Start
 
 Beim Installieren wird dasselbe Verfahren wie beim Updater benutzt:
 Index-SHA-256 des Pakets, Ed25519-Signatur `<paket>.sig` gegen alle
@@ -67,36 +77,59 @@ die Oberflaeche die Abhaengigkeiten gegen die installierten Programme
 Die Installation laeuft als Hintergrundprozess (`curl` fuer Index, Paket und
 Signatur) mit LVGL-Timer und `waitpid(WNOHANG)`; die Oberflaeche bleibt
 bedienbar. Meldungen und Protokollzeilen (`valeos: store index ...`,
-`valeos: store install ...`, `valeos: store remove ...`) stehen auf der
-Konsole.
+`valeos: store install ...`, `valeos: store update ...`,
+`valeos: store launch ...`, `valeos: store remove ...`,
+`valeos: store source ...`) stehen auf der Konsole.
+
+Programm-Updates: Ist eine Kennung installiert und der Index bietet eine
+hoehere Semver-Version, zeigt die Zeile `Update von <alte Version>` und
+den Knopf `Update`. Der Knopf startet denselben signierten Ablauf wie eine
+Installation, inklusive Abhaengigkeitspruefung. Alte und neue Paketdateien
+werden ueberlagert; vorhandene Nutzerdateien in der App und unter `/home`
+bleiben unangetastet. Gleiche oder aeltere Versionen werden mit
+`Programm ist bereits installiert.` abgelehnt. Es gibt kein Pflicht-Update
+und keinen automatischen Download.
+
+Starten: Ein Klick auf die Zeile eines installierten Programms im
+Store-Reiter oder auf den Eintrag in `Installierte Programme` im Startmenue
+fuehrt `entry` unter dem Sysroot aus (Pruefung auf regulaere Datei und
+Ausfuehrungsrecht, doppelter `fork`, `setsid`, `execve`). Fehlt die Datei
+oder ist sie nicht ausfuehrbar, erscheint `Programmdatei fehlt: ...` bzw.
+`Programmdatei ist nicht ausfuehrbar: ...` im Store und im Protokoll.
 
 ## Oberflaeche
 
-`Einstellungen > Store` ist der neunte Reiter (`ST_STORE`). Er zeigt die
-Quelle, `Aktualisieren`, die verfuegbaren Programme mit Icon, Name, Version,
-Beschreibung, Abhaengigkeit und `Installieren` sowie die installierten
-Programme mit `Entfernen`. Bereits installierte Programme in gleicher Version
-erscheinen als `installiert`; die Kachel `App-Store` auf der Startseite
-springt in diesen Bereich.
+`Einstellungen > Store` ist der neunte Reiter (`ST_STORE`). Oben stehen
+Titel, Suchfeld (`Suchen`/`Leeren`), `Alle aktualisieren`, die Statuszeile
+und die Kategorie-Zeile (`Alle` plus je Kategorie ein Knopf). Die Liste
+zeigt zuerst `Quellen` mit Eingabefeld + `Hinzufuegen` und je Quelle Pfad,
+Status, `Aktualisieren` und `Entfernen`, dann `Installiert` (Klick startet,
+`Entfernen`) und `Verfuegbar` (Icon, Name, Version, Kategorie,
+Beschreibung, Abhaengigkeit, `Installieren` bzw. `Update`/`installiert`).
+Die Suche filtert nach Name (Gross-/Kleinschreibung egal), die
+Kategorie-Zeile nach Kategorie; beide lassen sich kombinieren. Die Kachel
+`App-Store` auf der Startseite springt in diesen Bereich.
 
 ## Testpakete
 
-`tools/build-store-packages.sh <ziel> <signierschluessel> [version]` baut
-drei signierte Testprogramme und den Index:
+`tools/build-store-packages.sh <ziel> <signierschluessel> [version] [requires] [set]`
+baut drei signierte Testprogramme und den Index; `set` ist `base` (Standard)
+oder `updates`:
 
-- `basis` 1.0.0 (keine Abhaengigkeiten, `Basis-Demo`)
-- `notizen` 1.0.0 (`Notizen Plus`, `depends=basis>=1.0.0`)
-- `rechner` 1.2.0 (`Rechner`)
+- `basis` 1.0.0 / 1.1.0 (`Basis-Demo`, Kategorie `System`)
+- `notizen` 1.0.0 / 1.1.0 (`Notizen Plus`, `depends=basis>=1.0.0` bzw.
+  `basis>=1.1.0`, Kategorie `Buero`)
+- `rechner` 1.2.0 / 1.3.0 (`Rechner`, Kategorie `Werkzeuge`)
 
-Das ISO baut sie mit dem Release-Schluessel nach `/usr/share/valeos/store`
-und legt `/etc/valeos/store.conf` mit `source=/usr/share/valeos/store` an.
+Die Update-Fassungen enthalten zusaetzlich `UPDATE.txt`. Das ISO baut das
+Set `base` mit dem Release-Schluessel nach `/usr/share/valeos/store` und
+legt `/etc/valeos/store.conf` mit `source=/usr/share/valeos/store` an.
 
 ## Offen
 
-- Starten der installierten Programme aus dem Store (die Dateien und der
-  Eintrag `entry` werden bereits installiert und gespeichert).
-- Entfernte Quellen, Suche/Kategorien, Groessen- und Fortschrittsanzeige,
-  Update von Programmen, Signaturrotation fuer den Store.
 - Flatpak/Flathub als spaetere zweite Quelle; Sandbox und Portale.
-- Der Bereich laeuft in der Shell als Benutzer; Pakete werden noch nicht
-  nach `/home` oder in Benutzerprofile entpackt.
+- Groessen- und Fortschrittsanzeige, Signaturrotation fuer den Store.
+- Automatische Update-Pruefung ist bewusst nicht eingebaut; Updates bleiben
+  auf Knopfdruck.
+- Der Bereich laeuft in der Shell als Benutzer; Pakete werden nicht nach
+  `/home` oder in Benutzerprofile entpackt.

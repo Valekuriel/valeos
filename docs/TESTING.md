@@ -106,11 +106,15 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 
 ## Store (Einstellungen > Store)
 
-- Der neunte Reiter `Store` listet die verfuegbaren Programme aus
-  `<quelle>/store.idx` mit Icon, Name, Version, Beschreibung und
-  Abhaengigkeit sowie die installierten Programme. `Aktualisieren` liest den
-  Index neu; die Quelle steht in `/etc/valeos/store.conf` (`source=...`) oder
-  ueber `VALEOS_STORE_SOURCE`/`VALEOS_STORE_CONFIG`.
+- Der neunte Reiter `Store` zeigt Quellenverwaltung, Suche (`Suchen`/`Leeren`),
+  die Kategorie-Zeile (`Alle` plus Kategorien), verfuegbare Programme aus
+  allen Quellen (`<quelle>/store.idx`, mit Icon, Name, Version, Kategorie,
+  Beschreibung, Abhaengigkeit) und die installierten Programme. Quellen
+  stehen als `source=...`-Zeilen in `/etc/valeos/store.conf` (oder
+  `VALEOS_STORE_CONFIG`); `VALEOS_STORE_SOURCE` setzt eine feste
+  Einzelquelle. Hinzufuegen, Entfernen und einzelne Aktualisierung sind im
+  Reiter moeglich; eine kaputte Quelle zeigt `Fehler: ...`, die anderen
+  laden weiter. `Alle aktualisieren` liest alle Quellen neu.
 - `Installieren` prueft zuerst die Abhaengigkeiten (z. B. braucht `notizen`
   `basis>=1.0.0` und wird ohne `basis` mit `Abhaengigkeit fehlt:`
   abgelehnt), laedt dann Paket, Pruefsumme und Signatur im Hintergrund und
@@ -118,10 +122,21 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Die Dateien landen unter `/usr/share/valeos/apps/<id>/`, der Zustand unter
   `/var/lib/valeos/store/installed.conf`, das Icon unter
   `/var/lib/valeos/store/icons/<id>.ppm`.
+- Programm-Updates: Bietet der Index eine hoehere Version als die
+  installierte, erscheint `Update` (mit `Update von <alt>`). Der Klick
+  installiert wie ein Paket (Signatur, Abhaengigkeiten) und ueberlagert die
+  Dateien; Nutzerdaten in der App und unter `/home` bleiben erhalten. Kein
+  Pflicht-Update, gleiche/aeltere Versionen werden abgelehnt.
+- Starten: Klick auf die installierte Zeile im Store oder auf den Eintrag
+  `Installierte Programme` im Startmenue startet `entry`. Fehlt die Datei
+  oder fehlt das Ausfuehrungsrecht, erscheint eine klare Meldung. Das
+  Protokoll enthaelt `valeos: store launch ... ok=1` bzw. `ok=0`.
 - `Entfernen` lehnt ab, solange ein anderes installiertes Programm das Paket
   braucht (`Programm wird benoetigt von: ...`).
 - Das ISO enthaelt drei signierte Testpakete unter `/usr/share/valeos/store`
-  (`basis` 1.0.0, `notizen` 1.0.0, `rechner` 1.2.0).
+  (`basis` 1.0.0/`System`, `notizen` 1.0.0/`Buero`, `rechner`
+  1.2.0/`Werkzeuge`). Fuer Update-Tests baut `tools/build-store-packages.sh`
+  mit dem Set `updates` die Fassungen 1.1.0, 1.1.0 und 1.3.0.
 
 ## Automatische Tests
 
@@ -135,12 +150,14 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   (`ui_store_*`: Manifest, Index, Kennungen, Abhaengigkeiten, installierte
   Liste).
 - **Store-Pakete und -Logik:** `bash tests/test_store.sh` baut mit einem
-  temporaeren Schluessel die drei Testpakete (`tools/build-store-packages.sh`),
-  prueft Index, Manifest, Icon, Pfadschutz, Signatur und `key_id`, installiert
-  und entfernt Programme, prueft Abhaengigkeiten (Installieren und Entfernen),
-  falsche Pruefsumme, falsche Signatur/`key_id`, unerlaubte Pfade und
-  unpassende Version und spielt den Ablauf mit dem C-Test
-  `tests/test_store.c` durch.
+  temporaeren Schluessel die Testpakete (`tools/build-store-packages.sh`,
+  Basis- und Update-Set), prueft Index mit Kategorie, Manifest, Icon,
+  Pfadschutz, Signatur und `key_id`, installiert und entfernt Programme,
+  prueft Abhaengigkeiten (Installieren und Entfernen), falsche Pruefsumme,
+  falsche Signatur/`key_id`, unerlaubte Pfade und unpassende Version sowie
+  Mehrquellen-Konfiguration, Zusammenfuehren, Suche/Kategorie, Update mit
+  erhaltenen Nutzerdaten (App-Ordner und `/home`) und Startpruefung; der
+  C-Test `tests/test_store.c` fuehrt alles durch.
 - **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
   Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
   Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
@@ -150,12 +167,15 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   prueft zusaetzlich den Netzwerkbereich mit `tests/fake_network.sh`:
   Tabwechsel, Scan-Liste, LAN-Karte mit IP/DHCP, falsches und richtiges
   Passwort, Hintergrundjob, Verbinden, Vergessen, WLAN aus/an und fehlendes
-  WLAN-Modul. Modus 10 prueft den Store in den Einstellungen mit einer
-  konfigurierten lokalen Quelle (`VALEOS_STORE_CONFIG`): neun Reiter,
-  Index mit drei Programmen, abgelehnte Abhaengigkeit, Installation von
-  `basis` und `notizen` samt Icon und Zustandsdatei, blockiertes Entfernen
-  von `basis`, Entfernen beider Programme, Fehler bei kaputter Quelle und
-  Neuladen nach Reparatur.
+  WLAN-Modul. Modus 10 prueft den Store in den Einstellungen mit zwei
+  konfigurierten Quellen, davon eine absichtlich kaputt
+  (`VALEOS_STORE_CONFIG`): neun Reiter, Zusammenfuehren mit Fehlerzeile,
+  Kategorie-Filter, Namenssuche mit `Suchen`/`Leeren`, abgelehnte
+  Abhaengigkeit, Installation von `basis` samt Icon und Zustandsdatei,
+  Startfehler (nicht ausfuehrbar, fehlende Datei) und Start per Klick,
+  Hinzufuegen der Update-Quelle ueber die Oberflaeche, Update auf 1.1.0 mit
+  erhaltenen Nutzerdaten, Start aus der Startmenue-Liste,
+  Einzelaktualisierung der reparierten Quelle und Entfernen einer Quelle.
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
   Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
   Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,

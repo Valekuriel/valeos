@@ -2,12 +2,12 @@
 
 ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware, einem kleinen Userland und einer eigenen Oberflaeche. Kein GNOME, kein KDE, kein X11, kein Wayland.
 
-- Version: `0.1.0-beta.18` (Entwicklungsstand, kein neues Release in dieser Runde; letztes Release: `0.1.0-beta.17` mit ISO und fuenf signierten Update-Paketen)
+- Version: `0.1.0-beta.18` (Release mit ISO und fuenf signierten Update-Paketen; Pre-Release)
 - Nummerierung: 0.1.0-beta.1 ist der erste Stand der neuen Beta-Reihe (vormals 0.5.x); danach zaehlt jede Veroeffentlichung genau +1 (0.1.0-beta.2, ..., 0.1.0, 0.1.1 ...).
 - Alter Stand: Tag `legacy/0.0.37` (Ubuntu/GNOME/Calamares)
 - Ziel: Live-ISO fuer UEFI und BIOS, Installation auf eine geloeschte Partition, Schutz von Windows-Partitionen.
 - Oberflaeche: Desktop aus Windows-10-Leiste unten und Startmenue links, duenner Statusleiste oben, Fenstern mit drei Knoepfen oben links (Mix aus Windows 10 und Apple), flach in Dunkelgrau/Bernstein.
-  Neu in 0.1.0-beta.18: Store-Grundlage fuer ValeOS-Programme (eigenes Format `.vapp` mit Manifest, Icon, Version und Abhaengigkeiten; Index `store.idx`; gleiche Signaturpruefung wie bei Updates mit `key_id`-Bindung; konfigurierbare Quelle ueber `/etc/valeos/store.conf`, `VALEOS_STORE_SOURCE` oder `VALEOS_STORE_CONFIG`; neunter Einstellungen-Reiter `Store` mit verfuegbaren und installierten Programmen, Installieren/Entfernen, Abhaengigkeitspruefung und Hintergrund-Downloads; drei signierte Testpakete im ISO unter `/usr/share/valeos/store`; kein Flatpak-Zwang, Flatpak/Flathub noch offen).
+  Neu in 0.1.0-beta.18: Store fuer ValeOS-Programme (eigenes Format `.vapp` mit Manifest, Icon, Version, Abhaengigkeiten und Kategorie; Index `store.idx`; gleiche Signaturpruefung wie bei Updates mit `key_id`-Bindung; mehrere Quellen in `/etc/valeos/store.conf` hinzufuegen/entfernen/einzeln aktualisieren, kaputte Quelle blockiert die anderen nicht; Namenssuche und Kategorie-Zeile; Starten installierter Programme per Klick im Store und aus der Liste im Startmenue mit klarer Fehlermeldung bei fehlender/nicht ausfuehrbarer Datei; Programm-Updates auf Knopfdruck mit Signatur-/Abhaengigkeitspruefung und erhaltenen Nutzerdaten; neunter Einstellungen-Reiter `Store`; drei signierte Testpakete im ISO unter `/usr/share/valeos/store`; kein Flatpak-Zwang, Flatpak/Flathub noch offen).
   Neu in 0.1.0-beta.17: Schluesselrotation mit mehreren oeffentlichen Schluesseln und `key_id` im Manifest (alte und neue Schluessel parallel gueltig, danach alten Schluessel entfernen), Einstellungen > Netzwerk (WLAN scannen, mit Passwort verbinden, gespeicherte Netze anzeigen und vergessen, WLAN an/aus, LAN-Status mit IP und Verbindungsart; Hintergrundbefehle ueber `scripts/valeos-network.sh`, klare Fehler, kein Absturz ohne WLAN-Modul) und voller QEMU-CI-Lauf (BIOS/UEFI, TCG) mit Update-Tests.
   Neu in 0.1.0-beta.16: Update-Pakete mit Ed25519 signiert und beim Installieren geprueft (`.vpkg.sig`, oeffentlicher Schluessel in `keys/README.md` und `/usr/lib/valeos/keys/`; ungueltige oder fehlende Signatur = Installation abgelehnt); `password_min_length` aus `security-policy.conf` gilt jetzt auch in Shell, Passwort-aendern, `valeos-passwd` und Installer-Skript.
   Neu in 0.1.0-beta.15: Neustart-Knopf nach Paketinstallation repariert; Paketstatus erst nach bestaetigtem Boot-Slot; Rueckfall stellt Dateien und Status wieder her; Backup-Pfad im initramfs.
@@ -22,13 +22,13 @@ ValeOS ist ein schlankes Betriebssystem aus Linux-Kernel, Treibern und Firmware,
   Neu in 0.4.7: Hintergrundbild-Auswahl (Raster, Streifen, Bloecke, Ruhig; flache Rechtecke, kein Verlauf, keine Fotos) und Akzentfarbe aus 8 Palettenfarben plus eigener RGB-Farbe (Bernstein `#d9a441` bleibt Standard, zu dunkle Farben werden lesbar aufgehellt). Beides gilt sofort und wird in `settings.conf` gespeichert.
   Neu in 0.4.8: Sperrbildschirm und Anmeldung mit echtem Passwort. Der Installer fragt auf der Bestaetigungsseite nach einem Anmeldepasswort (mind. 4 Zeichen, ohne Leerzeichen) und speichert nur einen gesalzenen, iterierten SHA-256-Hash in `/etc/valeos/login.conf`. Dasselbe Passwort entsperrt den Sperrbildschirm (Super+L) und wird beim Start des installierten Systems vor der Oberflaeche abgefragt. Das Live-System hat das dokumentierte Standardpasswort `valeos`. Falsche Eingabe zeigt eine klare Meldung, nach 3 Fehlversuchen sperrt die Anmeldung 15 Sekunden. Enter bestaetigt, Esc und Klick heben die Sperre nicht auf.
   Neu in 0.4.9: Der bewegte Hintergrund ist echt: sechs flache Punkte (6x6 Pixel in der Akzentfarbe) wandern langsam ueber den Desktop und prallen an den Raendern ab, statt zu springen. Er ist in den Einstellungen abschaltbar (Standard: aus) und laeuft nur, wenn er an ist und der Bildschirm nicht gesperrt ist; aus bleibt der Leerlauf bei den 22 Aufweckungen aus 0.4.5.
-- Store: eigene Grundlage fuer ValeOS-Programme ist gebaut (0.1.0-beta.18, siehe [docs/STORE.md](docs/STORE.md)); offen sind das Starten installierter Programme, entfernte Quellen und Flatpak/Flathub.
+- Store: ValeOS-Programme installieren, starten und aktualisieren (0.1.0-beta.18, siehe [docs/STORE.md](docs/STORE.md)); offen sind Flatpak/Flathub, Sandbox/Portale und Fortschrittsanzeige.
 
 ## Dokumentation
 
 - [docs/PLAN.md](docs/PLAN.md) - freigegebener Plan
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Aufbau, Sicherheitsregeln, Build
-- [docs/STORE.md](docs/STORE.md) - Store-Format, Quelle, Pruefung und Oberflaeche
+- [docs/STORE.md](docs/STORE.md) - Store-Format, Quellen, Updates, Start, Pruefung und Oberflaeche
 - [docs/TESTING.md](docs/TESTING.md) - Tests und Testanleitung
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md) - Messwerte (Boot, RAM, Frames, Leerlauf)
 

@@ -3,6 +3,18 @@
 /* ---------- start menu ---------- */
 static lv_obj_t *start_recent_lbl, *start_recent_btns[UI_RECENT_MAX];
 static lv_obj_t *task_clock_btn;
+static lv_obj_t *start_store_lbl, *start_store_btns[UI_STORE_MAX];
+static UiStoreInstalled start_store_list[UI_STORE_MAX];
+static int start_store_n = 0;
+
+static void start_store_cb(lv_event_t *e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (idx < 0 || idx >= start_store_n) return;
+    char id[UI_STORE_ID_LEN];
+    snprintf(id, sizeof(id), "%s", start_store_list[idx].id);
+    start_menu_set_open(0);
+    store_launch_id(id);
+}
 
 static void start_recent_cb(lv_event_t *e) {
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
@@ -55,6 +67,9 @@ static void start_layout_tiles(void) {
         }
         if (start_empty_lbl) lv_obj_add_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
         if (start_tail) lv_obj_add_flag(start_tail, LV_OBJ_FLAG_HIDDEN);
+        if (start_store_lbl) lv_obj_add_flag(start_store_lbl, LV_OBJ_FLAG_HIDDEN);
+        for (int i = 0; i < UI_STORE_MAX; i++)
+            if (start_store_btns[i]) lv_obj_add_flag(start_store_btns[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(start_results, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clean(start_results);
         for (int i = 0; i < START_ITEM_COUNT; i++) start_result_rows[i] = NULL;
@@ -148,6 +163,33 @@ static void start_layout_tiles(void) {
         }
         start_visible_n = n;
         for (int k = 0; k < n; k++) start_visible[k] = indices[k];
+        /* Installed store programs (0.1.0-beta.18): click starts via entry. */
+        start_store_n = store_start_list(start_store_list, UI_STORE_MAX);
+        if (start_store_n < 0) start_store_n = 0;
+        if (start_store_lbl) {
+            if (start_store_n > 0) {
+                lv_obj_set_pos(start_store_lbl, 24, y);
+                lv_obj_clear_flag(start_store_lbl, LV_OBJ_FLAG_HIDDEN);
+                y += 30;
+            } else {
+                lv_obj_add_flag(start_store_lbl, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        for (int i = 0; i < UI_STORE_MAX; i++) {
+            lv_obj_t *b = start_store_btns[i];
+            if (!b) continue;
+            if (i < start_store_n) {
+                char txt[160];
+                snprintf(txt, sizeof(txt), "%s %s", start_store_list[i].name, start_store_list[i].version);
+                lv_obj_t *l = lv_obj_get_child(b, 0);
+                if (l) lv_label_set_text(l, txt);
+                lv_obj_set_pos(b, 24, y);
+                lv_obj_clear_flag(b, LV_OBJ_FLAG_HIDDEN);
+                y += 46;
+            } else {
+                lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
         if (start_empty_lbl) {
             if (n == 0) lv_obj_clear_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_add_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
@@ -388,6 +430,14 @@ static void build_start_menu(void) {
                                      24, 0, TILE_W, TILE_H, primary,
                                      start_tile_cb, (void *)(intptr_t)app);
         make_app_icon(start_tiles[app], app, TILE_W - 48, 12, 28, primary ? C_DARK : C_AMBER);
+    }
+    start_store_lbl = make_label(start_scroll, L("Installierte Programme", "Installed programs"), 24, 0, 300, 0,
+                                 C_MUTED, &valeos_font_14);
+    lv_obj_add_flag(start_store_lbl, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < UI_STORE_MAX; i++) {
+        start_store_btns[i] = make_btn(start_scroll, "", 24, 0, START_W - 48, 40, 0, start_store_cb,
+                                       (void *)(intptr_t)i);
+        lv_obj_add_flag(start_store_btns[i], LV_OBJ_FLAG_HIDDEN);
     }
     start_empty_lbl = make_label(start_scroll, "Keine Programme gefunden.", 24, 12, START_W - 48, 0,
                                  C_MUTED, &valeos_font_16);

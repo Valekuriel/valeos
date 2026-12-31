@@ -1,7 +1,16 @@
 # ValeOS 0.1.0-beta.18
 
-Achtzehnter Stand der Beta-Reihe. Dies ist ein Entwicklungsstand ohne neues
-Release-Asset und ohne Tag; letztes Release ist 0.1.0-beta.17.
+Achtzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
+fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.18-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.18-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.18-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.18-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.18-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.18-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
 
 ## Neu in 0.1.0-beta.18
 
@@ -19,31 +28,61 @@ Release-Asset und ohne Tag; letztes Release ist 0.1.0-beta.17.
   `/var/lib/valeos/store/`. Abhaengigkeiten werden vor dem Download und
   beim Entfernen geprueft und in klarer Sprache gemeldet
   (`Abhaengigkeit fehlt: ...`, `Programm wird benoetigt von: ...`).
-- **Konfigurierbare Quelle:** `VALEOS_STORE_SOURCE`, sonst `source=` aus
-  `/etc/valeos/store.conf` (bzw. `VALEOS_STORE_CONFIG`), sonst
-  `/usr/share/valeos/store`; lokale Verzeichnisse und `file://`, `http(s)`
-  nur mit dem Datenschutz-Schalter `App-Store`.
-- **Store in den Einstellungen:** neunter Reiter `Store` mit Quelle,
-  `Aktualisieren`, verfuegbaren Programmen (Icon, Name, Version,
-  Beschreibung, Abhaengigkeit, `Installieren`) und installierten Programmen
-  (`Entfernen`). Downloads laufen im Hintergrund (`curl`, LVGL-Timer,
-  `waitpid(WNOHANG)`), die Oberflaeche bleibt bedienbar. Die Kachel
-  `App-Store` auf der Startseite springt in den Bereich.
+- **Mehrere Quellen:** `/etc/valeos/store.conf` (bzw. `VALEOS_STORE_CONFIG`)
+  nimmt beliebig viele `source=`-Zeilen auf (lokale Verzeichnisse, `file://`,
+  `http(s)` nur mit Datenschutz-Schalter `App-Store`); ohne Datei gilt
+  `/usr/share/valeos/store`, `VALEOS_STORE_SOURCE` setzt eine einzelne
+  Quelle. Im Store lassen sich Quellen hinzufuegen, entfernen und einzeln
+  aktualisieren. Jede Quelle hat einen eigenen Status; eine kaputte Quelle
+  zeigt `Fehler: ...` und die anderen Quellen laden weiter. Der Index wird
+  pro Quelle gelesen und zusammengefuehrt (je Kennung gewinnt die hoechste
+  Version).
+- **Store in den Einstellungen:** neunter Reiter `Store` mit Quellenverwaltung,
+  Suche nach Name (`Suchen`/`Leeren`), einer Kategorie-Zeile (`Alle` plus
+  Kategorien aus dem Index), verfuegbaren Programmen (Icon, Name, Version,
+  Kategorie, Beschreibung, Abhaengigkeit, `Installieren`) und installierten
+  Programmen (`Entfernen`). Downloads laufen im Hintergrund (`curl`,
+  LVGL-Timer, `waitpid(WNOHANG)`), die Oberflaeche bleibt bedienbar. Die
+  Kachel `App-Store` auf der Startseite springt in den Bereich.
+- **Programme starten:** Ein Klick auf ein installiertes Programm im
+  Store-Reiter oder in der Liste `Installierte Programme` im Startmenue
+  startet die Datei aus `entry` (doppelter `fork`, `setsid`, `exec`). Fehlt
+  die Datei oder ist sie nicht ausfuehrbar, erscheint eine klare Meldung
+  (`Programmdatei fehlt: ...` / `Programmdatei ist nicht ausfuehrbar: ...`)
+  im Store und im Protokoll.
+- **Programm-Updates:** Der Store vergleicht die installierte Version mit dem
+  Index und zeigt bei neueren Versionen `Update` samt `Update von <alt>`.
+  Ein Klick installiert das neue Paket mit denselben Pruefungen wie eine
+  Neuinstallation (SHA-256, Ed25519-Signatur, `key_id`, Manifest,
+  Abhaengigkeiten). Die Dateien werden nur ueberlagert; Nutzerdaten in der
+  App und unter `/home` bleiben erhalten. Kein Pflicht-Update, kein
+  automatischer Download; gleiche oder aeltere Versionen werden abgelehnt.
+- **Kategorien im Index:** Manifestfeld `category` und zehnte Spalte in
+  `APP`-Zeilen (`...\tdepends\tcategory`); alte Index-Zeilen mit neun Feldern
+  bleiben lesbar. Testprogramme: `basis`/`System`, `notizen`/`Buero`,
+  `rechner`/`Werkzeuge`. `tools/build-store-packages.sh` baut zusaetzlich mit
+  dem Set `updates` neuere Fassungen (`basis` 1.1.0, `notizen` 1.1.0,
+  `rechner` 1.3.0) fuer Update-Tests.
 - **Lokaler Test-Store im ISO:** `tools/build-store-packages.sh` baut drei
   signierte Testprogramme (`basis` 1.0.0, `notizen` 1.0.0 mit
   `depends=basis>=1.0.0`, `rechner` 1.2.0) mit dem Release-Schluessel nach
   `/usr/share/valeos/store`; `/etc/valeos/store.conf` zeigt dorthin. Kein
   Flatpak-Zwang, Flatpak/Flathub ist nicht Teil dieser Runde.
-- **Tests:** `tests/test_store.sh` mit `tests/test_store.c` (Bau,
-  Signatur, `key_id`, Pfadschutz, Installation, Abhaengigkeiten, Entfernen,
-  Fehlerfaelle), neue Store-Pruefungen in `tests/test_ui_logic.c`, Modus 10
-  im Maus-Harness (`tests/host_ui_mouse_parts/part_06.inc`) und ein
-  Store-Check im QEMU-Live-Lauf; der Workflow prueft zusaetzlich Index,
-  Pruefsummen, Signaturen, `key_id` und Manifeste der Store-Pakete.
+- **Tests:** `tests/test_store.sh` mit `tests/test_store.c` (Bau, Signatur,
+  `key_id`, Pfadschutz, Installation, Abhaengigkeiten, Entfernen,
+  Quellen-Konfiguration, Zusammenfuehren, Filter, Update mit erhaltenen
+  Nutzerdaten, Startpruefung und Fehlerfaelle), neue Store-Pruefungen in
+  `tests/test_ui_logic.c`, Modus 10 im Maus-Harness
+  (`tests/host_ui_mouse_parts/part_06.inc`: kaputte Quelle, Kategorie, Suche,
+  Installation, Startfehler, Start, Quelle hinzufuegen, Update, Startmenue,
+  Einzelaktualisierung, Quelle entfernen) und ein Store-Check im
+  QEMU-Live-Lauf; der Workflow prueft zusaetzlich Index, Pruefsummen,
+  Signaturen, `key_id`, Kategorien und Manifeste der Store-Pakete.
 - **Doku:** `docs/STORE.md` neu geschrieben, `docs/ARCHITECTURE.md`,
   `docs/UPDATES.md`, `docs/TESTING.md` und `README.md` nachgezogen.
-- **Offen:** Starten installierter Programme aus dem Store, entfernte
-  Quellen, Suche/Kategorien, Programm-Updates, Flatpak/Flathub.
+- **Offen:** Flatpak/Flathub als zweite Quelle, Sandbox/Portale,
+  Fortschritts- und Groessenanzeige, Signaturrotation fuer den Store,
+  automatische Update-Pruefung (bleibt bewusst manuell).
 
 # ValeOS 0.1.0-beta.17
 

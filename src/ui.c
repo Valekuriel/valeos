@@ -538,6 +538,8 @@ static void update_settings_link_cb(lv_event_t *e);
 static void tab_network(lv_obj_t *c);
 static void net_tab_changed(int tab);
 static void tab_store(lv_obj_t *c);
+static int store_start_list(UiStoreInstalled *out, int max);
+static void store_launch_id(const char *id);
 static void open_app(int app);
 
 #include "ui_pages.inc"

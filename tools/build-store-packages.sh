@@ -2,15 +2,16 @@
 # Build the local ValeOS store: test app packages (.vapp, tar.zst with manifest,
 # icon.ppm and files/usr/share/valeos/apps/<id>/...) signed with Ed25519 like
 # update packages, plus the store index (store.idx).
-# Usage: tools/build-store-packages.sh OUTDIR SIGNKEY [VERSION] [REQUIRES]
-# VERSION is the minimum running ValeOS version written to manifests; the app
-# versions are fixed by the test catalogue below.
+# Usage: tools/build-store-packages.sh OUTDIR SIGNKEY [VERSION] [REQUIRES] [SET]
+# VERSION is the minimum running ValeOS version written to manifests. SET is
+# "base" (default, 1.0.0 apps) or "updates" (newer versions for update tests).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?outdir}"
 SIGNKEY="${2:-${VALEOS_PKG_SIGNING_KEY:-}}"
 MINVER="${3:-0.1.0-beta.14}"
 REQUIRES="${4:-$MINVER}"
+SET="${5:-base}"
 if [ -z "$SIGNKEY" ] || [ ! -r "$SIGNKEY" ]; then
   echo "signing key missing (argument 2 or VALEOS_PKG_SIGNING_KEY)" >&2
   exit 1
@@ -35,8 +36,8 @@ make_icon() { # path r g b
   }' > "$1"
 }
 
-build_app() { # id version name description depends r g b
-  local id="$1" ver="$2" name="$3" desc="$4" depends="$5" r="$6" g="$7" b="$8"
+build_app() { # id version name description depends category r g b
+  local id="$1" ver="$2" name="$3" desc="$4" depends="$5" cat="$6" r="$7" g="$8" b="$9"
   local stage="$WORK/$id"
   rm -rf "$stage"
   mkdir -p "$stage/files/usr/share/valeos/apps/$id"
@@ -44,13 +45,16 @@ build_app() { # id version name description depends r g b
   cat > "$stage/files/usr/share/valeos/apps/$id/README.txt" <<EOF
 $name $ver
 $desc
-Lokaler ValeOS-Store-Testapp (0.1.0-beta.18 Store-Grundlage).
+Lokaler ValeOS-Store-Testapp (0.1.0-beta.18 ValeOS-Store).
 EOF
   cat > "$stage/files/usr/share/valeos/apps/$id/run.sh" <<EOF
 #!/bin/sh
 echo "$name $ver"
 EOF
   chmod 0755 "$stage/files/usr/share/valeos/apps/$id/run.sh"
+  if [ "$SET" = "updates" ]; then
+    echo "Aktualisierte Fassung $ver." > "$stage/files/usr/share/valeos/apps/$id/UPDATE.txt"
+  fi
   local files size
   files=$(find "$stage/files" -type f | wc -l | tr -d ' ')
   size=$(find "$stage/files" -type f -exec stat -c %s {} + | awk '{s+=$1} END {print s+0}')
@@ -63,6 +67,7 @@ description=$desc
 icon=icon.ppm
 entry=usr/share/valeos/apps/$id/run.sh
 depends=$depends
+category=$cat
 requires=$REQUIRES
 key_id=$KEY_ID
 size=$size
@@ -76,15 +81,21 @@ MANIFEST
   openssl pkeyutl -sign -inkey "$SIGNKEY" -rawin -in "$OUT/$pkg" -out "$OUT/$pkg.sig"
   local sha
   sha=$(awk '{print $1}' "$OUT/$pkg.sha256")
-  printf 'APP\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$id" "$ver" "$name" "$desc" "$pkg" "$sha" "$(stat -c %s "$OUT/$pkg")" "$depends" \
+  printf 'APP\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$id" "$ver" "$name" "$desc" "$pkg" "$sha" "$(stat -c %s "$OUT/$pkg")" "$depends" "$cat" \
     >> "$WORK/store.idx"
-  echo "store app: $pkg ($(stat -c %s "$OUT/$pkg") bytes, files=$files, depends=${depends:-none}, key_id=$KEY_ID)"
+  echo "store app: $pkg ($(stat -c %s "$OUT/$pkg") bytes, files=$files, depends=${depends:-none}, category=$cat, key_id=$KEY_ID)"
 }
 
 printf 'format=1\n' > "$WORK/store.idx"
-build_app basis 1.0.0 "Basis-Demo" "Kleines Basisprogramm fuer den lokalen Store." "" 110 70 20
-build_app notizen 1.0.0 "Notizen Plus" "Notizen mit Suche und Merkliste." "basis>=1.0.0" 70 90 110
-build_app rechner 1.2.0 "Rechner" "Einfacher Taschenrechner." "" 60 100 60
+if [ "$SET" = "updates" ]; then
+  build_app basis 1.1.0 "Basis-Demo" "Kleines Basisprogramm fuer den lokalen Store." "" "System" 110 70 20
+  build_app notizen 1.1.0 "Notizen Plus" "Notizen mit Suche und Merkliste." "basis>=1.1.0" "Buero" 70 90 110
+  build_app rechner 1.3.0 "Rechner" "Einfacher Taschenrechner." "" "Werkzeuge" 60 100 60
+else
+  build_app basis 1.0.0 "Basis-Demo" "Kleines Basisprogramm fuer den lokalen Store." "" "System" 110 70 20
+  build_app notizen 1.0.0 "Notizen Plus" "Notizen mit Suche und Merkliste." "basis>=1.0.0" "Buero" 70 90 110
+  build_app rechner 1.2.0 "Rechner" "Einfacher Taschenrechner." "" "Werkzeuge" 60 100 60
+fi
 cp "$WORK/store.idx" "$OUT/store.idx"
 echo "store index: $OUT/store.idx ($(grep -c '^APP' "$OUT/store.idx") apps)"

@@ -7,7 +7,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP/feed" "$TMP/work" "$TMP/keys"
+mkdir -p "$TMP/feed" "$TMP/updates" "$TMP/work" "$TMP/keys"
 openssl genpkey -algorithm ED25519 -out "$TMP/sign.key"
 openssl pkey -in "$TMP/sign.key" -pubout -out "$TMP/sign.pub"
 openssl genpkey -algorithm ED25519 -out "$TMP/other.key"
@@ -15,6 +15,7 @@ openssl pkey -in "$TMP/other.key" -pubout -out "$TMP/other.pub"
 KEY_ID=$(openssl pkey -in "$TMP/sign.key" -pubout -outform DER | sha256sum | awk '{print $1}')
 
 bash "$ROOT/tools/build-store-packages.sh" "$TMP/feed" "$TMP/sign.key" 0.1.0-beta.14
+bash "$ROOT/tools/build-store-packages.sh" "$TMP/updates" "$TMP/sign.key" 0.1.0-beta.14 "" updates
 
 # Basic package checks: existence, signature, checksum, manifest and paths.
 for app in basis-1.0.0 notizen-1.0.0 rechner-1.2.0; do
@@ -29,7 +30,7 @@ for app in basis-1.0.0 notizen-1.0.0 rechner-1.2.0; do
   id=${app%-*}
   printf '%s\n' "$list" | grep -q "^files/usr/share/valeos/apps/$id/"
   man=$(tar --zstd -xOf "$p" manifest)
-  for want in "format=1" "id=$id" "icon=icon.ppm" "key_id=$KEY_ID" "requires=0.1.0-beta.14"; do
+	for want in "format=1" "id=$id" "icon=icon.ppm" "key_id=$KEY_ID" "requires=0.1.0-beta.14"; do
     printf '%s\n' "$man" | grep -qx "$want" || { echo "$app: manifest lacks $want" >&2; exit 1; }
   done
   if printf '%s\n' "$list" | grep -Eq '^files/(etc|home|var/lib/valeos|usr/bin|usr/lib)(/|$)'; then
@@ -37,9 +38,14 @@ for app in basis-1.0.0 notizen-1.0.0 rechner-1.2.0; do
   fi
 done
 man=$(tar --zstd -xOf "$TMP/feed/valeos-notizen-1.0.0.vapp" manifest)
+	printf '%s\n' "$man" | grep -q '^category=Buero$' || { echo "notizen: missing category" >&2; exit 1; }
 printf '%s\n' "$man" | grep -qx 'depends=basis>=1.0.0' || { echo "notizen: missing dependency" >&2; exit 1; }
 printf '%s\n' "$(cat "$TMP/feed/store.idx")" | grep -q '^APP	basis	1.0.0	Basis-Demo	' || { echo "index lacks basis" >&2; exit 1; }
-printf '%s\n' "$(cat "$TMP/feed/store.idx")" | grep -q '^APP	notizen	1.0.0	Notizen Plus	.*	basis>=1.0.0$' || { echo "index lacks notizen dependency" >&2; exit 1; }
+	printf '%s\n' "$(cat "$TMP/feed/store.idx")" | grep -q $'^APP\tnotizen\t1.0.0\tNotizen Plus\t.*\tbasis>=1.0.0\tBuero$' || { echo "index lacks notizen dependency/category" >&2; exit 1; }
+	printf '%s\n' "$(cat "$TMP/updates/store.idx")" | grep -q $'^APP\tbasis\t1.1.0\tBasis-Demo\t.*\tSystem$' || { echo "updates index lacks basis 1.1.0" >&2; exit 1; }
+	var_list=$(tar --zstd -tf "$TMP/updates/valeos-basis-1.1.0.vapp")
+	printf '%s\n' "$var_list" | grep -q '^files/usr/share/valeos/apps/basis/UPDATE.txt$' || { echo "updates package lacks UPDATE.txt" >&2; exit 1; }
+	openssl pkeyutl -verify -pubin -inkey "$TMP/sign.pub" -rawin -in "$TMP/updates/valeos-basis-1.1.0.vapp" -sigfile "$TMP/updates/valeos-basis-1.1.0.vapp.sig" >/dev/null
 
 # Variant packages: signed with the real key but with one broken property.
 make_variant() { # name, source app, shell snippet run on stage
@@ -71,5 +77,5 @@ gcc -O2 -Wall -Wextra -Werror -Isrc -DVALEOS_TEST_VER='"0.1.0-beta.14"' \
 "$TMP/test_store" "$TMP/feed" "$TMP/work" "$TMP/sign.pub" "$TMP/other.pub" "$KEY_ID" \
   "$TMP/badkeyid.vapp" "$TMP/badkeyid.sig" \
   "$TMP/badpath.vapp" "$TMP/badpath.sig" \
-  "$TMP/badicon.vapp" "$TMP/badicon.sig"
+  "$TMP/badicon.vapp" "$TMP/badicon.sig" "$TMP/updates"
 echo "store packages and logic: PASS"
