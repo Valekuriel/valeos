@@ -18,6 +18,9 @@ static const char *const start_app_keys[APP_COUNT] = {
 };
 static int start_order[APP_COUNT];
 static int start_show[APP_COUNT];
+/* Removed bundled shell apps (0.1.0-beta.20): they disappear from start menu,
+ * search and recent tiles, but the shell and the restore list stay intact. */
+static int start_removed[APP_COUNT];
 static int start_custom = 0;
 static lv_obj_t *start_edit_scroll, *start_edit_btn;
 static int start_edit_mode = 0;
@@ -26,8 +29,12 @@ static char start_file_subs[START_FILE_MAX][240];
 static int start_file_n = 0;
 
 static void start_conf_defaults(void) {
-    for (int i = 0; i < APP_COUNT; i++) { start_order[i] = i; start_show[i] = 1; }
+    for (int i = 0; i < APP_COUNT; i++) { start_order[i] = i; start_show[i] = 1; start_removed[i] = 0; }
     start_custom = 0;
+}
+
+static int start_app_removed(int app) {
+    return app >= 0 && app < APP_COUNT && start_removed[app];
 }
 
 static int start_key_index(const char *s, size_t len) {
@@ -84,6 +91,17 @@ static void start_conf_load(void) {
                 if (!comma) break;
                 p = comma + 1;
             }
+        } else if (!strncmp(line, "removed=", 8)) {
+            start_custom = 1;
+            char *p = line + 8;
+            while (*p) {
+                char *comma = strchr(p, ',');
+                size_t len = comma ? (size_t)(comma - p) : strlen(p);
+                int idx = start_key_index(p, len);
+                if (idx >= 0) start_removed[idx] = 1;
+                if (!comma) break;
+                p = comma + 1;
+            }
         }
     }
     (void)got_order;
@@ -100,6 +118,14 @@ static int start_conf_write_file(const char *path) {
     for (int i = 0; i < APP_COUNT && n + 16 < sizeof(buf); i++) {
         int app = start_order[i];
         if (start_show[app]) continue;
+        n += (size_t)snprintf(buf + n, sizeof(buf) - n, "%s%s", any ? "," : "", start_app_keys[app]);
+        any = 1;
+    }
+    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "\nremoved=");
+    any = 0;
+    for (int i = 0; i < APP_COUNT && n + 16 < sizeof(buf); i++) {
+        int app = start_order[i];
+        if (!start_removed[app]) continue;
         n += (size_t)snprintf(buf + n, sizeof(buf) - n, "%s%s", any ? "," : "", start_app_keys[app]);
         any = 1;
     }
@@ -306,6 +332,14 @@ static void start_layout_tiles(void) {
         for (int i = 0; i < START_RESULT_MAX; i++) start_result_rows[i] = NULL;
         int idx[START_ITEM_COUNT];
         int n = ui_filter_items(start_search_items, START_ITEM_COUNT, q, idx);
+        /* Removed shell apps do not show up in search (0.1.0-beta.20). */
+        int keep = 0;
+        for (int i = 0; i < n; i++) {
+            int item = idx[i];
+            if (start_items[item].app >= 0 && start_app_removed(start_items[item].app)) continue;
+            idx[keep++] = item;
+        }
+        n = keep;
         /* Files in the home folder (0.1.0-beta.19): bounded, ad-free search. */
         start_file_n = 0;
         int scanned = 0;
@@ -365,10 +399,14 @@ static void start_layout_tiles(void) {
         if (start_custom) {
             for (int i = 0; i < APP_COUNT; i++) {
                 int app = start_order[i];
-                if (app >= 0 && app < APP_COUNT && start_show[app]) indices[n++] = app;
+                if (app >= 0 && app < APP_COUNT && start_show[app] && !start_removed[app]) indices[n++] = app;
             }
         } else {
             n = ui_filter_apps(app_names, APP_COUNT, q, indices);
+            int keep = 0;
+            for (int i = 0; i < n; i++)
+                if (!start_app_removed(indices[i])) indices[keep++] = indices[i];
+            n = keep;
         }
         for (int i = 0; i < APP_COUNT; i++) {
             if (start_tiles[i]) lv_obj_add_flag(start_tiles[i], LV_OBJ_FLAG_HIDDEN);
@@ -390,7 +428,7 @@ static void start_layout_tiles(void) {
         for (int i = 0; i < UI_RECENT_MAX; i++) {
             lv_obj_t *b = start_recent_btns[i];
             if (!b) continue;
-            if (i < recent_count) {
+            if (i < recent_count && !start_app_removed(recent_apps[i])) {
                 int app = recent_apps[i];
                 lv_obj_t *l = lv_obj_get_child(b, 0);
                 if (l) lv_label_set_text(l, (app >= 0 && app < APP_COUNT) ? app_names[app] : "");
@@ -530,25 +568,39 @@ static void start_edit_reset_cb(lv_event_t *e) {
     start_layout_tiles();
 }
 
+static void start_edit_remove_cb(lv_event_t *e) {
+    int app = (int)(intptr_t)lv_event_get_user_data(e);
+    if (app < 0 || app >= APP_COUNT) return;
+    start_removed[app] = !start_removed[app];
+    start_conf_save();
+    fprintf(stderr, "valeos: start app removed app=%s removed=%d\n", start_app_keys[app], start_removed[app]);
+    fflush(stderr);
+    start_layout_tiles();
+}
+
 static void start_edit_build(void) {
     if (!start_edit_scroll) return;
     lv_obj_clean(start_edit_scroll);
     make_label(start_edit_scroll, L("Startmenü anpassen", "Customise start menu"), 24, 8, 320, 0, C_TEXT, &valeos_font_20);
     make_btn(start_edit_scroll, L("Standard", "Defaults"), START_W - 24 - 140, 2, 140, 34, 0, start_edit_reset_cb, NULL);
     make_label(start_edit_scroll,
-               L("Hoch/Runter sortiert, Ausblenden entfernt aus dem Startmenü.\nAlles bleibt über die Suche erreichbar.",
-                 "Up/down sorts, Hide removes from the start menu.\nEverything stays reachable through search."),
+               L("Hoch/Runter sortiert, Ausblenden verbirgt, Entfernen deinstalliert.\nJede App laesst sich hier wiederherstellen; die Shell bleibt bedienbar.",
+                 "Up/down sorts, Hide hides, Remove uninstalls.\nEvery app can be restored here; the shell stays usable."),
                24, 44, START_W - 48, 0, C_MUTED, &valeos_font_14);
     int y = 92;
     for (int i = 0; i < APP_COUNT; i++) {
         int app = start_order[i];
         char lab[96];
-        snprintf(lab, sizeof(lab), "%s%s", app_names[app], start_show[app] ? "" : L(" (aus)", " (off)"));
-        make_label(start_edit_scroll, lab, 24, y + 10, 140, 0, start_show[app] ? C_TEXT : C_MUTED, &valeos_font_16);
-        make_btn(start_edit_scroll, L("Hoch", "Up"), 170, y, 62, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2));
-        make_btn(start_edit_scroll, L("Runter", "Down"), 238, y, 78, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2 + 1));
+        int off = start_show[app] && !start_removed[app];
+        snprintf(lab, sizeof(lab), "%s%s%s", app_names[app], start_removed[app] ? L(" (entfernt)", " (removed)") :
+                 (start_show[app] ? "" : L(" (aus)", " (off)")), "");
+        make_label(start_edit_scroll, lab, 16, y + 10, 124, 0, off ? C_TEXT : C_MUTED, &valeos_font_16);
+        make_btn(start_edit_scroll, L("Hoch", "Up"), 144, y, 56, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2));
+        make_btn(start_edit_scroll, L("Runter", "Down"), 204, y, 66, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2 + 1));
         make_btn(start_edit_scroll, start_show[app] ? L("Ausblenden", "Hide") : L("Anheften", "Pin"),
-                 326, y, 166, 34, start_show[app] ? 0 : 1, start_edit_show_cb, (void *)(intptr_t)app);
+                 274, y, 102, 34, start_show[app] ? 0 : 1, start_edit_show_cb, (void *)(intptr_t)app);
+        make_btn(start_edit_scroll, start_removed[app] ? L("Wiederherstellen", "Restore") : L("Entfernen", "Remove"),
+                 382, y, 126, 34, start_removed[app] ? 1 : 0, start_edit_remove_cb, (void *)(intptr_t)app);
         y += 42;
     }
 }

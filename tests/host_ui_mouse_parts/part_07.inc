@@ -230,6 +230,46 @@ static void run11(void) {
         check(lv_obj_has_state(confirm_btn, LV_STATE_DISABLED),
               "too short password still disables install");
         dump_ppm("out/probe_w9_installer_optional_pw.ppm");
+    } else if (probe_step == 11) {
+        /* Point 16 (0.1.0-beta.20): remove and restore a bundled shell app. */
+        if (!start_open) click_obj(start_btn);
+        pump();
+        click_obj(find_btn(start_menu, "Anpassen"));
+        pump();
+        lv_obj_t *edit = start_edit_scroll;
+        lv_obj_update_layout(edit);
+        click_obj(find_btn_n(edit, "Entfernen", 0));
+        pump();
+        check(start_removed[APP_INSTALL] == 1 && start_app_removed(APP_INSTALL),
+              "Entfernen removes the first bundled app");
+        check(file_has("/tmp/pf/start.conf", "removed=install"), "removed app is saved to start.conf");
+        click_obj(find_btn(start_menu, "Fertig"));
+        pump();
+        check(lv_obj_has_flag(start_tiles[APP_INSTALL], LV_OBJ_FLAG_HIDDEN),
+              "removed app tile is not shown");
+        click_obj(search_ta);
+        type_text("installieren");
+        pump();
+        check(find_btn(start_results, "Installieren") == NULL,
+              "removed app does not show up in start search");
+        lv_textarea_set_text(search_ta, "");
+        start_layout_tiles();
+        if (!start_open) click_obj(start_btn);
+        pump();
+        click_obj(find_btn(start_menu, "Anpassen"));
+        pump();
+        lv_obj_update_layout(start_edit_scroll);
+        check(find_btn(start_edit_scroll, "Wiederherstellen") != NULL,
+              "removed app offers Wiederherstellen");
+        click_obj(find_btn(start_edit_scroll, "Wiederherstellen"));
+        pump();
+        check(start_removed[APP_INSTALL] == 0 && !start_app_removed(APP_INSTALL),
+              "Wiederherstellen brings the bundled app back");
+        click_obj(find_btn(start_menu, "Fertig"));
+        pump();
+        check(!lv_obj_has_flag(start_tiles[APP_INSTALL], LV_OBJ_FLAG_HIDDEN),
+              "restored app tile is visible again");
+        dump_ppm("out/probe_w10_restore_app.ppm");
     } else {
         finish();
         return;
