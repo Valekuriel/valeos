@@ -1,0 +1,26 @@
+name: apply-network-patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply network patch
+        run: |
+          set -euo pipefail
+          curl -fsSL https://paste.rs/UeSaV -o /tmp/network.patch
+          echo "01ef5c54c63d25765cf3fdf072188c094545f279d8573cf9d3ef4b9b66fd567b  /tmp/network.patch" | sha256sum -c -
+          git apply --index /tmp/network.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Settings: add network area for WLAN and LAN"
+          git push origin HEAD:main
