@@ -330,6 +330,136 @@ static void update_init(void) {
 /* ---------- update window actions ---------- */
 static void update_check_cb(lv_event_t *e) { (void)e; update_check_start(1); }
 
+/* ---------- local update source (0.1.0-beta.20) ---------- */
+static void upd_local_scan(const char *dir, int logit) {
+    char err[160] = "";
+    int total = 0;
+    upd_local_n = 0;
+    upd_local_ok = 0;
+    upd_local_msg[0] = 0;
+    if (ui_update_local_scan(dir, upd_local_files, UI_UPDATE_LOCAL_MAX, &total, err, sizeof(err)) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s", err[0] ? err : "Ordner nicht lesbar.");
+        if (logit) { fprintf(stderr, "valeos: update local scan dir=\"%s\" ok=0 err=\"%s\"\n", dir ? dir : "", upd_local_msg); fflush(stderr); }
+        return;
+    }
+    upd_local_n = total < UI_UPDATE_LOCAL_MAX ? total : UI_UPDATE_LOCAL_MAX;
+    upd_local_ok = 1;
+    if (total == 0) snprintf(upd_local_msg, sizeof(upd_local_msg), "%s", L("Keine .vpkg-Dateien in diesem Ordner gefunden.", "No .vpkg files found in this folder."));
+    else snprintf(upd_local_msg, sizeof(upd_local_msg), L("%d Update-Paket(e) gefunden. Installation nur auf Klick, ohne Netzwerk.", "%d update package(s) found. Install only on click, without network."), total);
+    if (logit) { fprintf(stderr, "valeos: update local scan dir=\"%s\" ok=1 found=%d shown=%d\n", dir, total, upd_local_n); fflush(stderr); }
+}
+
+static void update_local_scan_cb(lv_event_t *e) {
+    (void)e;
+    const char *txt = upd_local_ta ? lv_textarea_get_text(upd_local_ta) : upd_local_dir;
+    snprintf(upd_local_dir, sizeof(upd_local_dir), "%s", txt ? txt : "");
+    upd_local_scan(upd_local_dir, 1);
+    upd_ui_refresh();
+}
+
+static void update_local_usb_cb(lv_event_t *e) {
+    (void)e;
+    const char *found = NULL;
+    const char *env = getenv("VALEOS_USB_DIR");
+    if (env && env[0]) {
+        upd_local_scan(env, 0);
+        if (upd_local_n > 0) found = env;
+    }
+    if (!found) {
+        static const char *const pat[2] = { "/media/*", "/run/media/*/*" };
+        for (int k = 0; k < 2 && !found; k++) {
+            glob_t g;
+            if (glob(pat[k], GLOB_ONLYDIR, NULL, &g) != 0) continue;
+            for (size_t i = 0; i < g.gl_pathc; i++) {
+                upd_local_scan(g.gl_pathv[i], 0);
+                if (upd_local_n > 0) {
+                    snprintf(upd_local_dir, sizeof(upd_local_dir), "%s", g.gl_pathv[i]);
+                    found = upd_local_dir;
+                    break;
+                }
+            }
+            globfree(&g);
+        }
+    }
+    if (found) {
+        snprintf(upd_local_dir, sizeof(upd_local_dir), "%s", found);
+        upd_local_scan(upd_local_dir, 1);
+        if (upd_local_ta) lv_textarea_set_text(upd_local_ta, upd_local_dir);
+    } else {
+        upd_local_n = 0;
+        upd_local_ok = 0;
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s", L("Kein USB-Stick mit .vpkg-Dateien gefunden.", "No USB stick with .vpkg files found."));
+        fprintf(stderr, "valeos: update local usb ok=0\n");
+        fflush(stderr);
+    }
+    upd_ui_refresh();
+}
+
+static void update_local_install_cb(lv_event_t *e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (upd_job != 0 || idx < 0 || idx >= upd_local_n) return;
+    const char *file = upd_local_files[idx];
+    const char *base = strrchr(file, '/');
+    base = base ? base + 1 : file;
+    upd_local_ok = 0;
+    char sig[UI_UPDATE_LOCAL_PATH + 8];
+    snprintf(sig, sizeof(sig), "%s.sig", file);
+    char actual[65] = "";
+    if (ui_sha256_file(file, actual) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), L("Paket nicht lesbar: %s", "Package not readable: %s"), base);
+        upd_log("local install file=%s ok=0 err=\"not readable\"", base);
+        upd_ui_refresh();
+        return;
+    }
+    char sigerr[200] = "", key_id[65] = "";
+    if (ui_pkg_verify_signature_any(file, sig, upd_pkg_pubkey_path(), NULL, key_id, sigerr, sizeof(sigerr)) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s: %s", base,
+                 sigerr[0] ? sigerr : L("Signatur ungueltig. Installation abgelehnt.", "Invalid signature. Installation rejected."));
+        upd_log("local install file=%s ok=0 signature err=\"%s\"", base, sigerr);
+        upd_ui_refresh();
+        return;
+    }
+    UiPkgManifest man, out;
+    char err[200] = "";
+    if (ui_pkg_read_manifest(file, &man, err, sizeof(err)) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s: %s", base, err[0] ? err : L("Paket-Manifest ungueltig.", "Invalid package manifest."));
+        upd_log("local install file=%s ok=0 manifest err=\"%s\"", base, err);
+        upd_ui_refresh();
+        return;
+    }
+    if (!man.key_id[0] || strcmp(man.key_id, key_id) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s: %s", base,
+                 L("Paket-Key-ID passt nicht zur Signatur. Installation abgelehnt.", "Package key ID does not match the signature. Installation rejected."));
+        upd_log("local install file=%s ok=0 key_id mismatch", base);
+        upd_ui_refresh();
+        return;
+    }
+    char sysroot[320] = "";
+    const char *sr = getenv("VALEOS_SYSROOT");
+    if (sr && sr[0]) snprintf(sysroot, sizeof(sysroot), "%s", sr);
+    if (ui_pkg_install(file, actual, "", VALEOS_VERSION, upd_data_dir, sysroot, &out, err, sizeof(err)) != 0) {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), "%s: %s", base, err[0] ? err : L("Installation fehlgeschlagen.", "Installation failed."));
+        upd_log("local install file=%s ok=0 install err=\"%s\"", base, err);
+        upd_ui_refresh();
+        return;
+    }
+    if (!out.restart) {
+        char rp[400];
+        snprintf(rp, sizeof(rp), "%s/reload", upd_data_dir);
+        FILE *rf = fopen(rp, "a");
+        if (rf) { fprintf(rf, "%s %s\n", out.type, out.version); fclose(rf); }
+        upd_daemon_reload_note();
+        snprintf(upd_local_msg, sizeof(upd_local_msg), L("%s %s installiert (ohne Neustart).", "%s %s installed (no restart)."), out.type, out.version);
+    } else {
+        snprintf(upd_local_msg, sizeof(upd_local_msg), L("%s %s installiert. Neustart noetig.", "%s %s installed. Restart needed."), out.type, out.version);
+    }
+    upd_local_ok = 1;
+    upd_status = 1;
+    upd_error[0] = 0;
+    upd_log("local install file=%s type=%s version=%s ok=1 restart=%d key_id=%s", base, out.type, out.version, out.restart, key_id);
+    upd_ui_refresh();
+}
+
 static void update_channel_cb(lv_event_t *e) {
     int ch = (int)(intptr_t)lv_event_get_user_data(e);
     ch = ch ? 1 : 0;
@@ -552,6 +682,7 @@ static void update_page(lv_obj_t *c) {
     upd_bar = NULL;
     upd_pct_lbl = NULL;
     upd_status_lbl = NULL;
+    upd_local_ta = NULL;
     upd_last_pct_shown = -1;
     lv_obj_t *sc = lv_obj_create(c);
     lv_obj_set_pos(sc, 0, 0);

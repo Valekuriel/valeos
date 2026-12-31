@@ -4,10 +4,13 @@
 #include "ui_update.h"
 #include "ui_pkg.h"
 #include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static int is_num(char c) { return c >= '0' && c <= '9'; }
 static int is_hex(char c) { return is_num(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
@@ -576,6 +579,57 @@ int ui_sha256_buffer(const void *data, size_t len, char out[65]) {
         out[i * 2 + 1] = hex[dig[i] & 15];
     }
     out[64] = 0;
+    return 0;
+}
+
+static int upd_local_cmp(const void *a, const void *b) {
+    return strcmp((const char *)a, (const char *)b);
+}
+
+int ui_update_local_scan(const char *dir, char out[][UI_UPDATE_LOCAL_PATH], int max,
+                         int *total, char *err, size_t errn) {
+    if (err && errn) err[0] = 0;
+    if (total) *total = 0;
+    if (!dir || !dir[0]) {
+        if (err && errn) snprintf(err, errn, "Bitte einen Ordner angeben.");
+        return -1;
+    }
+    char base[700];
+    size_t bl = strlen(dir);
+    if (bl >= sizeof(base)) {
+        if (err && errn) snprintf(err, errn, "Der Ordnerpfad ist zu lang.");
+        return -1;
+    }
+    memcpy(base, dir, bl + 1);
+    while (bl > 1 && base[bl - 1] == '/') base[--bl] = 0;
+    DIR *d = opendir(base);
+    if (!d) {
+        if (err && errn)
+            snprintf(err, errn, "Ordner nicht lesbar: %s", errno == ENOENT ? "nicht gefunden" : "Keine Berechtigung");
+        return -1;
+    }
+    char found[UI_UPDATE_LOCAL_MAX][UI_UPDATE_LOCAL_PATH];
+    int n = 0, all = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL) {
+        size_t nl = strlen(de->d_name);
+        if (nl < 6 || strcmp(de->d_name + nl - 5, ".vpkg") != 0) continue;
+        char full[UI_UPDATE_LOCAL_PATH];
+        if (snprintf(full, sizeof(full), "%s/%s", base, de->d_name) >= (int)sizeof(full)) continue;
+        struct stat st;
+        if (stat(full, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        all++;
+        if (n < max) {
+            memcpy(found[n], full, sizeof(found[n]));
+            n++;
+        }
+    }
+    closedir(d);
+    if (n > 1) qsort(found, (size_t)n, sizeof(found[0]), upd_local_cmp);
+    for (int i = 0; i < n; i++) {
+        if (out && i < max) memcpy(out[i], found[i], sizeof(found[i]));
+    }
+    if (total) *total = all;
     return 0;
 }
 

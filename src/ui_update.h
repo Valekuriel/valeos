@@ -80,4 +80,13 @@ int ui_sha256_buffer(const void *data, size_t len, char out[65]);
  * or "SHA256 (<name>) = <hex>"). Lowercased. Returns 1 on success. */
 int ui_update_parse_sha(const char *text, char out[65]);
 
+#define UI_UPDATE_LOCAL_MAX 8
+#define UI_UPDATE_LOCAL_PATH 760
+/* List .vpkg files in a local folder or USB mount (no network, no install).
+ * Entries are sorted by name and written as full paths. total (optional)
+ * receives the number of matching .vpkg files (may be larger than max).
+ * Returns 0 on success, -1 with a German message in err when unreadable. */
+int ui_update_local_scan(const char *dir, char out[][UI_UPDATE_LOCAL_PATH], int max,
+                         int *total, char *err, size_t errn);
+
 #endif

@@ -55,6 +55,13 @@ static char upd_sha_tmp[400] = "";
 static lv_timer_t *upd_timer = NULL;
 static lv_timer_t *upd_auto_timer = NULL;
 static lv_obj_t *upd_bar = NULL, *upd_pct_lbl = NULL, *upd_status_lbl = NULL;
+/* Local update source (0.1.0-beta.20): folder or USB stick with .vpkg files. */
+static char upd_local_dir[700] = "";
+static char upd_local_files[UI_UPDATE_LOCAL_MAX][UI_UPDATE_LOCAL_PATH];
+static int upd_local_n = 0;
+static char upd_local_msg[240] = "";
+static int upd_local_ok = 0;
+static lv_obj_t *upd_local_ta = NULL;
 static int upd_last_pct_shown = -1;
 
 static void update_page(lv_obj_t *c);

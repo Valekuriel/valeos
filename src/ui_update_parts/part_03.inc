@@ -83,6 +83,46 @@
     }
     y += 56;
 
+    /* Local update source: .vpkg folder or USB stick, fully offline. */
+    make_label(sc, L("Lokale Update-Quelle (offline)", "Local update source (offline)"),
+               24, y, w, 0, C_TEXT, &valeos_font_20);
+    y += 30;
+    make_label(sc, L("Ordner oder USB-Stick mit .vpkg-Dateien waehlen; es wird nichts automatisch installiert.",
+                     "Choose a folder or USB stick with .vpkg files; nothing is installed automatically."),
+               24, y, w, 0, C_MUTED, &valeos_font_14);
+    y += 24;
+    {
+        upd_local_ta = lv_textarea_create(sc);
+        lv_obj_set_pos(upd_local_ta, 24, y);
+        lv_obj_set_size(upd_local_ta, 420, 38);
+        set_style(upd_local_ta, C_PANEL, C_LINE, 1);
+        lv_obj_set_style_pad_left(upd_local_ta, 10, 0);
+        lv_obj_set_style_pad_top(upd_local_ta, 8, 0);
+        lv_obj_set_style_text_color(upd_local_ta, lv_color_hex(C_TEXT), 0);
+        lv_obj_set_style_text_font(upd_local_ta, &valeos_font_14, 0);
+        lv_textarea_set_one_line(upd_local_ta, true);
+        lv_textarea_set_max_length(upd_local_ta, 400);
+        lv_textarea_set_placeholder_text(upd_local_ta, L("z.B. /media/usb oder /home/valeos/Updates", "e.g. /media/usb or /home/valeos/Updates"));
+        if (upd_local_dir[0]) lv_textarea_set_text(upd_local_ta, upd_local_dir);
+        make_btn(sc, L("Ordner scannen", "Scan folder"), 456, y, 168, 38, 0, update_local_scan_cb, NULL);
+        make_btn(sc, L("USB-Stick", "USB stick"), 634, y, 116, 38, 0, update_local_usb_cb, NULL);
+        y += 46;
+    }
+    if (upd_local_msg[0]) {
+        make_label(sc, upd_local_msg, 24, y, w, 0, upd_local_ok ? C_GREEN : C_RED, &valeos_font_14);
+        y += 24;
+    }
+    for (int i = 0; i < upd_local_n && i < UI_UPDATE_LOCAL_MAX; i++) {
+        const char *fn = strrchr(upd_local_files[i], '/');
+        fn = fn ? fn + 1 : upd_local_files[i];
+        char lb[420];
+        snprintf(lb, sizeof(lb), "%s  -  %.80s", L("Installieren", "Install"), fn);
+        lv_obj_t *b = make_btn(sc, lb, 24, y, w < 560 ? w : 560, 36, 0, update_local_install_cb, (void *)(intptr_t)i);
+        if (upd_job != 0) lv_obj_set_style_bg_opa(b, LV_OPA_50, 0);
+        y += 42;
+    }
+    y += 12;
+
     if (upd_confirm && upd_has_newer) {
         char hs[64];
         char q[520];
