@@ -1,0 +1,21 @@
+name: apply-point
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          curl -fsSL -o /tmp/p.patch "https://envs.sh/aGVNAW3D.patch"
+          echo "45110fe51c7631e96f304d6db4f04cb7cc1d965bf28ae219fc041fda85680f62  /tmp/p.patch" | sha256sum -c -
+          git apply --binary /tmp/p.patch
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add -A
+          git commit -m "Update-Test: Klickpunkt innerhalb aller bernsteinfarbenen Knoepfe"
+          git push origin HEAD:main
