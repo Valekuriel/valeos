@@ -14,13 +14,13 @@ python3 tests/qemu_actions.py click 364 428; sleep 1
 python3 tests/qemu_actions.py capture "$D/18b-look-preview.png"
 fail_if_same "$D/18-settings-installed.png" "$D/18b-look-preview.png" "look changes preview live"
 # Clock: 12h + seconds. Sound: Laut (volume 100). Screen: 5 minutes, English.
-python3 tests/qemu_actions.py click 319 172; sleep 1
+python3 tests/qemu_actions.py click 292 172; sleep 1
 python3 tests/qemu_actions.py click 364 246; sleep 1
 python3 tests/qemu_actions.py click 148 308; sleep 1
-python3 tests/qemu_actions.py click 475 172; sleep 1
+python3 tests/qemu_actions.py click 430 172; sleep 1
 python3 tests/qemu_actions.py click 412 368; sleep 1
 python3 tests/qemu_actions.py capture "$D/18c-sound-tab.png"
-python3 tests/qemu_actions.py click 631 172; sleep 1
+python3 tests/qemu_actions.py click 568 172; sleep 1
 python3 tests/qemu_actions.py click 442 246; sleep 1
 python3 tests/qemu_actions.py click 280 308; sleep 1
 python3 tests/qemu_actions.py capture "$D/18d-screen-tab.png"
@@ -28,7 +28,7 @@ python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/18e-applied.png"
 grep -q "valeos: settings saved to" "$D/installed-serial.log" || { echo "SETTINGS NOT SAVED (INSTALLED)"; stop_vm; exit 1; }
 # Account: user name benutzer, password change nacht -> fenster51.
-python3 tests/qemu_actions.py click 787 172; sleep 1
+python3 tests/qemu_actions.py click 706 172; sleep 1
 python3 tests/qemu_actions.py click 268 247; sleep 0.5
 for i in 1 2 3 4 5 6; do python3 tests/qemu_actions.py key backspace; sleep 0.15; done
 python3 tests/qemu_actions.py type benutzer; sleep 0.5
@@ -97,17 +97,17 @@ python3 tests/qemu_actions.py key esc; sleep 1
 # Persisted values on every settings page (window opens at work top 78, content y 160).
 python3 tests/qemu_actions.py click 66 321; sleep 2
 python3 tests/qemu_actions.py capture "$D/25-persist-look.png"
-python3 tests/qemu_actions.py click 319 180; sleep 1
+python3 tests/qemu_actions.py click 292 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/26-persist-clock.png"
 fail_if_same "$D/25-persist-look.png" "$D/26-persist-clock.png" "clock page after reboot"
-python3 tests/qemu_actions.py click 475 180; sleep 1
+python3 tests/qemu_actions.py click 430 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/27-persist-sound.png"
-python3 tests/qemu_actions.py click 631 180; sleep 1
+python3 tests/qemu_actions.py click 568 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/28-persist-screen.png"
-python3 tests/qemu_actions.py click 787 180; sleep 1
+python3 tests/qemu_actions.py click 706 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/29-persist-account.png"
 # Back discards a preview: pick 24h, go back, the 12h clock with seconds returns.
-python3 tests/qemu_actions.py click 319 180; sleep 1
+python3 tests/qemu_actions.py click 292 180; sleep 1
 python3 tests/qemu_actions.py click 176 254; sleep 1
 python3 tests/qemu_actions.py capture "$D/30-preview-24h.png"
 python3 tests/qemu_actions.py click 1104 594; sleep 1
@@ -117,7 +117,7 @@ python3 tests/qemu_actions.py capture "$D/30b-back.png"
 region_changed "$D/30-preview-24h.png" "$D/30b-back.png" 88 234 452 274 800 "Zurück restores the persisted 12h format"
 # Idle timeout: 1 minute, applied, then no input for 68 s -> lock screen shows
 # clock and date in the stored format (English, 12h, seconds) and user benutzer.
-python3 tests/qemu_actions.py click 631 180; sleep 1
+python3 tests/qemu_actions.py click 568 180; sleep 1
 python3 tests/qemu_actions.py click 290 254; sleep 1
 python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/31-timeout-applied.png"
@@ -134,7 +134,7 @@ if ! grep -q "valeos: unlock ok" "$D/installed2-serial.log"; then echo "UNLOCK A
 # Reset to defaults on the installed system brings the look back at once.
 sleep 5
 python3 tests/qemu_actions.py click 66 321; sleep 2
-python3 tests/qemu_actions.py click 943 180; sleep 1
+python3 tests/qemu_actions.py click 844 180; sleep 1
 python3 tests/qemu_actions.py capture "$D/34-defaults-page.png"
 python3 tests/qemu_actions.py click 258 363; sleep 1
 python3 tests/qemu_actions.py capture "$D/35-reset-armed.png"

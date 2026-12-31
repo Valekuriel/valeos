@@ -6,7 +6,7 @@ python3 tests/qemu_actions.py click 376 420; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
 # Clock page: 12h and seconds preview live in the top bar; "Zurueck" reverts.
-python3 tests/qemu_actions.py click 319 172; sleep 1
+python3 tests/qemu_actions.py click 292 172; sleep 1
 python3 tests/qemu_actions.py capture "$D/s01-clock-page.png"
 fail_if_same "$D/07b-settings.png" "$D/s01-clock-page.png" "settings tab Uhr & Datum"
 python3 tests/qemu_actions.py click 364 246; sleep 1
@@ -26,7 +26,7 @@ python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/s05-applied.png"
 if ! grep -q "valeos: settings saved to" "$D/live-serial.log"; then echo "SETTINGS NOT SAVED"; exit 1; fi
 # Look page: theme, pattern, animation, accent and taskbar position preview live.
-python3 tests/qemu_actions.py click 163 172; sleep 1
+python3 tests/qemu_actions.py click 154 172; sleep 1
 python3 tests/qemu_actions.py click 325 240; sleep 1
 python3 tests/qemu_actions.py click 163 240; sleep 1
 python3 tests/qemu_actions.py click 364 308; sleep 1
@@ -106,7 +106,7 @@ python3 tests/qemu_actions.py key esc; sleep 1
 # With the taskbar on top the settings window opens at work top 78 (content y 160).
 python3 tests/qemu_actions.py click 66 321; sleep 2
 python3 tests/qemu_actions.py capture "$D/s23-settings-top.png"
-python3 tests/qemu_actions.py click 943 220; sleep 1
+python3 tests/qemu_actions.py click 844 220; sleep 1
 python3 tests/qemu_actions.py capture "$D/s24-defaults-page.png"
 fail_if_same "$D/s23-settings-top.png" "$D/s24-defaults-page.png" "Standard page"
 python3 tests/qemu_actions.py click 258 403; sleep 1
