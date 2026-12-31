@@ -208,6 +208,10 @@ jobs:
           sudo apt-get update -qq >/dev/null 2>&1
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pil >/dev/null 2>&1
           echo "tools installed"
+      - name: QEMU reference measurement (BIOS, 2 GB RAM, 20 GB disk)
+        if: matrix.mode == 'bios'
+        timeout-minutes: 10
+        run: bash tests/qemu-measure.sh
       - name: QEMU smoke test (headless, TCG)
         timeout-minutes: 10
         run: bash tests/qemu-smoke.sh "${{ matrix.mode }}"
