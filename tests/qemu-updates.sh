@@ -163,7 +163,9 @@ if groups:
 PY
 )
   [ -n "$y" ] || die "no amber button found"
-  $ACT click 168 "$y"; sleep 0.8
+  # x=178 lies inside all amber buttons used here: install (172..404),
+  # restart (24..224) and restart confirm (24..184).
+  $ACT click 178 "$y"; sleep 0.8
 }
 scroll_bottom() {
   $ACT drag 1000 600 1000 150; sleep 0.4
