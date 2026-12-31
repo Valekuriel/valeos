@@ -1,6 +1,6 @@
 # ValeOS testen (0.1.0-beta.16)
 
-Stand: 30.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
 Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 
 ## ISO in einer VM starten (BIOS, empfohlen)
@@ -69,13 +69,32 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   `valeos-install.sh` nutzen dasselbe Minimum; die Shell liest die Datei nach
   jedem Paketabschluss neu.
 
+## Netzwerk (Einstellungen > Netzwerk)
+
+- Der achte Reiter `Netzwerk` oeffnet den Netzwerkbereich. Ohne WLAN-Modul
+  erscheint `Kein WLAN-Modul gefunden.`; der Bereich bleibt bedienbar.
+- `Scannen` sucht WLAN-Netze im Hintergrund (`valeos-network.sh scan` mit
+  `iw`). Gefundene Netze zeigen Signal und Zustand; `WLAN an`/`WLAN aus`
+  schaltet das Funkmodul, `Vergessen` entfernt ein gespeichertes Netz
+  (`/etc/valeos/wpa_supplicant.conf`).
+- Klick auf ein gesichertes Netz oeffnet den Passwortdialog. Das Passwort
+  wird ueber stdin an `valeos-network.sh connect` gegeben; das Skript schreibt
+  die WLAN-Konfiguration (Modus 0600), startet `wpa_supplicant` und holt per
+  `udhcpc` eine Adresse. Falsches Passwort, zu kurzes Passwort, fehlendes
+  Modul, ausgeschaltetes WLAN und DHCP-Fehler erscheinen als klare Meldung.
+- Die LAN-Karte zeigt Verbindungsart (Kabel, DHCP/Statisch) und IP-Adresse.
+  Die Statusleiste oben wird ohne blockierende Abfrage aus dem Hintergrund-
+  Snapshot aktualisiert.
+
 ## Automatische Tests
 
 - **UI-Logik (Host, `-Werror`):**
   `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c -o out/test_ui_logic && ./out/test_ui_logic`
   Prueft unter anderem Semver, Feed-Auswertung, Manifest, Pruefsumme,
   Pfadschutz, Pending/Active, Boot-Slot, Commit, Rueckfall, Signaturpruefung
-  und die Passwort-Policy (Parser, Minimum, alte 4-Zeichen-Logins).
+  und die Passwort-Policy (Parser, Minimum, alte 4-Zeichen-Logins) sowie das
+  Netzwerkprotokoll (`ui_net_*`: Status/Scan, gespeicherte Netze, Fehlertexte,
+  LAN/WLAN-Zeilen, Passwortpruefung, Statusabbildung).
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
   Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
   Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,
@@ -84,12 +103,21 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   den `RELOAD`-Befehl und `SIGHUP` von `valeosd`, die Passwortpruefung mit
   `password_min_length` im `COMMIT`-Befehl, `valeos-passwd` mit Policy 8 und
   die Syntax von `valeos-install.sh`.
+- **Netzwerk-Skript:** `bash tests/test_network_script.sh` prueft
+  `scripts/valeos-network.sh` mit Fake-Werkzeugen (`iw`, `ip`,
+  `wpa_supplicant`, `udhcpc`, `wpa_cli`) und temporaemem sysfs-Baum: Status
+  mit LAN-IP, kein WLAN-Modul, Scan mit leerer SSID, Passwortpruefung,
+  Verbinden, Speichern, zweites Netz, Vergessen, WLAN aus/an.
 - **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
   Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
   Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
   `Jetzt neu starten` und des Commits; nach Live-Paketen prueft er auch den
   `RELOAD`-Aufruf an den Daemon, das Neuladen von `password_min_length` in der
-  Shell und die Ablehnung eines Pakets mit ungueltiger Signatur.
+  Shell und die Ablehnung eines Pakets mit ungueltiger Signatur. Modus 4
+  prueft zusaetzlich den Netzwerkbereich mit `tests/fake_network.sh`:
+  Tabwechsel, Scan-Liste, LAN-Karte mit IP/DHCP, falsches und richtiges
+  Passwort, Hintergrundjob, Verbinden, Vergessen, WLAN aus/an und fehlendes
+  WLAN-Modul.
 - **Paketbau:** `bash tests/test_update_packages.sh` baut alle fuenf `.vpkg`
   mit `.sha256` und `.sig`, prueft Manifest samt `key_id`, Typen,
   Neustartregeln, Pfadschutz, gueltige und manipulierte Signaturen sowie alle

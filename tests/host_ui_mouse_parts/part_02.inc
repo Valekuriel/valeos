@@ -233,6 +233,18 @@ static void run3(void) {
     next_at = now_s() + 0.16;
 }
 
+static lv_obj_t *find_label_contains(lv_obj_t *root, const char *needle);
+
+static void probe_net_wait(void) {
+    for (int i = 0; i < 150 && (net_job != NET_JOB_NONE || net_pid > 0); i++) {
+        pump();
+        usleep(20000);
+    }
+    pump();
+    pump();
+    if (wins[WIN_SETTINGS].content) lv_obj_update_layout(wins[WIN_SETTINGS].content);
+}
+
 static void run4(void) {
     lv_obj_t *c = wins[WIN_SETTINGS].content;
     if (probe_step == 0) {
@@ -241,11 +253,12 @@ static void run4(void) {
         check(settings_tab == 0, "Settings starts on Look tab");
         dump_ppm("out/probe_s1_look.ppm");
     } else if (probe_step == 1) {
-        static const char *const tabs[7] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste" };
-        for (int i = 0; i < 7; i++) {
+        static const char *const tabs[8] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk" };
+        for (int i = 0; i < 8; i++) {
             sclick(tabs[i], 0);
             check(settings_tab == i, tabs[i]);
         }
+        probe_net_wait();
         sclick("Darstellung", 0);
         check(settings_tab == 0, "back on Look tab");
         dump_ppm("out/probe_s2_tabs.ppm");
@@ -364,6 +377,94 @@ static void run4(void) {
         check(settings.volume == 100 && conf_has("volume=100") && settings.muted == 0 && conf_has("muted=0"),
               "Laut saves volume and unmutes");
         dump_ppm("out/probe_s12_quick.ppm");
+    } else if (probe_step == 10) {
+        sclick("Netzwerk", 0);
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(settings_tab == ST_NETWORK, "Netzwerk tab opens");
+        check(net_networks_n == 3 && find_btn(c, "Heimnetz") != NULL && find_btn(c, "Buro") != NULL &&
+              find_btn(c, "Gast") != NULL, "network scan lists found WLAN networks");
+        check(net_saved_n == 2 && find_btn(c, "Vergessen") != NULL, "saved networks are listed with forget");
+        check(find_label_contains(c, "LAN (Kabel)") != NULL && find_label_contains(c, "DHCP") != NULL &&
+              find_label_contains(c, "10.0.2.15") != NULL, "LAN status shows connection type and IP");
+        check(find_label_contains(c, "WLAN getrennt") != NULL, "WLAN status starts disconnected");
+        dump_ppm("out/probe_s13_network.ppm");
+    } else if (probe_step == 11) {
+        /* Secured network: wrong password gives a clear error, dialog stays. */
+        c = wins[WIN_SETTINGS].content;
+        click_obj(find_btn(c, "Heimnetz"));
+        check(net_pw_dialog == 1 && net_pw_ta != NULL, "click on secured network opens the password dialog");
+        click_obj(net_pw_ta);
+        check(kb_focus == net_pw_ta, "password field gets keyboard focus");
+        type_text("falsch12");
+        sclick("Verbinden", 0);
+        check(net_job == NET_JOB_CONNECT, "connect runs as a background job");
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(net_pw_dialog == 1 && find_label_contains(c, "Anmeldung fehlgeschlagen") != NULL,
+              "wrong password shows a clear message in the dialog");
+        check(!file_has("/tmp/pf/net/connected", "Heimnetz"), "wrong password does not connect");
+        dump_ppm("out/probe_s14_network_error.ppm");
+        sclick("Abbrechen", 0);
+        check(net_pw_dialog == 0 && find_btn(wins[WIN_SETTINGS].content, "Heimnetz") != NULL,
+              "Abbrechen closes the password dialog without connecting");
+    } else if (probe_step == 12) {
+        c = wins[WIN_SETTINGS].content;
+        click_obj(find_btn(c, "Heimnetz"));
+        check(net_pw_dialog == 1 && net_pw_ta != NULL, "password dialog reopens for the right password");
+        click_obj(net_pw_ta);
+        type_text("geheim123");
+        sclick("Verbinden", 0);
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(file_has("/tmp/pf/net/connected", "Heimnetz"), "right password connects to Heimnetz");
+        check(net_info.kind == UI_NET_WIFI && net_info.up && !strcmp(net_info.ssid, "Heimnetz"),
+              "top bar status uses the connected WLAN without blocking");
+        check(net_pw_dialog == 0 && find_label_contains(c, "Verbunden mit Heimnetz") != NULL,
+              "network area reports the successful connection");
+        check(net_networks_n >= 2 && net_networks[0].connected, "refreshed list marks the connected network");
+        dump_ppm("out/probe_s15_network_connected.ppm");
+    } else if (probe_step == 13) {
+        c = wins[WIN_SETTINGS].content;
+        click_obj(find_btn(c, "Vergessen"));
+        probe_net_wait();
+        check(net_saved_n == 1 && !file_has("/tmp/pf/net/saved", "Heimnetz") &&
+              file_has("/tmp/pf/net/saved", "Buro"), "Vergessen removes only the chosen saved network");
+        check(!file_has("/tmp/pf/net/connected", "Heimnetz"), "forgetting disconnects that network");
+        c = wins[WIN_SETTINGS].content;
+        check(find_label_contains(c, "Netzwerk Heimnetz vergessen") != NULL,
+              "network area confirms the forgotten network");
+        dump_ppm("out/probe_s16_network_forgot.ppm");
+    } else if (probe_step == 14) {
+        sclick("WLAN aus", 0);
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(file_has("/tmp/pf/net/wifi_enabled", "0") && netst.wifi_enabled == 0,
+              "WLAN aus switches Wi-Fi off");
+        check(find_label_contains(c, "WLAN ist ausgeschaltet") != NULL,
+              "network area shows the Wi-Fi off state");
+        dump_ppm("out/probe_s17_network_off.ppm");
+        sclick("WLAN an", 0);
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(file_has("/tmp/pf/net/wifi_enabled", "1") && netst.wifi_enabled == 1,
+              "WLAN an switches Wi-Fi on again");
+        check(find_btn(c, "Heimnetz") != NULL && find_btn(c, "Gast") != NULL,
+              "scan after WLAN an lists networks again");
+    } else if (probe_step == 15) {
+        FILE *nf = fopen("/tmp/pf/net/no_wifi", "w");
+        if (nf) { fputs("1\n", nf); fclose(nf); }
+        sclick("Scannen", 0);
+        probe_net_wait();
+        c = wins[WIN_SETTINGS].content;
+        check(net_networks_n == 0 && find_label_contains(c, "Kein WLAN-Modul gefunden") != NULL,
+              "missing Wi-Fi module shows a clear state without a crash");
+        dump_ppm("out/probe_s18_network_no_wifi.ppm");
+        sclick("WLAN an", 0);
+        probe_net_wait();
+        check(net_job == NET_JOB_NONE && find_label_contains(wins[WIN_SETTINGS].content, "Kein WLAN-Modul gefunden") != NULL,
+              "Wi-Fi switch without hardware fails cleanly");
+        unlink("/tmp/pf/net/no_wifi");
     } else {
         finish();
         return;

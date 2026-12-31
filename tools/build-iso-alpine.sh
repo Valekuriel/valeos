@@ -50,26 +50,8 @@ ValeOS App Store is planned as the next piece after the 0.1.x ISO.
 Backend: Flathub API v2 (https://flathub.org/api/v2), Flatpak + flathub remote.
 This release ships network drivers, DHCP client, TLS trust store and this placeholder.
 EOF
-cat > /usr/lib/valeos/valeos-network.sh <<'EOF'
-#!/bin/bash
-# Prepare network for the later store: wired DHCP, Wi-Fi via wpa_supplicant, DNS via resolv.conf.
-set -u
-IFACE="${1:-eth0}"; SSID="${2:-}"; PSK="${3:-}"
-mkdir -p /run/wpa_supplicant /etc
-ip link set "$IFACE" up
-if [ -n "$SSID" ] && [ -n "$PSK" ]; then
-  cat > /etc/wpa_supplicant.conf <<EOC
-network={
-  ssid="$SSID"
-  psk="$PSK"
-  key_mgmt=WPA-PSK
-}
-EOC
-  wpa_supplicant -B -i "$IFACE" -c /etc/wpa_supplicant.conf
-fi
-udhcpc -i "$IFACE" -q -n -t 8 -T 2 || true
-EOF
-chmod 0755 /usr/lib/valeos/valeos-network.sh
+# The network helper (scripts/valeos-network.sh) is copied above with all
+# valeos-*.sh scripts and made executable with them.
 # 0.5.2: sample home folder for the Files app (documents, project subfolder,
 # a binary file and three small images: PPM, BMP and PNG are generated here).
 mkdir -p /home/valeos/Dokumente/Projekte /home/valeos/Bilder /home/valeos/Downloads

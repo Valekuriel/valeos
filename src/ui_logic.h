@@ -579,6 +579,54 @@ void ui_net_hint(const UiNetInfo *n, int lang, char *out, size_t out_size);
 /* Effective volume: 0 when muted, else volume clamped to 0..100. */
 int ui_volume_effective(int volume, int muted);
 
+/* ---------- network settings area (Settings > Netzwerk) ---------- */
+
+#define UI_NET_NET_MAX 16
+#define UI_NET_SSID_MAX 65
+typedef struct {
+    char ssid[UI_NET_SSID_MAX];
+    int signal;    /* 0..100 */
+    int secure;    /* 1 = password needed */
+    int saved;     /* 1 = stored in wpa_supplicant.conf */
+    int connected; /* 1 = currently connected */
+} UiWifiNet;
+
+typedef struct {
+    int wifi_present;
+    int wifi_enabled;
+    int wifi_connected;
+    char wifi_iface[16];
+    char wifi_ssid[UI_NET_SSID_MAX];
+    int wifi_signal;       /* 0..100, -1 when unknown */
+    char lan_iface[16];
+    int lan_up;
+    char lan_ip[64];
+    char lan_method[16];   /* "dhcp", "static" or "none" */
+    int fields;            /* number of recognised key=value lines */
+} UiNetStatus;
+
+/* Parse the text protocol of valeos-network.sh (status/scan): key=value lines,
+ * ERR<TAB>code lines, NET<TAB>ssid<TAB>signal<TAB>secure<TAB>saved<TAB>connected
+ * and SAVED<TAB>ssid lines. Unknown lines are ignored. */
+int ui_net_status_parse(const char *text, UiNetStatus *out);
+int ui_net_scan_parse(const char *text, UiWifiNet *out, int max);
+int ui_net_saved_parse(const char *text, char (*out)[UI_NET_SSID_MAX], int max);
+/* Code of the first ERR<TAB>code line into out (empty string when none). */
+void ui_net_reply_error(const char *text, char *out, size_t out_size);
+/* Clear message for a script error code (German for lang=0, English for 1). */
+void ui_net_error_text(const char *code, int lang, char *out, size_t out_size);
+/* LAN card line: "LAN (Kabel) · DHCP · IP 10.0.2.15", "LAN (Kabel) · Getrennt"
+ * or "Kein LAN-Adapter gefunden." (English variants for lang=1). */
+void ui_net_lan_line(const UiNetStatus *s, int lang, char *out, size_t out_size);
+/* Wi-Fi line: "Verbunden mit Heimnetz (78 %)", "WLAN getrennt",
+ * "WLAN ist ausgeschaltet." or "Kein WLAN-Modul gefunden." */
+void ui_net_wifi_line(const UiNetStatus *s, int lang, char *out, size_t out_size);
+/* Password check for a WLAN connection: 0 = ok, 1 = too short (8..63),
+ * 2 = too long, 3 = control characters. Empty is ok for an open network. */
+int ui_net_password_check(const char *password, int secure);
+/* Map a network script snapshot to the top-bar network info. */
+void ui_net_status_apply(const UiNetStatus *s, int net_on, UiNetInfo *info);
+
 /* Calendar month math, Monday = first column (0..6). */
 int ui_cal_days_in_month(int year, int month);
 int ui_cal_first_weekday(int year, int month);

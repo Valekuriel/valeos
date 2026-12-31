@@ -41,6 +41,23 @@ fuer bestehende Systeme:
 
 ## In Arbeit (naechste Beta, noch nicht veroeffentlicht)
 
+- **Netzwerkbereich in den Einstellungen:** achter Reiter `Netzwerk` mit
+  WLAN-Suche (`Scannen`), Verbinden mit Passwortdialog, Liste der gefundenen
+  Netze (Signal, gesichert/offen, gespeichert, verbunden), gespeicherten
+  Netzen mit `Vergessen`, `WLAN an`/`WLAN aus` und LAN-Karte mit
+  Verbindungsart (Kabel, DHCP/Statisch) und IP-Adresse. Alle Systembefehle
+  laufen ueber `scripts/valeos-network.sh` (`iw`, `wpa_supplicant`, `udhcpc`,
+  `ip`; Konfiguration unter `/etc/valeos/wpa_supplicant.conf` und
+  `/etc/valeos/network.conf`) in einem Hintergrundprozess; die Oberflaeche
+  pollt mit `waitpid(WNOHANG)` und bleibt bedienbar. Passwoerter gehen ueber
+  stdin an das Skript und stehen nicht in der Prozessliste. Fehler erscheinen
+  in klarer Sprache (kein WLAN-Modul, WLAN aus, Anmeldung fehlgeschlagen,
+  Passwortlaenge, DHCP fehlgeschlagen, fehlende Werkzeuge); ohne WLAN-Modul
+  bleibt der Bereich bedienbar. Die Statusleiste wird aus dem Snapshot ohne
+  blockierende Abfrage aktualisiert. Tests: `tests/test_ui_logic.c`
+  (Protokoll, Texte, Passwortpruefung), `tests/test_network_script.sh`
+  (Skript mit Fake-Werkzeugen) und `tests/test_mouse_host.sh` (Maus-Harness,
+  Modus 4 mit Fake-Skript inklusive Fehlerfall und fehlendem Modul).
 - **Schluesselrotation:** Der Updater prueft Paketsignaturen gegen alle
   oeffentlichen Schluessel `*.pub.pem` unter `/usr/lib/valeos/keys/`.
   Jedes Paket traegt die `key_id` (SHA-256-Fingerabdruck des signierenden

@@ -12,7 +12,7 @@ Der Store kommt als naechstes Stueck nach dem 20-Uhr-ISO. In 0.1.x ist er nur vo
 
 ## Was in 0.1.x vorbereitet ist
 
-1. **Kernel und Firmware:** Netzwerktreiber (`virtio_net`, `e1000`, `r8169`, `iwlwifi`) und `linux-firmware` sind im System. `valeos-network.sh` kann eine Schnittstelle per DHCP konfigurieren und WLAN mit `wpa_supplicant` verbinden.
+1. **Kernel und Firmware:** Netzwerktreiber (`virtio_net`, `e1000`, `r8169`, `iwlwifi`) und `linux-firmware` sind im System. `valeos-network.sh` (Bereich `Einstellungen > Netzwerk`) scannt WLAN mit `iw`, verbindet ueber `wpa_supplicant`, holt Adressen per `udhcpc` und verwaltet gespeicherte Netze unter `/etc/valeos/wpa_supplicant.conf`.
 2. **Werkzeuge:** `wpa_supplicant`, `iw`, `curl` und `ca-certificates` (TLS-Vertrauensspeicher) sind installiert. BusyBox liefert `udhcpc` fuer DHCP. `/etc/resolv.conf` kommt spaeter aus DHCP.
 3. **Platzhalter:** `/usr/share/valeos/store/README` und die Kachel `App-Store` auf der Startseite (deaktiviert, als naechstes Stueck markiert).
 4. **Oberflaeche:** Der Store wird ein eigener Bildschirm in `valeos-shell` mit derselben Palette. Kein zweiter Fenstermanager.
@@ -21,7 +21,7 @@ Der Store kommt als naechstes Stueck nach dem 20-Uhr-ISO. In 0.1.x ist er nur vo
 ## Naechste Schritte fuer den Store
 
 - Benutzerkonten und Rechte fuer `flatpak --user` einfuehren.
-- Netzwerkdienst mit DHCP/DNS, WLAN-Auswahl und Status in der Oberflaeche.
+- Netzwerkdienst mit DNS aus DHCP und dauerhaftem Hintergrund-Status (WLAN-Auswahl und LAN-Status sind im Bereich `Einstellungen > Netzwerk` vorhanden).
 - Flatpak und `flathub`-Remote ins Rootfs; Sandbox-Unterstuetzung (bubblewrap, Portale) pruefen.
 - Store-Bildschirm: Suche, Kategorien, Details, Installieren/Entfernen, Fortschritt, Fehler.
 - Metadaten-Cache mit SHA-256 und Abbildungs-Cache; keine Telemetrie.

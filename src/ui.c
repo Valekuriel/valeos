@@ -532,6 +532,8 @@ static void update_page(lv_obj_t *c);
 static void update_open(void);
 static void update_init(void);
 static void update_settings_link_cb(lv_event_t *e);
+static void tab_network(lv_obj_t *c);
+static void net_tab_changed(int tab);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
@@ -540,6 +542,7 @@ static void update_settings_link_cb(lv_event_t *e);
 #include "ui_shell.inc"
 #include "ui_notify.inc"
 #include "ui_topbar.inc"
+#include "ui_network.inc"
 #include "ui_update.inc"
 #include "ui_login.inc"
 #include "ui_runtime.inc"

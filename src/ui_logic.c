@@ -632,6 +632,272 @@ int ui_volume_effective(int volume, int muted) {
     return volume;
 }
 
+/* ---------- network settings area ---------- */
+static void net_copy(char *dst, size_t n, const char *src, size_t len) {
+    if (!dst || n == 0) return;
+    if (!src) { dst[0] = 0; return; }
+    if (len >= n) len = n - 1;
+    memcpy(dst, src, len);
+    dst[len] = 0;
+}
+
+static int net_bool(const char *v) {
+    return v && (v[0] == '1' || v[0] == 't' || v[0] == 'T' || v[0] == 'y' || v[0] == 'Y');
+}
+
+int ui_net_status_parse(const char *text, UiNetStatus *out) {
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    out->wifi_enabled = 1;
+    out->wifi_signal = -1;
+    snprintf(out->lan_method, sizeof(out->lan_method), "none");
+    if (!text) return 0;
+    const char *p = text;
+    int fields = 0;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len && p[len - 1] == '\r') len--;
+        char line[320];
+        if (len >= sizeof(line)) len = sizeof(line) - 1;
+        memcpy(line, p, len);
+        line[len] = 0;
+        char *eq = strchr(line, '=');
+        if (eq) {
+            *eq = 0;
+            const char *k = line, *v = eq + 1;
+            if (!strcmp(k, "wifi_present")) { out->wifi_present = net_bool(v); fields++; }
+            else if (!strcmp(k, "wifi_enabled")) { out->wifi_enabled = net_bool(v); fields++; }
+            else if (!strcmp(k, "wifi_connected")) { out->wifi_connected = net_bool(v); fields++; }
+            else if (!strcmp(k, "wifi_iface")) { net_copy(out->wifi_iface, sizeof(out->wifi_iface), v, strlen(v)); fields++; }
+            else if (!strcmp(k, "wifi_ssid")) { net_copy(out->wifi_ssid, sizeof(out->wifi_ssid), v, strlen(v)); fields++; }
+            else if (!strcmp(k, "wifi_signal")) {
+                char *end = NULL;
+                long sig = strtol(v, &end, 10);
+                if (end == v || (end && *end)) sig = -1;
+                if (sig < 0) sig = -1;
+                if (sig > 100) sig = 100;
+                out->wifi_signal = (int)sig;
+                fields++;
+            }
+            else if (!strcmp(k, "lan_iface")) { net_copy(out->lan_iface, sizeof(out->lan_iface), v, strlen(v)); fields++; }
+            else if (!strcmp(k, "lan_up")) { out->lan_up = net_bool(v); fields++; }
+            else if (!strcmp(k, "lan_ip")) { net_copy(out->lan_ip, sizeof(out->lan_ip), v, strlen(v)); fields++; }
+            else if (!strcmp(k, "lan_method")) {
+                net_copy(out->lan_method, sizeof(out->lan_method), v, strlen(v));
+                if (strcmp(out->lan_method, "dhcp") && strcmp(out->lan_method, "static"))
+                    snprintf(out->lan_method, sizeof(out->lan_method), "none");
+                fields++;
+            }
+        }
+        p = e ? e + 1 : p + strlen(p);
+    }
+    out->fields = fields;
+    return fields;
+}
+
+int ui_net_scan_parse(const char *text, UiWifiNet *out, int max) {
+    if (!text || !out || max <= 0) return 0;
+    memset(out, 0, sizeof(*out) * (size_t)max);
+    int n = 0;
+    const char *p = text;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len && p[len - 1] == '\r') len--;
+        char line[320];
+        if (len >= sizeof(line)) len = sizeof(line) - 1;
+        memcpy(line, p, len);
+        line[len] = 0;
+        p = e ? e + 1 : p + strlen(p);
+        if (strncmp(line, "NET\t", 4) != 0) continue;
+        char *f[6] = {0};
+        int nf = 0;
+        char *q = line;
+        while (nf < 6) {
+            f[nf++] = q;
+            char *tab = strchr(q, '\t');
+            if (!tab) break;
+            *tab = 0;
+            q = tab + 1;
+        }
+        if (nf < 6 || !f[1][0]) continue;
+        int sig = atoi(f[2]);
+        if (sig < 0) sig = 0;
+        if (sig > 100) sig = 100;
+        int secure = net_bool(f[3]), saved = net_bool(f[4]), conn = net_bool(f[5]);
+        int found = -1;
+        for (int i = 0; i < n; i++) {
+            if (!strcmp(out[i].ssid, f[1])) { found = i; break; }
+        }
+        if (found >= 0) {
+            if (sig > out[found].signal) out[found].signal = sig;
+            out[found].secure |= secure;
+            out[found].saved |= saved;
+            out[found].connected |= conn;
+            continue;
+        }
+        if (n >= max) continue;
+        net_copy(out[n].ssid, sizeof(out[n].ssid), f[1], strlen(f[1]));
+        out[n].signal = sig;
+        out[n].secure = secure;
+        out[n].saved = saved;
+        out[n].connected = conn;
+        n++;
+    }
+    return n;
+}
+
+int ui_net_saved_parse(const char *text, char (*out)[UI_NET_SSID_MAX], int max) {
+    if (!text || !out || max <= 0) return 0;
+    memset(out, 0, (size_t)UI_NET_SSID_MAX * (size_t)max);
+    int n = 0;
+    const char *p = text;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len && p[len - 1] == '\r') len--;
+        char line[320];
+        if (len >= sizeof(line)) len = sizeof(line) - 1;
+        memcpy(line, p, len);
+        line[len] = 0;
+        p = e ? e + 1 : p + strlen(p);
+        if (strncmp(line, "SAVED\t", 6) != 0) continue;
+        const char *ssid = line + 6;
+        if (!ssid[0]) continue;
+        int dup = 0;
+        for (int i = 0; i < n; i++) if (!strcmp(out[i], ssid)) { dup = 1; break; }
+        if (dup || n >= max) continue;
+        net_copy(out[n], UI_NET_SSID_MAX, ssid, strlen(ssid));
+        n++;
+    }
+    return n;
+}
+
+void ui_net_reply_error(const char *text, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    if (!text) return;
+    const char *p = text;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len && p[len - 1] == '\r') len--;
+        if (len > 4 && !strncmp(p, "ERR\t", 4)) {
+            const char *c = p + 4;
+            size_t cl = len - 4;
+            for (size_t i = 0; i < cl; i++) if (c[i] == '\t') { cl = i; break; }
+            net_copy(out, out_size, c, cl);
+            return;
+        }
+        p = e ? e + 1 : p + strlen(p);
+    }
+}
+
+void ui_net_error_text(const char *code, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    const char *c = code ? code : "";
+    if (!strcmp(c, "no_wifi"))
+        snprintf(out, out_size, "%s", lang ? "No Wi-Fi module found." : "Kein WLAN-Modul gefunden.");
+    else if (!strcmp(c, "wifi_off"))
+        snprintf(out, out_size, "%s", lang ? "Wi-Fi is switched off." : "WLAN ist ausgeschaltet.");
+    else if (!strcmp(c, "auth_failed"))
+        snprintf(out, out_size, "%s", lang ? "Connection failed. Check the password." : "Anmeldung fehlgeschlagen. Passwort prüfen.");
+    else if (!strcmp(c, "bad_password"))
+        snprintf(out, out_size, "%s", lang ? "Password: 8 to 63 characters." : "Passwort: 8 bis 63 Zeichen.");
+    else if (!strcmp(c, "bad_ssid"))
+        snprintf(out, out_size, "%s", lang ? "Invalid network name." : "Ungueltiger Netzwerkname.");
+    else if (!strcmp(c, "dhcp_failed"))
+        snprintf(out, out_size, "%s", lang ? "Connected, but no IP address via DHCP." : "Verbunden, aber keine IP-Adresse per DHCP erhalten.");
+    else if (!strcmp(c, "missing_tools"))
+        snprintf(out, out_size, "%s", lang ? "Wi-Fi tools are missing (iw, wpa_supplicant)." : "WLAN-Werkzeuge fehlen (iw, wpa_supplicant).");
+    else if (!strcmp(c, "wpa_failed"))
+        snprintf(out, out_size, "%s", lang ? "Wi-Fi service could not be started." : "WLAN-Dienst konnte nicht gestartet werden.");
+    else if (!strcmp(c, "scan_failed"))
+        snprintf(out, out_size, "%s", lang ? "Wi-Fi scan failed." : "WLAN-Suche fehlgeschlagen.");
+    else if (!strcmp(c, "forget_failed"))
+        snprintf(out, out_size, "%s", lang ? "Network could not be forgotten." : "Netzwerk konnte nicht vergessen werden.");
+    else if (!c[0])
+        snprintf(out, out_size, "%s", lang ? "Operation failed." : "Vorgang fehlgeschlagen.");
+    else
+        snprintf(out, out_size, "%s: %s", lang ? "Error" : "Fehler", c);
+}
+
+void ui_net_lan_line(const UiNetStatus *s, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    if (!s || !s->lan_iface[0]) {
+        snprintf(out, out_size, "%s", lang ? "No LAN adapter found." : "Kein LAN-Adapter gefunden.");
+        return;
+    }
+    if (!s->lan_up || !s->lan_ip[0]) {
+        snprintf(out, out_size, "%s", lang ? "LAN (cable) · disconnected" : "LAN (Kabel) · Getrennt");
+        return;
+    }
+    const char *method = !strcmp(s->lan_method, "dhcp") ? "DHCP"
+                       : (!strcmp(s->lan_method, "static") ? (lang ? "static" : "Statisch") : (lang ? "unknown" : "unbekannt"));
+    snprintf(out, out_size, lang ? "LAN (cable) · %s · IP %s" : "LAN (Kabel) · %s · IP %s", method, s->lan_ip);
+}
+
+void ui_net_wifi_line(const UiNetStatus *s, int lang, char *out, size_t out_size) {
+    if (!out || out_size == 0) return;
+    out[0] = 0;
+    if (!s || !s->wifi_present) {
+        snprintf(out, out_size, "%s", lang ? "No Wi-Fi module found." : "Kein WLAN-Modul gefunden.");
+        return;
+    }
+    if (!s->wifi_enabled) {
+        snprintf(out, out_size, "%s", lang ? "Wi-Fi is switched off." : "WLAN ist ausgeschaltet.");
+        return;
+    }
+    if (s->wifi_connected && s->wifi_ssid[0]) {
+        int sig = s->wifi_signal < 0 ? 0 : (s->wifi_signal > 100 ? 100 : s->wifi_signal);
+        snprintf(out, out_size, lang ? "Connected to %s (%d%%)" : "Verbunden mit %s (%d %%)", s->wifi_ssid, sig);
+        return;
+    }
+    snprintf(out, out_size, "%s", lang ? "Wi-Fi disconnected" : "WLAN getrennt");
+}
+
+int ui_net_password_check(const char *password, int secure) {
+    const char *p = password ? password : "";
+    size_t n = strlen(p);
+    if (!n) return secure ? 1 : 0;
+    if (n < 8) return 1;
+    if (n > 63) return 2;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)p[i];
+        if (c < 0x20 || c == 0x7f) return 3;
+    }
+    return 0;
+}
+
+void ui_net_status_apply(const UiNetStatus *s, int net_on, UiNetInfo *info) {
+    if (!info) return;
+    memset(info, 0, sizeof(*info));
+    info->kind = UI_NET_NONE;
+    info->enabled = net_on ? 1 : 0;
+    info->signal = -1;
+    if (!s) return;
+    if (s->wifi_present && s->wifi_enabled && s->wifi_connected) {
+        info->kind = UI_NET_WIFI;
+        info->up = 1;
+        info->signal = s->wifi_signal;
+        net_copy(info->iface, sizeof(info->iface), s->wifi_iface, strlen(s->wifi_iface));
+        net_copy(info->ssid, sizeof(info->ssid), s->wifi_ssid, strlen(s->wifi_ssid));
+    } else if (s->lan_up && s->lan_ip[0]) {
+        info->kind = UI_NET_LAN;
+        info->up = 1;
+        net_copy(info->iface, sizeof(info->iface), s->lan_iface, strlen(s->lan_iface));
+    } else if (s->wifi_present && s->wifi_iface[0]) {
+        info->kind = UI_NET_WIFI;
+        net_copy(info->iface, sizeof(info->iface), s->wifi_iface, strlen(s->wifi_iface));
+    } else if (s->lan_iface[0]) {
+        info->kind = UI_NET_LAN;
+        net_copy(info->iface, sizeof(info->iface), s->lan_iface, strlen(s->lan_iface));
+    }
+}
+
 static int cal_leap(int year) {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 }

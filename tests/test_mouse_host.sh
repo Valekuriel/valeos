@@ -37,8 +37,15 @@ timeout 30 ./out/host_ui_mouse 2
 rm -f /tmp/valeos-settings.conf
 timeout 60 ./out/host_ui_mouse 3
 rm -f /tmp/valeos-settings.conf
-timeout 60 ./out/host_ui_mouse 4
+# Mode 4 also drives Settings > Netzwerk against the fake network helper.
+rm -rf /tmp/pf/net
+mkdir -p /tmp/pf/net
+printf 'Heimnetz\nBuro\n' > /tmp/pf/net/saved
+printf '1\n' > /tmp/pf/net/wifi_enabled
+VALEOS_NET_SCRIPT="$ROOT/tests/fake_network.sh" VALEOS_FAKE_NET_DIR=/tmp/pf/net VALEOS_FAKE_NET_DELAY=0.3 \
+  timeout 60 ./out/host_ui_mouse 4
 rm -f /tmp/valeos-settings.conf
+rm -rf /tmp/pf/net
 timeout 90 ./out/host_ui_mouse 5
 # Mode 6: Updates against the local test feed (no internet access).
 rm -rf /tmp/pf/update

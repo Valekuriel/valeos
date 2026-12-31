@@ -41,7 +41,7 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Kein Verkleinern von Windows, kein manueller Partitionierer, keine mehreren Luecken, kein RAID/LVM/LUKS.
 - Die Wiederherstellung schreibt nur die Partitionstabelle zurueck, keine Dateien; ohne vorhandene Sicherung gibt es nichts wiederherzustellen.
 - Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
-- Store, Flatpak und Netzwerkdialog sind nicht gebaut; nur vorbereitet.
+- Store und Flatpak sind nicht gebaut; nur vorbereitet. Der Netzwerkbereich in den Einstellungen ist gebaut (siehe unten).
 
 ## Boot-Wechsel fuer Updates (0.1.0-beta.14)
 
@@ -121,3 +121,38 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   nennen den automatischen Rueckfall.
 - Workflow `.github/workflows/iso.yml`: baut ISO und Pakete, prueft im Lauf
   Existenz, SHA-256 und Manifeste und haengt alles an das Release.
+
+## Netzwerkbereich (0.1.0-beta.16 auf `main`)
+
+- Einstellungen haben den achten Reiter `Netzwerk` (`ST_NETWORK` in
+  `ui_theme.inc`, Aufbau in `src/ui_network.inc`). Er zeigt WLAN-Status,
+  `Scannen`, `WLAN an`/`WLAN aus`, die gefundenen Netze mit Signal und
+  Zustand, gespeicherte Netze mit `Vergessen` und eine LAN-Karte mit
+  Verbindungsart (Kabel, DHCP/Statisch) und IP-Adresse. Ein Klick auf ein
+  gesichertes Netz oeffnet den Passwortdialog; offene Netze verbinden direkt.
+- Systemaufrufe laufen nur ueber `scripts/valeos-network.sh` in einem
+  Hintergrundprozess (`fork`/`execl`, stdout/stderr in eine temporaere Datei
+  mit Modus 0600). Die Shell pollt `waitpid(pid, ..., WNOHANG)` auf einem
+  pausierten LVGL-Timer alle 60 ms, solange ein Auftrag laeuft; waehrend der
+  Leerlaufphase weckt der Timer nicht. Passwoerter gehen ueber eine Pipe auf
+  stdin an das Skript und stehen nicht in `argv`. Ein Auftrag laeuft zur Zeit
+  (Scan, Verbinden, Vergessen, WLAN an/aus).
+- `scripts/valeos-network.sh` nutzt `iw` fuer Scan und Link-Status,
+  `wpa_supplicant` fuer die Verbindung, `udhcpc` (BusyBox) fuer DHCP und `ip`
+  fuer Link und Adressen. WLAN-Konfiguration: `/etc/valeos/wpa_supplicant.conf`
+  (Modus 0600, Bloecke werden bei `connect` ersetzt und bei `forget` entfernt),
+  Schalterzustand: `/etc/valeos/network.conf`, PID-Datei:
+  `/run/valeos-wpa.<iface>.pid`. Das Skript kennt `status`, `scan`,
+  `connect <ssid>` (Passwort per stdin), `forget <ssid>`, `wifi on|off` und
+  gibt ein einfaches Textprotokoll aus (`key=value`, `NET<TAB>...`,
+  `SAVED<TAB>...`, `OK` oder `ERR<TAB>code`). Die Parser und Texte sind reine
+  Logik in `src/ui_logic.c` (`ui_net_*`).
+- Fehler werden auf klare Meldungen abgebildet: `no_wifi`, `wifi_off`,
+  `auth_failed`, `bad_password`, `bad_ssid`, `dhcp_failed`, `missing_tools`,
+  `wpa_failed`, `scan_failed`, `forget_failed`. Ohne WLAN-Modul erscheint
+  `Kein WLAN-Modul gefunden.`, der Bereich bleibt bedienbar; die LAN-Karte
+  funktioniert weiter.
+- Nach einem Auftrag wird der Status aus dem Skript-Snapshot in `UiNetInfo`
+  uebernommen und die Statusleiste per `topbar_update()` ohne blockierende
+  Abfrage aktualisiert; der Sekundentimer der Statusleiste liest weiterhin
+  nur schnelle `/sys`-, `/proc`- und ioctl-Werte.
