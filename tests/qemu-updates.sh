@@ -262,7 +262,7 @@ sleep 5
 if grep -qE 'package (checksum start|download start|install start|staged|active)' "$D/serial-b1-boot.log"; then
   die "package downloaded or installed without consent"
 fi
-open_updates; $ACT click 157 672; sleep 3
+open_updates; $ACT click 157 413; sleep 3
 wait_serial "$D/serial-b1-boot.log" "update found tag=v0.2.0-beta.1" 40
 if grep -qE 'package (checksum start|download start|install start|staged|active)' "$D/serial-b1-boot.log"; then
   die "package downloaded or installed without consent"
@@ -300,7 +300,7 @@ sleep 5
 if grep -qE 'package (checksum start|download start|install start|staged|active)' "$D/serial-b2-boot.log"; then
   die "beta.2 package downloaded or installed without consent"
 fi
-open_updates; $ACT click 157 672; sleep 3
+open_updates; $ACT click 157 413; sleep 3
 wait_serial "$D/serial-b2-boot.log" "update found tag=v0.2.0-beta.2" 40
 if grep -qE 'package (checksum start|download start|install start|staged|active)' "$D/serial-b2-boot.log"; then
   die "beta.2 package downloaded or installed without consent"
