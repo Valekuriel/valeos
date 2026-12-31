@@ -53,8 +53,9 @@ fuer bestehende Systeme:
   `tests/test_mouse_host.sh`.
 - **CI-QEMU-Tests ohne KVM:** QEMU laeuft in einem eigenen Matrix-Job
   (BIOS/UEFI, TCG, keine KVM-Abhaengigkeit) mit kurzen Timeouts; ISO und
-  Test-Pakete kommen als Artefakt aus dem Build-Job. Einzelheiten und
-  Grenzen stehen in `docs/TESTING.md`.
+  Test-Pakete kommen als Artefakt aus dem Build-Job. Ein voller Lauf mit
+  `qemu=true` ohne KVM war am 31.12.2026 erfolgreich (Run `52880378752`,
+  ca. 60 Minuten); Einzelheiten und Grenzen stehen in `docs/TESTING.md`.
 
 ## Fehlerbehebungen aus 0.1.0-beta.15
 
