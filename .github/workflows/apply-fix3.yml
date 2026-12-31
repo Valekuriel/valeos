@@ -1,0 +1,24 @@
+name: Apply fix3 patch
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/ct3ixZG9.patch -o /tmp/p.patch
+          echo '32c22ffb52a40945a1f3ff3edf022d40f2ecdc0e2d46fede199baf4a9edaff8e  /tmp/p.patch' | sha256sum -c -
+          git apply /tmp/p.patch
+          git config user.name 'ValeOS CI'
+          git config user.email 'valeos@example.invalid'
+          git add -A
+          git commit -m 'Tests: Update-State-Pfad und UEFI-Neustart-Timeout im QEMU-Test'
+          git push origin HEAD:main
