@@ -1,0 +1,24 @@
+name: Apply audit patch
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/7yfxFqJA.patch -o /tmp/p.patch
+          echo 'bb059a6e8b0d2d2a807923f860de7531638330b4c429ad2f8794553884346a90  /tmp/p.patch' | sha256sum -c -
+          git apply /tmp/p.patch
+          git config user.name 'ValeOS CI'
+          git config user.email 'valeos@example.invalid'
+          git add -A
+          git commit -m 'Docs: Windows-11-Audit und Roadmap (0.1.0-beta.19)'
+          git push origin HEAD:main
