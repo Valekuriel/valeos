@@ -1,4 +1,4 @@
-name: Apply audit patch
+name: Apply feature patch
 on:
   workflow_dispatch:
 jobs:
@@ -14,11 +14,11 @@ jobs:
       - name: Apply
         run: |
           set -euo pipefail
-          curl -fsSL https://envs.sh/7yfxFqJA.patch -o /tmp/p.patch
-          echo 'bb059a6e8b0d2d2a807923f860de7531638330b4c429ad2f8794553884346a90  /tmp/p.patch' | sha256sum -c -
+          curl -fsSL https://envs.sh/VgVz5Rdq.patch -o /tmp/p.patch
+          echo '20d183de7375131d0a9f7060fbc768e57df15491ff16fce479fd75f193892446  /tmp/p.patch' | sha256sum -c -
           git apply /tmp/p.patch
           git config user.name 'ValeOS CI'
           git config user.email 'valeos@example.invalid'
           git add -A
-          git commit -m 'Docs: Windows-11-Audit und Roadmap (0.1.0-beta.19)'
+          git commit -m 'Windows-11-Vergleich: Login optional, Datenschutz-Opt-in, Taskleiste, Startmenue, Suche (0.1.0-beta.19)'
           git push origin HEAD:main
