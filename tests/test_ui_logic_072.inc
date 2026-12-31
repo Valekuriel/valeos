@@ -14,13 +14,14 @@
     int total = 0;
     CHECK(ui_update_local_scan(dir, out, UI_UPDATE_LOCAL_MAX, &total, err, sizeof(err)) == 0);
     CHECK(total == 2);
-    CHECK(strstr(out[0], "valeos-1.0-qol.vpkg") != NULL);
-    CHECK(strstr(out[1], "valeos-1.0-system.vpkg") != NULL);
+    /* Directory order is filesystem dependent; both packages must be present. */
+    CHECK((strstr(out[0], "valeos-1.0-qol.vpkg") != NULL && strstr(out[1], "valeos-1.0-system.vpkg") != NULL) ||
+          (strstr(out[1], "valeos-1.0-qol.vpkg") != NULL && strstr(out[0], "valeos-1.0-system.vpkg") != NULL));
     /* max smaller than total still reports the full count and fills max rows. */
     char one[1][UI_UPDATE_LOCAL_PATH];
     total = 0;
     CHECK(ui_update_local_scan(dir, one, 1, &total, err, sizeof(err)) == 0 && total == 2);
-    CHECK(strstr(one[0], "valeos-1.0-qol.vpkg") != NULL);
+    CHECK(strstr(one[0], "valeos-1.0-qol.vpkg") != NULL || strstr(one[0], "valeos-1.0-system.vpkg") != NULL);
     /* Empty folder is valid and yields zero entries. */
     char empty[256];
     snprintf(empty, sizeof(empty), "%s/empty", dir);
