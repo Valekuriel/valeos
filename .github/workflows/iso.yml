@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       qemu:
-        description: "QEMU-Smoke- und Installationstests ausfuehren"
+        description: "QEMU-Tests (BIOS/UEFI, TCG) im eigenen Job ausfuehren"
         type: boolean
         default: true
   push:
@@ -53,21 +53,37 @@ jobs:
           V=$(tr -d '\n' < VERSION)
           test -s "out/valeos-$V-amd64.iso"
           test -s "out/valeos-$V-amd64.iso.sha256"
-          keytar=$(tar -tf out/rootfs.tar | grep 'usr/lib/valeos/keys/valeos-pkg-signing.pub.pem$' | head -1)
-          test -n "$keytar"
-          tar -xOf out/rootfs.tar "$keytar" | cmp -s - keys/valeos-pkg-signing.pub.pem
+          shopt -s nullglob
+          keyfiles=(keys/*.pub.pem)
+          test "${#keyfiles[@]}" -gt 0
+          for key in "${keyfiles[@]}"; do
+            base=$(basename "$key")
+            keytar=$(tar -tf out/rootfs.tar | grep "usr/lib/valeos/keys/$base$" | head -1)
+            test -n "$keytar"
+            tar -xOf out/rootfs.tar "$keytar" | cmp -s - "$key"
+          done
           for t in security performance qol driver system; do
             p="out/packages/valeos-$V-$t.vpkg"
             test -s "$p"
             test -s "$p.sha256"
             test -s "$p.sig"
             ( cd out/packages && sha256sum -c "valeos-$V-$t.vpkg.sha256" )
-            openssl pkeyutl -verify -pubin -inkey keys/valeos-pkg-signing.pub.pem -rawin -in "$p" -sigfile "$p.sig"
             man=$(tar --zstd -xOf "$p" manifest)
             list=$(tar --zstd -tf "$p")
+            pkg_key=$(grep '^key_id=' <<<"$man" | cut -d= -f2)
+            test "${#pkg_key}" = 64
+            sigok=0
+            for key in "${keyfiles[@]}"; do
+              kid=$(openssl pkey -pubin -in "$key" -outform DER | sha256sum | awk '{print $1}')
+              [ "$kid" = "$pkg_key" ] || continue
+              openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$p" -sigfile "$p.sig"
+              sigok=1
+            done
+            test "$sigok" = 1 || { echo "no public key matches key_id=$pkg_key for $p" >&2; exit 1; }
             grep -qx 'format=1' <<<"$man"
             grep -qx "type=$t" <<<"$man"
             grep -qx "version=$V" <<<"$man"
+            grep -qx "key_id=$pkg_key" <<<"$man"
             grep -qx 'migration=1' <<<"$man"
             grep -q '^size=[1-9][0-9]*$' <<<"$man"
             grep -q '^files=[1-9][0-9]*$' <<<"$man"
@@ -75,7 +91,11 @@ jobs:
               grep -qx 'restart=1' <<<"$man"
               grep -qx 'files/boot/vmlinuz-lts' <<<"$list"
               grep -qx 'files/boot/initramfs.img' <<<"$list"
-              grep -qx 'files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem' <<<"$list"
+              for key in "${keyfiles[@]}"; do
+                base=$(basename "$key")
+                grep -qx "files/usr/lib/valeos/keys/$base" <<<"$list"
+                tar --zstd -xOf "$p" "files/usr/lib/valeos/keys/$base" | cmp -s - "$key"
+              done
             else
               grep -qx 'restart=0' <<<"$man"
             fi
@@ -85,47 +105,32 @@ jobs:
             fi
             echo "verified $p"
           done
-      - name: Install QEMU test tools
+      - name: Build QEMU update test feed packages
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
+        env:
+          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
+          VALEOS_REQUIRE_PKG_SIG: "1"
         run: |
-          sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pil >/dev/null 2>&1
-          echo "tools installed"
-      - name: QEMU BIOS smoke test (headless)
+          python3 tests/prepare_qemu_update_packages.py out/update-feed "$(tr -d '\n' < VERSION)" 0.2.0-beta.1 0.2.0-beta.2
+      - name: Upload QEMU test artifacts
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        run: bash tests/qemu-smoke.sh bios
-      - name: QEMU UEFI smoke test (headless)
-        if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        run: bash tests/qemu-smoke.sh uefi
-      - name: QEMU BIOS install and reboot test (headless)
-        if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        run: bash tests/qemu-install.sh bios
-      - name: QEMU UEFI install and reboot test (headless)
-        if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        run: bash tests/qemu-install.sh uefi
-      - name: QEMU BIOS update test (headless, signed packages)
-        if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
-          VALEOS_REQUIRE_PKG_SIG: "1"
-        run: bash tests/qemu-updates.sh bios
-      - name: QEMU UEFI update test (headless, signed packages)
-        if: github.event_name != 'workflow_dispatch' || inputs.qemu
-        env:
-          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
-          VALEOS_REQUIRE_PKG_SIG: "1"
-        run: bash tests/qemu-updates.sh uefi
-      - name: Show test evidence in log
+        uses: actions/upload-artifact@v4
+        with:
+          name: valeos-qemu-iso
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            out/valeos-*-amd64.iso
+            out/update-feed/v0.2.0-beta.1/*.vpkg
+            out/update-feed/v0.2.0-beta.1/*.sig
+            out/update-feed/v0.2.0-beta.2/*.vpkg
+            out/update-feed/v0.2.0-beta.2/*.sig
+      - name: Show build evidence in log
         if: always()
         run: |
           echo "=== build.log tail ==="
           tail -30 out/build.log 2>/dev/null || true
-          for f in out/smoke-*/serial.log out/smoke-*/qemu.out out/smoke-*/capture.err out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out; do
-            if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
-          done
-          for f in out/smoke-*/*.png out/e2e-*/*.png; do
-            if [ -f "$f" ]; then echo "=== BASE64:$f ==="; base64 -w0 "$f"; echo; fi
-          done
       # A tag push (refs/tags/v*) or a manual dispatch with release=true
       # publishes the ISO as a (currently private) GitHub release. The release
       # creates the tag at the built commit when it does not exist yet.
@@ -142,3 +147,56 @@ jobs:
           gh release create "$TAG" "out/valeos-$V-amd64.iso" "out/valeos-$V-amd64.iso.sha256" \
             out/packages/*.vpkg out/packages/*.vpkg.sha256 out/packages/*.vpkg.sig docs/TESTING.md \
             --target "$GITHUB_SHA" --title "ValeOS $V" --notes-file docs/RELEASE_NOTES.md $PRE
+
+  # QEMU tests run in their own job with software emulation (TCG, no KVM on
+  # hosted runners). BIOS and UEFI run in parallel; each mode runs smoke,
+  # install and update tests with short per-step timeouts. The ISO and the
+  # signed update test packages come from the build job artifact.
+  qemu:
+    needs: build
+    if: github.event_name != 'workflow_dispatch' || inputs.qemu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [bios, uefi]
+    env:
+      QEMU_ACCEL: tcg,thread=multi
+      QEMU_SMP: 4
+      QEMU_MEM: 2048
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download QEMU test artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: valeos-qemu-iso
+          path: out
+      - name: Install QEMU test tools
+        run: |
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf e2fsprogs parted python3-pil >/dev/null 2>&1
+          echo "tools installed"
+      - name: QEMU smoke test (headless, TCG)
+        timeout-minutes: 10
+        run: bash tests/qemu-smoke.sh "${{ matrix.mode }}"
+      - name: QEMU install and reboot test (headless, TCG)
+        timeout-minutes: 35
+        run: bash tests/qemu-install.sh "${{ matrix.mode }}"
+      - name: QEMU update test (headless, TCG, signed packages)
+        timeout-minutes: 45
+        env:
+          VALEOS_PKG_SIGNING_KEY: ${{ secrets.VALEOS_PKG_SIGNING_KEY }}
+          VALEOS_REQUIRE_PKG_SIG: "1"
+        run: bash tests/qemu-updates.sh "${{ matrix.mode }}"
+      - name: Show QEMU evidence in log
+        if: always()
+        run: |
+          for f in out/smoke-*/serial.log out/smoke-*/qemu.out out/smoke-*/capture.err \
+                   out/e2e-*/live-serial.log out/e2e-*/installed-serial.log out/e2e-*/qemu-*.out \
+                   out/qemu-updates-*/serial-*.log out/qemu-updates-*/qemu-*.out; do
+            if [ -f "$f" ]; then echo "=== $f ==="; tail -80 "$f"; fi
+          done
+          for f in out/smoke-*/*.png out/e2e-*/*.png out/qemu-updates-*/*.png; do
+            if [ -f "$f" ]; then echo "=== BASE64:$f ==="; base64 -w0 "$f"; echo; fi
+          done
