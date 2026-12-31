@@ -1,3 +1,45 @@
+# ValeOS 0.1.0-beta.20
+
+Zwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
+fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.20-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.20-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.20-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.20-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.20-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.20-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
+
+## Neu in 0.1.0-beta.20 (die restlichen fuenf Win11-Punkte)
+
+- **Datei-Explorer (Punkt 12):** Bis zu vier Tabs pro Dateifenster mit
+  eigenem Pfad und Verlauf ("+ Tab", Wechseln, Schliessen), "Pfad kopieren",
+  Zurueck/Vorwaerts sowie eine Spalte fuer Rechte und Besitzer. Der Dialog
+  "Rechte" aendert `chmod` (oktal) und `chown` (Benutzer/Gruppe als Name oder
+  ID) und meldet Fehler klar im Dialog und als Benachrichtigung.
+- **Programm-Update-Rollback (Punkt 14):** Bei jedem App-Update sichert der
+  Store die vorherige Version. In "Installiert" erscheint
+  "Auf vorherige Version zurueck"; ein Klick stellt die alte Programmversion
+  wieder her. Nutzerdaten unter `/home` und zusaetzliche Dateien im
+  App-Ordner bleiben erhalten.
+- **Lokale Update-Quelle (Punkt 15):** Im Updates-Fenster lassen sich ein
+  Ordner oder ein USB-Stick mit `.vpkg`-Dateien scannen ("Ordner scannen",
+  "USB-Stick") und Pakete ohne Netzwerk installieren. Signatur, `key_id` und
+  Manifest werden geprueft; installiert wird nur auf ausdruecklichen Klick.
+- **Shell-Apps deinstallieren (Punkt 16):** Jede der elf mitgelieferten
+  Shell-Apps laesst sich im Startmenue unter "Anpassen" einzeln entfernen
+  und mit "Wiederherstellen" zurueckholen. Entfernte Apps verschwinden aus
+  Start, Suche und Zuletzt-Benutzt; Shell und Wiederherstellungsliste bleiben
+  immer bedienbar. Zustand in `/etc/valeos/start.conf` (`removed=`).
+- **Alt-Hardware-Referenz (Punkt 6):** `tests/qemu-measure.sh` misst in QEMU
+  mit 2 GB RAM und 20-GB-Platte Bootzeit, RAM im Leerlauf und die
+  Reaktionszeit der Taskleiste; die ehrlichen TCG-Referenzwerte und der klar
+  benannte offene Rest (echte Alt-Hardware) stehen in `docs/TESTING.md`.
+- **Doku:** `docs/WINDOWS11.md` fuehrt alle 16 Punkte als erfuellt; offen
+  bleibt nur die Messung auf echter Alt-Hardware.
+
 # ValeOS 0.1.0-beta.19
 
 Neunzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es

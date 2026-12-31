@@ -16,19 +16,23 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
 - [ ] Flatpak/Flathub als Store-Quelle.
 - [ ] Tests in VirtualBox headless, falls die CI-Umgebung `vboxdrv` nicht laden kann.
 
-## Windows-11-Vergleich (Runde beta.19)
+## Windows-11-Vergleich (Runde beta.20)
 
-- [x] Audit, Massnahmen und Roadmap in `docs/WINDOWS11.md` (alle 16 Punkte).
-- [x] Nachgezogen: Login ohne Passwort (Punkt 1), Datenschutz-Opt-in als
+- [x] Audit und Umsetzung in `docs/WINDOWS11.md` (alle 16 Punkte erfuellt).
+- [x] Runde beta.19: Login ohne Passwort (Punkt 1), Datenschutz-Opt-in als
   Standard (Punkte 2/5), Taskleisten-Symbole und Auto-Ausblenden (Punkt 7),
   Startmenue-Anpassung (Punkt 8), Dateisuche in Start (Punkt 9),
   Einstellungen-Suche (Punkt 10) und Erhaltungstest fuer Einstellungen bei
   Updates (Punkt 13).
-- [ ] Roadmap: Datei-Tabs und Rechte/Besitzer (12), Programm-Rollback (14),
-  lokale System-Update-Quelle in der Oberflaeche (15), sichere Deinstallation
-  der Shell-Apps (16), Messung auf echter Alt-Hardware (6).
+- [x] Runde beta.20: Datei-Tabs, Pfad kopieren und Rechte/Besitzer (12),
+  Programm-Update-Rollback mit erhaltenen Nutzerdaten (14), lokale
+  `.vpkg`-Quelle fuer Ordner und USB-Stick (15), Shell-Apps einzeln
+  entfernen und wiederherstellen (16), QEMU-Referenzmessung 2 GB/20 GB (6).
+- [ ] Offener Rest: Messung auf echter Alt-Hardware; im Projekt ist kein
+  solches Geraet vorhanden, die QEMU-TCG-Referenz ist in `docs/TESTING.md`
+  dokumentiert und klar als Ersatzmessung benannt.
 
 ## Versionen
 
 0.0.37 (Altstand) -> 0.0.38 (Geruest) -> 0.0.39 (Dienst) -> 0.1.0 (Oberflaeche, Build, ISO). Weitere Stuecke jeweils +1.
-Aktuell: 0.1.0-beta.19 (Windows-11-Vergleich; Audit und Roadmap in `docs/WINDOWS11.md`).
+Aktuell: 0.1.0-beta.20 (Windows-11-Vergleich abgeschlossen; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).
