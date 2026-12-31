@@ -11,11 +11,11 @@ jobs:
         with:
           ref: main
       - run: |
-          curl -fsSL -o /tmp/p.patch "https://envs.sh/elmTP367.patch"
-          echo "d98ef54b77bbaefbc61dca8c1f4b004535919bc60b373d6ff49d922fe47590a3  /tmp/p.patch" | sha256sum -c -
+          curl -fsSL -o /tmp/p.patch "https://envs.sh/f3LI1brf.patch"
+          echo "efe3cc0a2e69d7f8bc605c89cd076f7908d9e69bb3211f75e83ac8486c8e8411  /tmp/p.patch" | sha256sum -c -
           git apply --binary /tmp/p.patch
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git add -A
-          git commit -m "Messung: QEMU-Referenz 2 GB/20 GB mit Bootzeit, Leerlauf-RAM und Taskleisten-Reaktion (Punkt 6)"
+          git commit -m "Version 0.1.0-beta.20: Doku, Release-Notizen und Windows-11-Abschluss"
           git push origin HEAD:main
