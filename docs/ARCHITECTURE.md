@@ -122,7 +122,7 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Workflow `.github/workflows/iso.yml`: baut ISO und Pakete, prueft im Lauf
   Existenz, SHA-256 und Manifeste und haengt alles an das Release.
 
-## Netzwerkbereich (0.1.0-beta.16 auf `main`)
+## Netzwerkbereich (0.1.0-beta.17)
 
 - Einstellungen haben den achten Reiter `Netzwerk` (`ST_NETWORK` in
   `ui_theme.inc`, Aufbau in `src/ui_network.inc`). Er zeigt WLAN-Status,

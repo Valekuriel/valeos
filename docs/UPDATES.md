@@ -1,4 +1,4 @@
-# ValeOS Update-Pakete (0.1.0-beta.16)
+# ValeOS Update-Pakete (0.1.0-beta.17)
 
 Updates sind eigene Pakete (`.vpkg`), keine ISO. Die ISO
 bleibt nur fuer Neuinstallation. Es gibt keine Pflicht-Updates, keine

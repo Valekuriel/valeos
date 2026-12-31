@@ -1,23 +1,58 @@
-# ValeOS 0.1.0-beta.16
+# ValeOS 0.1.0-beta.17
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf
 dem Framebuffer (kein X11/Wayland), Partitionierung ueber libparted, Schutz
 fuer erkannte Windows-Partitionen, Loeschbestaetigung durch Tippen von
 `LOESCHEN`, Installation mit GRUB fuer UEFI und BIOS.
 
-Sechzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+Siebzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
 enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
 fuer bestehende Systeme:
 
-- `valeos-0.1.0-beta.16-amd64.iso` und `.sha256` (Neuinstallation)
-- `valeos-0.1.0-beta.16-security.vpkg`, `.sha256` und `.sig`
-- `valeos-0.1.0-beta.16-performance.vpkg`, `.sha256` und `.sig`
-- `valeos-0.1.0-beta.16-qol.vpkg`, `.sha256` und `.sig`
-- `valeos-0.1.0-beta.16-driver.vpkg`, `.sha256` und `.sig`
-- `valeos-0.1.0-beta.16-system.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.17-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.17-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.17-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.17-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.17-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.17-system.vpkg`, `.sha256` und `.sig`
 - `TESTING.md`
 
-## Neu in 0.1.0-beta.16
+## Neu in 0.1.0-beta.17
+
+- **Schluesselrotation:** Der Updater prueft Paketsignaturen gegen alle
+  oeffentlichen Schluessel `*.pub.pem` unter `/usr/lib/valeos/keys/`.
+  Jedes Paket traegt die `key_id` (SHA-256-Fingerabdruck des signierenden
+  Schluessels) im Manifest; die Installation prueft die Bindung zwischen
+  Signatur, Schluessel und `key_id`. ISO und Systempaket enthalten alle
+  Schluessel aus `keys/`; alte und neue Schluessel sind waehrend einer
+  Rotation parallel gueltig, nach dem Entfernen des alten Schluessels werden
+  alte Pakete abgelehnt. Tests: `tests/test_pkg_sig.sh`,
+  `tests/test_update_packages.sh`, `tests/test_ui_logic.c` und
+  `tests/test_mouse_host.sh`.
+- **Netzwerkbereich in den Einstellungen:** achter Reiter `Netzwerk` mit
+  WLAN-Suche (`Scannen`), Verbinden mit Passwortdialog, Liste der gefundenen
+  Netze (Signal, gesichert/offen, gespeichert, verbunden), gespeicherten
+  Netzen mit `Vergessen`, `WLAN an`/`WLAN aus` und LAN-Karte mit
+  Verbindungsart (Kabel, DHCP/Statisch) und IP-Adresse. Alle Systembefehle
+  laufen ueber `scripts/valeos-network.sh` (`iw`, `wpa_supplicant`, `udhcpc`,
+  `ip`; Konfiguration unter `/etc/valeos/wpa_supplicant.conf` und
+  `/etc/valeos/network.conf`) in einem Hintergrundprozess; die Oberflaeche
+  pollt mit `waitpid(WNOHANG)` und bleibt bedienbar. Passwoerter gehen ueber
+  stdin an das Skript und stehen nicht in der Prozessliste. Fehler erscheinen
+  in klarer Sprache (kein WLAN-Modul, WLAN aus, Anmeldung fehlgeschlagen,
+  Passwortlaenge, DHCP fehlgeschlagen, fehlende Werkzeuge); ohne WLAN-Modul
+  bleibt der Bereich bedienbar. Die Statusleiste wird aus dem Snapshot ohne
+  blockierende Abfrage aktualisiert. Tests: `tests/test_ui_logic.c`
+  (Protokoll, Texte, Passwortpruefung), `tests/test_network_script.sh`
+  (Skript mit Fake-Werkzeugen) und `tests/test_mouse_host.sh` (Maus-Harness,
+  Modus 4 mit Fake-Skript inklusive Fehlerfall und fehlendem Modul).
+- **CI-QEMU-Tests ohne KVM:** QEMU laeuft in einem eigenen Matrix-Job
+  (BIOS/UEFI, TCG, keine KVM-Abhaengigkeit) mit kurzen Timeouts; ISO und
+  Test-Pakete kommen als Artefakt aus dem Build-Job. Der Workflow prueft
+  zusaetzlich alle Paketsignaturen und `key_id`-Werte, die Paketpruefsummen,
+  die Manifeste und die oeffentlichen Schluessel im ISO und Systempaket.
+
+## Aus 0.1.0-beta.16
 
 - **Paket-Signatur:** Jedes `.vpkg`-Paket wird mit Ed25519 signiert
   (`<name>.vpkg.sig`, 64 Byte). Der Updater laedt Signatur und Paket, prueft
@@ -38,41 +73,6 @@ fuer bestehende Systeme:
   Workflow prueft alle `.sig`-Dateien gegen den oeffentlichen Schluessel,
   prueft den Schluessel im ISO und fuehrt die QEMU-Update-Tests fuer BIOS und
   UEFI aus.
-
-## In Arbeit (naechste Beta, noch nicht veroeffentlicht)
-
-- **Netzwerkbereich in den Einstellungen:** achter Reiter `Netzwerk` mit
-  WLAN-Suche (`Scannen`), Verbinden mit Passwortdialog, Liste der gefundenen
-  Netze (Signal, gesichert/offen, gespeichert, verbunden), gespeicherten
-  Netzen mit `Vergessen`, `WLAN an`/`WLAN aus` und LAN-Karte mit
-  Verbindungsart (Kabel, DHCP/Statisch) und IP-Adresse. Alle Systembefehle
-  laufen ueber `scripts/valeos-network.sh` (`iw`, `wpa_supplicant`, `udhcpc`,
-  `ip`; Konfiguration unter `/etc/valeos/wpa_supplicant.conf` und
-  `/etc/valeos/network.conf`) in einem Hintergrundprozess; die Oberflaeche
-  pollt mit `waitpid(WNOHANG)` und bleibt bedienbar. Passwoerter gehen ueber
-  stdin an das Skript und stehen nicht in der Prozessliste. Fehler erscheinen
-  in klarer Sprache (kein WLAN-Modul, WLAN aus, Anmeldung fehlgeschlagen,
-  Passwortlaenge, DHCP fehlgeschlagen, fehlende Werkzeuge); ohne WLAN-Modul
-  bleibt der Bereich bedienbar. Die Statusleiste wird aus dem Snapshot ohne
-  blockierende Abfrage aktualisiert. Tests: `tests/test_ui_logic.c`
-  (Protokoll, Texte, Passwortpruefung), `tests/test_network_script.sh`
-  (Skript mit Fake-Werkzeugen) und `tests/test_mouse_host.sh` (Maus-Harness,
-  Modus 4 mit Fake-Skript inklusive Fehlerfall und fehlendem Modul).
-- **Schluesselrotation:** Der Updater prueft Paketsignaturen gegen alle
-  oeffentlichen Schluessel `*.pub.pem` unter `/usr/lib/valeos/keys/`.
-  Jedes Paket traegt die `key_id` (SHA-256-Fingerabdruck des signierenden
-  Schluessels) im Manifest; die Installation prueft die Bindung zwischen
-  Signatur, Schluessel und `key_id`. ISO und Systempaket enthalten alle
-  Schluessel aus `keys/`; alte und neue Schluessel sind waehrend einer
-  Rotation parallel gueltig, nach dem Entfernen des alten Schluessels werden
-  alte Pakete abgelehnt. Tests: `tests/test_pkg_sig.sh`,
-  `tests/test_update_packages.sh`, `tests/test_ui_logic.c` und
-  `tests/test_mouse_host.sh`.
-- **CI-QEMU-Tests ohne KVM:** QEMU laeuft in einem eigenen Matrix-Job
-  (BIOS/UEFI, TCG, keine KVM-Abhaengigkeit) mit kurzen Timeouts; ISO und
-  Test-Pakete kommen als Artefakt aus dem Build-Job. Ein voller Lauf mit
-  `qemu=true` ohne KVM war am 31.12.2026 erfolgreich (Run `52880378752`,
-  ca. 60 Minuten); Einzelheiten und Grenzen stehen in `docs/TESTING.md`.
 
 ## Fehlerbehebungen aus 0.1.0-beta.15
 
