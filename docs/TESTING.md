@@ -164,9 +164,9 @@ Minuten). Die Skripte koennen die virtuellen CPUs und den RAM ueber
 der schnelle Lauf moeglich.
 
 TCG ist deutlich langsamer als KVM. Ein voller Lauf mit `qemu=true` war am
-31.12.2026 erfolgreich (Run `52880378752`): Build-Job ca. 4 Minuten, danach
-je Modus ca. 53 Minuten (Smoke ca. 1 Minute, Install ca. 32 Minuten, Update
-ca. 20 Minuten). Wenn ein Test auf einem Runner die Step-Grenze
+31.12.2026 erfolgreich (Run `52893321811`): Build-Job ca. 3 Minuten, danach
+je Modus ca. 51-52 Minuten (Smoke ca. 1 Minute, Install ca. 33 Minuten,
+Update ca. 15-16 Minuten). Wenn ein Test auf einem Runner die Step-Grenze
 ueberschreitet, ist die Ursache die Softwareemulation (kein `/dev/kvm` auf
 dem hosted Runner); dann hilft nur ein laengeres Timeout, ein Runner mit KVM
 oder die Aufteilung in weitere Jobs. Die frueheren Parallelsteps im
