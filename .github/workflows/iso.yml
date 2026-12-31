@@ -129,9 +129,9 @@ jobs:
             grep -q '^files/usr/share/valeos/apps/' <(tar --zstd -tf "$p")
             echo "verified store $p"
           done
-          grep -q '^APP\tbasis\t1.0.0\t' out/store/store.idx
-          grep -q '^APP\tnotizen\t1.0.0\t.*\tbasis>=1.0.0$' out/store/store.idx
-          grep -q '^APP\trechner\t1.2.0\t' out/store/store.idx
+          grep -q '^APP[[:space:]]basis[[:space:]]1.0.0[[:space:]]' out/store/store.idx
+          grep -q '^APP[[:space:]]notizen[[:space:]]1.0.0[[:space:]].*[[:space:]]basis>=1.0.0$' out/store/store.idx
+          grep -q '^APP[[:space:]]rechner[[:space:]]1.2.0[[:space:]]' out/store/store.idx
       - name: Build QEMU update test feed packages
         if: github.event_name != 'workflow_dispatch' || inputs.qemu
         env:
