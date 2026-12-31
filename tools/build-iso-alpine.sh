@@ -17,7 +17,7 @@ for d in /lib/modules/*; do
   kv=$(basename "$d")
   depmod -a "$kv" && echo "depmod ok: $kv ($(ls "$d"/modules.dep* 2>/dev/null | wc -l) index files)"
 done
-mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /etc/modprobe.d /usr/share/valeos/store /var/lib/valeos/backups /usr/share/valeos/boot
+mkdir -p /usr/lib/valeos /usr/sbin /usr/bin /etc/valeos /etc/modprobe.d /usr/share/valeos/store /var/lib/valeos/backups /var/lib/valeos/store /usr/share/valeos/boot
 cp /build/assets/valeosd /usr/sbin/valeosd
 cp /build/assets/valeosctl /usr/bin/valeosctl
 cp /build/assets/valeos-shell /usr/bin/valeos-shell
@@ -46,9 +46,16 @@ echo "$VERSION" > /etc/valeos/version
 printf 'valeos' | /build/assets/valeos-passwd hash 5a1f6c2b9d4e7a30 > /etc/valeos/login.conf
 chmod 0600 /etc/valeos/login.conf
 cat > /usr/share/valeos/store/README <<'EOF'
-ValeOS App Store is planned as the next piece after the 0.1.x ISO.
-Backend: Flathub API v2 (https://flathub.org/api/v2), Flatpak + flathub remote.
-This release ships network drivers, DHCP client, TLS trust store and this placeholder.
+Local ValeOS store (0.1.0-beta.18).
+store.idx lists the test programs; *.vapp packages are signed like update
+packages (manifest, icon.ppm, files/usr/share/valeos/apps/<id>/...).
+The store area is in Settings > Store. A different source can be set in
+/etc/valeos/store.conf (source=<directory or URL>); remote sources need the
+privacy switch "App-Store". Flatpak/Flathub is not part of this round.
+EOF
+cat > /etc/valeos/store.conf <<'EOF'
+# ValeOS store source: local directory, file://, http:// or https://
+source=/usr/share/valeos/store
 EOF
 # The network helper (scripts/valeos-network.sh) is copied above with all
 # valeos-*.sh scripts and made executable with them.
@@ -106,6 +113,23 @@ KERNEL=$(find /boot -maxdepth 2 -type f -name 'vmlinuz*' | head -1)
 cp "$KERNEL" "$OUT/vmlinuz-lts"
 echo "kernel: $KERNEL ($(du -h "$KERNEL" | cut -f1))"
 ls -d /lib/modules/* | head -5
+# The local store ships signed test packages in /usr/share/valeos/store, so
+# build them before the root filesystem is packed. The same key is reused for
+# the update packages further down (the container gets it from the CI secret).
+if [ -n "${VALEOS_PKG_SIGNING_KEY:-}" ] && [ ! -r "$VALEOS_PKG_SIGNING_KEY" ]; then
+  printf '%s\n' "$VALEOS_PKG_SIGNING_KEY" > /tmp/valeos-pkg-signing.key
+  chmod 0600 /tmp/valeos-pkg-signing.key
+  VALEOS_PKG_SIGNING_KEY=/tmp/valeos-pkg-signing.key
+  export VALEOS_PKG_SIGNING_KEY
+fi
+if [ -n "${VALEOS_PKG_SIGNING_KEY:-}" ]; then
+  echo "== building local store packages =="
+  bash /build/tools/build-store-packages.sh /usr/share/valeos/store "$VALEOS_PKG_SIGNING_KEY" "$VERSION"
+  rm -rf "$OUT/store" && cp -a /usr/share/valeos/store "$OUT/store"
+else
+  echo "VALEOS_PKG_SIGNING_KEY missing: local store packages not built" >&2
+  exit 1
+fi
 echo "== creating rootfs.tar =="
 tar -C / -cpf "$OUT/rootfs.tar" --exclude='./build' --exclude='./proc' --exclude='./sys' --exclude='./dev' --exclude='./run' --exclude='./tmp' --exclude='./mnt' --exclude='./media' --exclude='./iso' --exclude='./boot' --exclude='./var/cache/apk' --exclude='./root' --exclude='./out' --exclude='./assets' --exclude='./src' --exclude='./scripts' --exclude='./tests' --exclude='./tools' --exclude='./docs' --exclude='./.github' --exclude='./.git' .
 echo "rootfs.tar: $(du -h "$OUT/rootfs.tar" | cut -f1)"
@@ -131,12 +155,6 @@ chmod 0755 /tmp/initrd/init /tmp/initrd/bin/busybox /tmp/initrd/bin/valeos-boot
 ( cd /tmp/initrd && find . -print0 | cpio --null -o -H newc 2>/dev/null | gzip -1 > "$OUT/initramfs.img" )
 echo "initramfs.img: $(du -h "$OUT/initramfs.img" | cut -f1), modules: $(du -sh /lib/modules | cut -f1)"
 echo "== creating update packages =="
-if [ -n "${VALEOS_PKG_SIGNING_KEY:-}" ] && [ ! -r "$VALEOS_PKG_SIGNING_KEY" ]; then
-  printf '%s\n' "$VALEOS_PKG_SIGNING_KEY" > /tmp/valeos-pkg-signing.key
-  chmod 0600 /tmp/valeos-pkg-signing.key
-  VALEOS_PKG_SIGNING_KEY=/tmp/valeos-pkg-signing.key
-  export VALEOS_PKG_SIGNING_KEY
-fi
 bash /build/tools/build-update-packages.sh "$OUT/packages" / "$OUT" "$VERSION"
 rm -f /tmp/valeos-pkg-signing.key
 ls -lh "$OUT"/packages/*.vpkg "$OUT"/packages/*.vpkg.sha256 "$OUT"/packages/*.vpkg.sig

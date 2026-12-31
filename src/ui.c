@@ -31,6 +31,7 @@
 #include "ui_update.h"
 #include "ui_boot.h"
 #include "ui_pkg.h"
+#include "ui_store.h"
 
 #ifndef VALEOS_VERSION
 #define VALEOS_VERSION "dev"
@@ -188,7 +189,7 @@ static const StartItem start_items[] = {
     { "Einstellungen", "Hintergrund, Uhrzeit, Animation", "einstellungen hintergrund uhrzeit akzent", APP_SETTINGS, -1 },
     { "Netzwerk", "Status der Netzwerkanschlüsse", "netzwerk netz lan internet verbindung status", APP_NET, -1 },
     { "Dateien", "Ordner, Dateien und Papierkorb", "dateien files ordner explorer durchsuchen papierkorb laufwerk", APP_FILES, -1 },
-    { "App-Store", "Flathub · folgt als nächstes Stück", "store flathub apps app-store", APP_STORE, -1 },
+    { "App-Store", "Lokaler Store in den Einstellungen", "store app-store apps programme programme flathub", APP_STORE, -1 },
     { "Notizen", "Texte schreiben und merken", "notizen notes notiz text schreiben zettel merken speichern tagebuch", APP_NOTES, -1 },
     { "Hilfe", "Tastatur, Maus und Shortcuts", "hilfe shortcuts tastatur maus", APP_HELP, -1 },
     { "Updates", "GitHub-Release pruefen und installieren", "updates update aktualisieren version neu release github", APP_UPDATE, -1 },
@@ -235,6 +236,8 @@ static int notif_is_open = 0;
 /* Settings editor state: shared by the window code (ui_desktop.inc) and the
  * settings pages (ui_theme.inc). `saved_settings` is what is on disk. */
 static UiSettings saved_settings;
+/* Settings pages (ui_theme.inc); ST_STORE is the store area (0.1.0-beta.18). */
+enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_QUICK, ST_NETWORK, ST_STORE, ST_COUNT };
 static int settings_tab = 0;
 static int settings_dirty = 0;
 static int reset_armed = 0;
@@ -534,6 +537,8 @@ static void update_init(void);
 static void update_settings_link_cb(lv_event_t *e);
 static void tab_network(lv_obj_t *c);
 static void net_tab_changed(int tab);
+static void tab_store(lv_obj_t *c);
+static void open_app(int app);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"
@@ -544,5 +549,6 @@ static void net_tab_changed(int tab);
 #include "ui_topbar.inc"
 #include "ui_network.inc"
 #include "ui_update.inc"
+#include "ui_store.inc"
 #include "ui_login.inc"
 #include "ui_runtime.inc"

@@ -395,7 +395,7 @@ static void show_privacy_page(lv_obj_t *c) {
         "Fragt hoechstens einmal pro Tag GitHub nach neuen Releases (api.github.com/repos/Valekuriel/valeos/releases). Ohne Haken bleibt Check now von Hand.",
         "Absturzberichte und Telemetrie. Noch nicht eingebaut; dieser Schalter sperrt sie fuer die Zukunft.",
         "Netzwerk- und Zeitdienste. Der lokale Netzschalter oben bleibt davon unberuehrt.",
-        "App-Store (Flathub). Der Store ist noch ein Platzhalter und sendet nichts."
+        "App-Store (Online-Quellen). Der lokale Store braucht kein Netz; Online-Quellen sind nur mit diesem Schalter erlaubt."
     };
     int vals[4] = { settings.update_check, settings.telemetry, settings.net_services, settings.store_online };
     int y = 120;
@@ -834,12 +834,21 @@ static void render_system(lv_obj_t *c) {
     make_label(c, buf, 24, 78, CW - 48, CH - 110, C_TEXT, &valeos_font_16);
 }
 
+static void store_settings_open_cb(lv_event_t *e) {
+    (void)e;
+    settings_tab = ST_STORE;
+    net_tab_changed(ST_STORE);
+    open_app(APP_SETTINGS);
+}
+
 static void render_store(lv_obj_t *c) {
     make_label(c, "App-Store", 24, 22, CW - 48, 0, C_TEXT, &valeos_font_28);
-    make_label(c, "Flathub · folgt als nächstes Stück", 24, 82, CW - 48, 0, C_TEXT, &valeos_font_20);
-    make_label(c, "Der Store ist vorbereitet: Netzwerk-Treiber, DHCP und TLS sind an Bord.\n"
-                  "Die Flathub-Anbindung kommt nach diesem Oberflächen-Schritt.",
-               24, 126, CW - 48, 80, C_MUTED, &valeos_font_16);
+    make_label(c, "Lokaler Store in den Einstellungen", 24, 82, CW - 48, 0, C_TEXT, &valeos_font_20);
+    make_label(c, "Eigene ValeOS-Programme (.vapp) mit Manifest, Icon, Version, Abhaengigkeiten\n"
+                  "und derselben Signaturpruefung wie bei Updates. Der Store-Bereich sitzt in\n"
+                  "den Einstellungen unter Store; Flatpak folgt spaeter.",
+               24, 126, CW - 48, 100, C_MUTED, &valeos_font_16);
+    make_btn(c, "Store in Einstellungen öffnen", 24, 246, 340, 44, 1, store_settings_open_cb, NULL);
 }
 
 

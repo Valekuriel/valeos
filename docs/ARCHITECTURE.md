@@ -41,7 +41,7 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
 - Kein Verkleinern von Windows, kein manueller Partitionierer, keine mehreren Luecken, kein RAID/LVM/LUKS.
 - Die Wiederherstellung schreibt nur die Partitionstabelle zurueck, keine Dateien; ohne vorhandene Sicherung gibt es nichts wiederherzustellen.
 - Windows-Start mit echtem Windows ist nicht automatisiert getestet, nur Erkennung und Eintrag.
-- Store und Flatpak sind nicht gebaut; nur vorbereitet. Der Netzwerkbereich in den Einstellungen ist gebaut (siehe unten).
+- Store-Grundlage fuer ValeOS-Programme (`.vapp`, lokale Quelle, Signaturpruefung, `Einstellungen > Store`) ist gebaut (0.1.0-beta.18, siehe unten). Flatpak/Flathub, Starten der Programme und entfernte Quellen stehen noch aus.
 
 ## Boot-Wechsel fuer Updates (0.1.0-beta.14)
 
@@ -156,3 +156,34 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   uebernommen und die Statusleiste per `topbar_update()` ohne blockierende
   Abfrage aktualisiert; der Sekundentimer der Statusleiste liest weiterhin
   nur schnelle `/sys`-, `/proc`- und ioctl-Werte.
+
+## Store (0.1.0-beta.18)
+
+- Die Logik liegt in `src/ui_store.c` (`src/ui_store.h`): Manifest- und
+  Index-Parser (`store.idx` mit `format=1` und Tab-getrennten `APP`-Zeilen),
+  Abhaengigkeitspruefung (`id` oder `id>=version`), Zustand
+  (`installed.conf`, Icons unter `icons/<id>.ppm`), Installation und
+  Entfernen. Die Plattform ist ein eigenes `tar.zst`-Format `.vapp` mit
+  `manifest`, `icon.ppm` (PPM P6, 8 bis 64 Pixel) und
+  `files/usr/share/valeos/apps/<id>/...`.
+- Paketpruefung wie beim Updater: SHA-256 aus dem Index, Ed25519-Signatur
+  `<paket>.sig` gegen alle Schluessel `*.pub.pem` unter
+  `/usr/lib/valeos/keys/`, Bindung an `key_id` im Manifest, Manifest- und
+  Pfadpruefung vor dem Entpacken. Installierte Programme liegen unter
+  `<sysroot>/usr/share/valeos/apps/<id>/`, Zustand unter
+  `<store_dir>` (Standard `/var/lib/valeos/store`).
+- Quelle: `VALEOS_STORE_SOURCE`, sonst `source=` aus `VALEOS_STORE_CONFIG`
+  bzw. `/etc/valeos/store.conf`, sonst `/usr/share/valeos/store`; lokale
+  Pfade werden als `file://` gelesen, `http(s)` nur mit dem
+  Datenschutz-Schalter `App-Store`.
+- Oberflaeche: neunter Reiter `Store` in den Einstellungen (`ST_STORE`,
+  `src/ui_store.inc`, Tab-Leiste in `ui_theme.inc`); die Kachel
+  `App-Store` der Startseite oeffnet diesen Reiter. Downloads laufen als
+  Hintergrundprozess (`curl` fuer Index, Paket und Signatur) mit
+  LVGL-Timer und `waitpid(WNOHANG)`; Abhaengigkeiten werden vor dem
+  Download geprueft, `Entfernen` lehnt ab, wenn ein anderes Programm das
+  Paket braucht. Ein abgelehnter Klick aendert keine Datei.
+- Das ISO baut mit `tools/build-store-packages.sh` drei signierte Testpakete
+  (`basis` 1.0.0, `notizen` 1.0.0 mit `depends=basis>=1.0.0`, `rechner`
+  1.2.0) nach `/usr/share/valeos/store` und legt `/etc/valeos/store.conf`
+  an. Plattform und Grenzen stehen in `docs/STORE.md`.

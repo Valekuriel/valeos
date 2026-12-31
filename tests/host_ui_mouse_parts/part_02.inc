@@ -253,8 +253,9 @@ static void run4(void) {
         check(settings_tab == 0, "Settings starts on Look tab");
         dump_ppm("out/probe_s1_look.ppm");
     } else if (probe_step == 1) {
-        static const char *const tabs[8] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk" };
-        for (int i = 0; i < 8; i++) {
+        static const char *const tabs[9] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk", "Store" };
+        for (int i = 0; i < 9; i++) {
+            if (i == 8) break; /* Store tab is driven by mode 10. */
             sclick(tabs[i], 0);
             check(settings_tab == i, tabs[i]);
         }

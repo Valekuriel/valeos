@@ -37,7 +37,7 @@ def build_binaries(version, bdir, srcver):
                  os.path.join(ROOT, "src/ui.c"), os.path.join(ROOT, "src/ui_logic.c"),
                  os.path.join(ROOT, "src/ui_logic_files.c"), os.path.join(ROOT, "src/ui_update.c"),
                  os.path.join(ROOT, "src/ui_boot.c"), os.path.join(ROOT, "src/ui_pkg.c"),
-                 os.path.join(ROOT, "src/ui_pkg_sig.c"),
+                 os.path.join(ROOT, "src/ui_pkg_sig.c"), os.path.join(ROOT, "src/ui_store.c"),
                  *font_srcs, lib, "-lm", "-static", "-o", os.path.join(bdir, "valeos-shell")]
     subprocess.run(shell_cmd, check=True)
     subprocess.run(["gcc", "-O2", "-Wall", "-Wextra", "-Werror", verdef,

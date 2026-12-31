@@ -5,7 +5,8 @@
 # the start menu, the taskbar, the Updates window and the installer privacy
 # page. Modes: 1 notes, 2 geometry, 3 Files, 4 Settings, 5 start/context
 # menus/taskbar/dialogs, 6 Updates with a local HTTP feed (no internet),
-# 7 boot slot switch/fallback, 9 update packages with the local package feed.
+# 7 boot slot switch/fallback, 9 update packages with the local package feed,
+# 10 local store in Settings (configurable source, signed test packages).
 # Needs build/lvgl, build/liblvgl.a and build/fonts from a previous userland
 # build, like tests/bench_host.sh.
 set -euo pipefail
@@ -14,7 +15,7 @@ cd "$ROOT"
 VERSION=$(tr -d '\n' < VERSION)
 gcc -O2 -Wall -Wextra -Werror -U_FORTIFY_SOURCE -DLV_CONF_INCLUDE_SIMPLE \
   -DVALEOS_BENCH -DVALEOS_VERSION="\"$VERSION\"" \
-  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c \
+  -Ibuild/lvgl -Isrc tests/host_ui_mouse.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c src/ui_store.c \
   build/fonts/valeos_font_*.c build/liblvgl.a -lm \
   -Wl,--wrap=open -Wl,--wrap=ioctl -Wl,--wrap=mmap -Wl,--wrap=munmap \
   -Wl,--wrap=usleep -Wl,--wrap=poll \
@@ -136,5 +137,19 @@ kill "$SRV" "$DAEMON" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 trap - EXIT
 grep -q "RELOAD" /tmp/pf/pkg/daemon.log || { echo "FAIL: daemon did not receive RELOAD"; exit 1; }
+
+# Mode 10: local store in Settings with a configurable local source.
+rm -rf /tmp/pf/store
+mkdir -p /tmp/pf/store/root /tmp/pf/store/feed /tmp/pf/store/state
+bash tools/build-store-packages.sh /tmp/pf/store/feed /tmp/pf/keys/test-sign.key 0.1.0-beta.14 \
+  >/tmp/pf/store/build.log
+printf 'source=/tmp/pf/store/feed\n' > /tmp/pf/store/config
+unset VALEOS_STORE_SOURCE
+rm -f /tmp/valeos-settings.conf
+VALEOS_STORE_CONFIG=/tmp/pf/store/config \
+VALEOS_STORE_DIR=/tmp/pf/store/state \
+VALEOS_STORE_SYSROOT=/tmp/pf/store/root \
+VALEOS_STORE_PUBKEY=/tmp/pf/keys/test-sign.pub \
+  timeout 120 ./out/host_ui_mouse 10
 unset VALEOS_PKG_SIGNING_KEY VALEOS_PKG_PUBKEY
 rm -f /tmp/valeos-settings.conf

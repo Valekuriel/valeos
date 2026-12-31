@@ -1,28 +1,102 @@
-# App-Store und Flathub (Vorbereitung, nicht gebaut)
+# ValeOS Store (0.1.0-beta.18)
 
-Der Store kommt als naechstes Stueck nach dem 20-Uhr-ISO. In 0.1.x ist er nur vorbereitet.
+Die App-Store-Grundlage ist gebaut: ein eigenes Format (`.vapp`), ein
+eigenes Verzeichnis, eine konfigurierbare Quelle und ein schlanker Bereich
+`Einstellungen > Store`. Flatpak/Flathub ist nicht Voraussetzung und in
+dieser Runde nicht gebaut.
 
-## Offizielle Quelle
+## Verzeichnisse und Quelle
 
-- Flathub API v2: `https://flathub.org/api/v2`
-- Offene API-Beschreibung: `https://flathub.org/api/v2/openapi.json`, Doku: `https://flathub.org/api/v2/docs`
-- Wichtige Endpunkte: `GET /appstream` (App-IDs), `GET /appstream/{app_id}` (AppStream-Metadaten, lokalisiert), `POST /search` (Suche), `GET /summary/{app_id}` (Groessen), `GET /collection/{name}` (Sammlungen, z. B. popular).
-- Kein API-Schluessel fuer lesende Metadaten. Hoehe der erlaubten Anfragen ist nicht veroeffentlicht; Antworten werden lokal zwischengespeichert.
-- Installation erfolgt ueber Flatpak und den Remote `flathub` (`https://dl.flathub.org/repo/flathub.flatpakrepo`), nicht durch direkte Downloads einzelner Dateien. Der Store zeigt Metadaten und startet `flatpak install --user flathub <app-id>`; Updates laufen ueber `flatpak update --user`.
+- Quelle: Umgebungsvariable `VALEOS_STORE_SOURCE`, sonst Konfigurationsdatei
+  `VALEOS_STORE_CONFIG` bzw. `/etc/valeos/store.conf` mit einer Zeile
+  `source=<Verzeichnis oder URL>`, sonst `/usr/share/valeos/store`.
+  Ein lokales Verzeichnis wird als `file://<Pfad>` gelesen; `http://` und
+  `https://` sind nur erlaubt, wenn der Datenschutz-Schalter `App-Store` in
+  `Einstellungen > Standard` eingeschaltet ist.
+- Index: `<quelle>/store.idx` mit `format=1` und je Programm einer
+  Tab-getrennten Zeile
+  `APP\tid\tversion\tname\tdescription\tdatei\tsha256\tgroesse\tdepends`.
+  Die letzte Spalte darf leer sein (keine Abhaengigkeiten), die Zeile endet
+  dann mit einem Tab.
+- Installierte Programme: `<sysroot>/usr/share/valeos/apps/<id>/...`
+  (Standard-Sysroot `/`, testbar ueber `VALEOS_STORE_SYSROOT`).
+- Zustand: `<store_dir>/installed.conf` (Zeilen
+  `id\tversion\tname\ticon\tentry\tdepends\tdescription`) und
+  `<store_dir>/icons/<id>.ppm`; Standard `<store_dir>` ist
+  `/var/lib/valeos/store` (testbar ueber `VALEOS_STORE_DIR`).
+- Oeffentliche Schluessel: `/usr/lib/valeos/keys/*.pub.pem` wie beim Updater
+  (testbar ueber `VALEOS_STORE_PUBKEY` oder `VALEOS_PKG_PUBKEY`).
 
-## Was in 0.1.x vorbereitet ist
+## Paketformat `.vapp`
 
-1. **Kernel und Firmware:** Netzwerktreiber (`virtio_net`, `e1000`, `r8169`, `iwlwifi`) und `linux-firmware` sind im System. `valeos-network.sh` (Bereich `Einstellungen > Netzwerk`) scannt WLAN mit `iw`, verbindet ueber `wpa_supplicant`, holt Adressen per `udhcpc` und verwaltet gespeicherte Netze unter `/etc/valeos/wpa_supplicant.conf`.
-2. **Werkzeuge:** `wpa_supplicant`, `iw`, `curl` und `ca-certificates` (TLS-Vertrauensspeicher) sind installiert. BusyBox liefert `udhcpc` fuer DHCP. `/etc/resolv.conf` kommt spaeter aus DHCP.
-3. **Platzhalter:** `/usr/share/valeos/store/README` und die Kachel `App-Store` auf der Startseite (deaktiviert, als naechstes Stueck markiert).
-4. **Oberflaeche:** Der Store wird ein eigener Bildschirm in `valeos-shell` mit derselben Palette. Kein zweiter Fenstermanager.
-5. **Rechte:** `valeosd` bleibt aussen vor. Der Store laeuft spaeter als Benutzer und spricht nur mit Flatpak und dem lokalen Netzwerkdienst.
+`.vapp` ist ein deterministisches `tar.zst`-Archiv:
 
-## Naechste Schritte fuer den Store
+```
+manifest                              Schluessel=Wert, ASCII
+icon.ppm                              Icon, PPM P6, 8 bis 64 Pixel
+files/usr/share/valeos/apps/<id>/...  Programmdateien (nur dieser Pfad erlaubt)
+```
 
-- Benutzerkonten und Rechte fuer `flatpak --user` einfuehren.
-- Netzwerkdienst mit DNS aus DHCP und dauerhaftem Hintergrund-Status (WLAN-Auswahl und LAN-Status sind im Bereich `Einstellungen > Netzwerk` vorhanden).
-- Flatpak und `flathub`-Remote ins Rootfs; Sandbox-Unterstuetzung (bubblewrap, Portale) pruefen.
-- Store-Bildschirm: Suche, Kategorien, Details, Installieren/Entfernen, Fortschritt, Fehler.
-- Metadaten-Cache mit SHA-256 und Abbildungs-Cache; keine Telemetrie.
-- Erst danach Test mit echten Flathub-Apps und Netzwerk.
+Manifest (`format=1`):
+
+| Feld | Bedeutung |
+| --- | --- |
+| `format=1` | Formatversion |
+| `id` | Programm-Kennung (Kleinbuchstaben, Ziffern, `-` und `_`) |
+| `name`, `description` | Anzeigename und Beschreibung |
+| `version` | Semver, z. B. `1.0.0` |
+| `icon` | relativer Name der Icon-Datei im Archiv (z. B. `icon.ppm`) |
+| `entry` | Startdatei relativ zum System, z. B. `usr/share/valeos/apps/basis/run.sh` |
+| `depends` | Komma-Liste `id` oder `id>=version` (z. B. `basis>=1.0.0`) |
+| `requires` | Mindestversion von ValeOS (Semver) |
+| `key_id` | SHA-256-Fingerabdruck des signierenden Schluessels (64 Hexzeichen) |
+| `size`, `files` | Summe der Nutzdateigroessen und Anzahl der Dateien unter `files/` |
+
+## Pruefung und Installation
+
+Beim Installieren wird dasselbe Verfahren wie beim Updater benutzt:
+Index-SHA-256 des Pakets, Ed25519-Signatur `<paket>.sig` gegen alle
+oeffentlichen Schluessel, Bindung der Signatur an `key_id` im Manifest,
+Manifest-Pruefung (Format, Kennung, Version, Icon, Pfad, Groessen), danach
+erst das Entpacken. Jede Datei muss unter `usr/share/valeos/apps/<id>/`
+liegen; Symlinks und Ausbruchspfade werden abgelehnt. Vor dem Download prueft
+die Oberflaeche die Abhaengigkeiten gegen die installierten Programme
+(`Programm wird benoetigt von: ...` beim Entfernen, `Abhaengigkeit fehlt:
+...` beim Installieren); ein abgelehnter Klick aendert keine Datei.
+
+Die Installation laeuft als Hintergrundprozess (`curl` fuer Index, Paket und
+Signatur) mit LVGL-Timer und `waitpid(WNOHANG)`; die Oberflaeche bleibt
+bedienbar. Meldungen und Protokollzeilen (`valeos: store index ...`,
+`valeos: store install ...`, `valeos: store remove ...`) stehen auf der
+Konsole.
+
+## Oberflaeche
+
+`Einstellungen > Store` ist der neunte Reiter (`ST_STORE`). Er zeigt die
+Quelle, `Aktualisieren`, die verfuegbaren Programme mit Icon, Name, Version,
+Beschreibung, Abhaengigkeit und `Installieren` sowie die installierten
+Programme mit `Entfernen`. Bereits installierte Programme in gleicher Version
+erscheinen als `installiert`; die Kachel `App-Store` auf der Startseite
+springt in diesen Bereich.
+
+## Testpakete
+
+`tools/build-store-packages.sh <ziel> <signierschluessel> [version]` baut
+drei signierte Testprogramme und den Index:
+
+- `basis` 1.0.0 (keine Abhaengigkeiten, `Basis-Demo`)
+- `notizen` 1.0.0 (`Notizen Plus`, `depends=basis>=1.0.0`)
+- `rechner` 1.2.0 (`Rechner`)
+
+Das ISO baut sie mit dem Release-Schluessel nach `/usr/share/valeos/store`
+und legt `/etc/valeos/store.conf` mit `source=/usr/share/valeos/store` an.
+
+## Offen
+
+- Starten der installierten Programme aus dem Store (die Dateien und der
+  Eintrag `entry` werden bereits installiert und gespeichert).
+- Entfernte Quellen, Suche/Kategorien, Groessen- und Fortschrittsanzeige,
+  Update von Programmen, Signaturrotation fuer den Store.
+- Flatpak/Flathub als spaetere zweite Quelle; Sandbox und Portale.
+- Der Bereich laeuft in der Shell als Benutzer; Pakete werden noch nicht
+  nach `/home` oder in Benutzerprofile entpackt.

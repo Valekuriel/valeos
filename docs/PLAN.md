@@ -11,7 +11,9 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
 - [x] Netzwerk-/TLS-Bausteine und Store-Platzhalter fuer Flathub.
 - [ ] Buildroot statt Alpine-Paketbasis (offene Abweichung, siehe ARCHITECTURE.md).
 - [x] Oberflaeche fuer Wiederherstellung der Partitionstabelle (0.1.0-beta.14).
-- [ ] Store, Flatpak, Netzwerkdialog.
+- [x] Store-Grundlage fuer ValeOS-Programme (0.1.0-beta.18, `docs/STORE.md`).
+- [x] Netzwerkdialog (0.1.0-beta.17, `Einstellungen > Netzwerk`).
+- [ ] Flatpak/Flathub als Store-Quelle.
 - [ ] Tests in VirtualBox headless, falls die CI-Umgebung `vboxdrv` nicht laden kann.
 
 ## Versionen

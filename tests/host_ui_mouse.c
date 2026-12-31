@@ -4,3 +4,4 @@
 #include "host_ui_mouse_parts/part_03.inc"
 #include "host_ui_mouse_parts/part_04.inc"
 #include "host_ui_mouse_parts/part_05.inc"
+#include "host_ui_mouse_parts/part_06.inc"

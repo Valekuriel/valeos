@@ -1,3 +1,50 @@
+# ValeOS 0.1.0-beta.18
+
+Achtzehnter Stand der Beta-Reihe. Dies ist ein Entwicklungsstand ohne neues
+Release-Asset und ohne Tag; letztes Release ist 0.1.0-beta.17.
+
+## Neu in 0.1.0-beta.18
+
+- **Store-Grundlage:** Eigenes Paketformat `.vapp` (deterministisches
+  `tar.zst` mit Manifest `format=1`, Icon `icon.ppm` und Dateien unter
+  `files/usr/share/valeos/apps/<id>/...`) und eigener Index `store.idx`.
+  Manifestfelder: Kennung, Name, Version, Beschreibung, Icon, Einstieg,
+  Abhaengigkeiten (`id` oder `id>=version`), Mindestversion des Systems,
+  `key_id`, Groesse und Dateianzahl. Paketpruefung wie bei Updates:
+  SHA-256 aus dem Index, Ed25519-Signatur gegen alle oeffentlichen
+  Schluessel unter `/usr/lib/valeos/keys/`, Bindung an `key_id` und
+  Manifest-/Pfadpruefung vor dem Entpacken; nur Pfade unter
+  `usr/share/valeos/apps/<id>/` sind erlaubt. Installierte Programme liegen
+  unter `/usr/share/valeos/apps/<id>/`, Zustand und Icons unter
+  `/var/lib/valeos/store/`. Abhaengigkeiten werden vor dem Download und
+  beim Entfernen geprueft und in klarer Sprache gemeldet
+  (`Abhaengigkeit fehlt: ...`, `Programm wird benoetigt von: ...`).
+- **Konfigurierbare Quelle:** `VALEOS_STORE_SOURCE`, sonst `source=` aus
+  `/etc/valeos/store.conf` (bzw. `VALEOS_STORE_CONFIG`), sonst
+  `/usr/share/valeos/store`; lokale Verzeichnisse und `file://`, `http(s)`
+  nur mit dem Datenschutz-Schalter `App-Store`.
+- **Store in den Einstellungen:** neunter Reiter `Store` mit Quelle,
+  `Aktualisieren`, verfuegbaren Programmen (Icon, Name, Version,
+  Beschreibung, Abhaengigkeit, `Installieren`) und installierten Programmen
+  (`Entfernen`). Downloads laufen im Hintergrund (`curl`, LVGL-Timer,
+  `waitpid(WNOHANG)`), die Oberflaeche bleibt bedienbar. Die Kachel
+  `App-Store` auf der Startseite springt in den Bereich.
+- **Lokaler Test-Store im ISO:** `tools/build-store-packages.sh` baut drei
+  signierte Testprogramme (`basis` 1.0.0, `notizen` 1.0.0 mit
+  `depends=basis>=1.0.0`, `rechner` 1.2.0) mit dem Release-Schluessel nach
+  `/usr/share/valeos/store`; `/etc/valeos/store.conf` zeigt dorthin. Kein
+  Flatpak-Zwang, Flatpak/Flathub ist nicht Teil dieser Runde.
+- **Tests:** `tests/test_store.sh` mit `tests/test_store.c` (Bau,
+  Signatur, `key_id`, Pfadschutz, Installation, Abhaengigkeiten, Entfernen,
+  Fehlerfaelle), neue Store-Pruefungen in `tests/test_ui_logic.c`, Modus 10
+  im Maus-Harness (`tests/host_ui_mouse_parts/part_06.inc`) und ein
+  Store-Check im QEMU-Live-Lauf; der Workflow prueft zusaetzlich Index,
+  Pruefsummen, Signaturen, `key_id` und Manifeste der Store-Pakete.
+- **Doku:** `docs/STORE.md` neu geschrieben, `docs/ARCHITECTURE.md`,
+  `docs/UPDATES.md`, `docs/TESTING.md` und `README.md` nachgezogen.
+- **Offen:** Starten installierter Programme aus dem Store, entfernte
+  Quellen, Suche/Kategorien, Programm-Updates, Flatpak/Flathub.
+
 # ValeOS 0.1.0-beta.17
 
 Schlankes Alpine-Linux (3.22, Kernel LTS) mit eigener LVGL-Oberflaeche auf

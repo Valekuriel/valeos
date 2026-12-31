@@ -616,7 +616,7 @@ python3 tests/qemu_actions.py capture "$D/y03-desktop.png"
 # Settings text fields: only one focus border, and the menu key still opens
 # the context menu after clicking the user name field.
 python3 tests/qemu_actions.py dblclick 66 273; sleep 2
-python3 tests/qemu_actions.py click 706 172; sleep 1
+python3 tests/qemu_actions.py click 634 172; sleep 1
 python3 tests/qemu_actions.py click 228 247; sleep 1
 python3 tests/qemu_actions.py capture "$D/y04-settings-account-field.png"
 CTX_BEFORE=$(grep -c 'valeos: win ctx key win=3' "$D/live-serial.log")
@@ -906,7 +906,7 @@ python3 tests/qemu_actions.py capture "$D/z47-search-settings.png"
 python3 tests/qemu_actions.py key ret; sleep 2
 python3 tests/qemu_actions.py capture "$D/z48-settings-open.png"
 grep -qF 'valeos: recent app=3 top=3' "$D/live-serial.log" || { echo "RECENT SETTINGS NOT LOGGED"; exit 1; }
-python3 tests/qemu_actions.py click 154 172; sleep 1
+python3 tests/qemu_actions.py click 146 172; sleep 1
 # Light theme preview (Hell at 325,240), then large taskbar (Gross at 759,430).
 python3 tests/qemu_actions.py click 325 240; sleep 1
 python3 tests/qemu_actions.py capture "$D/z49-settings-light.png"
@@ -927,7 +927,7 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type einst; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 2
-python3 tests/qemu_actions.py click 430 172; sleep 1
+python3 tests/qemu_actions.py click 390 172; sleep 1
 python3 tests/qemu_actions.py click 280 444; sleep 1
 python3 tests/qemu_actions.py capture "$D/z53-notify-off.png"
 python3 tests/qemu_actions.py click 914 594; sleep 1
@@ -949,7 +949,7 @@ python3 tests/qemu_actions.py click 48 776; sleep 2
 python3 tests/qemu_actions.py click 200 110; sleep 1
 python3 tests/qemu_actions.py type einst; sleep 1
 python3 tests/qemu_actions.py key ret; sleep 2
-python3 tests/qemu_actions.py click 844 172; sleep 1
+python3 tests/qemu_actions.py click 756 172; sleep 1
 python3 tests/qemu_actions.py click 258 353; sleep 1
 python3 tests/qemu_actions.py capture "$D/z55-reset-armed.png"
 python3 tests/qemu_actions.py click 258 353; sleep 1

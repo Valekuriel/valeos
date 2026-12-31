@@ -1,4 +1,4 @@
-# ValeOS Update-Pakete (0.1.0-beta.17)
+# ValeOS Update-Pakete (0.1.0-beta.18)
 
 Updates sind eigene Pakete (`.vpkg`), keine ISO. Die ISO
 bleibt nur fuer Neuinstallation. Es gibt keine Pflicht-Updates, keine
@@ -210,5 +210,9 @@ security + qol + system zusammen installiert, nur `system` meldet
   (parallel gueltige `*.pub.pem`, `key_id` im Manifest, alter Schluessel
   entfernen); die praktische Rotation mit einem neuen GitHub-Secret und einem
   Release steht noch aus.
-- App-Store (Flathub), Netzwerkdialog und Buildroot-Umstieg stehen noch aus
-  (siehe `docs/PLAN.md`).
+- Die Store-Grundlage fuer ValeOS-Programme ist gebaut (0.1.0-beta.18:
+  eigenes `.vapp`-Format, lokale Quelle, gleiche Signaturpruefung wie bei
+  Updates, `Einstellungen > Store`, siehe `docs/STORE.md`). Flatpak/Flathub,
+  entfernte Quellen und das Starten installierter Programme stehen noch aus.
+- Der Netzwerkdialog ist gebaut (0.1.0-beta.17); der Buildroot-Umstieg steht
+  noch aus (siehe `docs/PLAN.md`).

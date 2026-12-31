@@ -1,14 +1,15 @@
-# ValeOS testen (0.1.0-beta.17)
+# ValeOS testen (0.1.0-beta.18)
 
 Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
-Neu in 0.1.0-beta.17: Schluesselrotation mit mehreren oeffentlichen Schluesseln
-und der Netzwerkbereich in den Einstellungen; die Tests dazu stehen unten.
+Neu in 0.1.0-beta.18: Store-Grundlage mit eigenem `.vapp`-Format, lokaler
+konfigurierbarer Quelle, Signaturpruefung und dem Bereich
+`Einstellungen > Store`; die Tests dazu stehen unten.
 Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.17 starten".
+- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.18 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos`; das installierte System nutzt das
   im Installer gewaehlte Passwort. Passwort tippen, Enter. Esc und Klick auf
@@ -23,7 +24,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 - OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
 - Grafikkarte: `-device bochs-display` (UEFI) bzw. `-device VGA` (BIOS).
   Beide nutzen den linearen Framebuffer mit 1280x800, 32 bpp.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.17 starten" waehlen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.18 starten" waehlen.
 - Der UEFI-Lauf prueft denselben Ablauf wie BIOS inklusive Screenshots,
   Anmeldung, Installation und Start des installierten Systems.
 
@@ -37,7 +38,7 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 4. Das installierte System zeigt den Anmeldebildschirm. Das Installer-Passwort
    entsperrt den Desktop; Tastatur und Maus arbeiten sofort.
 
-## Updates (0.1.0-beta.17)
+## Updates (0.1.0-beta.18)
 
 - Das Fenster `Updates` oeffnen. Die automatische Pruefung laeuft hoechstens
   einmal pro Tag und nur mit gesetztem Haken. Ohne Zustimmung wird nichts
@@ -103,15 +104,58 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Die Statusleiste oben wird ohne blockierende Abfrage aus dem Hintergrund-
   Snapshot aktualisiert.
 
+## Store (Einstellungen > Store)
+
+- Der neunte Reiter `Store` listet die verfuegbaren Programme aus
+  `<quelle>/store.idx` mit Icon, Name, Version, Beschreibung und
+  Abhaengigkeit sowie die installierten Programme. `Aktualisieren` liest den
+  Index neu; die Quelle steht in `/etc/valeos/store.conf` (`source=...`) oder
+  ueber `VALEOS_STORE_SOURCE`/`VALEOS_STORE_CONFIG`.
+- `Installieren` prueft zuerst die Abhaengigkeiten (z. B. braucht `notizen`
+  `basis>=1.0.0` und wird ohne `basis` mit `Abhaengigkeit fehlt:`
+  abgelehnt), laedt dann Paket, Pruefsumme und Signatur im Hintergrund und
+  prueft SHA-256, Ed25519-Signatur, `key_id` und Manifest vor dem Entpacken.
+  Die Dateien landen unter `/usr/share/valeos/apps/<id>/`, der Zustand unter
+  `/var/lib/valeos/store/installed.conf`, das Icon unter
+  `/var/lib/valeos/store/icons/<id>.ppm`.
+- `Entfernen` lehnt ab, solange ein anderes installiertes Programm das Paket
+  braucht (`Programm wird benoetigt von: ...`).
+- Das ISO enthaelt drei signierte Testpakete unter `/usr/share/valeos/store`
+  (`basis` 1.0.0, `notizen` 1.0.0, `rechner` 1.2.0).
+
 ## Automatische Tests
 
 - **UI-Logik (Host, `-Werror`):**
-  `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c -o out/test_ui_logic && ./out/test_ui_logic`
+  `gcc -O2 -Wall -Wextra -Werror -Isrc tests/test_ui_logic.c src/ui_logic.c src/ui_logic_files.c src/ui_update.c src/ui_boot.c src/ui_pkg.c src/ui_pkg_sig.c src/ui_store.c -o out/test_ui_logic && ./out/test_ui_logic`
   Prueft unter anderem Semver, Feed-Auswertung, Manifest, Pruefsumme,
   Pfadschutz, Pending/Active, Boot-Slot, Commit, Rueckfall, Signaturpruefung
   und die Passwort-Policy (Parser, Minimum, alte 4-Zeichen-Logins) sowie das
   Netzwerkprotokoll (`ui_net_*`: Status/Scan, gespeicherte Netze, Fehlertexte,
-  LAN/WLAN-Zeilen, Passwortpruefung, Statusabbildung).
+  LAN/WLAN-Zeilen, Passwortpruefung, Statusabbildung) und die Store-Logik
+  (`ui_store_*`: Manifest, Index, Kennungen, Abhaengigkeiten, installierte
+  Liste).
+- **Store-Pakete und -Logik:** `bash tests/test_store.sh` baut mit einem
+  temporaeren Schluessel die drei Testpakete (`tools/build-store-packages.sh`),
+  prueft Index, Manifest, Icon, Pfadschutz, Signatur und `key_id`, installiert
+  und entfernt Programme, prueft Abhaengigkeiten (Installieren und Entfernen),
+  falsche Pruefsumme, falsche Signatur/`key_id`, unerlaubte Pfade und
+  unpassende Version und spielt den Ablauf mit dem C-Test
+  `tests/test_store.c` durch.
+- **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
+  Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
+  Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
+  `Jetzt neu starten` und des Commits; nach Live-Paketen prueft er auch den
+  `RELOAD`-Aufruf an den Daemon, das Neuladen von `password_min_length` in der
+  Shell und die Ablehnung eines Pakets mit ungueltiger Signatur. Modus 4
+  prueft zusaetzlich den Netzwerkbereich mit `tests/fake_network.sh`:
+  Tabwechsel, Scan-Liste, LAN-Karte mit IP/DHCP, falsches und richtiges
+  Passwort, Hintergrundjob, Verbinden, Vergessen, WLAN aus/an und fehlendes
+  WLAN-Modul. Modus 10 prueft den Store in den Einstellungen mit einer
+  konfigurierten lokalen Quelle (`VALEOS_STORE_CONFIG`): neun Reiter,
+  Index mit drei Programmen, abgelehnte Abhaengigkeit, Installation von
+  `basis` und `notizen` samt Icon und Zustandsdatei, blockiertes Entfernen
+  von `basis`, Entfernen beider Programme, Fehler bei kaputter Quelle und
+  Neuladen nach Reparatur.
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
   Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
   Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,
@@ -125,16 +169,6 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   `wpa_supplicant`, `udhcpc`, `wpa_cli`) und temporaemem sysfs-Baum: Status
   mit LAN-IP, kein WLAN-Modul, Scan mit leerer SSID, Passwortpruefung,
   Verbinden, Speichern, zweites Netz, Vergessen, WLAN aus/an.
-- **Maus-Harness:** `bash tests/test_mouse_host.sh` schickt echte
-  Zeigerereignisse durch LVGL und prueft Fenster, Dateien, Einstellungen,
-  Updates und den Boot-Testordner, einschliesslich der Bestaetigung von
-  `Jetzt neu starten` und des Commits; nach Live-Paketen prueft er auch den
-  `RELOAD`-Aufruf an den Daemon, das Neuladen von `password_min_length` in der
-  Shell und die Ablehnung eines Pakets mit ungueltiger Signatur. Modus 4
-  prueft zusaetzlich den Netzwerkbereich mit `tests/fake_network.sh`:
-  Tabwechsel, Scan-Liste, LAN-Karte mit IP/DHCP, falsches und richtiges
-  Passwort, Hintergrundjob, Verbinden, Vergessen, WLAN aus/an und fehlendes
-  WLAN-Modul.
 - **Paketbau:** `bash tests/test_update_packages.sh` baut alle fuenf `.vpkg`
   mit `.sha256` und `.sig`, prueft Manifest samt `key_id`, Typen,
   Neustartregeln, Pfadschutz, gueltige und manipulierte Signaturen sowie alle

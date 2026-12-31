@@ -311,7 +311,6 @@ static void palette_apply(int light, int mode) {
  * the file, "Zurueck" (or closing the window) restores `saved_settings`.
  * The last page ("Ton & Leiste", 0.1.0-beta.14) has no preview step: every
  * click applies at once and is written to settings.conf at once. */
-enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_QUICK, ST_NETWORK, ST_COUNT };
 static lv_obj_t *set_user_ta, *set_pw_old, *set_pw_new, *set_pw_rep, *set_pw_msg;
 
 static void settings_note(const char *de, const char *en) {
@@ -924,8 +923,8 @@ static void tab_default(lv_obj_t *c) {
 static void settings_page(lv_obj_t *c) {
     set_user_ta = set_pw_old = set_pw_new = set_pw_rep = set_pw_msg = NULL;
     if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
-    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk" };
-    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar", "Network" };
+    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk", "Store" };
+    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar", "Network", "Store" };
     make_label(c, L("Einstellungen", "Settings"), 24, 8, 220, 0, C_TEXT, &valeos_font_24);
     make_btn(c, L("Updates", "Updates"), CW - 176, 6, 152, 32, 0, update_settings_link_cb, NULL);
     /* 142 px tabs with a 148 px step end at 1054 px: they fit the default
@@ -955,6 +954,7 @@ static void settings_page(lv_obj_t *c) {
         case ST_ACCOUNT: tab_account(c); break;
         case ST_QUICK: tab_quick(c); break;
         case ST_NETWORK: tab_network(c); break;
+        case ST_STORE: tab_store(c); break;
         default: tab_default(c); break;
     }
     int fy = CH - 140;

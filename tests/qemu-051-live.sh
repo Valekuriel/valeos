@@ -6,7 +6,7 @@ python3 tests/qemu_actions.py click 376 420; sleep 2
 python3 tests/qemu_actions.py capture "$D/07b-settings.png"
 fail_if_same "$D/07-start-again.png" "$D/07b-settings.png" "settings tile"
 # Clock page: 12h and seconds preview live in the top bar; "Zurueck" reverts.
-python3 tests/qemu_actions.py click 292 172; sleep 1
+python3 tests/qemu_actions.py click 268 172; sleep 1
 python3 tests/qemu_actions.py capture "$D/s01-clock-page.png"
 fail_if_same "$D/07b-settings.png" "$D/s01-clock-page.png" "settings tab Uhr & Datum"
 python3 tests/qemu_actions.py click 364 246; sleep 1
@@ -25,8 +25,13 @@ python3 tests/qemu_actions.py click 148 308; sleep 1
 python3 tests/qemu_actions.py click 914 594; sleep 1
 python3 tests/qemu_actions.py capture "$D/s05-applied.png"
 if ! grep -q "valeos: settings saved to" "$D/live-serial.log"; then echo "SETTINGS NOT SAVED"; exit 1; fi
+# 0.1.0-beta.18: Store tab shows the three signed local test programs.
+python3 tests/qemu_actions.py click 1122 172; sleep 3
+python3 tests/qemu_actions.py capture "$D/s05b-store.png"
+fail_if_same "$D/s05-applied.png" "$D/s05b-store.png" "Store tab"
+grep -q "valeos: store index apps=3 source=/usr/share/valeos/store" "$D/live-serial.log" || { echo "STORE INDEX NOT LOADED"; exit 1; }
 # Look page: theme, pattern, animation, accent and taskbar position preview live.
-python3 tests/qemu_actions.py click 154 172; sleep 1
+python3 tests/qemu_actions.py click 146 172; sleep 1
 python3 tests/qemu_actions.py click 325 240; sleep 1
 python3 tests/qemu_actions.py click 163 240; sleep 1
 python3 tests/qemu_actions.py click 364 308; sleep 1
