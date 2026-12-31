@@ -1,0 +1,21 @@
+name: Inspect qemu logs
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and filter job log
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          J=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/Valekuriel/valeos/actions/runs/52948892368/jobs?filter=latest" | jq -r '.jobs[] | select(.name=="qemu (bios)") | .id')
+          echo "job=$J"
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/Valekuriel/valeos/actions/jobs/$J/logs" -o /tmp/job.log
+          wc -c /tmp/job.log
+          grep -n -B8 -A25 "CLICK NOT REGISTERED" /tmp/job.log | cut -c1-400 || true
+          echo "=== serial tail ==="
+          grep -n "f01\|CLICK\|files\|Dateien\|win focus\|recent app" /tmp/job.log | tail -60 | cut -c1-300 || true
