@@ -31,6 +31,47 @@ static const char *fold_next(const char *s, char *out) {
 
 /* ---------- files app (0.5.2) ---------- */
 
+void ui_perm_format(unsigned mode, char out[10]) {
+    if (!out) return;
+    static const char rwx[] = "rwx";
+    for (int i = 0; i < 9; i++) {
+        unsigned bit = 1u << (8 - i);
+        out[i] = (mode & bit) ? rwx[i % 3] : '-';
+    }
+    out[9] = 0;
+}
+
+int ui_perm_parse(const char *text, unsigned *mode) {
+    if (!text || !mode) return -1;
+    while (*text == ' ' || *text == '\t') text++;
+    size_t n = 0;
+    unsigned v = 0;
+    while (text[n] >= '0' && text[n] <= '7') {
+        if (n >= 4) return -1;
+        v = (v << 3) | (unsigned)(text[n] - '0');
+        n++;
+    }
+    while (text[n] == ' ' || text[n] == '\t' || text[n] == '\n' || text[n] == '\r') n++;
+    if (text[n] || n == 0) return -1;
+    if (v > 07777) return -1;
+    *mode = v;
+    return 0;
+}
+
+int ui_id_parse(const char *text, unsigned *id) {
+    if (!text || !id) return -1;
+    while (*text == ' ' || *text == '\t') text++;
+    if (!*text) return -1;
+    char *end = NULL;
+    unsigned long v = strtoul(text, &end, 10);
+    if (end == text) return -1;
+    while (*end == ' ' || *end == '\t' || *end == '\n' || *end == '\r') end++;
+    if (*end || v > 4294967295UL) return -1;
+    *id = (unsigned)v;
+    return 0;
+}
+
+
 /* Fold a string to lowercase ASCII for name comparison: umlauts fold to
  * a/o/u, sharp s to "ss", the middle dot is skipped. */
 static void files_fold(const char *s, char *out, size_t n) {

@@ -624,6 +624,120 @@ static void fl_do_new(void) {
     fl_redraw();
 }
 
+/* ---------- permissions and owner (0.1.0-beta.20) ---------- */
+static void fl_do_perm(void) {
+    int n = ui_sel_count(&fl_sel);
+    int idx = fl_sel_first();
+    if (n != 1 || idx < 0) {
+        fl_say("Nichts ausgewählt", "Bitte genau eine Datei oder einen Ordner auswählen.", 0);
+        fl_redraw();
+        return;
+    }
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    const UiFileEntry *e = &fl_entries[idx];
+    fl_copy(fl_pending, sizeof(fl_pending), e->name);
+    snprintf(fl_perm_mode, sizeof(fl_perm_mode), "%04o", e->mode & 07777u);
+    snprintf(fl_perm_owner, sizeof(fl_perm_owner), "%u", e->uid);
+    snprintf(fl_perm_group, sizeof(fl_perm_group), "%u", e->gid);
+    fl_dialog_err[0] = 0;
+    fl_dialog_mode = 5;
+    fl_redraw();
+}
+
+static void fl_act_perm_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_perm(); }
+
+static int fl_perm_user(const char *s, uid_t *out) {
+    if (!s || !s[0]) return 1;
+    unsigned id = 0;
+    if (ui_id_parse(s, &id) == 0) { *out = (uid_t)id; return 0; }
+    struct passwd *pw = getpwnam(s);
+    if (pw) { *out = pw->pw_uid; return 0; }
+    return -1;
+}
+
+static int fl_perm_resolve_group(const char *s, gid_t *out) {
+    if (!s || !s[0]) return 1;
+    unsigned id = 0;
+    if (ui_id_parse(s, &id) == 0) { *out = (gid_t)id; return 0; }
+    struct group *gr = getgrnam(s);
+    if (gr) { *out = gr->gr_gid; return 0; }
+    return -1;
+}
+
+static void files_dialog_perm_apply(void) {
+    char mode_s[16] = "", owner_s[64] = "", group_s[64] = "";
+    if (fl_input_ta) snprintf(mode_s, sizeof(mode_s), "%s", lv_textarea_get_text(fl_input_ta));
+    if (fl_perm_owner_ta) snprintf(owner_s, sizeof(owner_s), "%s", lv_textarea_get_text(fl_perm_owner_ta));
+    if (fl_perm_group_ta) snprintf(group_s, sizeof(group_s), "%s", lv_textarea_get_text(fl_perm_group_ta));
+    fl_copy(fl_perm_mode, sizeof(fl_perm_mode), mode_s);
+    fl_copy(fl_perm_owner, sizeof(fl_perm_owner), owner_s);
+    fl_copy(fl_perm_group, sizeof(fl_perm_group), group_s);
+    char path[700];
+    if (ui_path_join_rel(fl_path, fl_pending, path, sizeof(path)) != 0) {
+        fl_copy(fl_dialog_err, sizeof(fl_dialog_err), "Der Pfad ist ungültig.");
+        fl_redraw();
+        return;
+    }
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        snprintf(fl_dialog_err, sizeof(fl_dialog_err), "Eintrag nicht gefunden: %s", fl_errtext(errno));
+        fl_redraw();
+        return;
+    }
+    unsigned mode = (unsigned)st.st_mode & 07777u;
+    int set_mode = 0;
+    if (mode_s[0]) {
+        if (ui_perm_parse(mode_s, &mode) != 0) {
+            fl_copy(fl_dialog_err, sizeof(fl_dialog_err), "Rechte ungültig: 3 oder 4 oktale Ziffern, z.B. 0644.");
+            fl_redraw();
+            return;
+        }
+        set_mode = 1;
+    }
+    uid_t uid = st.st_uid;
+    gid_t gid = st.st_gid;
+    if (fl_perm_user(owner_s, &uid) < 0) {
+        snprintf(fl_dialog_err, sizeof(fl_dialog_err), "Benutzer \"%.40s\" nicht gefunden.", owner_s);
+        fl_redraw();
+        return;
+    }
+    if (fl_perm_resolve_group(group_s, &gid) < 0) {
+        snprintf(fl_dialog_err, sizeof(fl_dialog_err), "Gruppe \"%.40s\" nicht gefunden.", group_s);
+        fl_redraw();
+        return;
+    }
+    int set_owner = (uid != st.st_uid || gid != st.st_gid);
+    if (set_owner && chown(path, uid, gid) != 0) {
+        int e = errno;
+        snprintf(fl_dialog_err, sizeof(fl_dialog_err), "Besitzer konnte nicht geändert werden: %s", fl_errtext(e));
+        fl_say("Rechte nicht geändert", fl_dialog_err, 2);
+        fprintf(stderr, "valeos: files perm path=\"%s\" ok=0 err=\"%s\"\n", path, fl_dialog_err);
+        fflush(stderr);
+        fl_redraw();
+        return;
+    }
+    if (set_mode && chmod(path, (mode_t)mode) != 0) {
+        int e = errno;
+        snprintf(fl_dialog_err, sizeof(fl_dialog_err), "Rechte konnten nicht geändert werden: %s", fl_errtext(e));
+        fl_say("Rechte nicht geändert", fl_dialog_err, 2);
+        fprintf(stderr, "valeos: files perm path=\"%s\" ok=0 err=\"%s\"\n", path, fl_dialog_err);
+        fflush(stderr);
+        fl_redraw();
+        return;
+    }
+    fl_dialog_err[0] = 0;
+    fl_dialog_mode = 0;
+    fl_kb_which = 0;
+    kb_focus = NULL;
+    fl_input_ta = NULL;
+    char body[260];
+    snprintf(body, sizeof(body), "\"%s\": Rechte %04o, Besitzer %u:%u.", fl_pending, mode, (unsigned)uid, (unsigned)gid);
+    fl_say("Rechte geändert", body, 1);
+    fprintf(stderr, "valeos: files perm path=\"%s\" mode=%04o owner=%u:%u ok=1\n", path, mode, (unsigned)uid, (unsigned)gid);
+    fflush(stderr);
+    files_reload();
+}
+
 static void fl_do_rename(void) {
     int n = ui_sel_count(&fl_sel);
     int idx = fl_sel_first();
@@ -1071,6 +1185,8 @@ static void files_actions_bar(lv_obj_t *c) {
         x += 98;
         make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
         x += 98;
+        make_btn(c, "Rechte", x, y, 82, 36, 0, fl_act_perm_cb, NULL);
+        x += 92;
     }
     char st[240];
     int kind = 0;
@@ -1096,9 +1212,12 @@ static void files_dialog_build(lv_obj_t *c) {
     lv_obj_set_style_bg_opa(fl_dialog, LV_OPA_80, 0);
     lv_obj_clear_flag(fl_dialog, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(fl_dialog, LV_OBJ_FLAG_CLICKABLE);
+    int perm = (fl_dialog_mode == 5);
+    int pw = perm ? 540 : 480;
+    int ph = perm ? 356 : 184;
     lv_obj_t *p = lv_obj_create(fl_dialog);
-    lv_obj_set_pos(p, (CW - 480) / 2, (CH - 184) / 2);
-    lv_obj_set_size(p, 480, 184);
+    lv_obj_set_pos(p, (CW - pw) / 2, (CH - ph) / 2);
+    lv_obj_set_size(p, pw, ph);
     set_style(p, C_PANEL, C_AMBER, 1);
     lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     const char *title = "";
@@ -1123,13 +1242,36 @@ static void files_dialog_build(lv_obj_t *c) {
             if (sel == 1) snprintf(msg, sizeof(msg), "\"%s\" in den Papierkorb verschieben?", fn);
             else snprintf(msg, sizeof(msg), "%d Einträge in den Papierkorb verschieben?", sel);
         }
+    } else if (fl_dialog_mode == 5) {
+        title = "Rechte und Besitzer";
+        snprintf(msg, sizeof(msg), "Für \"%s\" in \"%s\":", fl_pending, ui_path_base(fl_path));
     } else {
         title = "Papierkorb leeren";
         snprintf(msg, sizeof(msg), "Papierkorb leeren? %d %s endgültig gelöscht. Das lässt sich nicht rückgängig machen.", fl_count,
                  fl_count == 1 ? "Eintrag wird" : "Einträge werden");
     }
-    make_label(p, title, 20, 14, 440, 0, C_TEXT, &valeos_font_20);
+    make_label(p, title, 20, 14, pw - 40, 0, C_TEXT, &valeos_font_20);
     int input_mode = (fl_dialog_mode == 1 || fl_dialog_mode == 2);
+    int perm_mode = (fl_dialog_mode == 5);
+    fl_perm_owner_ta = NULL;
+    fl_perm_group_ta = NULL;
+    if (perm_mode) {
+        make_label(p, msg, 20, 42, pw - 40, 24, C_MUTED, &valeos_font_14);
+        make_label(p, "Rechte (oktal, z. B. 0644)", 20, 70, pw - 40, 20, C_MUTED, &valeos_font_14);
+        fl_input_ta = fl_make_ta(p, 20, 90, 140, 36, "0644", fl_perm_mode, fl_input_focus_cb, NULL);
+        make_label(p, "Besitzer (Name oder UID)", 176, 70, 160, 20, C_MUTED, &valeos_font_14);
+        fl_perm_owner_ta = fl_make_ta(p, 176, 90, 160, 36, "1000", fl_perm_owner, fl_input_focus_cb, NULL);
+        make_label(p, "Gruppe (Name oder GID)", 352, 70, 160, 20, C_MUTED, &valeos_font_14);
+        fl_perm_group_ta = fl_make_ta(p, 352, 90, 168, 36, "1000", fl_perm_group, fl_input_focus_cb, NULL);
+        if (fl_dialog_err[0]) make_label(p, fl_dialog_err, 20, 136, pw - 40, 42, C_RED, &valeos_font_14);
+        make_btn(p, "Übernehmen", 20, 300, 180, 38, 1, fl_dlg_ok_cb, NULL);
+        make_btn(p, "Abbrechen", 208, 300, 150, 38, 0, fl_dlg_cancel_cb, NULL);
+        if (fl_input_ta) {
+            kb_focus = fl_input_ta;
+            fl_kb_which = 3;
+        }
+        return;
+    }
     if (input_mode) {
         make_label(p, msg, 20, 44, 440, 34, C_MUTED, &valeos_font_14);
         fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_dialog_mode == 1 ? "Ordnername" : "Neuer Name",
@@ -1150,6 +1292,9 @@ static void files_dialog_cancel(void) {
     int mode = fl_dialog_mode;
     fl_dialog_mode = 0;
     fl_input_ta = NULL;
+    fl_perm_owner_ta = NULL;
+    fl_perm_group_ta = NULL;
+    fl_dialog_err[0] = 0;
     fl_kb_which = 0;
     kb_focus = NULL;
     fprintf(stderr, "valeos: files dialog cancel mode=%d\n", mode);
@@ -1412,6 +1557,7 @@ static void fl_restore_rows(int row) {
 static void files_dialog_ok(void) {
     int mode = fl_dialog_mode;
     if (!mode) return;
+    if (mode == 5) { files_dialog_perm_apply(); return; }
     char name[UI_FILE_NAME];
     name[0] = 0;
     if ((mode == 1 || mode == 2) && fl_input_ta)
@@ -1640,7 +1786,7 @@ static int files_right_click(int px, int py) {
     UiRect r = wm.w[wid].cur;
     int lx = px - r.x;
     int ly = py - r.y - TITLE_H;
-    if (lx < FL_SIDE_W + 8 || lx >= r.w - 14 || ly < FL_LIST_Y || ly >= r.h - TITLE_H - FL_BAR_H - 4) return 0;
+    if (lx < FL_SIDE_W + 8 || lx >= r.w - 14 || ly < FL_LIST_Y || ly >= r.h - TITLE_H - FL_BAR_H - FL_TAB_H - 4) return 0;
     int idx = -1;
     if (fl_list) {
         int sy = (int)lv_obj_get_scroll_y(fl_list);

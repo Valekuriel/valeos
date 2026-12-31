@@ -31,6 +31,18 @@ typedef char fl_side_fit[(5 + FL_DRIVES_MAX <= FL_SIDE_MAX) ? 1 : -1];
  * window; each batch holds the absolute source and target paths. */
 #define FL_UNDO_MAX 16
 #define FL_UNDO_DEPTH 3
+/* Tabs per Files window (0.1.0-beta.20): each tab keeps its own path and
+ * back/forward history; switching tabs does not drop the other tab's view. */
+#define FL_TAB_MAX 4
+#define FL_TAB_HIST 8
+#define FL_TAB_H 30
+typedef struct {
+    char path[512];
+    char back[FL_TAB_HIST][512];
+    int nback;
+    char fwd[FL_TAB_HIST][512];
+    int nfwd;
+} FlTab;
 typedef struct {
     int copy; /* 0 = moved, 1 = copied (undo removes the target), 2 = moved to trash (undo moves back) */
     int n;
@@ -49,6 +61,9 @@ typedef struct {
 typedef struct {
     /* listing and navigation */
     char path[512];
+    FlTab tabs[FL_TAB_MAX];
+    int tab_n;
+    int tab_cur;
     char back[24][512];
     int nback;
     char fwd[24][512];
@@ -78,8 +93,13 @@ typedef struct {
     int rows_built;
     int scroll_y;
     lv_obj_t *status_lbl;
-    int dialog_mode; /* 0 none, 1 new folder, 2 rename, 3 delete, 4 empty trash */
+    int dialog_mode; /* 0 none, 1 new folder, 2 rename, 3 delete, 4 empty trash, 5 permissions */
     char pending[UI_FILE_NAME];
+    char perm_mode[16];
+    char perm_owner[64];
+    char perm_group[64];
+    char dialog_err[160];
+    lv_obj_t *perm_owner_ta, *perm_group_ta;
     int kb_which; /* 0 none, 1 path field, 2 search field, 3 dialog input */
     /* viewer */
     int view; /* 0 list, 1 text, 2 image, 3 message */
@@ -134,6 +154,9 @@ static char fl_drives[FL_DRIVES_MAX][200];
 static int fl_drives_n;
 
 #define fl_path (F->path)
+#define fl_tabs (F->tabs)
+#define fl_tab_n (F->tab_n)
+#define fl_tab_cur (F->tab_cur)
 #define fl_back (F->back)
 #define fl_nback (F->nback)
 #define fl_fwd (F->fwd)
@@ -166,6 +189,12 @@ static int fl_drives_n;
 #define fl_dialog (F->dialog)
 #define fl_dialog_mode (F->dialog_mode)
 #define fl_pending (F->pending)
+#define fl_perm_mode (F->perm_mode)
+#define fl_perm_owner (F->perm_owner)
+#define fl_perm_group (F->perm_group)
+#define fl_dialog_err (F->dialog_err)
+#define fl_perm_owner_ta (F->perm_owner_ta)
+#define fl_perm_group_ta (F->perm_group_ta)
 #define fl_kb_which (F->kb_which)
 #define fl_view (F->view)
 #define fl_view_name (F->view_name)

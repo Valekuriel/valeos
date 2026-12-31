@@ -155,6 +155,9 @@ static void files_scan_tree(const char *dir, const char *rel, int depth, UiFileE
         e->is_dir = S_ISDIR(st.st_mode);
         e->size = e->is_dir ? 0 : (long long)st.st_size;
         e->mtime = (long)st.st_mtime;
+        e->mode = (unsigned)st.st_mode;
+        e->uid = (unsigned)st.st_uid;
+        e->gid = (unsigned)st.st_gid;
         if (e->is_dir) files_scan_tree(full, rel2, depth + 1, out, n);
     }
     closedir(d);
@@ -207,6 +210,9 @@ static void files_load(int keep) {
                 e->is_dir = S_ISDIR(st.st_mode);
                 e->size = e->is_dir ? 0 : (long long)st.st_size;
                 e->mtime = (long)st.st_mtime;
+                e->mode = (unsigned)st.st_mode;
+                e->uid = (unsigned)st.st_uid;
+                e->gid = (unsigned)st.st_gid;
             }
             closedir(d);
             if (!fl_search[0] || !fl_recursive) fl_trunc = more;
@@ -290,6 +296,40 @@ static void fl_say(const char *title, const char *body, int kind) {
     fl_status_kind = kind;
 }
 
+/* Keep the current path and history in the active tab. */
+static void fl_tab_sync(void) {
+    if (fl_tab_n <= 0) { fl_tab_n = 1; fl_tab_cur = 0; }
+    if (fl_tab_cur < 0 || fl_tab_cur >= fl_tab_n) fl_tab_cur = 0;
+    FlTab *t = &fl_tabs[fl_tab_cur];
+    fl_copy(t->path, sizeof(t->path), fl_path);
+    t->nback = fl_nback < FL_TAB_HIST ? fl_nback : FL_TAB_HIST;
+    for (int i = 0; i < t->nback; i++) fl_copy(t->back[i], sizeof(t->back[i]), fl_back[i]);
+    t->nfwd = fl_nfwd < FL_TAB_HIST ? fl_nfwd : FL_TAB_HIST;
+    for (int i = 0; i < t->nfwd; i++) fl_copy(t->fwd[i], sizeof(t->fwd[i]), fl_fwd[i]);
+}
+
+/* Restore tab idx into the window and reload its folder. */
+static void fl_tab_restore(int idx) {
+    if (idx < 0 || idx >= fl_tab_n) return;
+    fl_tab_cur = idx;
+    FlTab *t = &fl_tabs[idx];
+    fl_copy(fl_path, sizeof(fl_path), t->path);
+    fl_nback = t->nback;
+    for (int i = 0; i < t->nback; i++) fl_copy(fl_back[i], sizeof(fl_back[i]), t->back[i]);
+    fl_nfwd = t->nfwd;
+    for (int i = 0; i < t->nfwd; i++) fl_copy(fl_fwd[i], sizeof(fl_fwd[i]), t->fwd[i]);
+    fl_search[0] = 0;
+    fl_view = 0;
+    fl_view_name[0] = 0;
+    fl_dialog_mode = 0;
+    fl_kb_which = 0;
+    fl_status[0] = 0;
+    fl_ctx_row = -1;
+    files_free_image();
+    files_load(0);
+    fl_redraw();
+}
+
 static void files_go(const char *path, int push) {
     char norm[512];
     if (ui_path_normalize(path, norm, sizeof(norm)) != 0) {
@@ -319,6 +359,7 @@ static void files_go(const char *path, int push) {
     fl_ctx_row = -1;
     files_free_image();
     files_load(0);
+    fl_tab_sync();
     fl_redraw();
 }
 
@@ -336,6 +377,7 @@ static void files_nav_back(void) {
     files_free_image();
     fl_copy(fl_path, sizeof(fl_path), p);
     files_load(0);
+    fl_tab_sync();
     fl_redraw();
 }
 
@@ -353,6 +395,67 @@ static void files_nav_fwd(void) {
     files_free_image();
     fl_copy(fl_path, sizeof(fl_path), p);
     files_load(0);
+    fl_tab_sync();
+    fl_redraw();
+}
+
+/* ---------- tabs and path clipboard (0.1.0-beta.20) ---------- */
+static char fl_path_clip[512] = "";
+
+static void fl_tab_switch_cb(lv_event_t *e) { fl_event_use(e);
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    context_close();
+    if (idx < 0 || idx >= fl_tab_n || idx == fl_tab_cur) return;
+    fl_tab_sync();
+    fl_tab_restore(idx);
+}
+
+static void fl_tab_add_cb(lv_event_t *e) { fl_event_use(e);
+    context_close();
+    fl_tab_sync();
+    if (fl_tab_n >= FL_TAB_MAX) {
+        fl_say("Tabs voll", "Mehr als vier Registerkarten gehen nicht. Bitte zuerst eine schließen.", 0);
+        fl_redraw();
+        return;
+    }
+    int idx = fl_tab_n++;
+    fl_tab_cur = idx;
+    FlTab *t = &fl_tabs[idx];
+    memset(t, 0, sizeof(*t));
+    fl_copy(t->path, sizeof(t->path), files_home());
+    t->nback = 0;
+    t->nfwd = 0;
+    fl_tab_restore(idx);
+}
+
+static void fl_tab_close_cb(lv_event_t *e) { fl_event_use(e);
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    context_close();
+    fl_tab_sync();
+    if (idx < 0 || idx >= fl_tab_n) return;
+    if (fl_tab_n <= 1) {
+        fl_say("Letzte Registerkarte", "Die letzte Registerkarte bleibt offen.", 0);
+        fl_redraw();
+        return;
+    }
+    for (int i = idx; i + 1 < fl_tab_n; i++) fl_tabs[i] = fl_tabs[i + 1];
+    fl_tab_n--;
+    int cur = fl_tab_cur;
+    if (idx < cur) cur--;
+    else if (idx == cur) cur = idx < fl_tab_n ? idx : fl_tab_n - 1;
+    if (cur < 0) cur = 0;
+    fl_tab_restore(cur);
+}
+
+static void fl_path_copy_cb(lv_event_t *e) { fl_event_use(e);
+    (void)e;
+    context_close();
+    fl_copy(fl_path_clip, sizeof(fl_path_clip), fl_path);
+    char msg[560];
+    snprintf(msg, sizeof(msg), "\"%s\" ist in der Zwischenablage.", fl_path);
+    fl_say("Pfad kopiert", msg, 0);
+    fprintf(stderr, "valeos: files path copied path=\"%s\"\n", fl_path);
+    fflush(stderr);
     fl_redraw();
 }
 
@@ -622,7 +725,10 @@ static void files_draw_toolbar(lv_obj_t *c) {
     make_btn(c, "Zurück", 8, 8, 72, 38, 0, fl_back_cb, NULL);
     make_btn(c, "Vor", 86, 8, 56, 38, 0, fl_fwd_cb, NULL);
     make_btn(c, "Start", 148, 8, 64, 38, 0, fl_home_cb, NULL);
-    fl_ta_path = fl_make_ta(c, 220, 8, CW - 580, 38, "Pfad eingeben", fl_path, fl_path_focus_cb, NULL);
+    int pw = CW - 680;
+    if (pw < 80) pw = 80;
+    fl_ta_path = fl_make_ta(c, 220, 8, pw, 38, "Pfad eingeben", fl_path, fl_path_focus_cb, NULL);
+    make_btn(c, "Pfad kopieren", CW - 470, 8, 110, 38, 0, fl_path_copy_cb, NULL);
     fl_ta_search = fl_make_ta(c, CW - 352, 8, 176, 38, "Im Ordner suchen", fl_search, fl_search_focus_cb, fl_search_changed_cb);
     char rl[40];
     snprintf(rl, sizeof(rl), "Unterordner: %s", fl_recursive ? "An" : "Aus");
@@ -666,7 +772,7 @@ static void files_draw_crumbs(lv_obj_t *c) {
 static void files_draw_sidebar(lv_obj_t *c) {
     lv_obj_t *side = lv_obj_create(c);
     lv_obj_set_pos(side, 0, FL_SIDE_Y);
-    lv_obj_set_size(side, FL_SIDE_W, CH - FL_SIDE_Y - FL_BAR_H - 2);
+    lv_obj_set_size(side, FL_SIDE_W, CH - FL_SIDE_Y - FL_BAR_H - FL_TAB_H - 2);
     set_style(side, C_PANEL, C_LINE, 1);
     lv_obj_set_style_border_side(side, LV_BORDER_SIDE_RIGHT | LV_BORDER_SIDE_TOP, 0);
     lv_obj_clear_flag(side, LV_OBJ_FLAG_SCROLLABLE);
@@ -687,7 +793,7 @@ static void files_draw_sidebar(lv_obj_t *c) {
         make_label(side, "Keine eingehängt", 12, y, FL_SIDE_W - 24, 0, PAL_MUTED_MIN, &valeos_font_14);
     }
     for (int i = 0; i < fl_drives_n && i < FL_DRIVES_MAX && 5 + i < FL_SIDE_MAX; i++) {
-        if (y + 36 > CH - FL_SIDE_Y - FL_BAR_H - 4) break;
+        if (y + 36 > CH - FL_SIDE_Y - FL_BAR_H - FL_TAB_H - 4) break;
         fl_copy(fl_side_paths[5 + i], 240, fl_drives[i]);
         const char *nm = strrchr(fl_drives[i], '/');
         fl_side_btn(side, nm ? nm + 1 : fl_drives[i], y, strcmp(fl_path, fl_drives[i]) == 0, fl_side_paths[5 + i]);
@@ -712,6 +818,36 @@ static void files_scroll_to_row(int row) {
     if (ny != sy) lv_obj_scroll_to_y(fl_list, (lv_coord_t)ny, LV_ANIM_OFF);
 }
 
+static void files_draw_tabs(lv_obj_t *c) {
+    int y = CH - FL_BAR_H - 2 - FL_TAB_H;
+    int x = 8;
+    for (int i = 0; i < fl_tab_n; i++) {
+        FlTab *t = &fl_tabs[i];
+        const char *nm = strrchr(t->path, '/');
+        nm = (nm && nm[1]) ? nm + 1 : "/";
+        char lab[40];
+        snprintf(lab, sizeof(lab), "%.18s", nm);
+        int active = (i == fl_tab_cur);
+        lv_obj_t *b = lv_btn_create(c);
+        lv_obj_set_pos(b, x, y + 2);
+        lv_obj_set_size(b, 134, 26);
+        style_button(b, active ? 0x34312d : C_PANEL, active ? C_AMBER : C_LINE, C_HOVER);
+        lv_obj_t *l = make_label(b, lab, 8, 5, 120, 0, active ? C_TEXT : C_MUTED, &valeos_font_14);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
+        lv_obj_add_event_cb(b, fl_tab_switch_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *cl = lv_btn_create(c);
+        lv_obj_set_pos(cl, x + 136, y + 3);
+        lv_obj_set_size(cl, 24, 24);
+        style_button(cl, C_PANEL, C_LINE, C_HOVER);
+        make_label(cl, "x", 8, 3, 16, 0, C_MUTED, &valeos_font_14);
+        lv_obj_add_event_cb(cl, fl_tab_close_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        x += 164;
+        if (x > CW - 70) break;
+    }
+    if (fl_tab_n < FL_TAB_MAX && x <= CW - 70)
+        make_btn(c, "+ Tab", x, y + 2, 58, 26, 0, fl_tab_add_cb, NULL);
+}
+
 static void files_draw_list(lv_obj_t *c) {
     int lw = CW - FL_SIDE_W - 22;
     int rw = lw - 12;
@@ -723,11 +859,13 @@ static void files_draw_list(lv_obj_t *c) {
         make_label(c, "Ursprünglicher Ort", FL_SIDE_W + 8 + 250, FL_LIST_Y - 24, 220, 0, C_MUTED, &valeos_font_14);
         make_label(c, "Gelöscht am", FL_SIDE_W + 8 + tx, FL_LIST_Y - 24, 180, 0, C_MUTED, &valeos_font_14);
     } else {
-        fl_head_btn(c, "Name", UI_SORT_NAME, FL_SIDE_W + 8, 560, 0);
+        fl_head_btn(c, "Name", UI_SORT_NAME, FL_SIDE_W + 8, 292, 0);
+        make_label(c, "Rechte", 510, FL_LIST_Y - 24, 100, 0, C_MUTED, &valeos_font_14);
+        make_label(c, "Besitzer", 614, FL_LIST_Y - 24, 120, 0, C_MUTED, &valeos_font_14);
         fl_head_btn(c, "Größe", UI_SORT_SIZE, 752, 130, 1);
         fl_head_btn(c, "Geändert", UI_SORT_DATE, 890, 210, 0);
     }
-    int lh = (CH - FL_BAR_H - 4) - FL_LIST_Y;
+    int lh = (CH - FL_BAR_H - FL_TAB_H - 4) - FL_LIST_Y;
     fl_list = lv_obj_create(c);
     lv_obj_set_pos(fl_list, FL_SIDE_W + 8, FL_LIST_Y);
     lv_obj_set_size(fl_list, lw, lh);
@@ -779,8 +917,13 @@ static void files_draw_list(lv_obj_t *c) {
             make_label(row, when, tx, 7, 178, 0, C_MUTED, &valeos_font_14);
             continue;
         }
-        lv_obj_t *nm = make_label(row, e->name, 32, 7, 518, 0, C_TEXT, &valeos_font_14);
+        lv_obj_t *nm = make_label(row, e->name, 32, 7, 282, 0, C_TEXT, &valeos_font_14);
         lv_label_set_long_mode(nm, LV_LABEL_LONG_CLIP);
+        char pm[10], ow[40];
+        ui_perm_format(e->mode, pm);
+        snprintf(ow, sizeof(ow), "%u:%u", e->uid, e->gid);
+        make_label(row, pm, 326, 7, 100, 0, C_MUTED, &valeos_font_14);
+        make_label(row, ow, 430, 7, 118, 0, C_MUTED, &valeos_font_14);
         char sz[32] = "-", tm[40] = "-";
         if (!e->is_dir) ui_files_size(e->size, sz, sizeof(sz));
         ui_files_time(e->mtime, tm, sizeof(tm));
@@ -824,10 +967,12 @@ static void files_page(lv_obj_t *c, int ctx) {
         files_view_page(c);
         return;
     }
+    if (fl_tab_n <= 0) fl_tab_sync();
     files_draw_toolbar(c);
     files_draw_crumbs(c);
     files_draw_sidebar(c);
     files_draw_list(c);
+    files_draw_tabs(c);
     files_actions_bar(c);
     files_dialog_build(c);
 }
@@ -850,6 +995,7 @@ static void files_enter_ctx(int ctx) {
     fl_drag_dot = 0;
     files_free_image();
     files_load(1);
+    fl_tab_sync();
 }
 
 static void files_enter_window(int id) {
@@ -880,6 +1026,9 @@ static void files_reset_ctx(int ctx) {
     fl_drag_active = 0;
     fl_drag_dot = 0;
     fl_status[0] = 0;
+    fl_tab_n = 0;
+    fl_tab_cur = 0;
+    fl_dialog_err[0] = 0;
     fl_undo_n = 0;
 }
 

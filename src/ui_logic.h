@@ -395,7 +395,17 @@ typedef struct {
     int is_dir;
     long long size;          /* bytes; 0 for directories */
     long mtime;              /* Unix time */
+    unsigned mode;           /* st_mode permissions and type (0.1.0-beta.20) */
+    unsigned uid;            /* owner id */
+    unsigned gid;            /* group id */
 } UiFileEntry;
+
+/* Format permission bits as "rwxr-xr-x" (mode & 0777, 9 chars + NUL). */
+void ui_perm_format(unsigned mode, char out[10]);
+/* Parse octal permissions "644" or "0644" (1..4 octal digits, max 07777). */
+int ui_perm_parse(const char *text, unsigned *mode);
+/* Parse a numeric id or a non-negative decimal uid/gid; returns 0 on success. */
+int ui_id_parse(const char *text, unsigned *id);
 
 enum { UI_SORT_NAME = 0, UI_SORT_SIZE = 1, UI_SORT_DATE = 2 };
 /* Sort entries: directories always before files; inside each group by key

@@ -84,7 +84,7 @@ static int fl_drop_target(int k, int px, int py, int copy, FlDropTarget *t) {
     int ly = py - t->content.y;
     int dst_row = -1;
     if (dst->list && lx >= FL_SIDE_W + 8 && lx < t->content.w - 14 &&
-        ly >= FL_LIST_Y && ly < t->content.h - FL_BAR_H - 4) {
+        ly >= FL_LIST_Y && ly < t->content.h - FL_BAR_H - FL_TAB_H - 4) {
         int sy = (int)lv_obj_get_scroll_y(dst->list);
         int rel = ly - FL_LIST_Y + sy;
         int row = rel / FL_ROW_H;

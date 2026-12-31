@@ -6,6 +6,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
+#include <grp.h>
+#include <pwd.h>
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/wireless.h>
