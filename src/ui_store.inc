@@ -592,6 +592,29 @@ static void store_install_cb(lv_event_t *e) {
     store_render_if_open();
 }
 
+static void store_rollback_cb(lv_event_t *e) {
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (idx < 0 || idx >= store_inst_n) return;
+    char id[UI_STORE_ID_LEN], name[UI_STORE_NAME_LEN];
+    snprintf(id, sizeof(id), "%s", store_inst[idx].id);
+    snprintf(name, sizeof(name), "%s", store_inst[idx].name);
+    char ver[UI_PKG_VER_LEN] = "", err[220] = "";
+    store_paths_init();
+    int r = ui_store_rollback(id, store_state_dir, store_sysroot(), ver, sizeof(ver), err, sizeof(err));
+    if (r == 0) {
+        char line[200];
+        snprintf(line, sizeof(line), L("%s auf %s zurueckgesetzt. Nutzerdaten bleiben erhalten.",
+                                         "%s rolled back to %s. User data kept."), name, ver);
+        store_set_msg(line, 1);
+        store_log("rollback id=%s version=%s ok=1", id, ver);
+        store_reload_installed();
+    } else {
+        store_set_msg(err[0] ? err : L("Rueckfall fehlgeschlagen.", "Rollback failed."), 2);
+        store_log("rollback id=%s ok=0 err=\"%s\"", id, err);
+    }
+    store_render_if_open();
+}
+
 static void store_remove_cb(lv_event_t *e) {
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx >= store_inst_n) return;
@@ -879,10 +902,17 @@ static void tab_store(lv_obj_t *c) {
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(row, store_launch_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         store_icon_at(row, in->id, 6, 9, 24);
+        int has_rb = ui_store_has_rollback(in->id, store_state_dir);
+        int right = has_rb ? 340 : 110;
         char nm[128];
         snprintf(nm, sizeof(nm), "%s %s", in->name, in->version);
-        make_label(row, nm, 38, 5, row_w - 38 - 110, 20, C_TEXT, &valeos_font_16);
-        make_label(row, in->description, 38, 22, row_w - 38 - 110, 16, C_MUTED, &valeos_font_14);
+        lv_obj_t *nl = make_label(row, nm, 38, 5, row_w - 38 - right, 20, C_TEXT, &valeos_font_16);
+        lv_label_set_long_mode(nl, LV_LABEL_LONG_CLIP);
+        lv_obj_t *dl = make_label(row, in->description, 38, 22, row_w - 38 - right, 16, C_MUTED, &valeos_font_14);
+        lv_label_set_long_mode(dl, LV_LABEL_LONG_DOT);
+        if (has_rb)
+            make_btn(row, L("Auf vorherige Version zurueck", "Roll back to previous version"),
+                     row_w - 332, 7, 226, 28, 0, store_rollback_cb, (void *)(intptr_t)i);
         make_btn(row, L("Entfernen", "Remove"), row_w - 96, 7, 88, 28, 0, store_remove_cb,
                  (void *)(intptr_t)i);
         y += 46;

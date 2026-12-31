@@ -127,5 +127,13 @@ int ui_store_install(const char *archive, const char *sig_path, const char *expe
  * app depends on it. Returns 0 on success. */
 int ui_store_remove(const char *id, const char *store_dir, const char *sysroot,
                     char *err, size_t errn);
+/* 1 when an app update kept the previous version for rollback. */
+int ui_store_has_rollback(const char *id, const char *store_dir);
+/* One-click rollback of an app to the version backed up before its last
+ * update. Restores the old program files over the app folder and the old
+ * installed entry; user data under /home and extra files in the app folder
+ * stay untouched. Returns 0 on success and writes the old version. */
+int ui_store_rollback(const char *id, const char *store_dir, const char *sysroot,
+                      char *restored_version, size_t version_n, char *err, size_t errn);
 
 #endif

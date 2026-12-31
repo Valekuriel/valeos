@@ -301,6 +301,33 @@ int main(int argc, char **argv) {
     CHECK(file_has(p, "keep me"));
     snprintf(p, sizeof(p), "%s/home/valeos/.local/share/valeos/apps/basis/user.txt", root);
     CHECK(file_has(p, "home data"));
+    /* Rollback (0.1.0-beta.20): the previous version is kept and can be
+     * restored with one call; user data in the app folder and /home stays. */
+    CHECK(ui_store_has_rollback("basis", store) == 1);
+    CHECK(ui_store_has_rollback("notizen", store) == 0);
+    {
+        char oldver[UI_PKG_VER_LEN] = "";
+        err[0] = 0;
+        CHECK(ui_store_rollback("basis", store, root, oldver, sizeof(oldver), err, sizeof(err)) == 0);
+        CHECK(!strcmp(oldver, "1.0.0"));
+        CHECK(ui_store_installed_load(store, list, UI_STORE_MAX) == 1);
+        CHECK(!strcmp(list[0].version, "1.0.0") && !strcmp(list[0].name, "Basis-Demo"));
+        CHECK(!strcmp(list[0].entry, "usr/share/valeos/apps/basis/run.sh"));
+        snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/README.txt", root);
+        CHECK(file_has(p, "Basis-Demo 1.0.0"));
+        snprintf(p, sizeof(p), "%s/usr/share/valeos/apps/basis/userdata.txt", root);
+        CHECK(file_has(p, "keep me"));
+        snprintf(p, sizeof(p), "%s/home/valeos/.local/share/valeos/apps/basis/user.txt", root);
+        CHECK(file_has(p, "home data"));
+        CHECK(ui_store_has_rollback("basis", store) == 0);
+        err[0] = 0;
+        CHECK(ui_store_rollback("basis", store, root, oldver, sizeof(oldver), err, sizeof(err)) != 0);
+        CHECK(strstr(err, "Keine vorherige Version") != NULL);
+        /* Update back to 1.1.0 so the rest of the test keeps its version. */
+        CHECK(ui_store_install(upbasis_vapp, upbasis_sig, upapps[0].sha256, upapps[0].version, pub,
+                               VALEOS_TEST_VER, store, root, &m, err, sizeof(err)) == 0);
+        CHECK(ui_store_has_rollback("basis", store) == 1);
+    }
     /* Downgrade to the old version is rejected and leaves 1.1.0 in place. */
     err[0] = 0;
     CHECK(ui_store_install(basis_vapp, basis_sig, apps[0].sha256, apps[0].version, pub,

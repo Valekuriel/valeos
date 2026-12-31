@@ -873,9 +873,51 @@ int ui_store_install(const char *archive, const char *sig_path, const char *expe
         return -1;
     }
     /* Fresh install starts clean; an update overlays only package files so
-     * user files in the app folder and under /home stay untouched. */
+     * user files in the app folder and under /home stay untouched. Before an
+     * update the previous program folder is kept for one-click rollback. */
     int fresh = (found < 0);
     if (fresh) rm_rf(dstapp);
+    if (!fresh) {
+        char rb[900], rbfiles[950], rbmeta[950], rbicon[950], oldicon[950];
+        snprintf(rb, sizeof(rb), "%s/rollback/%s", store_dir, m.id);
+        snprintf(rbfiles, sizeof(rbfiles), "%s/files", rb);
+        snprintf(rbmeta, sizeof(rbmeta), "%s/meta", rb);
+        snprintf(rbicon, sizeof(rbicon), "%s/icon.ppm", rb);
+        rm_rf(rb);
+        char rberr[200] = "";
+        if (mkdir_p(rb) != 0 || copy_tree(dstapp, rbfiles, rberr, sizeof(rberr)) != 0) {
+            rm_rf(rb);
+            rm_rf(tmp);
+            set_err(err, errn, "Vorherige Version konnte nicht gesichert werden.");
+            return -1;
+        }
+        FILE *mf = fopen(rbmeta, "w");
+        if (!mf) {
+            rm_rf(rb);
+            rm_rf(tmp);
+            set_err(err, errn, "Vorherige Version konnte nicht gesichert werden.");
+            return -1;
+        }
+        fprintf(mf, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", list[found].id, list[found].version,
+                list[found].name, list[found].icon, list[found].entry, list[found].depends,
+                list[found].description);
+        if (fclose(mf) != 0) {
+            rm_rf(rb);
+            rm_rf(tmp);
+            set_err(err, errn, "Vorherige Version konnte nicht gesichert werden.");
+            return -1;
+        }
+        snprintf(oldicon, sizeof(oldicon), "%s/icons/%s.ppm", store_dir, m.id);
+        if (access(oldicon, F_OK) == 0) {
+            char icerr[120] = "";
+            if (copy_file(oldicon, rbicon, icerr, sizeof(icerr)) != 0) {
+                rm_rf(rb);
+                rm_rf(tmp);
+                set_err(err, errn, "Vorherige Version konnte nicht gesichert werden.");
+                return -1;
+            }
+        }
+    }
     char ierr[200] = "";
     if (copy_tree(srcapp, dstapp, ierr, sizeof(ierr)) != 0) {
         if (fresh) rm_rf(dstapp);
@@ -912,6 +954,71 @@ int ui_store_install(const char *archive, const char *sig_path, const char *expe
     }
     rm_rf(tmp);
     if (out) *out = m;
+    return 0;
+}
+
+int ui_store_has_rollback(const char *id, const char *store_dir) {
+    if (!ui_store_id_ok(id) || !store_dir || !store_dir[0]) return 0;
+    char p[1000];
+    snprintf(p, sizeof(p), "%s/rollback/%s/meta", store_dir, id);
+    return access(p, F_OK) == 0;
+}
+
+int ui_store_rollback(const char *id, const char *store_dir, const char *sysroot,
+                      char *restored_version, size_t version_n, char *err, size_t errn) {
+    if (err && errn) err[0] = 0;
+    if (restored_version && version_n) restored_version[0] = 0;
+    if (!ui_store_id_ok(id)) { set_err(err, errn, "Programm-ID ungueltig."); return -1; }
+    if (!store_dir || !store_dir[0]) { set_err(err, errn, "Store-Ordner fehlt."); return -1; }
+    if (!sysroot) sysroot = "";
+    UiStoreInstalled list[UI_STORE_MAX];
+    int n = ui_store_installed_load(store_dir, list, UI_STORE_MAX);
+    int found = ui_store_installed_find(list, n, id);
+    if (found < 0) { set_err(err, errn, "Programm ist nicht installiert."); return -1; }
+    char rb[900], rbfiles[950], rbmeta[950], rbicon[950];
+    snprintf(rb, sizeof(rb), "%s/rollback/%s", store_dir, id);
+    snprintf(rbfiles, sizeof(rbfiles), "%s/files", rb);
+    snprintf(rbmeta, sizeof(rbmeta), "%s/meta", rb);
+    snprintf(rbicon, sizeof(rbicon), "%s/icon.ppm", rb);
+    FILE *mf = fopen(rbmeta, "r");
+    if (!mf) { set_err(err, errn, "Keine vorherige Version gesichert."); return -1; }
+    char line[900];
+    if (!fgets(line, sizeof(line), mf)) { fclose(mf); set_err(err, errn, "Sicherung ist leer."); return -1; }
+    fclose(mf);
+    trim_line(line);
+    char *fld[7];
+    int nf = split_tabs(line, fld, 7);
+    if (nf < 2) { set_err(err, errn, "Sicherung ist ungueltig."); return -1; }
+    for (int k = nf; k < 7; k++) fld[k] = "";
+    if (!ui_store_id_ok(fld[0]) || !fld[1][0]) { set_err(err, errn, "Sicherung ist ungueltig."); return -1; }
+    char dstapp[1100];
+    snprintf(dstapp, sizeof(dstapp), "%s/usr/share/valeos/apps/%s", sysroot, id);
+    char ierr[200] = "";
+    if (mkdir_p(dstapp) != 0 || copy_tree(rbfiles, dstapp, ierr, sizeof(ierr)) != 0) {
+        set_err(err, errn, ierr[0] ? ierr : "Vorherige Version konnte nicht wiederhergestellt werden.");
+        return -1;
+    }
+    char iconfile[900];
+    snprintf(iconfile, sizeof(iconfile), "%s/icons/%s.ppm", store_dir, id);
+    if (access(rbicon, F_OK) == 0 && copy_file(rbicon, iconfile, ierr, sizeof(ierr)) != 0) {
+        set_err(err, errn, "Icon der vorherigen Version konnte nicht wiederhergestellt werden.");
+        return -1;
+    }
+    UiStoreInstalled *e = &list[found];
+    memset(e, 0, sizeof(*e));
+    copy_str(e->id, sizeof(e->id), fld[0]);
+    copy_str(e->version, sizeof(e->version), fld[1]);
+    copy_str(e->name, sizeof(e->name), fld[2]);
+    copy_str(e->icon, sizeof(e->icon), fld[3]);
+    copy_str(e->entry, sizeof(e->entry), fld[4]);
+    copy_str(e->depends, sizeof(e->depends), fld[5]);
+    copy_str(e->description, sizeof(e->description), fld[6]);
+    if (ui_store_installed_save(store_dir, list, n) != 0) {
+        set_err(err, errn, "Store-Zustand nicht speicherbar.");
+        return -1;
+    }
+    if (restored_version && version_n) copy_str(restored_version, version_n, fld[1]);
+    rm_rf(rb);
     return 0;
 }
 
