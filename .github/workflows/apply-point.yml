@@ -11,11 +11,11 @@ jobs:
         with:
           ref: main
       - run: |
-          curl -fsSL -o /tmp/p.patch "https://envs.sh/txQfWrUT.patch"
-          echo "4578eb1d2c33299551545c2dbf301ffdc5033e0bfd4a5b4908c2f0a42b221b49  /tmp/p.patch" | sha256sum -c -
+          curl -fsSL -o /tmp/p.patch "https://envs.sh/CYMZ2ZEK.patch"
+          echo "0e4a06894d3c326ef1d1916bd71acf4881ff9100b1e2513eb55bfc3b363e7c15  /tmp/p.patch" | sha256sum -c -
           git apply --binary /tmp/p.patch
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git add -A
-          git commit -m "Startmenue: mitgelieferte Shell-Apps einzeln entfernen und wiederherstellen (Punkt 16)"
+          git commit -m "Messung: QEMU-Referenz 2 GB/20 GB mit Bootzeit, Leerlauf-RAM und Taskleisten-Reaktion (Punkt 6)"
           git push origin HEAD:main
