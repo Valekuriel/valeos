@@ -11,11 +11,11 @@ jobs:
         with:
           ref: main
       - run: |
-          curl -fsSL -o /tmp/p.patch "https://envs.sh/ct6R9Han.patch"
-          echo "281b41126b598bc78bb95a7964eadb5c44d3882a5215dc792244b1e705397019  /tmp/p.patch" | sha256sum -c -
+          curl -fsSL -o /tmp/p.patch "https://envs.sh/txQfWrUT.patch"
+          echo "4578eb1d2c33299551545c2dbf301ffdc5033e0bfd4a5b4908c2f0a42b221b49  /tmp/p.patch" | sha256sum -c -
           git apply --binary /tmp/p.patch
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git add -A
-          git commit -m "Updates: lokale .vpkg-Quelle fuer Ordner und USB-Stick (Punkt 15)"
+          git commit -m "Startmenue: mitgelieferte Shell-Apps einzeln entfernen und wiederherstellen (Punkt 16)"
           git push origin HEAD:main
