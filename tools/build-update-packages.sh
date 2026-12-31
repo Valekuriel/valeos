@@ -21,6 +21,10 @@ if [ -z "$SIGNKEY" ] || [ ! -r "$SIGNKEY" ]; then
   exit 1
 fi
 command -v openssl >/dev/null || { echo "openssl missing" >&2; exit 1; }
+KEYS_DIR="${VALEOS_PKG_KEYS_DIR:-$ROOT/keys}"
+# Package key ID = SHA-256 over the DER SubjectPublicKeyInfo of the signing key.
+KEY_ID=$(openssl pkey -in "$SIGNKEY" -pubout -outform DER 2>/dev/null | sha256sum | awk '{print $1}')
+[ "${#KEY_ID}" = 64 ] || { echo "cannot compute package key ID from signing key" >&2; exit 1; }
 
 copy_payload() {
   local type="$1" dest="$2"
@@ -47,10 +51,16 @@ add_system_files() {
       [ -f "$f" ] && cp -a "$f" "$dest/usr/lib/valeos/"
     done
   fi
-  if [ -f "$ROOT/keys/valeos-pkg-signing.pub.pem" ]; then
-    mkdir -p "$dest/usr/lib/valeos/keys"
-    cp -a "$ROOT/keys/valeos-pkg-signing.pub.pem" "$dest/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem"
+  local k keys=0
+  if [ -d "$KEYS_DIR" ]; then
+    for k in "$KEYS_DIR"/*.pub.pem; do
+      [ -f "$k" ] || continue
+      mkdir -p "$dest/usr/lib/valeos/keys"
+      cp -a "$k" "$dest/usr/lib/valeos/keys/$(basename "$k")"
+      keys=$((keys + 1))
+    done
   fi
+  [ "$keys" -gt 0 ] || { echo "no public keys (*.pub.pem) in $KEYS_DIR" >&2; exit 1; }
   mkdir -p "$dest/boot"
   for f in vmlinuz-lts initramfs.img; do
     if [ -f "$BOOTDIR/$f" ]; then
@@ -81,6 +91,7 @@ build_pkg() {
 format=1
 type=$type
 version=$PKGVER
+key_id=$KEY_ID
 size=$size
 requires=$REQUIRES
 replaces=$type-$REQUIRES
@@ -94,7 +105,7 @@ MANIFEST
     -cf "$OUT/$name" -C "$stage" manifest files
   ( cd "$OUT" && sha256sum "$name" > "$name.sha256" )
   openssl pkeyutl -sign -inkey "$SIGNKEY" -rawin -in "$OUT/$name" -out "$OUT/$name.sig"
-  echo "package: $name ($(stat -c %s "$OUT/$name") bytes, files=$files, sig=Ed25519)"
+  echo "package: $name ($(stat -c %s "$OUT/$name") bytes, files=$files, sig=Ed25519, key_id=$KEY_ID)"
 }
 
 for t in security performance qol driver system; do

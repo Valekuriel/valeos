@@ -83,7 +83,8 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   `rolled_back`). `ui_pkg_mark_started` macht `pending` nach erfolgreichem
   Start `active`; `ui_pkg_failed_start` stellt `pending`-Sicherungen wieder
   her. `src/ui_pkg_sig.c` verifiziert die Ed25519-Signatur (`<paket>.vpkg.sig`)
-  mit `openssl` gegen `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem`.
+  mit `openssl` gegen alle `*.pub.pem` unter `/usr/lib/valeos/keys/` und
+  prueft die `key_id` im Manifest gegen den verwendeten Schluessel.
 - `src/ui_update.c` sammelt `.vpkg`-Assets mit ihren `.sha256`-Assets. Das
   Fenster zeigt fuer Releases mit Paketen eine einzeln waehlbare Liste; die
   Installation laeuft sequenziell (Pruefsumme, Download von Paket und `.sig`,
@@ -93,8 +94,8 @@ Der freigegebene Plan nannte Buildroot. Die Arbeitsumgebung hat 2 Kerne, 3,8 GB 
   Signatur lehnt das Paket vor dem Entpacken mit klarer Meldung ab.
 - Release-Bau: `tools/build-update-packages.sh` erzeugt alle fuenf Pakete mit
   `.sha256` und `.vpkg.sig` (Ed25519, Schluessel aus Secret
-  `VALEOS_PKG_SIGNING_KEY`) und legt den oeffentlichen Schluessel ins
-  Systempaket; `tools/build-iso-alpine.sh` legt ihn ins ISO-Rootfs und die
+  `VALEOS_PKG_SIGNING_KEY`, `key_id` im Manifest) und legt alle oeffentlichen
+  Schluessel aus `keys/*.pub.pem` ins Systempaket; `tools/build-iso-alpine.sh` legt ihn ins ISO-Rootfs und die
   Pakete unter `out/packages/`, der Release-Job prueft Signaturen und laedt
   ISO, Pakete, Pruefsummen und Signaturen hoch. Schluessel und Rotation:
   `keys/README.md`, Details in `docs/UPDATES.md`.

@@ -14,6 +14,8 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
 QEMU_ACCEL="${QEMU_ACCEL:-tcg,thread=multi}"
+QEMU_SMP="${QEMU_SMP:-2}"
+QEMU_MEM="${QEMU_MEM:-2048}"
 OVMF_DIR="${OVMF_DIR:-/usr/share/OVMF}"
 QEMU_L="${QEMU_L:-}"
 QEMU_EXTRA=()
@@ -81,7 +83,7 @@ start_vm() {
     fw=(-drive "if=pflash,format=raw,readonly=on,file=$FW" -drive "if=pflash,format=raw,file=$D/OVMF_VARS.fd")
   fi
   if [ "$boot" = live ]; then extra=(-cdrom "$ISO" -boot d); else extra=(-boot c); fi
-  "$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m 2048 -smp 2 "${disp[@]}" \
+  "$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m "$QEMU_MEM" -smp "$QEMU_SMP" "${disp[@]}" \
     -usb -device usb-tablet,id=tablet0,display=vga0 \
     -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" \
     -netdev user,id=net0 -device e1000,netdev=net0 \

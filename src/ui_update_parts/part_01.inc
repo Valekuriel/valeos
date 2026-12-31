@@ -480,7 +480,9 @@ static void upd_pkg_finish_asset(int rc) {
         return;
     }
     char sigerr[200] = "";
-    if (ui_pkg_verify_signature(upd_asset_tmp, upd_pkg_sig_tmp, upd_pkg_pubkey_path(), sigerr, sizeof(sigerr)) != 0) {
+    char sig_key_id[65] = "";
+    if (ui_pkg_verify_signature_any(upd_asset_tmp, upd_pkg_sig_tmp, upd_pkg_pubkey_path(),
+                                    NULL, sig_key_id, sigerr, sizeof(sigerr)) != 0) {
         unlink(upd_asset_tmp);
         upd_asset_tmp[0] = 0;
         if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
@@ -489,9 +491,27 @@ static void upd_pkg_finish_asset(int rc) {
         upd_pkg_err_msg(sigerr[0] ? sigerr : L("Signatur ungueltig. Installation abgelehnt.", "Invalid signature. Installation rejected."));
         return;
     }
-    upd_log("package signature ok type=%s", upd_pkg_type);
     if (upd_pkg_sig_tmp[0]) unlink(upd_pkg_sig_tmp);
     upd_pkg_sig_tmp[0] = 0;
+    UiPkgManifest sigman;
+    char sigmerr[200] = "";
+    if (ui_pkg_read_manifest(upd_asset_tmp, &sigman, sigmerr, sizeof(sigmerr)) != 0) {
+        unlink(upd_asset_tmp);
+        upd_asset_tmp[0] = 0;
+        upd_log("package manifest rejected type=%s err=\"%s\"", upd_pkg_type, sigmerr);
+        upd_pkg_err_msg(sigmerr[0] ? sigmerr : L("Paket-Manifest ungueltig.", "Invalid package manifest."));
+        return;
+    }
+    if (!sigman.key_id[0] || strcmp(sigman.key_id, sig_key_id) != 0) {
+        unlink(upd_asset_tmp);
+        upd_asset_tmp[0] = 0;
+        upd_log("package key_id rejected type=%s manifest=%s signature=%s",
+                upd_pkg_type, sigman.key_id, sig_key_id);
+        upd_pkg_err_msg(L("Paket-Key-ID passt nicht zur Signatur. Installation abgelehnt.",
+                          "Package key ID does not match the signature. Installation rejected."));
+        return;
+    }
+    upd_log("package signature ok type=%s key_id=%s", upd_pkg_type, sig_key_id);
     char sysroot[320] = "";
     const char *sr = getenv("VALEOS_SYSROOT");
     if (sr && sr[0]) snprintf(sysroot, sizeof(sysroot), "%s", sr);

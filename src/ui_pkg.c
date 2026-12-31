@@ -80,6 +80,7 @@ int ui_pkg_parse_manifest(const char *text, UiPkgManifest *out) {
         if (!strcmp(k, "format")) out->format = atoi(v);
         else if (!strcmp(k, "type")) copy_str(out->type, sizeof(out->type), v);
         else if (!strcmp(k, "version")) copy_str(out->version, sizeof(out->version), v);
+        else if (!strcmp(k, "key_id")) copy_str(out->key_id, sizeof(out->key_id), v);
         else if (!strcmp(k, "size")) out->size = strtoll(v, NULL, 10);
         else if (!strcmp(k, "installed_size")) out->size = strtoll(v, NULL, 10);
         else if (!strcmp(k, "requires")) copy_str(out->requires, sizeof(out->requires), v);
@@ -96,6 +97,14 @@ int ui_pkg_parse_manifest(const char *text, UiPkgManifest *out) {
     if (out->migration < 1 || out->migration > UI_PKG_MIGRATION) return 0;
     if (out->files <= 0 || out->size < 0) return 0;
     if (out->requires[0] && !ui_version_parse(out->requires, &v)) return 0;
+    if (out->key_id[0]) {
+        if (strlen(out->key_id) != 64) return 0;
+        for (int i = 0; i < 64; i++) {
+            char c = out->key_id[i];
+            if (!isxdigit((unsigned char)c)) return 0;
+            out->key_id[i] = (char)tolower((unsigned char)c);
+        }
+    }
     out->valid = 1;
     return 1;
 }

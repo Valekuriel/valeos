@@ -562,6 +562,23 @@ static void sha_final(Sha256 *s, unsigned char out[32]) {
     }
 }
 
+int ui_sha256_buffer(const void *data, size_t len, char out[65]) {
+    if (out) out[0] = 0;
+    if (!out || (!data && len)) return -1;
+    Sha256 s;
+    sha_init(&s);
+    if (len) sha_update(&s, (const unsigned char *)data, len);
+    unsigned char dig[32];
+    sha_final(&s, dig);
+    static const char hex[] = "0123456789abcdef";
+    for (int i = 0; i < 32; i++) {
+        out[i * 2] = hex[dig[i] >> 4];
+        out[i * 2 + 1] = hex[dig[i] & 15];
+    }
+    out[64] = 0;
+    return 0;
+}
+
 int ui_sha256_file(const char *path, char out[65]) {
     if (out) out[0] = 0;
     if (!path || !out) return -1;

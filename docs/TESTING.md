@@ -59,9 +59,11 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 - Pruefsumme, Ed25519-Signatur (`.vpkg.sig`) und Manifest werden vor der
   Installation geprueft; ein Paket mit falscher Pruefsumme, fehlender oder
   ungueltiger Signatur wird mit klarer Meldung abgelehnt. Ein Abbruch laesst
-  keinen Rest zurueck. Der oeffentliche Schluessel liegt unter
-  `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` (Details in
-  `keys/README.md`).
+  keinen Rest zurueck. Der Updater prueft gegen alle Schluessel
+  `/usr/lib/valeos/keys/*.pub.pem` und prueft die `key_id` im Manifest gegen
+  den verwendeten Schluessel; waehrend einer Rotation sind alter und neuer
+  Schluessel parallel gueltig, nach dem Entfernen des alten werden alte
+  Pakete abgelehnt (Details in `keys/README.md`).
 - `password_min_length` aus `security-policy.conf` gilt auch in der Shell:
   Installer, Einstellungen `Passwort aendern`, `valeos-passwd` und
   `valeos-install.sh` nutzen dasselbe Minimum; die Shell liest die Datei nach
@@ -74,8 +76,10 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Prueft unter anderem Semver, Feed-Auswertung, Manifest, Pruefsumme,
   Pfadschutz, Pending/Active, Boot-Slot, Commit, Rueckfall, Signaturpruefung
   und die Passwort-Policy (Parser, Minimum, alte 4-Zeichen-Logins).
-- **Paketsignatur:** `bash tests/test_pkg_sig.sh` prueft den Ed25519-Verifier
-  mit gueltiger, veraenderter, fehlender und falsch signierter Datei.
+- **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
+  Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
+  Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,
+  veraenderter, fehlender und falsch signierter Datei.
 - **Sicherheitsrichtlinie und Reload:** `bash tests/test_policy.sh` prueft
   den `RELOAD`-Befehl und `SIGHUP` von `valeosd`, die Passwortpruefung mit
   `password_min_length` im `COMMIT`-Befehl, `valeos-passwd` mit Policy 8 und
@@ -87,9 +91,9 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   `RELOAD`-Aufruf an den Daemon, das Neuladen von `password_min_length` in der
   Shell und die Ablehnung eines Pakets mit ungueltiger Signatur.
 - **Paketbau:** `bash tests/test_update_packages.sh` baut alle fuenf `.vpkg`
-  mit `.sha256` und `.sig`, prueft Manifest, Typen, Neustartregeln,
-  Pfadschutz, gueltige und manipulierte Signaturen sowie den oeffentlichen
-  Schluessel im Systempaket.
+  mit `.sha256` und `.sig`, prueft Manifest samt `key_id`, Typen,
+  Neustartregeln, Pfadschutz, gueltige und manipulierte Signaturen sowie alle
+  oeffentlichen Rotationsschluessel im Systempaket.
 - **QEMU-Update-Test (headless, BIOS und UEFI):**
   `bash tests/qemu-updates.sh bios` bzw. `bash tests/qemu-updates.sh uefi`.
   Der Lauf installiert die ISO auf eine Platte, startet das installierte
@@ -100,6 +104,27 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   wiederhergestellte Dateien, `rolled_back`, Backup-Kopie und `Rueckfall` in
   der Oberflaeche. `/home/valeos/update-test.txt` wird in jedem Schritt
   geprueft. Screenshots und Logs liegen unter `out/qemu-updates-<modus>/`.
+
+## CI-QEMU-Tests ohne KVM
+
+Die QEMU-Tests im Workflow `.github/workflows/iso.yml` laufen auf dem
+github-gehosteten Ubuntu-Runner ohne KVM mit Softwareemulation
+(`QEMU_ACCEL=tcg,thread=multi`, `QEMU_SMP=4`, 2 GB RAM). Der Build-Job baut
+ISO und Pakete und die zwei signierten Test-Paketstaende (0.2.0-beta.1 und
+0.2.0-beta.2) und laedt sie als Artefakt hoch. Der eigene Job `qemu` laeuft
+als Matrix fuer BIOS und UEFI parallel und fuehrt pro Modus Smoke-, Install-
+und Update-Test mit kurzen Step-Timeouts aus (10, 35 und 45 Minuten; Job 95
+Minuten). Die Skripte koennen die virtuellen CPUs und den RAM ueber
+`QEMU_SMP` und `QEMU_MEM` anpassen; lokal ist mit `QEMU_ACCEL=kvm` weiterhin
+der schnelle Lauf moeglich.
+
+TCG ist deutlich langsamer als KVM. Wenn ein Test auf einem Runner die
+Step-Grenze ueberschreitet, ist die Ursache die Softwareemulation (kein
+`/dev/kvm` auf dem hosted Runner); dann hilft nur ein laengeres Timeout,
+ein Runner mit KVM oder die Aufteilung in weitere Jobs. Die frueheren
+Parallelsteps im Build-Job wurden deshalb entfernt: dort liefen alle sechs
+QEMU-Tests nacheinander im 150-Minuten-Job und der BIOS-Install-Lauf brach
+nach ueber 9 Minuten ab.
 
 ## Was nicht geprueft ist
 

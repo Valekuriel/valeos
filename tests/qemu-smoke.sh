@@ -4,6 +4,8 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
 QEMU_ACCEL="${QEMU_ACCEL:-tcg,thread=multi}"
+QEMU_SMP="${QEMU_SMP:-2}"
+QEMU_MEM="${QEMU_MEM:-2048}"
 OVMF_DIR="${OVMF_DIR:-/usr/share/OVMF}"
 QEMU_L="${QEMU_L:-}"
 QEMU_EXTRA=()
@@ -25,7 +27,7 @@ else
 fi
 DISP=(-vga none -device VGA,id=vga0)
 if [ "$MODE" = uefi ]; then DISP=(-vga none -device bochs-display,id=vga0); fi
-"$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
+"$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m "$QEMU_MEM" -smp "$QEMU_SMP" "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -cdrom "$ISO" -drive file="$EVID/target.qcow2",if=virtio,format=qcow2 -drive file="$EVID/backup.qcow2",if=virtio,format=qcow2 -boot d -display none -qmp unix:"$EVID/qmp.sock",server=on,wait=off -serial file:"$EVID/serial.log" "${FWARGS[@]}" >"$EVID/qemu.out" 2>&1 &
 QPID=$!
 echo "QEMU pid $QPID mode $MODE"
 ready=0

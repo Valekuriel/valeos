@@ -25,8 +25,11 @@ cp /build/assets/valeos-passwd /usr/bin/valeos-passwd
 cp /build/assets/valeos-boot /usr/bin/valeos-boot
 cp /build/scripts/valeos-*.sh /usr/lib/valeos/
 mkdir -p /usr/lib/valeos/keys
-cp /build/keys/valeos-pkg-signing.pub.pem /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
-chmod 0644 /usr/lib/valeos/keys/valeos-pkg-signing.pub.pem
+for k in /build/keys/*.pub.pem; do
+  [ -f "$k" ] || continue
+  cp "$k" /usr/lib/valeos/keys/
+done
+chmod 0644 /usr/lib/valeos/keys/*.pub.pem
 rm -f /sbin/init
 cp /build/scripts/root-init /sbin/init
 chmod 0755 /usr/sbin/valeosd /usr/bin/valeosctl /usr/bin/valeos-shell /usr/bin/valeos-passwd /usr/bin/valeos-boot /usr/lib/valeos/*.sh /sbin/init

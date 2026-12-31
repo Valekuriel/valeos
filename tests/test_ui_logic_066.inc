@@ -30,6 +30,17 @@
               !strcmp(m.version, "0.2.0-beta.1") && m.size == 42 && m.restart == 0 &&
               m.migration == 1 && m.files == 1 &&
               !strcmp(m.requires, "0.1.0-beta.14") && !strcmp(m.replaces, "qol-0.1.0-beta.14"));
+        /* key_id is optional in the parser, but when present it must be a
+         * 64-hex SHA-256 fingerprint and is normalized to lowercase. */
+        CHECK(ui_pkg_parse_manifest(
+            "format=1\ntype=qol\nversion=0.2.0-beta.1\nkey_id=02EBEA783A03903A5211A7A00041CBC6FF768D7621D5527C7151ED2C583BD7C0\n"
+            "size=42\nrestart=0\nmigration=1\nfiles=1\n", &m) == 1);
+        CHECK(!strcmp(m.key_id, "02ebea783a03903a5211a7a00041cbc6ff768d7621d5527c7151ed2c583bd7c0"));
+        CHECK(ui_pkg_parse_manifest(
+            "format=1\ntype=qol\nversion=0.2.0-beta.1\nkey_id=abc\nsize=42\nrestart=0\nmigration=1\nfiles=1\n", &m) == 0);
+        CHECK(ui_pkg_parse_manifest(
+            "format=1\ntype=qol\nversion=0.2.0-beta.1\nkey_id=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n"
+            "size=42\nrestart=0\nmigration=1\nfiles=1\n", &m) == 0);
         /* system must request a restart, others must not. */
         CHECK(ui_pkg_parse_manifest(
             "format=1\ntype=system\nversion=0.2.0-beta.1\nsize=1\nrestart=0\nmigration=1\nfiles=1\n", &m) == 0);

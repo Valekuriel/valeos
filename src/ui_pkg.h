@@ -17,6 +17,7 @@ typedef struct {
     int format;
     char type[UI_PKG_TYPE_LEN];
     char version[UI_PKG_VER_LEN];
+    char key_id[65];   /* SHA-256 fingerprint of the signing public key */
     long long size;
     char requires[UI_PKG_VER_LEN];
     char replaces[64];
@@ -44,9 +45,20 @@ int ui_pkg_parse_manifest(const char *text, UiPkgManifest *out);
  * success and fills out. */
 int ui_pkg_read_manifest(const char *archive, UiPkgManifest *out, char *err, size_t errn);
 
-/* Verify the Ed25519 signature sig_path over the archive with pubkey_path.
- * Returns 0 when valid, -1 on a missing/invalid signature or missing key
- * (err has the clear reason). */
+/* SHA-256 fingerprint (64 lowercase hex) of the DER public key in pubkey_path.
+ * This is the package key_id. Returns 0 on success. */
+int ui_pkg_key_id(const char *pubkey_path, char out[65], char *err, size_t errn);
+
+/* Verify the Ed25519 signature sig_path over the archive. key_path is either
+ * a directory with *.pub.pem keys (all are tried) or one public key file.
+ * When want_key_id is non-empty, only the key with that fingerprint is used
+ * and a missing key is reported as such. Returns 0 when valid, -1 otherwise;
+ * matched_key_id (if not NULL) receives the fingerprint of the used key. */
+int ui_pkg_verify_signature_any(const char *archive, const char *sig_path,
+                                const char *key_path, const char *want_key_id,
+                                char matched_key_id[65], char *err, size_t errn);
+
+/* Single-key wrapper kept for existing callers and tests. */
 int ui_pkg_verify_signature(const char *archive, const char *sig_path,
                             const char *pubkey_path, char *err, size_t errn);
 

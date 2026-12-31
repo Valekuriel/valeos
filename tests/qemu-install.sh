@@ -7,6 +7,8 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 QEMU_BIN="${QEMU_BIN:-qemu-system-x86_64}"
 QEMU_ACCEL="${QEMU_ACCEL:-tcg,thread=multi}"
+QEMU_SMP="${QEMU_SMP:-2}"
+QEMU_MEM="${QEMU_MEM:-2048}"
 OVMF_DIR="${OVMF_DIR:-/usr/share/OVMF}"
 QEMU_L="${QEMU_L:-}"
 QEMU_EXTRA=()
@@ -47,7 +49,7 @@ start_vm() {
   # though the shell renders, so the test saw a frozen screen and reported
   # lost clicks. bochs-display has no legacy VGA surface; QEMU dumps the
   # current linear framebuffer.
-  "$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m 2048 -smp 2 "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
+  "$QEMU_BIN" -accel "$QEMU_ACCEL" "${QEMU_EXTRA[@]}" -m "$QEMU_MEM" -smp "$QEMU_SMP" "${DISP[@]}" -usb -device usb-tablet,id=tablet0,display=vga0 -drive file="$D/target.img",if=virtio,format=raw "${extra[@]}" -display none -qmp unix:"$D/qmp.sock",server=on,wait=off -serial file:"$2" "${FWARGS[@]}" >"$D/qemu-$1.out" 2>&1 &
   QPID=$!
 }
 wait_shell() {

@@ -80,11 +80,24 @@ def make_packages(outdir, srcver, testver):
                 if "=" in line:
                     k, v = line.rstrip("\n").split("=", 1)
                     vals[k] = v
+        signkey = os.environ.get("VALEOS_PKG_SIGNING_KEY", "")
+        tempkey = None
+        if signkey and not os.path.isfile(signkey):
+            # GitHub secret passes the PEM content, not a path.
+            fd, tempkey = tempfile.mkstemp(prefix="valeos-sign-", suffix=".pem")
+            with os.fdopen(fd, "w") as kf:
+                kf.write(signkey.rstrip("\n") + "\n")
+            signkey = tempkey
+        if signkey and os.path.isfile(signkey):
+            der = subprocess.check_output(["openssl", "pkey", "-in", signkey, "-pubout",
+                                           "-outform", "DER"], stderr=subprocess.DEVNULL)
+            vals["key_id"] = hashlib.sha256(der).hexdigest()
         vals["version"] = testver
         vals["size"] = str(total)
         vals["files"] = str(count)
         vals["replaces"] = "%s-%s" % (t, srcver)
-        order = ["format", "type", "version", "size", "requires", "replaces", "restart", "migration", "files"]
+        order = ["format", "type", "version", "key_id", "size", "requires", "replaces", "restart", "migration", "files"]
+        order = [k for k in order if k in vals]
         with open(os.path.join(stage, "manifest"), "w") as mf:
             mf.write("\n".join("%s=%s" % (k, vals[k]) for k in order) + "\n")
         name = "valeos-%s-%s.vpkg" % (testver, t)
@@ -97,14 +110,6 @@ def make_packages(outdir, srcver, testver):
                 h.update(chunk)
         with open(os.path.join(out, name + ".sha256"), "w") as sf:
             sf.write(h.hexdigest() + "  " + name + "\n")
-        signkey = os.environ.get("VALEOS_PKG_SIGNING_KEY", "")
-        tempkey = None
-        if signkey and not os.path.isfile(signkey):
-            # GitHub secret passes the PEM content, not a path.
-            fd, tempkey = tempfile.mkstemp(prefix="valeos-sign-", suffix=".pem")
-            with os.fdopen(fd, "w") as kf:
-                kf.write(signkey.rstrip("\n") + "\n")
-            signkey = tempkey
         if signkey and os.path.isfile(signkey):
             subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", signkey, "-rawin",
                             "-in", os.path.join(out, name), "-out", os.path.join(out, name + ".sig")], check=True)

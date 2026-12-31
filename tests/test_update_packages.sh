@@ -8,13 +8,19 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/root/usr/bin" "$TMP/root/usr/sbin" "$TMP/root/usr/lib/valeos" "$TMP/boot" "$TMP/out"
 openssl genpkey -algorithm ED25519 -out "$TMP/sign.key"
 openssl pkey -in "$TMP/sign.key" -pubout -out "$TMP/sign.pub"
+openssl genpkey -algorithm ED25519 -out "$TMP/extra.key"
+openssl pkey -in "$TMP/extra.key" -pubout -out "$TMP/extra.pub.pem"
+mkdir -p "$TMP/keys"
+cp "$TMP/sign.pub" "$TMP/keys/sign.pub.pem"
+cp "$TMP/extra.pub.pem" "$TMP/keys/extra.pub.pem"
+KEY_ID=$(openssl pkey -in "$TMP/sign.key" -pubout -outform DER | sha256sum | awk '{print $1}')
 for b in valeos-shell valeos-boot valeosctl valeos-passwd; do echo "old-$b" > "$TMP/root/usr/bin/$b"; done
 echo "old-valeosd" > "$TMP/root/usr/sbin/valeosd"
 echo "old-script" > "$TMP/root/usr/lib/valeos/helper.sh"
 echo "old-kernel" > "$TMP/boot/vmlinuz-lts"
 echo "old-initramfs" > "$TMP/boot/initramfs.img"
 
-VALEOS_PKG_SIGNING_KEY="$TMP/sign.key" bash "$ROOT/tools/build-update-packages.sh" "$TMP/out" "$TMP/root" "$TMP/boot" 0.2.0-beta.1 0.1.0-beta.14
+VALEOS_PKG_SIGNING_KEY="$TMP/sign.key" VALEOS_PKG_KEYS_DIR="$TMP/keys" bash "$ROOT/tools/build-update-packages.sh" "$TMP/out" "$TMP/root" "$TMP/boot" 0.2.0-beta.1 0.1.0-beta.14
 
 for t in security performance qol driver system; do
   p="$TMP/out/valeos-0.2.0-beta.1-$t.vpkg"
@@ -37,7 +43,7 @@ for t in security performance qol driver system; do
     echo "$t: user data path in package" >&2; exit 1
   fi
   man="$(tar --zstd -xOf "$p" manifest)"
-  for want in "format=1" "type=$t" "version=0.2.0-beta.1" "requires=0.1.0-beta.14" "migration=1"; do
+  for want in "format=1" "type=$t" "version=0.2.0-beta.1" "key_id=$KEY_ID" "requires=0.1.0-beta.14" "migration=1"; do
     printf '%s\n' "$man" | grep -qx "$want" || { echo "$t: manifest lacks $want" >&2; exit 1; }
   done
   if [ "$t" = system ]; then
@@ -46,8 +52,10 @@ for t in security performance qol driver system; do
     printf '%s\n' "$list" | grep -qx 'files/boot/initramfs.img' || { echo "system: no initramfs" >&2; exit 1; }
     printf '%s\n' "$list" | grep -qx 'files/usr/bin/valeos-shell' || { echo "system: no shell" >&2; exit 1; }
     printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/security-policy.conf' || { echo "system: no payload" >&2; exit 1; }
-    printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem' || { echo "system: no signing public key" >&2; exit 1; }
-    tar --zstd -xOf "$p" files/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem | cmp -s - "$ROOT/keys/valeos-pkg-signing.pub.pem" || { echo "system: public key mismatch" >&2; exit 1; }
+    printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/keys/sign.pub.pem' || { echo "system: no signing public key" >&2; exit 1; }
+    printf '%s\n' "$list" | grep -qx 'files/usr/lib/valeos/keys/extra.pub.pem' || { echo "system: second rotation key missing" >&2; exit 1; }
+    tar --zstd -xOf "$p" files/usr/lib/valeos/keys/sign.pub.pem | cmp -s - "$TMP/keys/sign.pub.pem" || { echo "system: public key mismatch" >&2; exit 1; }
+    tar --zstd -xOf "$p" files/usr/lib/valeos/keys/extra.pub.pem | cmp -s - "$TMP/keys/extra.pub.pem" || { echo "system: second public key mismatch" >&2; exit 1; }
     printf '%s\n' "$man" | grep -q '^files=' || { echo "system: no files count" >&2; exit 1; }
   else
     printf '%s\n' "$man" | grep -qx 'restart=0' || { echo "$t: restart must be 0" >&2; exit 1; }

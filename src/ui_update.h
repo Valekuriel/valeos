@@ -74,6 +74,7 @@ int ui_update_due(long long last_check, long long now, long long interval);
 
 /* SHA-256 of a file as lowercase hex (65 bytes). Returns 0 on success. */
 int ui_sha256_file(const char *path, char out[65]);
+int ui_sha256_buffer(const void *data, size_t len, char out[65]);
 
 /* Extract the first 64 hex digit token from a checksum text ("<hex>  name"
  * or "SHA256 (<name>) = <hex>"). Lowercased. Returns 1 on success. */

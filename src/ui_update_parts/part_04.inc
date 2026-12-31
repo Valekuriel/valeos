@@ -5,7 +5,7 @@ static char upd_pkg_sig_url[760] = "";
 static const char *upd_pkg_pubkey_path(void) {
     const char *p = getenv("VALEOS_PKG_PUBKEY");
     if (p && p[0]) return p;
-    return "/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem";
+    return "/usr/lib/valeos/keys";
 }
 
 /* Run curl twice in one helper process: 0 ok, 10 package failed, 20 signature

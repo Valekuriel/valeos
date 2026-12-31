@@ -16,8 +16,9 @@ installiert nur, was der Nutzer auswaehlt und bestaetigt.
   `restart=0`. Sie werden live getauscht und die Oberflaeche neu geladen.
 - Nur das Systempaket traegt `restart=1` (Kernel, Initramfs, Boot-relevante
   Dateien). Es zeigt im Fenster klar `Neustart noetig`.
-- Jedes Paket traegt Art, Version, Groesse, SHA-256, eine Ed25519-Signatur
-  (`.vpkg.sig`), `requires`, `replaces` und die Neustart-Kennung.
+- Jedes Paket traegt Art, Version, Key-ID, Groesse, SHA-256, eine
+  Ed25519-Signatur (`.vpkg.sig`), `requires`, `replaces` und die
+  Neustart-Kennung.
 
 ## Format
 
@@ -37,6 +38,7 @@ Manifest (`format=1`):
 | `format=1` | Formatversion des Manifests |
 | `type` | `security`, `performance`, `qol`, `driver` oder `system` |
 | `version` | Paketversion (Semver, z. B. `0.2.0-beta.1`) |
+| `key_id` | SHA-256-Fingerabdruck des signierenden oeffentlichen Schluessels (64 Hexzeichen) |
 | `size` | Summe der Nutzdateigroessen in Bytes |
 | `requires` | Mindestversion des laufenden Systems (Semver) |
 | `replaces` | Kennung der ersetzten Fassung, z. B. `qol-0.1.0-beta.14` |
@@ -57,13 +59,18 @@ Eigentuemer 0:0, `tar --zstd`. Symlinks und Pfade ausserhalb von `usr/`
   eine Datei geaendert wird.
 - Zusaetzlich laedt der Updater die Signatur von `<paket-url>.sig` (bei
   GitHub-Release-Assets ist das `<name>.vpkg.sig`) und prueft sie mit
-  `openssl pkeyutl -verify` gegen den oeffentlichen Schluessel
-  `/usr/lib/valeos/keys/valeos-pkg-signing.pub.pem` (im ISO und im
-  Systempaket; fuer Tests via `VALEOS_PKG_PUBKEY`). Fehlt die Signatur,
-  fehlt der Schluessel oder ist die Signatur ungueltig, wird die Installation
-  mit klarer Meldung abgelehnt, bevor `ui_pkg_install` etwas entpackt oder
-  tauscht. Schluessel, Fingerabdruck, Secret und Rotation stehen in
-  `keys/README.md`.
+  `openssl pkeyutl -verify` gegen **alle** oeffentlichen Schluessel
+  `*.pub.pem` in `/usr/lib/valeos/keys/` (im ISO und im Systempaket; fuer
+  Tests via `VALEOS_PKG_PUBKEY`, Verzeichnis oder einzelne Datei). Damit
+  koennen waehrend einer Schluesselrotation alter und neuer Schluessel
+  parallel gueltig sein. Nach der Signaturpruefung muss die `key_id` im
+  Manifest zum verwendeten Schluessel passen; fehlt die Signatur, fehlt der
+  passende Schluessel, ist die Signatur ungueltig oder passt die `key_id`
+  nicht, wird die Installation mit klarer Meldung abgelehnt, bevor
+  `ui_pkg_install` etwas entpackt oder tauscht. Wird der alte oeffentliche
+  Schluessel aus `/usr/lib/valeos/keys/` entfernt, werden mit ihm signierte
+  Pakete abgelehnt. Schluessel, Fingerabdruck, Secret und die einzelnen
+  Rotationsschritte stehen in `keys/README.md`.
 
 ## Ablauf beim Installieren
 
@@ -71,8 +78,8 @@ Eigentuemer 0:0, `tar --zstd`. Symlinks und Pfade ausserhalb von `usr/`
    `<updates>/package.part` und Signatur nach `<updates>/package.sig` laden,
    SHA-256 pruefen, Ed25519-Signatur pruefen.
 2. Manifest lesen und pruefen: Format, Art, Version muss zum Release passen,
-   `requires` gegen die laufende Version, `migration`, `restart` passend zur
-   Art, Dateianzahl und erlaubte Pfade.
+   `key_id` muss zur Signatur passen, `requires` gegen die laufende Version,
+   `migration`, `restart` passend zur Art, Dateianzahl und erlaubte Pfade.
 3. Dateien werden atomar getauscht (`<ziel>.vpkg-new` + `rename`). Vorhandene
    Dateien kommen zuerst nach `<updates>/rollback/<type>-<version>/`; eine
    `paths`-Datei merkt `old <pfad>` und `new <pfad>`.
@@ -110,11 +117,14 @@ zusaetzlich zur ISO alle fuenf Pakete, ihre `.sha256`-Dateien und
 GitHub-Secret `VALEOS_PKG_SIGNING_KEY`; ohne Schluessel bricht der Bau ab.
 Der Workflow `.github/workflows/iso.yml` prueft vor dem Release, dass ISO und
 alle fuenf `.vpkg` samt `.sha256` und `.sig` vorhanden sind, die Pruefsummen
-und Signaturen gegen `keys/valeos-pkg-signing.pub.pem` stimmen, Manifeste
+und Signaturen gegen einen der oeffentlichen Schluessel aus `keys/*.pub.pem`
+stimmen, die `key_id` im Manifest zum verwendeten Schluessel passt, Manifeste
 (`format`, `type`, `version`, `migration`, `size`, `files`, `restart`)
-passen, das Systempaket Kernel, Initramfs und den oeffentlichen Schluessel
-enthaelt und kein Nutzerdatenpfad vorkommt. Danach haengt `gh release create`
-ISO, Pakete, Pruefsummen, Signaturen und `TESTING.md` an das Release.
+passen, ISO und Systempaket alle oeffentlichen Schluessel enthalten und kein
+Nutzerdatenpfad vorkommt. Danach haengt `gh release create` ISO, Pakete,
+Pruefsummen, Signaturen und `TESTING.md` an das Release. Die QEMU-Tests
+laufen in einem eigenen Matrix-Job (BIOS/UEFI) mit TCG und kurzen Timeouts;
+Einzelheiten in `docs/TESTING.md`.
 
 ## Updater-Fenster
 
@@ -196,8 +206,9 @@ security + qol + system zusammen installiert, nur `system` meldet
 
 ## Offen
 
-- Schluesselrotation (neuer oeffentlicher Schluessel parallel) ist in
-  `keys/README.md` beschrieben, aber noch nicht als Mehrfach-Trust-Store
-  umgesetzt.
+- Die Schluesselrotation ist als Mehrfach-Trust-Store umgesetzt und getestet
+  (parallel gueltige `*.pub.pem`, `key_id` im Manifest, alter Schluessel
+  entfernen); die praktische Rotation mit einem neuen GitHub-Secret und einem
+  Release steht noch aus.
 - App-Store (Flathub), Netzwerkdialog und Buildroot-Umstieg stehen noch aus
   (siehe `docs/PLAN.md`).

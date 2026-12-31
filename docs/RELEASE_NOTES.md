@@ -39,6 +39,23 @@ fuer bestehende Systeme:
   prueft den Schluessel im ISO und fuehrt die QEMU-Update-Tests fuer BIOS und
   UEFI aus.
 
+## In Arbeit (naechste Beta, noch nicht veroeffentlicht)
+
+- **Schluesselrotation:** Der Updater prueft Paketsignaturen gegen alle
+  oeffentlichen Schluessel `*.pub.pem` unter `/usr/lib/valeos/keys/`.
+  Jedes Paket traegt die `key_id` (SHA-256-Fingerabdruck des signierenden
+  Schluessels) im Manifest; die Installation prueft die Bindung zwischen
+  Signatur, Schluessel und `key_id`. ISO und Systempaket enthalten alle
+  Schluessel aus `keys/`; alte und neue Schluessel sind waehrend einer
+  Rotation parallel gueltig, nach dem Entfernen des alten Schluessels werden
+  alte Pakete abgelehnt. Tests: `tests/test_pkg_sig.sh`,
+  `tests/test_update_packages.sh`, `tests/test_ui_logic.c` und
+  `tests/test_mouse_host.sh`.
+- **CI-QEMU-Tests ohne KVM:** QEMU laeuft in einem eigenen Matrix-Job
+  (BIOS/UEFI, TCG, keine KVM-Abhaengigkeit) mit kurzen Timeouts; ISO und
+  Test-Pakete kommen als Artefakt aus dem Build-Job. Einzelheiten und
+  Grenzen stehen in `docs/TESTING.md`.
+
 ## Fehlerbehebungen aus 0.1.0-beta.15
 
 - **Neustart-Knopf nach Paketinstallation:** `Jetzt neu starten` prueft den
