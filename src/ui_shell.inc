@@ -15,6 +15,12 @@ static const char *const accent_names[8] = {
     "Bernstein", "Rot", "Grün", "Blau", "Violett", "Orange", "Türkis", "Grau"
 };
 
+/* Login password file; the host harness can point it at a temporary file. */
+static const char *login_conf_path(void) {
+    const char *ov = getenv("VALEOS_LOGIN_CONF");
+    return (ov && ov[0]) ? ov : "/etc/valeos/login.conf";
+}
+
 /* ---------- settings persistence ---------- */
 /* Candidate settings files, read and written in this order. The last two are
  * fallbacks for a read-only /etc (live session, tests). */

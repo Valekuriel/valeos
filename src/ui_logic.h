@@ -108,6 +108,11 @@ typedef struct {
     unsigned accent;
     int taskbar_top;   /* 0 taskbar at the bottom, 1 taskbar at the top */
     int taskbar_size;  /* 0 small (40 px), 1 medium (48 px), 2 large (60 px) */
+    int taskbar_show_start;  /* 1 = Start button visible on the taskbar */
+    int taskbar_show_status; /* 1 = network status text visible */
+    int taskbar_show_bell;   /* 1 = notification bell visible */
+    int taskbar_show_clock;  /* 1 = clock button visible */
+    int taskbar_autohide;    /* 1 = taskbar hides, reveal strip at the edge */
     int notify_allowed; /* 1 notifications and toasts are allowed, 0 they are dropped */
     int show_seconds;  /* clock shows seconds */
     int sound;         /* notification tone on/off */
@@ -116,11 +121,11 @@ typedef struct {
     int net_on;        /* 1 = network connection on (quick panel switch) */
     int timeout_min;   /* lock the screen after this many idle minutes; 0 = off */
     int lang;          /* 0 German, 1 English */
-    int update_check;  /* 1 = automatic GitHub update check (privacy switch) */
+    int update_check;  /* 1 = automatic GitHub update check (opt-in privacy switch) */
     int update_channel; /* 0 stable, 1 beta (includes pre-releases) */
-    int net_services;  /* 1 = network/time services allowed (privacy switch) */
-    int telemetry;     /* 1 = telemetry/crash reports allowed (none sent yet) */
-    int store_online;  /* 1 = App-Store network access allowed (not built yet) */
+    int net_services;  /* 1 = network/time services allowed (opt-in privacy switch) */
+    int telemetry;     /* 1 = telemetry/crash reports allowed (none sent yet, opt-in) */
+    int store_online;  /* 1 = App-Store network access allowed (opt-in) */
     char user[UI_USER_MAX + 1]; /* display user name */
 } UiSettings;
 

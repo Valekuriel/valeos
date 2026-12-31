@@ -41,8 +41,11 @@ if [ -r "$POLICY_FILE" ]; then
     esac
   done < "$POLICY_FILE"
 fi
-[ "${#PW}" -ge "$PW_MIN" ] && [ "${#PW}" -le 64 ] || fail "Anmeldepasswort fehlt oder ist zu kurz ($PW_MIN bis 64 Zeichen)."
-case "$PW" in *[!\ -~]*) fail "Anmeldepasswort enthaelt ungueltige Zeichen." ;; esac
+# The password is optional: empty means the installed system forces no login.
+if [ -n "$PW" ]; then
+  [ "${#PW}" -ge "$PW_MIN" ] && [ "${#PW}" -le 64 ] || fail "Anmeldepasswort ist zu kurz ($PW_MIN bis 64 Zeichen) oder zu lang."
+  case "$PW" in *[!\ -~]*) fail "Anmeldepasswort enthaelt ungueltige Zeichen." ;; esac
+fi
 # shellcheck disable=SC1090
 source "$PFILE"
 log "ValeOS $PLANID: $(date -u +%FT%TZ) auf $DISK, Partition $PARTDEV"
@@ -152,13 +155,19 @@ cat > /mnt/valeos/etc/valeos/install.json <<EOF
 EOF
 # Login password: same source as the installer prompt (no extra secret). Only a
 # salted iterated SHA-256 hash is written; the live default is overwritten.
-if ! printf '%s' "$PW" | /usr/bin/valeos-passwd hash > /mnt/valeos/etc/valeos/login.conf 2>>"$LOG"; then
-  PW=""; rm -f /mnt/valeos/etc/valeos/login.conf
-  fail "Anmeldepasswort konnte nicht gespeichert werden."
+# Empty password: remove the live default and force no login at all.
+if [ -n "$PW" ]; then
+  if ! printf '%s' "$PW" | /usr/bin/valeos-passwd hash > /mnt/valeos/etc/valeos/login.conf 2>>"$LOG"; then
+    PW=""; rm -f /mnt/valeos/etc/valeos/login.conf
+    fail "Anmeldepasswort konnte nicht gespeichert werden."
+  fi
+  chmod 0600 /mnt/valeos/etc/valeos/login.conf
+  PW=""
+  log "Anmeldepasswort als Hash gespeichert: /etc/valeos/login.conf"
+else
+  rm -f /mnt/valeos/etc/valeos/login.conf
+  log "Kein Anmeldepasswort gesetzt: kein Login-Zwang."
 fi
-chmod 0600 /mnt/valeos/etc/valeos/login.conf
-PW=""
-log "Anmeldepasswort als Hash gespeichert: /etc/valeos/login.conf"
 cat > /mnt/valeos/etc/fstab <<EOF
 UUID=$ROOT_UUID  /  ext4  defaults  0 1
 EOF

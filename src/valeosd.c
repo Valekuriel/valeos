@@ -269,8 +269,9 @@ static void handle(int fd, char *req) {
         }
         const char *pw = req + 7 + used;
         while (*pw == ' ') pw++;
-        if (!safe_password(pw)) {
-            reply(fd, "ERR|Anmeldepasswort fehlt oder ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen).\n", pw_min);
+        /* Empty password is allowed: the installer then forces no login. */
+        if (*pw && !safe_password(pw)) {
+            reply(fd, "ERR|Anmeldepasswort ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen). Leer lassen = kein Login.\n", pw_min);
             return;
         }
         /* Hand the password to the installer through a root-only file, never

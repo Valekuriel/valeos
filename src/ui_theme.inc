@@ -8,6 +8,8 @@
 #define WALL_DOT_SIZE 6
 #define WALL_DOT_MS 200
 static UiDot wall_dot_state[UI_ANIM_DOTS];
+static int settings_search_queued;
+static int settings_search_refocus;
 
 static void anim_apply(void) {
     for (int i = 0; i < UI_ANIM_DOTS; i++) {
@@ -312,6 +314,7 @@ static void palette_apply(int light, int mode) {
  * The last page ("Ton & Leiste", 0.1.0-beta.14) has no preview step: every
  * click applies at once and is written to settings.conf at once. */
 static lv_obj_t *set_user_ta, *set_pw_old, *set_pw_new, *set_pw_rep, *set_pw_msg;
+static lv_obj_t *set_search_ta;
 
 static void settings_note(const char *de, const char *en) {
     snprintf(settings_status, sizeof(settings_status), "%s", L(de, en));
@@ -341,6 +344,9 @@ static void settings_revert(void) {
 static void settings_tab_cb(lv_event_t *e) {
     settings_tab = (int)(intptr_t)lv_event_get_user_data(e);
     if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
+    settings_search[0] = 0;
+    settings_search_last[0] = 0;
+    settings_search_refocus = 0;
     net_tab_changed(settings_tab);
     reset_armed = 0;
     settings_status[0] = 0;
@@ -489,38 +495,154 @@ static void quick_anim_cb(lv_event_t *e) {
     settings_quick_saved();
 }
 
+static void quick_taskbar_toggle_cb(lv_event_t *e) {
+    int which = (int)(intptr_t)lv_event_get_user_data(e);
+    if (which == 0) settings.taskbar_show_start = !settings.taskbar_show_start;
+    else if (which == 1) settings.taskbar_show_status = !settings.taskbar_show_status;
+    else if (which == 2) settings.taskbar_show_bell = !settings.taskbar_show_bell;
+    else if (which == 3) settings.taskbar_show_clock = !settings.taskbar_show_clock;
+    else if (which == 4) settings.taskbar_autohide = !settings.taskbar_autohide;
+    settings_quick_saved();
+}
+
 static void tab_quick(lv_obj_t *c) {
-    set_row_label(c, "LAUTSTÄRKE", "VOLUME", 96);
-    make_btn(c, "-", 24, 114, 44, 40, 0, quick_volume_cb, (void *)(intptr_t)(-1000));
+    set_row_label(c, "LAUTSTÄRKE", "VOLUME", 92);
+    make_btn(c, "-", 24, 108, 44, 36, 0, quick_volume_cb, (void *)(intptr_t)(-1000));
     char vol[24];
     if (settings.muted) snprintf(vol, sizeof(vol), "%s", L("Aus", "Off"));
     else snprintf(vol, sizeof(vol), "%d %%", settings.volume);
-    make_label(c, vol, 76, 126, 80, 0, settings.muted ? C_RED : C_TEXT, &valeos_font_16);
-    make_btn(c, "+", 164, 114, 44, 40, 0, quick_volume_cb, (void *)(intptr_t)1000);
-    make_btn(c, L("Leise", "Low"), 232, 114, 104, 40, settings.volume == 25, quick_volume_cb, (void *)(intptr_t)25);
-    make_btn(c, L("Mittel", "Medium"), 344, 114, 104, 40, settings.volume == 60, quick_volume_cb, (void *)(intptr_t)60);
-    make_btn(c, L("Laut", "High"), 456, 114, 104, 40, settings.volume == 100, quick_volume_cb, (void *)(intptr_t)100);
+    make_label(c, vol, 76, 120, 80, 0, settings.muted ? C_RED : C_TEXT, &valeos_font_16);
+    make_btn(c, "+", 164, 108, 44, 36, 0, quick_volume_cb, (void *)(intptr_t)1000);
+    make_btn(c, L("Leise", "Low"), 232, 108, 104, 36, settings.volume == 25, quick_volume_cb, (void *)(intptr_t)25);
+    make_btn(c, L("Mittel", "Medium"), 344, 108, 104, 36, settings.volume == 60, quick_volume_cb, (void *)(intptr_t)60);
+    make_btn(c, L("Laut", "High"), 456, 108, 104, 36, settings.volume == 100, quick_volume_cb, (void *)(intptr_t)100);
     make_btn(c, settings.muted ? L("Stumm: An", "Muted: On") : L("Stumm: Aus", "Muted: Off"),
-             584, 114, 150, 40, settings.muted, quick_mute_cb, NULL);
+             584, 108, 150, 36, settings.muted, quick_mute_cb, NULL);
 
-    set_row_label(c, "TASKLEISTE", "TASKBAR", 176);
-    make_btn(c, L("Unten", "Bottom"), 24, 194, 150, 40, !settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)0);
-    make_btn(c, L("Oben", "Top"), 182, 194, 150, 40, settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Klein", "Small"), 356, 194, 100, 40, settings.taskbar_size == 0, quick_taskbar_size_cb, (void *)(intptr_t)0);
-    make_btn(c, L("Mittel", "Medium"), 464, 194, 100, 40, settings.taskbar_size == 1, quick_taskbar_size_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Groß", "Large"), 572, 194, 100, 40, settings.taskbar_size == 2, quick_taskbar_size_cb, (void *)(intptr_t)2);
+    set_row_label(c, "TASKLEISTE  ·  POSITION UND GRÖSSE", "TASKBAR  ·  POSITION AND SIZE", 154);
+    make_btn(c, L("Unten", "Bottom"), 24, 172, 150, 36, !settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Oben", "Top"), 182, 172, 150, 36, settings.taskbar_top, quick_taskbar_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Klein", "Small"), 356, 172, 100, 36, settings.taskbar_size == 0, quick_taskbar_size_cb, (void *)(intptr_t)0);
+    make_btn(c, L("Mittel", "Medium"), 464, 172, 100, 36, settings.taskbar_size == 1, quick_taskbar_size_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Groß", "Large"), 572, 172, 100, 36, settings.taskbar_size == 2, quick_taskbar_size_cb, (void *)(intptr_t)2);
 
-    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 256);
-    make_btn(c, L("An", "On"), 24, 274, 110, 40, settings.anim, quick_anim_cb, (void *)(intptr_t)1);
-    make_btn(c, L("Aus", "Off"), 142, 274, 110, 40, !settings.anim, quick_anim_cb, (void *)(intptr_t)0);
+    set_row_label(c, "TASKLEISTE  ·  SYMBOLE", "TASKBAR  ·  SYMBOLS", 216);
+    {
+        static const char *const sym_de[4] = { "Start", "Status", "Glocke", "Uhr" };
+        static const char *const sym_en[4] = { "Start", "Status", "Bell", "Clock" };
+        int on[4] = { settings.taskbar_show_start, settings.taskbar_show_status,
+                      settings.taskbar_show_bell, settings.taskbar_show_clock };
+        for (int i = 0; i < 4; i++) {
+            char lab[48];
+            snprintf(lab, sizeof(lab), "%s: %s", L(sym_de[i], sym_en[i]), on[i] ? L("An", "On") : L("Aus", "Off"));
+            make_btn(c, lab, 24 + i * 138, 234, 130, 34, on[i], quick_taskbar_toggle_cb, (void *)(intptr_t)i);
+        }
+        char ah[64];
+        snprintf(ah, sizeof(ah), "%s: %s", L("Auto-Ausblenden", "Auto-hide"),
+                 settings.taskbar_autohide ? L("An", "On") : L("Aus", "Off"));
+        make_btn(c, ah, 24, 274, 260, 34, settings.taskbar_autohide, quick_taskbar_toggle_cb, (void *)(intptr_t)4);
+    }
+
+    set_row_label(c, "BEWEGTER HINTERGRUND", "AMBIENT BACKGROUND", 316);
+    make_btn(c, L("An", "On"), 24, 332, 110, 34, settings.anim, quick_anim_cb, (void *)(intptr_t)1);
+    make_btn(c, L("Aus", "Off"), 142, 332, 110, 34, !settings.anim, quick_anim_cb, (void *)(intptr_t)0);
 
     make_label(c, L("Jede Änderung gilt sofort und wird in /etc/valeos/settings.conf gespeichert.\n"
-                    "Der Ton ist ein kurzer Signalton bei neuen Benachrichtigungen; Lautstärke 0 ist stumm.\n"
-                    "Diese Seite braucht kein \"Übernehmen\".",
+                    "Auto-Ausblenden zeigt eine schmale Kante an der Leiste; Klick darauf holt sie zurueck.",
                     "Every change applies at once and is saved in /etc/valeos/settings.conf.\n"
-                    "Sound is a short tone for new notifications; volume 0 is silent.\n"
-                    "This page needs no \"Apply\"."),
-               24, 334, CW - 48, 0, C_MUTED, &valeos_font_14);
+                    "Auto-hide shows a thin edge on the taskbar; click it to bring the bar back."),
+               24, 380, CW - 48, 0, C_MUTED, &valeos_font_14);
+}
+
+/* ---------- settings search (0.1.0-beta.19) ---------- */
+/* Plain-text search over every settings page and its switches. Typing shows
+ * a result list; a click jumps straight to the page. Nothing is hidden. */
+typedef struct { const char *name; const char *keywords; int tab; } SettingHit;
+static const SettingHit setting_hits[] = {
+    { "Darstellung", "theme dunkel hell automatisch farbe akzent hintergrund raster streifen bloecke ruhig animation bewegter", ST_LOOK },
+    { "Taskleiste", "taskleiste leiste position oben unten groesse klein mittel gross symbole start status glocke uhr auto ausblenden ausblenden", ST_QUICK },
+    { "Uhrzeit & Datum", "uhr uhrzeit datum format 24 12 stunden sekunden anzeigen", ST_CLOCK },
+    { "Benachrichtigungston", "ton lautstaerke lautstaerke stumm mute benachrichtigungen erlaubt signalton glocke", ST_SOUND },
+    { "Sperre & Sprache", "bildschirm sperre inaktivitaet timeout minute sprache deutsch english", ST_SCREEN },
+    { "Konto & Passwort", "konto benutzername passwort aendern andern entfernen login anmeldung ohne passwort", ST_ACCOUNT },
+    { "Standardwerte", "standard zuruecksetzen zurucksetzen reset wiederherstellen", ST_DEFAULT },
+    { "Datenschutz & Update", "datenschutz telemetrie update pruefung prufung auto check github netzwerk zeitdienste store online", ST_LOOK },
+    { "Netzwerk", "netzwerk netz lan wlan wifi verbinden verbindung netzwerke", ST_NETWORK },
+    { "App-Store", "store app-store programme installieren entfernen quellen online", ST_STORE },
+};
+#define SETTING_HIT_COUNT ((int)(sizeof(setting_hits) / sizeof(setting_hits[0])))
+
+static void settings_search_open_cb(lv_event_t *e) {
+    int tab = (int)(intptr_t)lv_event_get_user_data(e);
+    if (tab < 0 || tab >= ST_COUNT) tab = 0;
+    settings_tab = tab;
+    settings_search[0] = 0;
+    settings_search_last[0] = 0;
+    settings_search_refocus = 0;
+    settings_status[0] = 0;
+    kb_focus = NULL;
+    render_window(WIN_SETTINGS);
+}
+
+static void settings_search_async(void *p) {
+    (void)p;
+    settings_search_queued = 0;
+    settings_search_refocus = 1;
+    render_window(WIN_SETTINGS);
+}
+
+static void settings_search_changed_cb(lv_event_t *e) {
+    (void)e;
+    const char *q = set_search_ta ? lv_textarea_get_text(set_search_ta) : "";
+    if (!strcmp(q, settings_search)) return;
+    snprintf(settings_search, sizeof(settings_search), "%s", q ? q : "");
+    snprintf(settings_search_last, sizeof(settings_search_last), "%s", settings_search);
+    if (!settings_search_queued) {
+        settings_search_queued = 1;
+        lv_async_call(settings_search_async, NULL);
+    }
+}
+
+static void settings_search_focus_cb(lv_event_t *e) {
+    (void)e;
+    if (!set_search_ta) return;
+    focus_clear();
+    kb_focus = set_search_ta;
+}
+
+static void settings_search_results(lv_obj_t *c) {
+    UiSearchItem items[SETTING_HIT_COUNT];
+    int idx[SETTING_HIT_COUNT];
+    for (int i = 0; i < SETTING_HIT_COUNT; i++) {
+        items[i].name = setting_hits[i].name;
+        items[i].keywords = setting_hits[i].keywords;
+    }
+    int n = ui_filter_items(items, SETTING_HIT_COUNT, settings_search, idx);
+    if (n == 0) {
+        make_label(c, L("Keine Einstellung gefunden.", "No setting found."), 24, 104, CW - 48, 0,
+                   C_MUTED, &valeos_font_16);
+        return;
+    }
+    char cnt[64];
+    snprintf(cnt, sizeof(cnt), L("%d Einstellungen gefunden", "%d settings found"), n);
+    make_label(c, cnt, 24, 96, CW - 48, 0, C_MUTED, &valeos_font_14);
+    lv_obj_t *list = lv_obj_create(c);
+    lv_obj_set_pos(list, 24, 124);
+    lv_obj_set_size(list, CW - 48, CH - 280 > 120 ? CH - 280 : 120);
+    set_style(list, C_BG, C_BG, 0);
+    lv_obj_set_style_pad_all(list, 0, 0);
+    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLL_ELASTIC);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk", "Store" };
+    static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar", "Network", "Store" };
+    for (int i = 0; i < n; i++) {
+        const SettingHit *h = &setting_hits[idx[i]];
+        lv_obj_t *b = make_btn(list, "", 0, i * 54, CW - 60, 48, 0, settings_search_open_cb, (void *)(intptr_t)h->tab);
+        make_label(b, h->name, 16, 6, CW - 100, 0, C_TEXT, &valeos_font_16);
+        char sub[128];
+        snprintf(sub, sizeof(sub), "%s · %s", L("Einstellungen", "Settings"), L(tab_de[h->tab], tab_en[h->tab]));
+        make_label(b, sub, 16, 26, CW - 100, 0, C_MUTED, &valeos_font_14);
+    }
 }
 
 static void settings_apply_cb(lv_event_t *e) {
@@ -740,6 +862,30 @@ static void settings_pw_cb(lv_event_t *e) {
     }
 }
 
+/* Remove the login password: the system then starts and unlocks without a
+ * password (no login is forced). The message says exactly what happened. */
+static void settings_pw_remove_cb(lv_event_t *e) {
+    (void)e;
+    const char *path = login_conf_path();
+    int had = access(path, F_OK) == 0;
+    int ok = !had || unlink(path) == 0;
+    if (set_pw_msg) {
+        lv_label_set_text(set_pw_msg, ok
+            ? (had ? L("Passwort entfernt. Das System startet und entsperrt ohne Login.",
+                       "Password removed. The system starts and unlocks without login.")
+                   : L("Es ist kein Passwort gesetzt. Kein Login-Zwang.",
+                       "No password is set. No login is forced."))
+            : L("Dateizugriff fehlgeschlagen: Passwort nicht entfernbar.",
+                "File access error: password could not be removed."));
+        lv_obj_set_style_text_color(set_pw_msg, lv_color_hex(ok ? C_GREEN : C_RED), 0);
+    }
+    fprintf(stderr, "valeos: password remove had=%d ok=%d\n", had, ok);
+    fflush(stderr);
+    if (ok) notify_push(L("Konto", "Account"), L("Passwort entfernt", "Password removed"),
+                        L("Das System startet und entsperrt ohne Passwort.",
+                          "The system starts and unlocks without a password."), 1);
+}
+
 /* ---------- page builders ---------- */
 static void set_row_label(lv_obj_t *c, const char *de, const char *en, int y) {
     make_label(c, L(de, en), 24, y, CW - 48, 0, C_MUTED, &valeos_font_14);
@@ -900,8 +1046,10 @@ static void tab_account(lv_obj_t *c) {
         snprintf(pwhint, sizeof(pwhint), L("%d bis 64 Zeichen, ohne Leerzeichen.",
                                            "%d to 64 characters, no spaces."),
                  ui_password_min_length());
-        make_label(c, pwhint, 260, 302, 400, 0, C_MUTED, &valeos_font_14);
+        make_label(c, pwhint, 260, 302, 220, 40, C_MUTED, &valeos_font_14);
     }
+    make_btn(c, L("Passwort entfernen (ohne Login)", "Remove password (no login)"),
+             500, 288, CW - 524 > 200 ? CW - 524 : 200, 44, 0, settings_pw_remove_cb, NULL);
     set_pw_msg = make_label(c, "", 24, 344, CW - 48, 44, C_MUTED, &valeos_font_16);
 }
 
@@ -922,11 +1070,39 @@ static void tab_default(lv_obj_t *c) {
 
 static void settings_page(lv_obj_t *c) {
     set_user_ta = set_pw_old = set_pw_new = set_pw_rep = set_pw_msg = NULL;
+    set_search_ta = NULL;
     if (settings_tab < 0 || settings_tab >= ST_COUNT) settings_tab = 0;
     static const char *const tab_de[ST_COUNT] = { "Darstellung", "Uhr & Datum", "Ton", "Bildschirm", "Konto", "Standard", "Ton & Leiste", "Netzwerk", "Store" };
     static const char *const tab_en[ST_COUNT] = { "Look", "Time & date", "Sound", "Screen", "Account", "Defaults", "Sound & taskbar", "Network", "Store" };
     make_label(c, L("Einstellungen", "Settings"), 24, 8, 220, 0, C_TEXT, &valeos_font_24);
     make_btn(c, L("Updates", "Updates"), CW - 176, 6, 152, 32, 0, update_settings_link_cb, NULL);
+    {
+        int sw = CW - 250 - 200;
+        if (sw > 420) sw = 420;
+        if (sw < 140) sw = 140;
+        set_search_ta = lv_textarea_create(c);
+        lv_obj_set_pos(set_search_ta, 250, 6);
+        lv_obj_set_size(set_search_ta, sw, 32);
+        set_style(set_search_ta, C_BG, C_LINE, 1);
+        lv_obj_set_style_pad_left(set_search_ta, 10, 0);
+        lv_obj_set_style_pad_top(set_search_ta, 6, 0);
+        lv_obj_set_style_text_color(set_search_ta, lv_color_hex(C_TEXT), 0);
+        lv_obj_set_style_text_font(set_search_ta, &valeos_font_14, 0);
+        lv_obj_set_style_text_color(set_search_ta, lv_color_hex(C_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
+        lv_obj_set_style_border_color(set_search_ta, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
+        lv_obj_set_style_border_width(set_search_ta, 2, LV_STATE_FOCUSED);
+        lv_textarea_set_one_line(set_search_ta, true);
+        lv_textarea_set_max_length(set_search_ta, 40);
+        lv_textarea_set_placeholder_text(set_search_ta, L("Einstellungen durchsuchen", "Search settings"));
+        lv_textarea_set_text(set_search_ta, settings_search);
+        lv_obj_add_event_cb(set_search_ta, settings_search_focus_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(set_search_ta, settings_search_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+        if (settings_search[0] || settings_search_refocus) {
+            settings_search_refocus = 0;
+            kb_focus = set_search_ta;
+            lv_obj_add_state(set_search_ta, LV_STATE_FOCUSED);
+        }
+    }
     /* 142 px tabs with a 148 px step end at 1054 px: they fit the default
      * 1152 px wide window and keep the old tab positions. On a narrower
      * window (down to 944 px on a 1024 px screen) every tab shrinks evenly. */
@@ -946,16 +1122,20 @@ static void settings_page(lv_obj_t *c) {
     set_style(sep, C_LINE, C_LINE, 0);
     lv_obj_clear_flag(sep, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(sep, LV_OBJ_FLAG_SCROLLABLE);
-    switch (settings_tab) {
-        case ST_LOOK: tab_look(c); break;
-        case ST_CLOCK: tab_clock(c); break;
-        case ST_SOUND: tab_sound(c); break;
-        case ST_SCREEN: tab_screen(c); break;
-        case ST_ACCOUNT: tab_account(c); break;
-        case ST_QUICK: tab_quick(c); break;
-        case ST_NETWORK: tab_network(c); break;
-        case ST_STORE: tab_store(c); break;
-        default: tab_default(c); break;
+    if (settings_search[0]) {
+        settings_search_results(c);
+    } else {
+        switch (settings_tab) {
+            case ST_LOOK: tab_look(c); break;
+            case ST_CLOCK: tab_clock(c); break;
+            case ST_SOUND: tab_sound(c); break;
+            case ST_SCREEN: tab_screen(c); break;
+            case ST_ACCOUNT: tab_account(c); break;
+            case ST_QUICK: tab_quick(c); break;
+            case ST_NETWORK: tab_network(c); break;
+            case ST_STORE: tab_store(c); break;
+            default: tab_default(c); break;
+        }
     }
     int fy = CH - 140;
     lv_obj_t *fsep = lv_obj_create(c);

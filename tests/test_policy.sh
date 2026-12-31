@@ -59,6 +59,8 @@ OUT=$(ask "COMMIT 0123456789abcdef LOESCHEN kurz")
 check "COMMIT min 8 rejects 4 chars" '[[ "$OUT" == ERR\|*"8 bis 64"* ]]'
 OUT=$(ask "COMMIT 0123456789abcdef LOESCHEN langgenug")
 check "COMMIT min 8 passes password check" '[[ "$OUT" != *"Anmeldepasswort"* ]]'
+OUT=$(ask "COMMIT 0123456789abcdef LOESCHEN ")
+check "COMMIT accepts empty password (no login)" '[[ "$OUT" != *"Anmeldepasswort"* ]]'
 printf 'password_min_length=99\n' > "$T/policy.conf"
 OUT=$(ask "RELOAD")
 check "invalid policy keeps min 8" '[[ "$OUT" == "OK|reload password_min_length=8"* ]]'

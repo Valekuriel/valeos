@@ -99,6 +99,10 @@ printf 'old tips from iso\n' > /tmp/pf/pkg/root/usr/share/valeos/qol/tips.txt
 printf 'old profile\n' > /tmp/pf/pkg/root/usr/share/valeos/performance/profile.conf
 printf 'harness-old-kernel\n' > /tmp/pf/pkg/root/boot/vmlinuz-lts
 printf 'harness-old-initramfs\n' > /tmp/pf/pkg/root/boot/initramfs.img
+# User data and settings must survive every package install (0.1.0-beta.19).
+mkdir -p /tmp/pf/pkg/root/etc/valeos /tmp/pf/pkg/root/home/valeos
+printf 'theme=1\nupdate_check=0\n' > /tmp/pf/pkg/root/etc/valeos/settings.conf
+printf 'important user data\n' > /tmp/pf/pkg/root/home/valeos/update-test.txt
 rm -f /tmp/valeos-settings.conf /tmp/pf/pkg/update/state /tmp/pf/pkg/update/port \
   /tmp/pf/pkg/update/data/packages.conf /tmp/pf/pkg/daemon.log /tmp/pf/pkg/daemon.sock
 # Fake valeosd socket: records RELOAD and answers OK, so the host run proves
@@ -158,3 +162,13 @@ VALEOS_STORE_PUBKEY=/tmp/pf/keys/test-sign.pub \
   timeout 120 ./out/host_ui_mouse 10
 unset VALEOS_PKG_SIGNING_KEY VALEOS_PKG_PUBKEY
 rm -f /tmp/valeos-settings.conf
+
+# Mode 11 (0.1.0-beta.19): start menu arrangement, settings search, password
+# removal, taskbar symbols/auto-hide, start search over files.
+rm -f /tmp/valeos-settings.conf /tmp/pf/start.conf /tmp/pf/login.conf
+VALEOS_START_CONFIG=/tmp/pf/start.conf \
+VALEOS_LOGIN_CONF=/tmp/pf/login.conf \
+VALEOS_FILES_HOME=/tmp/pf/files \
+VALEOS_NOTES_DIR=/tmp/pf/notizen \
+  timeout 90 ./out/host_ui_mouse 11
+rm -f /tmp/valeos-settings.conf /tmp/pf/start.conf /tmp/pf/login.conf

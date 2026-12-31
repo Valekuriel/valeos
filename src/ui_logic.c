@@ -379,6 +379,11 @@ void ui_settings_default(UiSettings *s) {
     s->accent = UI_ACCENT_DEFAULT;
     s->taskbar_top = 0;
     s->taskbar_size = 1;
+    s->taskbar_show_start = 1;
+    s->taskbar_show_status = 1;
+    s->taskbar_show_bell = 1;
+    s->taskbar_show_clock = 1;
+    s->taskbar_autohide = 0;
     s->notify_allowed = 1;
     s->show_seconds = 0;
     s->sound = 1;
@@ -387,9 +392,10 @@ void ui_settings_default(UiSettings *s) {
     s->net_on = 1;
     s->timeout_min = 0;
     s->lang = 0;
-    s->update_check = 1;
+    /* Privacy: no contact to the outside without an explicit opt-in. */
+    s->update_check = 0;
     s->update_channel = 1;
-    s->net_services = 1;
+    s->net_services = 0;
     s->telemetry = 0;
     s->store_online = 0;
     snprintf(s->user, sizeof(s->user), "valeos");
@@ -470,6 +476,11 @@ int ui_settings_parse(const char *text, UiSettings *s) {
                  hex6_value(line + 7, &u) == 0) s->accent = u;
         else if (sscanf(line, "taskbar_top=%d", &v) == 1) s->taskbar_top = v ? 1 : 0;
         else if (sscanf(line, "taskbar_size=%d", &v) == 1 && v >= 0 && v <= 2) s->taskbar_size = v;
+        else if (sscanf(line, "taskbar_show_start=%d", &v) == 1) s->taskbar_show_start = v ? 1 : 0;
+        else if (sscanf(line, "taskbar_show_status=%d", &v) == 1) s->taskbar_show_status = v ? 1 : 0;
+        else if (sscanf(line, "taskbar_show_bell=%d", &v) == 1) s->taskbar_show_bell = v ? 1 : 0;
+        else if (sscanf(line, "taskbar_show_clock=%d", &v) == 1) s->taskbar_show_clock = v ? 1 : 0;
+        else if (sscanf(line, "taskbar_autohide=%d", &v) == 1) s->taskbar_autohide = v ? 1 : 0;
         else if (sscanf(line, "notify_allowed=%d", &v) == 1) s->notify_allowed = v ? 1 : 0;
         else if (sscanf(line, "show_seconds=%d", &v) == 1) s->show_seconds = v ? 1 : 0;
         else if (sscanf(line, "sound=%d", &v) == 1) s->sound = v ? 1 : 0;
@@ -502,11 +513,16 @@ void ui_settings_format(const UiSettings *s, char *out, size_t out_size) {
     copy_user(user, sizeof(user), s->user);
     snprintf(out, out_size,
              "theme=%d\npattern=%d\nanim=%d\nclock12=%d\naccent=%06x\n"
-             "taskbar_top=%d\ntaskbar_size=%d\nnotify_allowed=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
+             "taskbar_top=%d\ntaskbar_size=%d\n"
+             "taskbar_show_start=%d\ntaskbar_show_status=%d\ntaskbar_show_bell=%d\ntaskbar_show_clock=%d\ntaskbar_autohide=%d\n"
+             "notify_allowed=%d\nshow_seconds=%d\nsound=%d\nvolume=%d\n"
              "muted=%d\nnet_on=%d\ntimeout_min=%d\nlang=%d\nuser=%s\n"
              "update_check=%d\nupdate_channel=%d\nnet_services=%d\ntelemetry=%d\nstore_online=%d\n",
              theme, pattern, s->anim ? 1 : 0, s->clock12 ? 1 : 0, s->accent & 0xffffffu,
-             s->taskbar_top ? 1 : 0, tsz, s->notify_allowed ? 1 : 0, s->show_seconds ? 1 : 0,
+             s->taskbar_top ? 1 : 0, tsz,
+             s->taskbar_show_start ? 1 : 0, s->taskbar_show_status ? 1 : 0,
+             s->taskbar_show_bell ? 1 : 0, s->taskbar_show_clock ? 1 : 0, s->taskbar_autohide ? 1 : 0,
+             s->notify_allowed ? 1 : 0, s->show_seconds ? 1 : 0,
              s->sound ? 1 : 0, vol, s->muted ? 1 : 0, s->net_on ? 1 : 0, tmo, s->lang ? 1 : 0, user,
              s->update_check ? 1 : 0, s->update_channel ? 1 : 0, s->net_services ? 1 : 0,
              s->telemetry ? 1 : 0, s->store_online ? 1 : 0);

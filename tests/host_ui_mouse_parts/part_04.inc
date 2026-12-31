@@ -264,10 +264,10 @@ static void run9(void) {
     const char *updates = "/tmp/pf/pkg/update/data";
     char path[512];
     if (probe_step == 0) {
-        for (int i = 0; i < 400 && upd_last_check == 0; i++) {
-            pump();
-            usleep(20000);
-        }
+        /* Privacy default (0.1.0-beta.19): explicit manual check, no auto request. */
+        check(upd_last_check == 0 && upd_job == 0, "mode 9 starts without automatic request");
+        update_check_start(1);
+        upd_wait_idle(8000);
         pump();
         check(upd_last_check > 0 && upd_status == 1 && upd_has_newer &&
               !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
@@ -367,6 +367,11 @@ static void run9(void) {
         check(file_has("/tmp/pf/pkg/update/data/reload", "security 0.2.0-beta.1") &&
               file_has("/tmp/pf/pkg/update/data/reload", "qol 0.2.0-beta.1"),
               "live packages request a UI reload");
+        snprintf(path, sizeof(path), "%s/etc/valeos/settings.conf", root);
+        check(file_has(path, "theme=1") && file_has(path, "update_check=0"),
+              "settings.conf survives live package install unchanged");
+        snprintf(path, sizeof(path), "%s/home/valeos/update-test.txt", root);
+        check(file_has(path, "important user data"), "home user data survives live package install");
         uc = wins[WIN_UPDATE].content;
         lv_obj_update_layout(uc);
         check(find_label_contains(uc, "security 0.2.0-beta.1: aktiv") != NULL &&
@@ -396,6 +401,11 @@ static void run9(void) {
         usleep(100000);
         pump();
         check(upd_job == 0 && upd_status == 1, "system package install finishes");
+        snprintf(path, sizeof(path), "%s/etc/valeos/settings.conf", root);
+        check(file_has(path, "theme=1") && file_has(path, "update_check=0"),
+              "settings.conf survives system package install unchanged");
+        snprintf(path, sizeof(path), "%s/home/valeos/update-test.txt", root);
+        check(file_has(path, "important user data"), "home user data survives system package install");
         check(file_has(pkgstate, "system 0.2.0-beta.1 pending 1 "),
               "system package state is pending (restart needed)");
         snprintf(path, sizeof(path), "%s/boot/vmlinuz-lts", root);

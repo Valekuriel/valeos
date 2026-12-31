@@ -1,3 +1,53 @@
+# ValeOS 0.1.0-beta.19
+
+Neunzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es
+enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte Update-Pakete
+fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.19-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.19-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.19-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.19-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.19-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.19-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
+
+## Neu in 0.1.0-beta.19 (Windows-11-Vergleich)
+
+- **Kein Login-Zwang (Punkt 1):** Das Anmeldepasswort im Installer ist
+  optional; leer lassen heisst kein Login. `valeos-install.sh` und `valeosd`
+  akzeptieren ein leeres Passwort und entfernen dann `login.conf`. Ohne
+  Passwort entsperrt der Sperrbildschirm mit Enter bzw. Klick auf Anmelden;
+  in `Einstellungen > Konto` entfernt `Passwort entfernen (ohne Login)` den
+  Hash.
+- **Datenschutz-Opt-in (Punkte 2/5):** Auto-Update-Pruefung,
+  Netzwerk-/Zeitdienste, Telemetrie und Online-Store sind standardmaessig aus.
+  Jeder Kontakt braucht einen ausdruecklichen Haken im Installer oder in den
+  Einstellungen; ohne Haken startet kein automatischer Abruf. Der
+  App-Store-Platzhalter nennt keine Empfehlungen mehr.
+- **Taskleiste (Punkt 7):** In `Einstellungen > Ton & Leiste` lassen sich
+  Start, Status, Glocke und Uhr einzeln ein-/ausblenden und ein
+  Auto-Ausblenden mit schmaler Einstiegskante aktivieren; die Leiste kommt
+  per Klick auf die Kante fuer fuenf Sekunden zurueck.
+- **Startmenue anpassen (Punkt 8):** `Anpassen` im Startmenue oeffnet eine
+  Liste mit `Hoch`/`Runter` fuer die Reihenfolge und `Ausblenden`/`Anheften`
+  fuer jedes Programm; `Standard` setzt alles zurueck. Gespeichert wird in
+  `/etc/valeos/start.conf` (Schluessel `order=` und `hidden=`); ausgeblendete
+  Programme bleiben ueber die Suche erreichbar.
+- **Dateisuche in Start (Punkt 9):** Die Start-Suche findet zusaetzlich
+  Dateien im Home-Bereich (bis zu 3000 Eintraege, Tiefe 5) und oeffnet einen
+  Dateitreffer direkt im Dateien-Fenster.
+- **Einstellungen durchsuchen (Punkt 10):** Das Suchfeld oben in den
+  Einstellungen filtert Reiter und Schalter im Klartext und springt per Klick
+  zur passenden Seite; keine versteckten Optionen.
+- **Einstellungen bleiben bei Updates (Punkt 13):** Der Update-Test prueft
+  jetzt ausdruecklich, dass `/etc/valeos/settings.conf` und Home-Daten bei
+  Live- und Systempaketen unveraendert bleiben.
+- **Audit und Roadmap:** `docs/WINDOWS11.md` listet alle 16 Punkte mit Stand,
+  Umsetzung und Roadmap (Datei-Tabs/Rechte, Programm-Rollback, lokale
+  System-Update-Quelle in der Oberflaeche, sichere Shell-App-Deinstallation,
+  echte Alt-Hardware-Messung).
+
 # ValeOS 0.1.0-beta.18
 
 Achtzehnter Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es

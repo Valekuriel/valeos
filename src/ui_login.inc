@@ -46,7 +46,7 @@ static void lock_typed(void) {
 }
 
 static int lock_read_conf(char *buf, size_t n) {
-    FILE *f = fopen("/etc/valeos/login.conf", "r");
+    FILE *f = fopen(login_conf_path(), "r");
     if (!f) return -1;
     size_t r = fread(buf, 1, n - 1, f);
     fclose(f);
@@ -169,6 +169,18 @@ static void lock_show_mode(int login) {
     preview_hide();
     update_chrome();
     lv_obj_add_state(lock_ta, LV_STATE_FOCUSED);
+    {
+        char conf[256];
+        int have = lock_read_conf(conf, sizeof(conf)) == 0;
+        if (lock_ta) lv_textarea_set_placeholder_text(lock_ta, have ? L("Passwort", "Password")
+                                                                  : L("Kein Passwort gesetzt", "No password set"));
+        if (lock_hint_lbl)
+            lv_label_set_text(lock_hint_lbl, have
+                ? L("Passwort eingeben und mit Enter bestätigen. Esc hebt die Sperre nicht auf.",
+                    "Enter the password and press Enter. Esc does not unlock.")
+                : L("Kein Passwort gesetzt: Anmelden oder Enter entsperrt.",
+                    "No password set: sign in or Enter unlocks."));
+    }
     fprintf(stderr, "valeos: %s\n", login ? "login required" : "lock shown");
     fflush(stderr);
 }
@@ -190,14 +202,19 @@ static void lock_submit(void) {
         fflush(stderr);
         return;
     }
+    char conf[256];
+    int have = lock_read_conf(conf, sizeof(conf)) == 0;
+    /* No password record means no login is forced: Enter or Anmelden unlocks. */
+    if (!have) {
+        lock_hide();
+        return;
+    }
     const char *pw = lv_textarea_get_text(lock_ta);
     if (!pw || !pw[0]) {
         lock_set_msg("Bitte ein Passwort eingeben.", 1);
         return;
     }
-    char conf[256];
-    int have = lock_read_conf(conf, sizeof(conf)) == 0;
-    int res = have ? ui_password_check(pw, conf) : -1;
+    int res = ui_password_check(pw, conf);
     if (res == 1) {
         lock_hide();
         return;

@@ -160,22 +160,18 @@ static int upd_wait_idle(int max_ms) {
 static void run6(void) {
     lv_obj_t *uc = wins[WIN_UPDATE].content;
     if (probe_step == 0) {
-        /* Automatic start check: scheduled shortly after start, no window. */
-        for (int i = 0; i < 300 && upd_last_check == 0; i++) {
+        /* Privacy default (0.1.0-beta.19): no automatic check without opt-in. */
+        for (int i = 0; i < 80; i++) {
             pump();
             usleep(20000);
         }
-        pump();
-        check(upd_last_check > 0 && upd_status == 1 && upd_has_newer == 1 &&
-              !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
-              "automatic check finds newer beta release");
-        check(!wm.w[WIN_UPDATE].exists, "automatic check does not open the Updates window");
-        check(toast_obj != NULL && notify.count >= 1, "update notice is a toast and a notification entry");
-        check(file_has("/tmp/pf/update/state", "tag=v0.2.0-beta.1") &&
-              file_has("/tmp/pf/update/state", "last_check="),
-              "check result is written to the update state file");
-        check(!strcmp(notify.n[0].app, "Updates"), "notification centre entry is from Updates");
-        dump_ppm("out/probe_u1_notify.ppm");
+        check(upd_last_check == 0 && upd_job == 0 && !wm.w[WIN_UPDATE].exists,
+              "default auto check off makes no request and opens no window");
+        check(toast_obj == NULL, "no update toast without consent");
+        dump_ppm("out/probe_u1_default_off.ppm");
+        probe_step++;
+        next_at = now_s() + 0.16;
+        return;
     } else if (probe_step == 1) {
         if (!start_open) click_obj(start_btn);
         click_obj(search_ta);
@@ -188,9 +184,8 @@ static void run6(void) {
         check(find_btn(uc, "Check now") != NULL && find_btn(uc, "Download and install") != NULL,
               "Updates window has Check now and Download and install");
         check(find_btn(uc, "Stable") != NULL && find_btn(uc, "Beta") != NULL, "Updates window has channel buttons");
+        check(find_btn(uc, "Auto: Aus") != NULL, "auto check starts off (opt-in)");
         check(find_label_contains(uc, "ValeOS " VALEOS_VERSION) != NULL, "Updates window shows current version");
-        check(find_label_contains(uc, "v0.2.0-beta.1") != NULL, "Updates window shows found version");
-        check(find_label_contains(uc, "Notes beta") != NULL, "Updates window shows release notes");
         dump_ppm("out/probe_u2_window.ppm");
     } else if (probe_step == 2) {
         click_obj(find_btn(uc, "Stable"));
@@ -232,10 +227,23 @@ static void run6(void) {
         dump_ppm("out/probe_u4_error.ppm");
         setenv("VALEOS_UPDATE_FEED", saved, 1);
     } else if (probe_step == 5) {
-        /* Privacy switch: automatic check off -> no request, Check now works. */
+        /* Privacy switch: default off; turning it on schedules an auto check. */
+        uc = wins[WIN_UPDATE].content;
+        check(find_btn(uc, "Auto: Aus") != NULL, "auto check is off before opt-in");
+        click_obj(find_btn(uc, "Auto: Aus"));
+        check(settings.update_check == 1 && conf_has("update_check=1"), "privacy switch turns auto check on");
+        upd_last_check = 0;
+        upd_has_newer = 0;
+        memset(&upd_latest, 0, sizeof(upd_latest));
+        upd_state_write();
+        update_auto_reset();
+        for (int i = 0; i < 200 && upd_last_check == 0; i++) { pump(); usleep(20000); }
+        pump();
+        check(upd_last_check > 0 && upd_has_newer && !strcmp(upd_latest.tag, "v0.2.0-beta.1"),
+              "auto check finds the newer beta release only after opt-in");
         uc = wins[WIN_UPDATE].content;
         click_obj(find_btn(uc, "Auto: An"));
-        check(settings.update_check == 0 && conf_has("update_check=0"), "auto check switch is saved off");
+        check(settings.update_check == 0 && conf_has("update_check=0"), "auto check switch can be saved off again");
         upd_last_check = 0;
         upd_has_newer = 0;
         memset(&upd_latest, 0, sizeof(upd_latest));
@@ -363,9 +371,9 @@ static void run6(void) {
         lv_obj_update_layout(ic);
         check(find_btn(ic, "Update-Pruefung: Aus") != NULL &&
               find_btn(ic, "Telemetrie/Absturz: Aus") != NULL &&
-              find_btn(ic, "Netzwerk-/Zeitdienste: An") != NULL &&
+              find_btn(ic, "Netzwerk-/Zeitdienste: Aus") != NULL &&
               find_btn(ic, "App-Store: Aus") != NULL,
-              "privacy page lists all four contacts with current switches");
+              "privacy page lists all four contacts, all off by default");
         dump_ppm("out/probe_u11_privacy.ppm");
         click_obj(find_btn(ic, "Update-Pruefung: Aus"));
         pump(); lv_obj_update_layout(ic);
@@ -373,9 +381,9 @@ static void run6(void) {
         click_obj(find_btn(ic, "Telemetrie/Absturz: Aus"));
         pump(); lv_obj_update_layout(ic);
         check(settings.telemetry == 1 && conf_has("telemetry=1"), "privacy page turns telemetry on");
-        click_obj(find_btn(ic, "Netzwerk-/Zeitdienste: An"));
+        click_obj(find_btn(ic, "Netzwerk-/Zeitdienste: Aus"));
         pump(); lv_obj_update_layout(ic);
-        check(settings.net_services == 0 && conf_has("net_services=0"), "privacy page turns network/time services off");
+        check(settings.net_services == 1 && conf_has("net_services=1"), "privacy page turns network/time services on");
         click_obj(find_btn(ic, "App-Store: Aus"));
         pump(); lv_obj_update_layout(ic);
         check(settings.store_online == 1 && conf_has("store_online=1"), "privacy page turns App-Store on");

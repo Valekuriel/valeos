@@ -1,15 +1,18 @@
-# ValeOS testen (0.1.0-beta.18)
+# ValeOS testen (0.1.0-beta.19)
 
 Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
-Neu in 0.1.0-beta.18: Store-Grundlage mit eigenem `.vapp`-Format, lokaler
-konfigurierbarer Quelle, Signaturpruefung und dem Bereich
-`Einstellungen > Store`; die Tests dazu stehen unten.
+Neu in 0.1.0-beta.19: Windows-11-Vergleich. Anmeldepasswort im Installer
+optional (leer = kein Login), Datenschutz-Opt-in als Standard,
+Taskleisten-Symbole und Auto-Ausblenden, Startmenue-Anpassung, Dateisuche in
+Start, Einstellungen-Suche und Erhaltungstest fuer `settings.conf` bei
+Updates. Audit und Roadmap stehen in `docs/WINDOWS11.md`; die frueheren
+Beta-18-Funktionen (Store, Netzwerk, Updates) bleiben unten beschrieben.
 Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 
 ## ISO in einer VM starten (BIOS, empfohlen)
 
 - VM mit 2 GB RAM, 20 GB leerer Platte (RAW/qcow2), ISO als CD/DVD, BIOS/SeaBIOS.
-- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.18 starten".
+- 5 Sekunden warten oder Enter druecken: "ValeOS 0.1.0-beta.19 starten".
 - Nach dem Start erscheint der **Anmeldebildschirm**. Im Live-System ist das
   dokumentierte Standardpasswort `valeos`; das installierte System nutzt das
   im Installer gewaehlte Passwort. Passwort tippen, Enter. Esc und Klick auf
@@ -24,25 +27,33 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
 - OVMF/UEFI ohne Secure Boot, ISO als CD/DVD.
 - Grafikkarte: `-device bochs-display` (UEFI) bzw. `-device VGA` (BIOS).
   Beide nutzen den linearen Framebuffer mit 1280x800, 32 bpp.
-- GRUB-Eintrag "ValeOS 0.1.0-beta.18 starten" waehlen.
+- GRUB-Eintrag "ValeOS 0.1.0-beta.19 starten" waehlen.
 - Der UEFI-Lauf prueft denselben Ablauf wie BIOS inklusive Screenshots,
   Anmeldung, Installation und Start des installierten Systems.
 
 ## Installation und erster Start
 
 1. Kachel "Installieren" oeffnen. "LOESCHEN" waehlen und `LOESCHEN` tippen.
-2. Anmeldepasswort eintragen (mindestens `password_min_length` aus
-   `/usr/lib/valeos/security-policy.conf`, Standard 4 Zeichen, hoechstens 64,
-   ohne Leerzeichen) und "LOESCHEN & INSTALLIEREN" starten.
+2. Anmeldepasswort eintragen (optional; leer = kein Login) oder auf
+   "LOESCHEN & INSTALLIEREN" starten. Ein Passwort braucht mindestens
+   `password_min_length` Zeichen aus
+   `/usr/lib/valeos/security-policy.conf` (Standard 4, hoechstens 64, ohne
+   Leerzeichen).
 3. Nach der Erfolgsseite "Neu starten" klicken und die ISO entfernen.
-4. Das installierte System zeigt den Anmeldebildschirm. Das Installer-Passwort
-   entsperrt den Desktop; Tastatur und Maus arbeiten sofort.
+4. Mit Passwort zeigt das installierte System den Anmeldebildschirm; das
+   Installer-Passwort entsperrt den Desktop. Ohne Passwort (leer) gibt es
+   keinen Login-Zwang: der Sperrbildschirm entsperrt mit Enter bzw. Anmelden,
+   und in `Einstellungen > Konto` entfernt `Passwort entfernen (ohne Login)`
+   den Hash. Tastatur und Maus arbeiten sofort.
 
-## Updates (0.1.0-beta.18)
+## Updates (0.1.0-beta.19)
 
-- Das Fenster `Updates` oeffnen. Die automatische Pruefung laeuft hoechstens
-  einmal pro Tag und nur mit gesetztem Haken. Ohne Zustimmung wird nichts
-  heruntergeladen oder installiert.
+- Das Fenster `Updates` oeffnen. Die automatische Pruefung ist standardmaessig
+  aus (Opt-in ueber `Auto: Aus`), laeuft nur mit gesetztem Haken hoechstens
+  einmal pro Tag; `Check now` prueft immer manuell. Ohne Zustimmung wird
+  nichts heruntergeladen oder installiert. Ebenfalls standardmaessig aus:
+  Telemetrie, Netzwerk-/Zeitdienste und Online-Store (`Datenschutz` im
+  Installer bzw. `Einstellungen > Ton & Leiste`).
 - Pakete: `security`, `performance`, `qol` und `driver` brauchen keinen
   Neustart; `system` braucht einen Neustart und ist nie vorausgewaehlt.
 - **Neustart-Knopf:** Ein Systempaket installieren, dann `Jetzt neu starten`
@@ -176,6 +187,13 @@ Fruehere Testrunden und Einzelheiten stehen in der Git-Historie.
   Hinzufuegen der Update-Quelle ueber die Oberflaeche, Update auf 1.1.0 mit
   erhaltenen Nutzerdaten, Start aus der Startmenue-Liste,
   Einzelaktualisierung der reparierten Quelle und Entfernen einer Quelle.
+  Modus 11 prueft die Runde beta.19: Startmenue-Anpassung (Hoch/Runter,
+  Ausblenden, Standard, `start.conf`), Einstellungen-Suche, Passwort
+  entfernen ohne Login, Taskleisten-Symbole und Auto-Ausblenden mit
+  Einstiegskante, Dateisuche in Start mit Oeffnen im Dateien-Fenster und
+  leeres Installer-Passwort. Modus 9 prueft zusaetzlich, dass
+  `settings.conf` und Home-Daten bei Live- und Systempaketen unveraendert
+  bleiben (Punkt 13).
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
   Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
   Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,

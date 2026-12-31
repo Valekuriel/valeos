@@ -493,11 +493,12 @@ static void update_chrome(void) {
     }
     /* Shrink the buttons so they never run under the status text (0.1.0-beta.14). */
     int bw = ui_taskbar_btn_width(count, W);
+    int x0 = settings.taskbar_show_start ? 96 : 8;
     int slot = 0;
     for (int id = 0; id < WIN_COUNT; id++) {
         if (!wm.w[id].exists || !wins[id].task_btn) continue;
         AppWin *w = &wins[id];
-        lv_obj_set_pos(w->task_btn, 96 + slot * (bw + TASK_BTN_GAP), (TASK_H - 36) / 2);
+        lv_obj_set_pos(w->task_btn, x0 + slot * (bw + TASK_BTN_GAP), (TASK_H - 36) / 2);
         lv_obj_set_size(w->task_btn, (lv_coord_t)bw, 36);
         lv_obj_clear_flag(w->task_btn, LV_OBJ_FLAG_HIDDEN);
         /* Narrow buttons drop the icon so more of the title stays readable. */

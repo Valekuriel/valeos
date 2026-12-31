@@ -2,7 +2,148 @@
  * Included from ui.c directly after ui_desktop.inc. */
 /* ---------- start menu ---------- */
 static lv_obj_t *start_recent_lbl, *start_recent_btns[UI_RECENT_MAX];
-static lv_obj_t *task_clock_btn;
+static lv_obj_t *task_clock_btn, *task_reveal;
+static int task_taskbar_shown = 0;
+static long task_reveal_until_ms = 0;
+static void taskbar_apply_visibility(void);
+static void start_layout_tiles(void);
+static void start_edit_build(void);
+
+/* ---------- start menu arrangement (0.1.0-beta.19) ---------- */
+/* Every app can be pinned/hidden and reordered. The choice is saved in
+ * /etc/valeos/start.conf (VALEOS_START_CONFIG for tests). No app is mandatory:
+ * hiding every tile leaves an empty start menu, the search still works. */
+static const char *const start_app_keys[APP_COUNT] = {
+    "install", "disks", "system", "settings", "net", "files", "store", "notes", "help", "update", "lock"
+};
+static int start_order[APP_COUNT];
+static int start_show[APP_COUNT];
+static int start_custom = 0;
+static lv_obj_t *start_edit_scroll, *start_edit_btn;
+static int start_edit_mode = 0;
+static char start_file_hits[START_FILE_MAX][700];
+static char start_file_subs[START_FILE_MAX][240];
+static int start_file_n = 0;
+
+static void start_conf_defaults(void) {
+    for (int i = 0; i < APP_COUNT; i++) { start_order[i] = i; start_show[i] = 1; }
+    start_custom = 0;
+}
+
+static int start_key_index(const char *s, size_t len) {
+    for (int i = 0; i < APP_COUNT; i++) {
+        if (strlen(start_app_keys[i]) == len && !strncmp(start_app_keys[i], s, len)) return i;
+    }
+    return -1;
+}
+
+static const char *start_conf_read_path(void) {
+    const char *ov = getenv("VALEOS_START_CONFIG");
+    if (ov && ov[0]) return ov;
+    static const char *const paths[3] = { "/etc/valeos/start.conf", "/run/valeos/start.conf", "/tmp/valeos-start.conf" };
+    for (int i = 0; i < 3; i++) if (access(paths[i], F_OK) == 0) return paths[i];
+    return paths[0];
+}
+
+static void start_conf_load(void) {
+    start_conf_defaults();
+    FILE *f = fopen(start_conf_read_path(), "r");
+    if (!f) return;
+    char buf[1024];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    int got_order = 0;
+    char *save = NULL;
+    for (char *line = strtok_r(buf, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        if (!strncmp(line, "order=", 6)) {
+            start_custom = 1;
+            got_order = 1;
+            int seen[APP_COUNT] = {0};
+            int pos = 0;
+            char *p = line + 6;
+            while (*p) {
+                char *comma = strchr(p, ',');
+                size_t len = comma ? (size_t)(comma - p) : strlen(p);
+                int idx = start_key_index(p, len);
+                if (idx >= 0 && !seen[idx]) { seen[idx] = 1; start_order[pos++] = idx; }
+                if (!comma) break;
+                p = comma + 1;
+            }
+            for (int i = 0; i < APP_COUNT; i++)
+                if (!seen[i] && pos < APP_COUNT) start_order[pos++] = i;
+            while (pos < APP_COUNT) { start_order[pos] = pos; pos++; }
+        } else if (!strncmp(line, "hidden=", 7)) {
+            start_custom = 1;
+            char *p = line + 7;
+            while (*p) {
+                char *comma = strchr(p, ',');
+                size_t len = comma ? (size_t)(comma - p) : strlen(p);
+                int idx = start_key_index(p, len);
+                if (idx >= 0) start_show[idx] = 0;
+                if (!comma) break;
+                p = comma + 1;
+            }
+        }
+    }
+    (void)got_order;
+}
+
+static int start_conf_write_file(const char *path) {
+    char buf[768];
+    size_t n = 0;
+    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "version=1\norder=");
+    for (int i = 0; i < APP_COUNT && n + 16 < sizeof(buf); i++)
+        n += (size_t)snprintf(buf + n, sizeof(buf) - n, "%s%s", i ? "," : "", start_app_keys[start_order[i]]);
+    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "\nhidden=");
+    int any = 0;
+    for (int i = 0; i < APP_COUNT && n + 16 < sizeof(buf); i++) {
+        int app = start_order[i];
+        if (start_show[app]) continue;
+        n += (size_t)snprintf(buf + n, sizeof(buf) - n, "%s%s", any ? "," : "", start_app_keys[app]);
+        any = 1;
+    }
+    n += (size_t)snprintf(buf + n, sizeof(buf) - n, "\n");
+    char tmp[400];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) return -1;
+    size_t w = fwrite(buf, 1, n, f);
+    int bad = w != n || fclose(f) != 0;
+    if (!bad && rename(tmp, path) != 0) bad = 1;
+    if (bad) { unlink(tmp); return -1; }
+    return 0;
+}
+
+static void start_conf_save(void) {
+    start_custom = 1;
+    const char *ov = getenv("VALEOS_START_CONFIG");
+    if (ov && ov[0]) {
+        int ok = start_conf_write_file(ov) == 0;
+        fprintf(stderr, "valeos: start config saved path=%s ok=%d\n", ov, ok);
+        fflush(stderr);
+        return;
+    }
+    static const char *const paths[3] = { "/etc/valeos/start.conf", "/run/valeos/start.conf", "/tmp/valeos-start.conf" };
+    for (int i = 0; i < 3; i++) {
+        if (start_conf_write_file(paths[i]) == 0) {
+            fprintf(stderr, "valeos: start config saved path=%s\n", paths[i]);
+            fflush(stderr);
+            return;
+        }
+    }
+    fprintf(stderr, "valeos: start config save failed\n");
+    fflush(stderr);
+}
+
+static void start_conf_clear(void) {
+    start_conf_defaults();
+    const char *ov = getenv("VALEOS_START_CONFIG");
+    if (ov && ov[0]) { unlink(ov); return; }
+    unlink("/etc/valeos/start.conf");
+    unlink("/run/valeos/start.conf");
+    unlink("/tmp/valeos-start.conf");
+}
 static lv_obj_t *start_store_lbl, *start_store_btns[UI_STORE_MAX];
 static UiStoreInstalled start_store_list[UI_STORE_MAX];
 static int start_store_n = 0;
@@ -35,13 +176,83 @@ static int start_searching(void) {
     return q && q[0];
 }
 
+/* 1 when hay contains needle, ignoring ASCII case (local file search). */
+static int start_ci_contains(const char *hay, const char *needle) {
+    if (!hay || !needle || !needle[0]) return 0;
+    for (const char *h = hay; *h; h++) {
+        const char *a = h, *b = needle;
+        while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
+        if (!*b) return 1;
+    }
+    return 0;
+}
+
+/* Bounded search over the home folder: at most START_FILE_MAX hits, depth 4,
+ * 1200 entries scanned. Hidden folders (trash) are skipped. */
+static void start_scan_files(const char *dir, const char *home, const char *q, int depth, int *scanned) {
+    if (start_file_n >= START_FILE_MAX || depth > 4 || *scanned >= 1200) return;
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && start_file_n < START_FILE_MAX && *scanned < 1200) {
+        if (de->d_name[0] == '.') continue;
+        (*scanned)++;
+        char full[700];
+        if (snprintf(full, sizeof(full), "%s/%s", dir, de->d_name) >= (int)sizeof(full)) continue;
+        struct stat st;
+        if (lstat(full, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            start_scan_files(full, home, q, depth + 1, scanned);
+        } else if (S_ISREG(st.st_mode) && start_ci_contains(de->d_name, q)) {
+            int j = start_file_n++;
+            snprintf(start_file_hits[j], sizeof(start_file_hits[j]), "%s", full);
+            char parent[700];
+            ui_path_parent(full, parent, sizeof(parent));
+            size_t hl = strlen(home);
+            if (strncmp(parent, home, hl) == 0 && parent[hl] == '/') {
+                snprintf(start_file_subs[j], sizeof(start_file_subs[j]), "%.*s",
+                         (int)sizeof(start_file_subs[j]) - 1, parent + hl + 1);
+            } else {
+                snprintf(start_file_subs[j], sizeof(start_file_subs[j]), "%.*s",
+                         (int)sizeof(start_file_subs[j]) - 1, parent);
+            }
+        }
+    }
+    closedir(d);
+}
+
+/* Open a start-search file hit: focus Files, go to its folder and open it. */
+static void start_open_file_path(const char *path) {
+    open_app(APP_FILES);
+    int wid = (wm.active == WIN_FILES || wm.active == WIN_FILES2) ? wm.active : WIN_FILES;
+    int k = files_ctx_of_window(wid);
+    if (k < 0) return;
+    files_ctx_use_window(wid);
+    char dir[700];
+    ui_path_parent(path, dir, sizeof(dir));
+    files_go(dir, 1);
+    const char *base = ui_path_base(path);
+    for (int i = 0; i < fl_count; i++) {
+        if (!strcmp(fl_entries[i].name, base)) { files_open_row(i); break; }
+    }
+    render_window(wid);
+}
+
 static void start_activate_item(int idx) {
-    if (idx < 0 || idx >= START_ITEM_COUNT) return;
+    if (idx >= START_ITEM_COUNT) {
+        int j = idx - START_ITEM_COUNT;
+        start_menu_set_open(0);
+        if (j >= 0 && j < start_file_n) start_open_file_path(start_file_hits[j]);
+        return;
+    }
+    if (idx < 0) return;
     const StartItem *it = &start_items[idx];
     start_menu_set_open(0);
     if (it->app >= 0) { open_app(it->app); return; }
     if (it->section >= 0) {
         settings_tab = it->section;
+        settings_search[0] = 0;
+        settings_search_last[0] = 0;
         reset_armed = 0;
         settings_status[0] = 0;
     }
@@ -58,6 +269,26 @@ static void start_result_cb(lv_event_t *e) {
 static void start_layout_tiles(void) {
     const char *q = search_ta ? lv_textarea_get_text(search_ta) : "";
     int searching = q && q[0];
+    if (start_edit_mode) {
+        if (start_scroll) lv_obj_add_flag(start_scroll, LV_OBJ_FLAG_HIDDEN);
+        if (start_results) lv_obj_add_flag(start_results, LV_OBJ_FLAG_HIDDEN);
+        if (search_ta) lv_obj_add_flag(search_ta, LV_OBJ_FLAG_HIDDEN);
+        if (search_clear) lv_obj_add_flag(search_clear, LV_OBJ_FLAG_HIDDEN);
+        if (start_edit_scroll) lv_obj_clear_flag(start_edit_scroll, LV_OBJ_FLAG_HIDDEN);
+        if (start_edit_btn) {
+            lv_obj_t *l = lv_obj_get_child(start_edit_btn, 0);
+            if (l) lv_label_set_text(l, L("Fertig", "Done"));
+        }
+        start_edit_build();
+        return;
+    }
+    if (start_edit_scroll) lv_obj_add_flag(start_edit_scroll, LV_OBJ_FLAG_HIDDEN);
+    if (start_scroll) lv_obj_clear_flag(start_scroll, LV_OBJ_FLAG_HIDDEN);
+    if (search_ta) lv_obj_clear_flag(search_ta, LV_OBJ_FLAG_HIDDEN);
+    if (start_edit_btn) {
+        lv_obj_t *l = lv_obj_get_child(start_edit_btn, 0);
+        if (l) lv_label_set_text(l, L("Anpassen", "Customise"));
+    }
     if (searching) {
         for (int i = 0; i < APP_COUNT; i++) {
             if (start_tiles[i]) lv_obj_add_flag(start_tiles[i], LV_OBJ_FLAG_HIDDEN);
@@ -72,18 +303,25 @@ static void start_layout_tiles(void) {
             if (start_store_btns[i]) lv_obj_add_flag(start_store_btns[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(start_results, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clean(start_results);
-        for (int i = 0; i < START_ITEM_COUNT; i++) start_result_rows[i] = NULL;
+        for (int i = 0; i < START_RESULT_MAX; i++) start_result_rows[i] = NULL;
         int idx[START_ITEM_COUNT];
         int n = ui_filter_items(start_search_items, START_ITEM_COUNT, q, idx);
-        start_visible_n = n;
+        /* Files in the home folder (0.1.0-beta.19): bounded, ad-free search. */
+        start_file_n = 0;
+        int scanned = 0;
+        start_scan_files(files_home(), files_home(), q, 0, &scanned);
+        int total = n + start_file_n;
+        start_visible_n = total;
         for (int i = 0; i < n; i++) start_visible[i] = idx[i];
-        if (n == 0) {
-            make_label(start_results, "Keine Programme oder Einstellungen gefunden.", 24, 12, START_W - 48, 0,
-                       C_MUTED, &valeos_font_16);
+        for (int j = 0; j < start_file_n; j++) start_visible[n + j] = START_ITEM_COUNT + j;
+        if (total == 0) {
+            make_label(start_results, L("Keine Programme, Dateien oder Einstellungen gefunden.",
+                                         "No programs, files or settings found."),
+                       24, 12, START_W - 48, 0, C_MUTED, &valeos_font_16);
         } else {
             /* Flat hit counter above the result list (0.1.0-beta.9). */
             char cnt[48];
-            snprintf(cnt, sizeof(cnt), "%d Treffer", n);
+            snprintf(cnt, sizeof(cnt), "%d %s", total, L("Treffer", "hits"));
             make_label(start_results, cnt, 24, 2, START_W - 48, 0, C_MUTED, &valeos_font_14);
         }
         for (int i = 0; i < n; i++) {
@@ -100,14 +338,38 @@ static void start_layout_tiles(void) {
             lv_obj_add_event_cb(b, start_result_cb, LV_EVENT_CLICKED, (void *)(intptr_t)idx[i]);
             start_result_rows[i] = b;
         }
+        for (int j = 0; j < start_file_n; j++) {
+            int row = n + j;
+            lv_obj_t *b = lv_btn_create(start_results);
+            lv_obj_set_pos(b, 24, 30 + row * 68);
+            lv_obj_set_size(b, START_W - 48, 60);
+            style_button(b, C_BG, C_LINE, C_HOVER);
+            lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
+            lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+            make_app_icon_obj(b, APP_FILES, 12, 14, 28, C_AMBER);
+            make_label(b, ui_path_base(start_file_hits[j]), 52, 8, START_W - 120, 0, C_TEXT, &valeos_font_20);
+            char sub[260];
+            snprintf(sub, sizeof(sub), "%s · %.200s", L("Datei", "File"), start_file_subs[j][0] ? start_file_subs[j] : "/");
+            make_label(b, sub, 52, 34, START_W - 120, 0, C_MUTED, &valeos_font_14);
+            lv_obj_add_event_cb(b, start_result_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(START_ITEM_COUNT + j));
+            start_result_rows[row] = b;
+        }
         if (start_scroll) lv_obj_scroll_to_y(start_scroll, 0, LV_ANIM_OFF);
         lv_obj_scroll_to_y(start_results, 0, LV_ANIM_OFF);
     } else {
         if (start_results) lv_obj_add_flag(start_results, LV_OBJ_FLAG_HIDDEN);
-        for (int i = 0; i < START_ITEM_COUNT; i++) start_result_rows[i] = NULL;
+        for (int i = 0; i < START_RESULT_MAX; i++) start_result_rows[i] = NULL;
         if (start_tail) lv_obj_clear_flag(start_tail, LV_OBJ_FLAG_HIDDEN);
         int indices[APP_COUNT];
-        int n = ui_filter_apps(app_names, APP_COUNT, q, indices);
+        int n = 0;
+        if (start_custom) {
+            for (int i = 0; i < APP_COUNT; i++) {
+                int app = start_order[i];
+                if (app >= 0 && app < APP_COUNT && start_show[app]) indices[n++] = app;
+            }
+        } else {
+            n = ui_filter_apps(app_names, APP_COUNT, q, indices);
+        }
         for (int i = 0; i < APP_COUNT; i++) {
             if (start_tiles[i]) lv_obj_add_flag(start_tiles[i], LV_OBJ_FLAG_HIDDEN);
         }
@@ -138,28 +400,50 @@ static void start_layout_tiles(void) {
                 lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
             }
         }
-        for (int g = 0; g < APP_GROUP_COUNT; g++) {
-            int any = 0;
-            for (int k = 0; k < n; k++) {
-                if (app_group[indices[k]] == g) { any = 1; break; }
+        if (start_custom) {
+            /* Custom order: one flat grid, every visible app in start_order. */
+            if (start_group_lbl[0]) {
+                lv_label_set_text(start_group_lbl[0], L("Angeheftet", "Pinned"));
+                if (n > 0) {
+                    lv_obj_set_pos(start_group_lbl[0], 24, y);
+                    lv_obj_clear_flag(start_group_lbl[0], LV_OBJ_FLAG_HIDDEN);
+                    y += 30;
+                }
             }
-            if (!any) continue;
-            if (start_group_lbl[g]) {
-                lv_obj_set_pos(start_group_lbl[g], 24, y);
-                lv_obj_clear_flag(start_group_lbl[g], LV_OBJ_FLAG_HIDDEN);
-            }
-            y += 30;
-            int gc = 0;
             for (int k = 0; k < n; k++) {
                 int app = indices[k];
-                if (app_group[app] != g || !start_tiles[app]) continue;
-                int col = gc % 2;
-                int row = gc / 2;
+                if (!start_tiles[app]) continue;
+                int col = k % 2;
+                int row = k / 2;
                 lv_obj_set_pos(start_tiles[app], 24 + col * (TILE_W + 16), y + row * (TILE_H + 16));
                 lv_obj_clear_flag(start_tiles[app], LV_OBJ_FLAG_HIDDEN);
-                gc++;
             }
-            if (gc > 0) y += ((gc + 1) / 2) * (TILE_H + 16) + 16;
+            if (n > 0) y += ((n + 1) / 2) * (TILE_H + 16) + 16;
+        } else {
+            if (start_group_lbl[0]) lv_label_set_text(start_group_lbl[0], group_names[0]);
+            for (int g = 0; g < APP_GROUP_COUNT; g++) {
+                int any = 0;
+                for (int k = 0; k < n; k++) {
+                    if (app_group[indices[k]] == g) { any = 1; break; }
+                }
+                if (!any) continue;
+                if (start_group_lbl[g]) {
+                    lv_obj_set_pos(start_group_lbl[g], 24, y);
+                    lv_obj_clear_flag(start_group_lbl[g], LV_OBJ_FLAG_HIDDEN);
+                }
+                y += 30;
+                int gc = 0;
+                for (int k = 0; k < n; k++) {
+                    int app = indices[k];
+                    if (app_group[app] != g || !start_tiles[app]) continue;
+                    int col = gc % 2;
+                    int row = gc / 2;
+                    lv_obj_set_pos(start_tiles[app], 24 + col * (TILE_W + 16), y + row * (TILE_H + 16));
+                    lv_obj_clear_flag(start_tiles[app], LV_OBJ_FLAG_HIDDEN);
+                    gc++;
+                }
+                if (gc > 0) y += ((gc + 1) / 2) * (TILE_H + 16) + 16;
+            }
         }
         start_visible_n = n;
         for (int k = 0; k < n; k++) start_visible[k] = indices[k];
@@ -191,8 +475,13 @@ static void start_layout_tiles(void) {
             }
         }
         if (start_empty_lbl) {
-            if (n == 0) lv_obj_clear_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
+            if (n == 0) {
+                lv_label_set_text(start_empty_lbl, start_custom
+                    ? L("Keine Programme angeheftet. Anpassen öffnet die Liste.",
+                        "No programs pinned. Customise opens the list.")
+                    : L("Keine Programme gefunden.", "No programs found."));
+                lv_obj_clear_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
+            } else lv_obj_add_flag(start_empty_lbl, LV_OBJ_FLAG_HIDDEN);
         }
         if (start_tail) lv_obj_set_pos(start_tail, 0, y > 0 ? y : 1);
         if (start_scroll) lv_obj_scroll_to_y(start_scroll, 0, LV_ANIM_OFF);
@@ -200,6 +489,67 @@ static void start_layout_tiles(void) {
     if (search_clear) {
         if (q && q[0]) lv_obj_clear_flag(search_clear, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(search_clear, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/* ---------- start edit controls (0.1.0-beta.19) ---------- */
+static void start_edit_toggle_cb(lv_event_t *e) {
+    (void)e;
+    start_edit_mode = !start_edit_mode;
+    if (search_ta) lv_textarea_set_text(search_ta, "");
+    start_layout_tiles();
+}
+
+static void start_edit_move_cb(lv_event_t *e) {
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    int app = code / 2;
+    int dir = (code & 1) ? 1 : -1;
+    int pos = -1;
+    for (int i = 0; i < APP_COUNT; i++) if (start_order[i] == app) { pos = i; break; }
+    if (pos < 0) return;
+    int other = pos + dir;
+    if (other < 0 || other >= APP_COUNT) return;
+    int tmp = start_order[pos];
+    start_order[pos] = start_order[other];
+    start_order[other] = tmp;
+    start_conf_save();
+    start_layout_tiles();
+}
+
+static void start_edit_show_cb(lv_event_t *e) {
+    int app = (int)(intptr_t)lv_event_get_user_data(e);
+    if (app < 0 || app >= APP_COUNT) return;
+    start_show[app] = !start_show[app];
+    start_conf_save();
+    start_layout_tiles();
+}
+
+static void start_edit_reset_cb(lv_event_t *e) {
+    (void)e;
+    start_conf_clear();
+    start_layout_tiles();
+}
+
+static void start_edit_build(void) {
+    if (!start_edit_scroll) return;
+    lv_obj_clean(start_edit_scroll);
+    make_label(start_edit_scroll, L("Startmenü anpassen", "Customise start menu"), 24, 8, 320, 0, C_TEXT, &valeos_font_20);
+    make_btn(start_edit_scroll, L("Standard", "Defaults"), START_W - 24 - 140, 2, 140, 34, 0, start_edit_reset_cb, NULL);
+    make_label(start_edit_scroll,
+               L("Hoch/Runter sortiert, Ausblenden entfernt aus dem Startmenü.\nAlles bleibt über die Suche erreichbar.",
+                 "Up/down sorts, Hide removes from the start menu.\nEverything stays reachable through search."),
+               24, 44, START_W - 48, 0, C_MUTED, &valeos_font_14);
+    int y = 92;
+    for (int i = 0; i < APP_COUNT; i++) {
+        int app = start_order[i];
+        char lab[96];
+        snprintf(lab, sizeof(lab), "%s%s", app_names[app], start_show[app] ? "" : L(" (aus)", " (off)"));
+        make_label(start_edit_scroll, lab, 24, y + 10, 140, 0, start_show[app] ? C_TEXT : C_MUTED, &valeos_font_16);
+        make_btn(start_edit_scroll, L("Hoch", "Up"), 170, y, 62, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2));
+        make_btn(start_edit_scroll, L("Runter", "Down"), 238, y, 78, 34, 0, start_edit_move_cb, (void *)(intptr_t)(app * 2 + 1));
+        make_btn(start_edit_scroll, start_show[app] ? L("Ausblenden", "Hide") : L("Anheften", "Pin"),
+                 326, y, 166, 34, start_show[app] ? 0 : 1, start_edit_show_cb, (void *)(intptr_t)app);
+        y += 42;
     }
 }
 
@@ -333,6 +683,7 @@ static void start_menu_set_open(int open) {
         top_panels_close();
     }
     start_open = open ? 1 : 0;
+    start_edit_mode = 0;
     if (start_open) {
         lv_obj_clear_flag(start_menu, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(start_menu);
@@ -375,6 +726,7 @@ static void build_start_menu(void) {
         start_search_items[i].name = start_items[i].name;
         start_search_items[i].keywords = start_items[i].keywords;
     }
+    start_conf_load();
     start_menu = lv_obj_create(lv_layer_top());
     lv_obj_set_pos(start_menu, 0, WORK_TOP);
     lv_obj_set_size(start_menu, START_W, H - TOP_H - TASK_H);
@@ -385,8 +737,10 @@ static void build_start_menu(void) {
     lv_obj_add_event_cb(start_menu, start_menu_consume_cb, LV_EVENT_CLICKED, NULL);
 
     start_menu_title = make_label(start_menu, L("Start", "Start"), 24, 16, 160, 0, C_TEXT, &valeos_font_24);
-    lv_obj_t *ver = make_label(start_menu, "ValeOS " VALEOS_VERSION, START_W - 224, 22, 200, 0, C_MUTED, &valeos_font_14);
-    lv_obj_set_style_text_align(ver, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_t *ver = make_label(start_menu, "ValeOS " VALEOS_VERSION, 188, 24, 174, 0, C_MUTED, &valeos_font_14);
+    (void)ver;
+    start_edit_btn = make_btn(start_menu, L("Anpassen", "Customise"), START_W - 24 - 120, 12, 120, 30, 0,
+                              start_edit_toggle_cb, NULL);
 
     search_ta = lv_textarea_create(start_menu);
     lv_obj_set_pos(search_ta, 24, 64);
@@ -400,7 +754,7 @@ static void build_start_menu(void) {
     lv_obj_set_style_border_width(search_ta, 2, LV_STATE_FOCUSED);
     lv_textarea_set_one_line(search_ta, true);
     lv_textarea_set_max_length(search_ta, 32);
-    lv_textarea_set_placeholder_text(search_ta, "Programme suchen");
+    lv_textarea_set_placeholder_text(search_ta, L("Programme, Dateien, Einstellungen suchen", "Search programs, files, settings"));
     lv_obj_set_style_text_color(search_ta, lv_color_hex(C_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
     lv_obj_add_event_cb(search_ta, start_menu_consume_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(search_ta, search_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
@@ -453,6 +807,10 @@ static void build_start_menu(void) {
     start_results = make_scroll_area(start_menu, 124, menu_h - 124 - 76);
     lv_obj_add_flag(start_results, LV_OBJ_FLAG_HIDDEN);
 
+    /* Edit list for own order, pinning and hiding (0.1.0-beta.19). */
+    start_edit_scroll = make_scroll_area(start_menu, 124, menu_h - 124 - 76);
+    lv_obj_add_flag(start_edit_scroll, LV_OBJ_FLAG_HIDDEN);
+
     int ay = (H - TOP_H - TASK_H) - 68;
     make_btn(start_menu, "Neu starten", 24, ay, TILE_W, 44, 0, act_reboot, NULL);
     make_btn(start_menu, "Ausschalten", 24 + TILE_W + 16, ay, TILE_W, 44, 0, act_poweroff, NULL);
@@ -483,6 +841,10 @@ static void clock_update_cb(lv_timer_t *t) {
         lv_label_set_text(task_clock_lbl, hm);
     }
     topbar_update();
+    if (settings.taskbar_autohide && task_taskbar_shown && ui_mono_ms() > task_reveal_until_ms) {
+        task_taskbar_shown = 0;
+        taskbar_apply_visibility();
+    }
     int up = net_info.kind != UI_NET_NONE && net_info.enabled && net_info.up;
     /* A real network state change (link or connection of the selected port)
      * becomes a notification; the first sample only sets the reference value. */
@@ -521,6 +883,16 @@ static void bell_btn_cb(lv_event_t *e) {
     if (start_open) start_menu_set_open(0);
     top_panels_close();
     notif_toggle();
+}
+
+/* Click on the thin reveal edge of the auto-hidden taskbar: show the bar for
+ * five seconds (then the clock tick hides it again). */
+static void task_reveal_cb(lv_event_t *e) {
+    (void)e;
+    task_taskbar_shown = 1;
+    task_reveal_until_ms = ui_mono_ms() + 5000;
+    taskbar_apply_visibility();
+    update_chrome();
 }
 
 static void build_chrome(void) {
@@ -673,6 +1045,11 @@ static void build_chrome(void) {
     task_clock_lbl = make_label(cbtn, "--:--", 2, 8, 116, 0, C_TEXT, &valeos_font_16);
     lv_obj_set_style_text_align(task_clock_lbl, LV_TEXT_ALIGN_RIGHT, 0);
 
+    /* Reveal edge for auto-hide: a thin amber strip at the taskbar side. */
+    task_reveal = make_btn(lv_layer_top(), L("Taskleiste einblenden", "Show taskbar"), 0,
+                           settings.taskbar_top ? 0 : H - 22, W, 22, 1, task_reveal_cb, NULL);
+    lv_obj_add_flag(task_reveal, LV_OBJ_FLAG_HIDDEN);
+
     if (start_menu_title) lv_label_set_text(start_menu_title, L("Start", "Start"));
 
     /* Window preview panel (0.1.0-beta.13): filled by preview_show_for and
@@ -701,5 +1078,45 @@ static void taskbar_apply_size(void) {
     if (task_clock_btn) lv_obj_set_pos(task_clock_btn, W - 128, (TASK_H - 40) / 2);
     if (task_bell_btn) lv_obj_set_pos(task_bell_btn, W - 172, (TASK_H - 40) / 2);
     if (task_status_lbl) lv_obj_set_pos(task_status_lbl, W - 420, (TASK_H - 18) / 2);
+    taskbar_apply_visibility();
     update_chrome();
+}
+
+/* Apply which taskbar symbols are visible and the auto-hide state. The bar
+ * always keeps room in the work area; hiding only removes it from view. */
+static void taskbar_apply_visibility(void) {
+    if (!settings.taskbar_autohide) {
+        task_taskbar_shown = 0;
+        task_reveal_until_ms = 0;
+    }
+    if (taskbar) {
+        int hide = settings.taskbar_autohide && !task_taskbar_shown;
+        if (hide) lv_obj_add_flag(taskbar, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(taskbar, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (start_btn) {
+        if (settings.taskbar_show_start) lv_obj_clear_flag(start_btn, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(start_btn, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (task_status_lbl) {
+        if (settings.taskbar_show_status) lv_obj_clear_flag(task_status_lbl, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(task_status_lbl, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (task_bell_btn) {
+        if (settings.taskbar_show_bell) lv_obj_clear_flag(task_bell_btn, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(task_bell_btn, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (task_clock_btn) {
+        if (settings.taskbar_show_clock) lv_obj_clear_flag(task_clock_btn, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(task_clock_btn, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (task_reveal) {
+        if (settings.taskbar_autohide && !task_taskbar_shown) {
+            lv_obj_set_pos(task_reveal, 0, settings.taskbar_top ? 0 : H - 22);
+            lv_obj_clear_flag(task_reveal, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(task_reveal);
+        } else {
+            lv_obj_add_flag(task_reveal, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }

@@ -164,7 +164,7 @@ static const char *const app_subs[APP_COUNT] = {
     "Hintergrund, Uhrzeit, Animation",
     "Status der Netzwerkanschlüsse",
     "Ordner, Dateien und Papierkorb",
-    "Flathub · folgt als nächstes Stück",
+    "Lokale und Online-Quellen, Programme verwalten",
     "Texte schreiben und merken",
     "Tastatur, Maus und Shortcuts",
     "GitHub-Release pruefen und installieren",
@@ -207,14 +207,16 @@ static const StartItem start_items[] = {
     { "Benachrichtigungen", "Uhr in der Taskleiste öffnet das Zentrum", "benachrichtigungen mitteilungen nicht stoeren stören glocke uhr", -1, 2 },
 };
 #define START_ITEM_COUNT ((int)(sizeof(start_items) / sizeof(start_items[0])))
+#define START_FILE_MAX 12
+#define START_RESULT_MAX (START_ITEM_COUNT + START_FILE_MAX)
 static UiSearchItem start_search_items[START_ITEM_COUNT];
 
 static lv_obj_t *start_tiles[APP_COUNT];
 static lv_obj_t *start_group_lbl[APP_GROUP_COUNT];
 static lv_obj_t *start_scroll, *start_tail, *start_results;
-static lv_obj_t *start_result_rows[START_ITEM_COUNT];
+static lv_obj_t *start_result_rows[START_RESULT_MAX];
 static int start_sel = -1;
-static int start_visible[START_ITEM_COUNT];
+static int start_visible[START_RESULT_MAX];
 static int start_visible_n = 0;
 
 /* Shell extras (ui_shell.inc). */
@@ -239,6 +241,8 @@ static UiSettings saved_settings;
 /* Settings pages (ui_theme.inc); ST_STORE is the store area (0.1.0-beta.18). */
 enum { ST_LOOK = 0, ST_CLOCK, ST_SOUND, ST_SCREEN, ST_ACCOUNT, ST_DEFAULT, ST_QUICK, ST_NETWORK, ST_STORE, ST_COUNT };
 static int settings_tab = 0;
+static char settings_search[64];
+static char settings_search_last[64];
 static int settings_dirty = 0;
 static int reset_armed = 0;
 static char settings_status[128] = "";

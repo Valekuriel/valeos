@@ -55,8 +55,8 @@ static void install_async_start(void) {
         /* The password was copied out of the textarea in on_commit() before
          * the confirm page (and with it the textarea) was destroyed. */
         const char *pw = install_pw;
-        if (!ui_password_valid(pw)) {
-            snprintf(install_reply, install_cap, "ERR|Anmeldepasswort fehlt oder ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen).\n",
+        if (pw[0] && !ui_password_valid(pw)) {
+            snprintf(install_reply, install_cap, "ERR|Anmeldepasswort ist ungueltig (%d bis 64 Zeichen, ohne Leerzeichen). Leer lassen = kein Login.\n",
                      ui_password_min_length());
             install_len = strlen(install_reply);
             ok = -1;
@@ -252,7 +252,8 @@ static void confirm_state_from_text(void) {
     const char *buf = lv_textarea_get_text(confirm_text);
     const char *pw = confirm_pw ? lv_textarea_get_text(confirm_pw) : "";
     int tok_ok = !strcmp(buf, "LOESCHEN");
-    int pw_ok = ui_password_valid(pw);
+    /* Password is optional: empty means no login is forced after install. */
+    int pw_ok = !pw[0] || ui_password_valid(pw);
     if (confirm_pw) {
         lv_obj_set_style_border_color(confirm_pw, lv_color_hex(confirm_active ? C_AMBER : C_LINE), 0);
         lv_obj_set_style_border_width(confirm_pw, confirm_active ? 2 : 1, 0);
@@ -262,7 +263,7 @@ static void confirm_state_from_text(void) {
     if (confirm_pw_hint) {
         char pwhint[180];
         if (!pw[0]) {
-            snprintf(pwhint, sizeof(pwhint), "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten (mind. %d Zeichen, ohne Leerzeichen).",
+            snprintf(pwhint, sizeof(pwhint), "Optional: leer = kein Login. Passwort: mind. %d Zeichen, ohne Leerzeichen.",
                      ui_password_min_length());
             lv_label_set_text(confirm_pw_hint, pwhint);
         } else if (pw_ok) lv_label_set_text(confirm_pw_hint, "Passwort ok. Es wird nur als gesalzener Hash gespeichert.");
@@ -272,7 +273,7 @@ static void confirm_state_from_text(void) {
             lv_label_set_text(confirm_pw_hint, pwhint);
         }
         lv_obj_set_style_text_color(confirm_pw_hint,
-            lv_color_hex(!pw[0] ? C_MUTED : (pw_ok ? C_GREEN : C_RED)), 0);
+            lv_color_hex(!pw[0] ? C_AMBER : (pw_ok ? C_GREEN : C_RED)), 0);
     }
     if (tok_ok && pw_ok) {
         lv_obj_clear_state(confirm_btn, LV_STATE_DISABLED);
@@ -287,9 +288,8 @@ static void confirm_state_from_text(void) {
         lv_obj_set_style_border_color(confirm_btn, lv_color_hex(C_LINE), 0);
         lv_obj_set_style_bg_color(confirm_btn, lv_color_hex(C_LINE), LV_STATE_HOVERED);
         lv_obj_set_style_text_color(confirm_hint, lv_color_hex(C_MUTED), 0);
-        if (!tok_ok && !pw_ok) lv_label_set_text(confirm_hint, "Tippe LOESCHEN und vergib ein Anmeldepasswort (mind. 4 Zeichen).");
-        else if (!tok_ok) lv_label_set_text(confirm_hint, "Tippe LOESCHEN über die Tasten. Die Partition wird dabei endgültig gelöscht.");
-        else lv_label_set_text(confirm_hint, "Anmeldepasswort fehlt: mindestens 4 Zeichen, ohne Leerzeichen.");
+        if (!tok_ok) lv_label_set_text(confirm_hint, "Tippe LOESCHEN. Das Passwort ist optional (leer = kein Login).");
+        else lv_label_set_text(confirm_hint, "Anmeldepasswort ungueltig: mindestens 4 Zeichen, ohne Leerzeichen.");
     }
 }
 
@@ -344,7 +344,7 @@ static void show_confirm_page(lv_obj_t *c) {
     lv_obj_add_event_cb(confirm_text, confirm_field_cb, LV_EVENT_CLICKED, (void *)(intptr_t)0);
     confirm_hint = make_label(c, "Tippe LOESCHEN. Die Partition wird endgültig gelöscht.",
                               384, 228, CW - 408, 40, C_MUTED, &valeos_font_14);
-    make_label(c, "Anmeldepasswort (mind. 4 Zeichen):", 24, 278, 500, 0, C_TEXT, &valeos_font_16);
+    make_label(c, "Anmeldepasswort (optional, leer = kein Login):", 24, 278, 500, 0, C_TEXT, &valeos_font_16);
     confirm_pw = lv_textarea_create(c);
     lv_obj_set_pos(confirm_pw, 24, 300);
     lv_obj_set_size(confirm_pw, 340, 40);
@@ -358,7 +358,7 @@ static void show_confirm_page(lv_obj_t *c) {
     lv_textarea_set_password_mode(confirm_pw, true);
     lv_textarea_set_text(confirm_pw, "");
     lv_obj_add_event_cb(confirm_pw, confirm_field_cb, LV_EVENT_CLICKED, (void *)(intptr_t)1);
-    confirm_pw_hint = make_label(c, "Anmeldepasswort für den Sperrbildschirm und den Start nach dem Booten.",
+    confirm_pw_hint = make_label(c, "Leer lassen = kein Login. Passwort fuer Sperrbildschirm und Start (mind. 4 Zeichen).",
                                  384, 300, CW - 408, 60, C_MUTED, &valeos_font_14);
     confirm_btn = make_btn(c, "LOESCHEN & INSTALLIEREN", 24, 350, 340, 44, 1, on_commit, NULL);
     make_btn(c, "Abbrechen", 380, 350, 160, 44, 0, act_cancel_confirm, NULL);
@@ -769,7 +769,7 @@ static void on_commit(lv_event_t *e) {
     if (!confirm_text || !confirm_pw) return;
     const char *tok = lv_textarea_get_text(confirm_text);
     const char *pw = lv_textarea_get_text(confirm_pw);
-    if (strcmp(tok, "LOESCHEN") || !ui_password_valid(pw)) return;
+    if (strcmp(tok, "LOESCHEN") || (pw[0] && !ui_password_valid(pw))) return;
     install_async_cancel();
     snprintf(install_pw, sizeof(install_pw), "%s", pw);
     install_page = IPAGE_INSTALLING;
