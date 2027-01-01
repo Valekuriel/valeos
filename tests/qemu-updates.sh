@@ -163,40 +163,19 @@ if groups:
 PY
 )
   [ -n "$y" ] || die "no amber button found"
-  echo "amber click y=$y"
   # x=178 lies inside all amber buttons used here: install (172..404),
   # restart (24..224) and restart confirm (24..184).
   $ACT click 178 "$y"; sleep 0.8
 }
 scroll_bottom() {
-  # x=600 is inside the scrollable content; x=1000 dragged the window itself
-  # and moved it for the next boot, breaking the fixed click coordinates.
+  # Use a point inside the scrollable content.
   $ACT drag 600 600 600 150; sleep 0.4
   $ACT drag 600 600 600 150; sleep 0.4
   $ACT drag 600 600 600 150; sleep 0.4
 }
 wait_packages_done() { # serial count
-  local f="$1" pat="packages done count=$2 restart=$3"
-  for _ in $(seq 1 60); do
-    grep -q "$pat" "$f" 2>/dev/null && { sleep 1; return 0; }
-    kill -0 "$QPID" 2>/dev/null || die "QEMU exited early ($f)"
-    sleep 2
-  done
-  $ACT capture "$D/packages-fail.png" || true
-  dump_shot "$D/packages-fail.png" || true
-  debugfs -R "cat /etc/valeos/settings.conf" "$D/part.img" 2>/dev/null || true
-  die "timeout waiting for '$pat' in $f"
-}
-dump_shot() { # png
-  python3 - "$1" <<'PY'
-import sys, base64, io
-from PIL import Image
-im = Image.open(sys.argv[1]).convert("RGB")
-im.thumbnail((960, 600))
-b = io.BytesIO()
-im.save(b, "JPEG", quality=70)
-print("SHOT_BEGIN " + base64.b64encode(b.getvalue()).decode() + " SHOT_END")
-PY
+  wait_serial "$1" "packages done count=$2 restart=$3" 120
+  sleep 1
 }
 restart_via_ui() { # serial expected_boot_slot
   local serial="$1" slot="$2" n
@@ -346,10 +325,8 @@ if grep -qE 'package (checksum start|download start|install start|staged|active)
   die "beta.2 package downloaded or installed without consent"
 fi
 select_system_only
-$ACT capture "$D/b2-selected.png" || true; dump_shot "$D/b2-selected.png"
 $ACT click 352 674; sleep 1
 $ACT drag 600 550 600 250; sleep 1
-$ACT capture "$D/b2-scrolled.png" || true; dump_shot "$D/b2-scrolled.png"
 click_lowest_amber
 wait_packages_done "$D/serial-b2-boot.log" 1 1
 restart_via_ui "$D/serial-b2-boot.log" v0.2.0-beta.2

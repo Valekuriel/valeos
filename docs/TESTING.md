@@ -14,8 +14,9 @@ Testrunden und Einzelheiten stehen in der Git-Historie.
 
 Methode (Punkt 6, verbindlich fuer 0.1.0-beta.20): `tests/qemu-measure.sh`
 startet ein frisches Live-ISO in QEMU mit `-m 2048`, einer leeren 20-GB-Qcow2-
-Platte, 2 virtuellen CPUs und Softwareemulation (TCG, `tcg,thread=multi`,
-keine Hardwarebeschleunigung). Gemessen werden:
+Platte, Softwareemulation (TCG, `tcg,thread=multi`, keine
+Hardwarebeschleunigung) und 4 virtuellen CPUs in der CI (`QEMU_SMP=4`;
+Skriptstandard ist 2). Gemessen werden:
 
 - **Bootzeit:** Wanduhr vom QEMU-Start bis zur Serial-Marke
   `valeos: starting shell` und zusaetzlich die Kernel-Uptime an dieser Marke.
@@ -27,16 +28,17 @@ keine Hardwarebeschleunigung). Gemessen werden:
   Neuzeichnen des Startmenues (`lv_refr_now`) und schreibt
   `valeos: measure taskbar_start_ms=...` ins Serial-Log.
 
-Messwerte aus dem QEMU-Lauf (BIOS, TCG, gleicher Laeufertyp wie die CI):
+Messwerte aus dem QEMU-Lauf 53020451514 (31.12.2026, BIOS, TCG,
+`out/measure/summary.txt`):
 
 | Messgroesse | Wert |
 | --- | ---: |
-| Bootzeit Wanduhr bis Shell | MESSUNG_OFFEN |
-| Kernel-Uptime bei `starting shell` | MESSUNG_OFFEN |
-| Shell-Setup (`ready setup_ms`) | MESSUNG_OFFEN |
-| RAM im Leerlauf (verfuegbar von gesamt) | MESSUNG_OFFEN |
-| Shell-RSS nach 10 s | MESSUNG_OFFEN |
-| Taskleiste Startmenue (Klick bis fertig gezeichnet) | MESSUNG_OFFEN |
+| Bootzeit Wanduhr bis Shell | 38,2 s (38.215 ms) |
+| Kernel-Uptime bei `starting shell` | 25,49 s |
+| Shell-Setup (`ready setup_ms`) | 138 ms |
+| RAM im Leerlauf (verfuegbar von gesamt) | 1.802.516 KiB verfuegbar von 2.018.924 KiB (ca. 1,72 GiB frei, 114 MiB belegt) |
+| Shell-RSS nach 10 s | 7.056 KiB (ca. 6,9 MiB) |
+| Taskleiste Startmenue (Klick bis fertig gezeichnet) | 8 ms |
 
 **Offener Rest:** Das ist eine ehrliche QEMU-TCG-Referenz, keine Messung auf
 echter Alt-Hardware. Ein reales Geraet (z. B. Dual-Core x86-64, 2-4 GB RAM,
