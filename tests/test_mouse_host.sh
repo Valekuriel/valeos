@@ -204,3 +204,22 @@ VALEOS_FILES_HOME=/tmp/pf/files \
 VALEOS_NOTES_DIR=/tmp/pf/notizen \
   timeout 90 ./out/host_ui_mouse 13
 rm -f /tmp/valeos-settings.conf /tmp/pf/start3.conf /tmp/pf/login3.conf
+
+# Mode 14 (0.1.0-beta.23): Files new empty file (suggested name, Enter,
+# existing name refused, context menu) and Notes title search (filter,
+# umlaut folding, Enter opens first hit, Ctrl+F, no-hits message).
+rm -rf /tmp/pf/files23 /tmp/pf/notizen23
+mkdir -p /tmp/pf/files23 /tmp/pf/notizen23
+printf 'alt\n' > "/tmp/pf/files23/Neue Datei.txt"
+printf 'Brot\n' > /tmp/pf/notizen23/Arbeit.txt
+printf 'Liste\n' > /tmp/pf/notizen23/Einkauf.txt
+printf 'Für dich\n' > "/tmp/pf/notizen23/Für dich.txt"
+printf 'Meer\n' > /tmp/pf/notizen23/Urlaub.txt
+rm -f /tmp/valeos-settings.conf /tmp/pf/start4.conf /tmp/pf/login4.conf
+VALEOS_START_CONFIG=/tmp/pf/start4.conf \
+VALEOS_LOGIN_CONF=/tmp/pf/login4.conf \
+VALEOS_FILES_HOME=/tmp/pf/files23 \
+VALEOS_NOTES_DIR=/tmp/pf/notizen23 \
+  timeout 120 ./out/host_ui_mouse 14
+rm -f /tmp/valeos-settings.conf /tmp/pf/start4.conf /tmp/pf/login4.conf
+rm -rf /tmp/pf/files23 /tmp/pf/notizen23

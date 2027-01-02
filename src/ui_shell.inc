@@ -394,6 +394,7 @@ static void help_page(lv_obj_t *c) {
                "  Rechnen im Startmenü          z. B. 12*7 oder (2+3)^2;  Enter kopiert das Ergebnis in die Zwischenablage\n"
                "  Strg+C / Strg+X / Strg+V      Text kopieren / ausschneiden / einfügen (nicht in Passwortfeldern)\n"
                "  Strg+S / Strg+N               Notizen speichern / neue Notiz (im Notizen-Fenster)\n"
+               "  Strg+F                        In Dateien und Notizen: Suchfeld fokussieren\n"
                "  Super + Pfeil links/rechts    Fenster links/rechts andocken\n"
                "  Super + Pfeil oben/unten      Maximieren / Minimieren\n"
                "  Super + L                     Bildschirm sperren\n"
@@ -403,6 +404,7 @@ static void help_page(lv_obj_t *c) {
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n"
                "  Strg + Z                      In Dateien: letztes Verschieben, Kopieren oder Löschen in den Papierkorb rückgängig machen\n"
                "  Strg + A                      In Dateien: alle Einträge auswählen\n"
+               "  Neue Datei                    In Dateien: leere Textdatei im aktuellen Ordner anlegen\n"
                "  Pfeil hoch/runter, Pos1/Ende   In Dateien: Zeile in der Liste wählen;  Umschalt+Pfeil wählt den Bereich\n"
                "  Enter                         In Dateien: gewählte Datei oder gewählten Ordner öffnen\n"
                "  Entf                          In Dateien: Auswahl in den Papierkorb verschieben (mit Rückfrage, Strg+Z holt zurück)\n"
@@ -484,7 +486,7 @@ static void ctx_run(int action, int wid) {
         start_update_filter();
         if (start_open) kb_focus = search_ta;
     }
-    else if (action >= CTX_FILE_BASE && action <= CTX_FILE_EMPTY + 1 && wid >= 0) files_ctx_action(action, wid);
+    else if (action >= CTX_FILE_BASE && action <= CTX_FILE_NEWFILE && wid >= 0) files_ctx_action(action, wid);
 }
 
 static void ctx_item_cb(lv_event_t *e) {
@@ -886,6 +888,7 @@ static int shell_key_event(uint32_t code, int value) {
     /* Ctrl+F focuses the search field of the active Files window (0.1.0-beta.14). */
     if (ctrl_down && code == KEY_F) {
         if (files_search_focus()) return 1;
+        if (notes_search_focus()) return 1;
     }
     /* Enter in a confirm dialog of the Files app runs "Ja, ..." (0.1.0-beta.10). */
     if (code == KEY_ENTER || code == KEY_KPENTER) {

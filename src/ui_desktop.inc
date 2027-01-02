@@ -768,6 +768,7 @@ static void update_focus_for_input(void) {
     if (search_ta) lv_obj_clear_state(search_ta, LV_STATE_FOCUSED);
     if (notes_ta_title) lv_obj_clear_state(notes_ta_title, LV_STATE_FOCUSED);
     if (notes_ta_body) lv_obj_clear_state(notes_ta_body, LV_STATE_FOCUSED);
+    if (notes_ta_search) lv_obj_clear_state(notes_ta_search, LV_STATE_FOCUSED);
     if (start_open) {
         kb_focus = search_ta;
         if (search_ta) lv_obj_add_state(search_ta, LV_STATE_FOCUSED);
@@ -819,7 +820,7 @@ static void update_focus_for_input(void) {
             kb_focus = NULL;
             return;
         }
-        lv_obj_t *ta = notes_focus == 0 && notes_ta_title ? notes_ta_title : notes_ta_body;
+        lv_obj_t *ta = notes_focus == 0 ? notes_ta_title : (notes_focus == 1 ? notes_ta_body : notes_ta_search);
         kb_focus = ta;
         if (ta) lv_obj_add_state(ta, LV_STATE_FOCUSED);
         return;

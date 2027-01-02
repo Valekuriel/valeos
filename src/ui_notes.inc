@@ -22,8 +22,10 @@ static char notes_body_buf[UI_NOTE_BUF];
 static int notes_dirty = 0;
 static int notes_prompt = NOTES_PROMPT_NONE;
 static int notes_pending = 0;                 /* 0 none, NOTES_ACT_* (+ index) */
-static int notes_focus = 0;                   /* 0 title, 1 body */
-static lv_obj_t *notes_ta_title = NULL, *notes_ta_body = NULL;
+static int notes_focus = 0;                   /* 0 title, 1 body, 2 search */
+static char notes_query[64];                  /* title filter (0.1.0-beta.23) */
+static int notes_filter_queued = 0;
+static lv_obj_t *notes_ta_title = NULL, *notes_ta_body = NULL, *notes_ta_search = NULL;
 static lv_obj_t *notes_list_box = NULL, *notes_status_lbl = NULL;
 static lv_obj_t *notes_btn_new = NULL, *notes_btn_save = NULL, *notes_btn_delete = NULL;
 
@@ -36,6 +38,7 @@ static void notes_do_pending(void);
 static void notes_leave_or(int act);
 static void notes_delete_request(void);
 static void notes_delete_confirm(void);
+static int notes_active(void);
 
 /* ---------- storage ---------- */
 
@@ -107,7 +110,7 @@ static void notes_update_status(void) {
 }
 
 static void notes_drop_widgets(void) {
-    notes_ta_title = notes_ta_body = NULL;
+    notes_ta_title = notes_ta_body = notes_ta_search = NULL;
     notes_list_box = notes_status_lbl = NULL;
     notes_btn_new = notes_btn_save = notes_btn_delete = NULL;
 }
@@ -116,6 +119,7 @@ static void notes_reset_ui(void) {
     notes_drop_widgets();
     notes_prompt = NOTES_PROMPT_NONE;
     notes_pending = 0;
+    notes_query[0] = 0;
 }
 
 static void notes_render(void) {
@@ -159,6 +163,54 @@ static void notes_body_click_cb(lv_event_t *e) {
     focus_clear();
     notes_focus = 1;
     update_focus_for_input();
+}
+
+static void notes_search_click_cb(lv_event_t *e) {
+    (void)e;
+    focus_clear();
+    notes_focus = 2;
+    update_focus_for_input();
+}
+
+/* Rebuild the list after the textarea event (0.1.0-beta.23): rebuilding the
+ * rows during VALUE_CHANGED made LVGL dot-truncate the fresh labels to "...". */
+static void notes_filter_async(void *p) {
+    (void)p;
+    notes_filter_queued = 0;
+    if (wm.active != WIN_NOTES || notes_prompt != NOTES_PROMPT_NONE) return;
+    notes_render_list();
+}
+
+static void notes_search_changed_cb(lv_event_t *e) {
+    (void)e;
+    if (!notes_ta_search) return;
+    const char *q = lv_textarea_get_text(notes_ta_search);
+    if (!q) q = "";
+    if (strcmp(notes_query, q) == 0) return;
+    snprintf(notes_query, sizeof(notes_query), "%s", q);
+    notes_focus = 2;
+    if (!notes_filter_queued) {
+        notes_filter_queued = 1;
+        lv_async_call(notes_filter_async, NULL);
+    }
+    fprintf(stderr, "valeos: notes search q=\"%s\"\n", notes_query);
+    fflush(stderr);
+}
+
+/* Ctrl+F in Notes focuses the title search, like Files (0.1.0-beta.23). */
+static int notes_search_focus(void) {
+    if (!notes_active() || notes_prompt != NOTES_PROMPT_NONE || !notes_ta_search) return 0;
+    focus_clear();
+    notes_focus = 2;
+    update_focus_for_input();
+    return kb_focus == notes_ta_search;
+}
+
+/* Original index of the first note that passes the title filter. */
+static int notes_first_match(void) {
+    for (int i = 0; i < notes_count; i++)
+        if (!notes_query[0] || ui_files_matches(notes_entries[i].name, notes_query)) return i;
+    return -1;
 }
 
 /* ---------- actions ---------- */
@@ -397,6 +449,11 @@ static int notes_shortcut(uint32_t code) {
 /* Enter in the title jumps to the text; Enter in the text adds a new line. */
 static int notes_key_enter(void) {
     if (!notes_active() || notes_prompt != NOTES_PROMPT_NONE) return 0;
+    if (kb_focus == notes_ta_search) {
+        int idx = notes_first_match();
+        if (idx >= 0) notes_open_request(idx);
+        return 1;
+    }
     if (kb_focus == notes_ta_title && notes_ta_body) {
         notes_focus = 1;
         update_focus_for_input();
@@ -448,10 +505,12 @@ static void notes_render_list(void) {
         make_label(notes_list_box, "Noch keine Notizen", 12, 12, w - 24, 0, C_MUTED, &valeos_font_14);
         return;
     }
+    int shown = 0;
     for (int i = 0; i < notes_count; i++) {
+        if (notes_query[0] && !ui_files_matches(notes_entries[i].name, notes_query)) continue;
         int sel = notes_loaded[0] && strcmp(notes_entries[i].name, notes_loaded) == 0;
         lv_obj_t *b = lv_btn_create(notes_list_box);
-        lv_obj_set_pos(b, 8, 8 + i * 38);
+        lv_obj_set_pos(b, 8, 8 + shown * 38);
         lv_obj_set_size(b, w - 16, 32);
         if (sel) {
             set_style(b, C_HOVER, C_AMBER, 1);
@@ -465,7 +524,11 @@ static void notes_render_list(void) {
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
         lv_obj_set_height(l, 18);
         lv_obj_add_event_cb(b, notes_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        shown++;
     }
+    if (shown == 0)
+        make_label(notes_list_box, "Keine Treffer", 12, 12, w - 24, 0, C_MUTED, &valeos_font_14);
+    lv_obj_update_layout(notes_list_box);
 }
 
 static lv_obj_t *notes_label_obj(lv_obj_t *btn) {
@@ -548,10 +611,16 @@ static void notes_page(lv_obj_t *c) {
     lv_obj_clear_flag(hline, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(hline, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Left: note list; a thin line separates it from the editor. */
+    /* Left: title search above the note list (0.1.0-beta.23); a thin line
+     * separates the column from the editor. */
+    notes_ta_search = notes_make_ta(c, 8, 58, list_w - 16, 30, 1, "Notizen suchen",
+                                    notes_query, sizeof(notes_query) - 1,
+                                    notes_search_changed_cb, notes_search_click_cb);
     notes_list_box = lv_obj_create(c);
-    lv_obj_set_pos(notes_list_box, 0, 53);
-    lv_obj_set_size(notes_list_box, list_w, bar_y - 53);
+    lv_obj_set_pos(notes_list_box, 0, 94);
+    int list_h = bar_y - 94;
+    if (list_h < 24) list_h = 24;
+    lv_obj_set_size(notes_list_box, list_w, list_h);
     set_style(notes_list_box, C_PANEL, C_PANEL, 0);
     lv_obj_set_style_pad_all(notes_list_box, 0, 0);
     lv_obj_set_scroll_dir(notes_list_box, LV_DIR_VER);

@@ -729,6 +729,13 @@ int ui_note_words(const char *text);
  * length (0 on bad arguments). */
 int ui_note_status_text(int words, int chars, int state, char *out, size_t out_size);
 
+/* ---------- 0.1.0-beta.23: new file names ---------- */
+
+/* Candidate name for a new file: n=1 gives "<base><ext>", n>=2 gives
+ * "<base> <n><ext>" (e.g. "Neue Datei.txt", "Neue Datei 2.txt"). Returns the
+ * length or 0 when the arguments are bad or the output is too small. */
+size_t ui_new_file_name(const char *base, const char *ext, int n, char *out, size_t out_size);
+
 /* ---------- 0.1.0-beta.22: calculator in the start search, text clipboard ---------- */
 
 #define UI_CLIP_MAX 4096

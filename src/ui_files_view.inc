@@ -758,6 +758,26 @@ static void fl_do_new(void) {
     if (!fl_write_guard()) { fl_redraw(); return; }
     fl_dialog_mode = 1;
     fl_pending[0] = 0;
+    fl_dialog_err[0] = 0;
+    fl_redraw();
+}
+
+/* New empty text file (0.1.0-beta.23): suggest the first free name
+ * "Neue Datei.txt", "Neue Datei 2.txt", ... in the current folder. */
+static void fl_do_new_file(void) {
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    fl_dialog_mode = 6;
+    fl_pending[0] = 0;
+    fl_dialog_err[0] = 0;
+    for (int n = 1; n < 1000; n++) {
+        char cand[UI_FILE_NAME], path[700];
+        if (!ui_new_file_name("Neue Datei", ".txt", n, cand, sizeof(cand))) break;
+        if (ui_path_join(fl_path, cand, path, sizeof(path)) != 0) continue;
+        if (access(path, F_OK) != 0) {
+            fl_copy(fl_pending, sizeof(fl_pending), cand);
+            break;
+        }
+    }
     fl_redraw();
 }
 
@@ -988,10 +1008,10 @@ static int files_ctx_keyboard(int id) {
         context_popup(px, py, acts, labs, 7);
         n = 7;
     } else {
-        const int acts[4] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE, CTX_FILE_UNDO };
-        const char *labs[4] = { "Aktualisieren", "Neuer Ordner", "Einfügen", "Rückgängig" };
-        context_popup(px, py, acts, labs, 4);
-        n = 4;
+        const int acts[5] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_NEWFILE, CTX_FILE_PASTE, CTX_FILE_UNDO };
+        const char *labs[5] = { "Aktualisieren", "Neuer Ordner", "Neue Datei", "Einfügen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 5);
+        n = 5;
     }
     fprintf(stderr, "valeos: files ctx key row=%d items=%d\n", row, n);
     fflush(stderr);
@@ -1206,6 +1226,7 @@ static void fl_do_refresh(void) {
 }
 
 static void fl_act_new_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_new(); }
+static void fl_act_newfile_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_new_file(); }
 static void fl_act_rename_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_rename(); }
 static void fl_act_copy_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_copy_or_cut(0); }
 static void fl_act_cut_cb(lv_event_t *e) { fl_event_use(e); (void)e; context_close(); fl_do_copy_or_cut(1); }
@@ -1312,6 +1333,8 @@ static void files_actions_bar(lv_obj_t *c) {
     } else {
         make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
         x += 134;
+        make_btn(c, "Neue Datei", x, y, 104, 36, 0, fl_act_newfile_cb, NULL);
+        x += 114;
         make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
         x += 122;
         make_btn(c, "Kopieren", x, y, 88, 36, 0, fl_act_copy_cb, NULL);
@@ -1366,6 +1389,9 @@ static void files_dialog_build(lv_obj_t *c) {
     if (fl_dialog_mode == 1) {
         title = "Neuer Ordner";
         snprintf(msg, sizeof(msg), "Name des neuen Ordners in \"%s\":", ui_path_base(fl_path));
+    } else if (fl_dialog_mode == 6) {
+        title = "Neue Datei";
+        snprintf(msg, sizeof(msg), "Name der neuen Datei in \"%s\":", ui_path_base(fl_path));
     } else if (fl_dialog_mode == 2) {
         title = "Umbenennen";
         snprintf(msg, sizeof(msg), "Neuer Name für \"%s\":", fl_pending);
@@ -1388,7 +1414,7 @@ static void files_dialog_build(lv_obj_t *c) {
                  fl_count == 1 ? "Eintrag wird" : "Einträge werden");
     }
     make_label(p, title, 20, 14, pw - 40, 0, C_TEXT, &valeos_font_20);
-    int input_mode = (fl_dialog_mode == 1 || fl_dialog_mode == 2);
+    int input_mode = (fl_dialog_mode == 1 || fl_dialog_mode == 2 || fl_dialog_mode == 6);
     int perm_mode = (fl_dialog_mode == 5);
     fl_perm_owner_ta = NULL;
     fl_perm_group_ta = NULL;
@@ -1411,8 +1437,10 @@ static void files_dialog_build(lv_obj_t *c) {
     }
     if (input_mode) {
         make_label(p, msg, 20, 44, 440, 34, C_MUTED, &valeos_font_14);
-        fl_input_ta = fl_make_ta(p, 20, 84, 440, 38, fl_dialog_mode == 1 ? "Ordnername" : "Neuer Name",
-                                 fl_dialog_mode == 2 ? ui_path_base(fl_pending) : "", fl_input_focus_cb, NULL);
+        fl_input_ta = fl_make_ta(p, 20, 84, 440, 38,
+                                 fl_dialog_mode == 1 ? "Ordnername" : (fl_dialog_mode == 6 ? "Dateiname" : "Neuer Name"),
+                                 fl_dialog_mode == 2 ? ui_path_base(fl_pending) : (fl_dialog_mode == 6 ? fl_pending : ""),
+                                 fl_input_focus_cb, NULL);
         if (fl_input_ta) {
             kb_focus = fl_input_ta;
             fl_kb_which = 3;
@@ -1420,7 +1448,8 @@ static void files_dialog_build(lv_obj_t *c) {
     } else {
         make_label(p, msg, 20, 56, 440, 60, C_TEXT, &valeos_font_16);
     }
-    make_btn(p, input_mode ? (fl_dialog_mode == 1 ? "Anlegen" : "Umbenennen") : (fl_dialog_mode == 3 ? "Ja, löschen" : "Ja, leeren"),
+    make_btn(p, input_mode ? ((fl_dialog_mode == 1 || fl_dialog_mode == 6) ? "Anlegen" : "Umbenennen")
+                           : (fl_dialog_mode == 3 ? "Ja, löschen" : "Ja, leeren"),
              20, 128, 180, 38, 1, fl_dlg_ok_cb, NULL);
     make_btn(p, "Abbrechen", 208, 128, 150, 38, 0, fl_dlg_cancel_cb, NULL);
 }
@@ -1697,7 +1726,7 @@ static void files_dialog_ok(void) {
     if (mode == 5) { files_dialog_perm_apply(); return; }
     char name[UI_FILE_NAME];
     name[0] = 0;
-    if ((mode == 1 || mode == 2) && fl_input_ta)
+    if ((mode == 1 || mode == 2 || mode == 6) && fl_input_ta)
         snprintf(name, sizeof(name), "%s", lv_textarea_get_text(fl_input_ta));
     fl_dialog_mode = 0;
     fl_kb_which = 0;
@@ -1756,6 +1785,17 @@ static void files_dialog_ok(void) {
             fl_say("Ordner angelegt", body, 1);
         } else {
             snprintf(body, sizeof(body), "\"%s\" konnte nicht angelegt werden: %s", name, fl_errtext(errno));
+            fl_say("Anlegen fehlgeschlagen", body, 2);
+        }
+    } else if (mode == 6) {
+        int fd = open(dst, O_WRONLY | O_CREAT | O_EXCL, 0644);
+        int e = errno;
+        if (fd >= 0) {
+            close(fd);
+            snprintf(body, sizeof(body), "\"%s\" wurde angelegt.", name);
+            fl_say("Datei angelegt", body, 1);
+        } else {
+            snprintf(body, sizeof(body), "\"%s\" konnte nicht angelegt werden: %s", name, fl_errtext(e));
             fl_say("Anlegen fehlgeschlagen", body, 2);
         }
     } else {
@@ -1900,6 +1940,7 @@ static void files_ctx_action(int action, int wid) {
     else if (action == CTX_FILE_DELETE) fl_do_delete();
     else if (action == CTX_FILE_EMPTY) fl_do_empty();
     else if (action == CTX_FILE_NEW) fl_do_new();
+    else if (action == CTX_FILE_NEWFILE) fl_do_new_file();
     else if (action == CTX_FILE_REFRESH) fl_do_refresh();
     else if (action == CTX_FILE_UNDO) files_undo();
 }
@@ -1953,9 +1994,9 @@ static int files_right_click(int px, int py) {
         const char *labs[3] = { "Aktualisieren", "Papierkorb leeren", "Rückgängig" };
         context_popup(px, py, acts, labs, 3);
     } else {
-        const int acts[4] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_PASTE, CTX_FILE_UNDO };
-        const char *labs[4] = { "Aktualisieren", "Neuer Ordner", "Einfügen", "Rückgängig" };
-        context_popup(px, py, acts, labs, 4);
+        const int acts[5] = { CTX_FILE_REFRESH, CTX_FILE_NEW, CTX_FILE_NEWFILE, CTX_FILE_PASTE, CTX_FILE_UNDO };
+        const char *labs[5] = { "Aktualisieren", "Neuer Ordner", "Neue Datei", "Einfügen", "Rückgängig" };
+        context_popup(px, py, acts, labs, 5);
     }
     return 1;
 }

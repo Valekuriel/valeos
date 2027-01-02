@@ -1874,6 +1874,21 @@ int ui_note_status_text(int words, int chars, int state, char *out, size_t out_s
     return (int)strlen(out);
 }
 
+/* ---------- 0.1.0-beta.23: new file names ---------- */
+
+size_t ui_new_file_name(const char *base, const char *ext, int n, char *out, size_t out_size) {
+    if (out && out_size) out[0] = 0;
+    if (!out || out_size == 0 || !base || !ext) return 0;
+    if (n < 1) n = 1;
+    int w = n == 1 ? snprintf(out, out_size, "%s%s", base, ext)
+                   : snprintf(out, out_size, "%s %d%s", base, n, ext);
+    if (w < 0 || (size_t)w >= out_size) {
+        out[0] = 0;
+        return 0;
+    }
+    return (size_t)w;
+}
+
 /* ---------- 0.1.0-beta.22: calculator in the start search ---------- */
 
 typedef struct {
