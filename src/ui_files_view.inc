@@ -1333,8 +1333,6 @@ static void files_actions_bar(lv_obj_t *c) {
     } else {
         make_btn(c, "Neuer Ordner", x, y, 124, 36, 0, fl_act_new_cb, NULL);
         x += 134;
-        make_btn(c, "Neue Datei", x, y, 104, 36, 0, fl_act_newfile_cb, NULL);
-        x += 114;
         make_btn(c, "Umbenennen", x, y, 112, 36, 0, fl_act_rename_cb, NULL);
         x += 122;
         make_btn(c, "Kopieren", x, y, 88, 36, 0, fl_act_copy_cb, NULL);
@@ -1345,6 +1343,10 @@ static void files_actions_bar(lv_obj_t *c) {
         x += 98;
         make_btn(c, "Löschen", x, y, 88, 36, 0, fl_act_delete_cb, NULL);
         x += 98;
+        /* After Löschen so the older buttons keep their positions for the
+         * live QEMU checks, which click them by coordinate (0.1.0-beta.23). */
+        make_btn(c, "Neue Datei", x, y, 104, 36, 0, fl_act_newfile_cb, NULL);
+        x += 114;
         make_btn(c, "Rechte", x, y, 82, 36, 0, fl_act_perm_cb, NULL);
         x += 92;
     }
