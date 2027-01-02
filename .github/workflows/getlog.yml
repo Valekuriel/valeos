@@ -16,19 +16,34 @@ jobs:
           set -euo pipefail
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126505/logs -o /tmp/bios.log
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126493/logs -o /tmp/uefi.log
-          {
-            echo "=== BIOS filter ==="
-            grep -aE "FAIL|NOT LOGGED|NOT OPENED|TIMEOUT|die |case |^case|OK$|missing|not |did not|timeout|error|Error" /tmp/bios.log | tail -120 || true
-            echo "=== BIOS last 100 ==="
-            tail -100 /tmp/bios.log || true
-            echo "=== UEFI filter ==="
-            grep -aE "FAIL|NOT LOGGED|NOT OPENED|TIMEOUT|die |case |OK$|missing|not |did not|timeout|error|Error" /tmp/uefi.log | tail -120 || true
-            echo "=== UEFI last 100 ==="
-            tail -100 /tmp/uefi.log || true
-          } > qemu-fail-log.txt
+          python3 - <<'PY' > qemu-fail-log.txt
+          import re
+          for mode in ('bios', 'uefi'):
+              s = open('/tmp/%s.log' % mode, errors='ignore').read()
+              print('##### %s serial-b2-boot tail' % mode)
+              ms = list(re.finditer(r'=== out/qemu-updates-%s/serial-b2-boot\.log ===' % mode, s))
+              print('markers:', len(ms))
+              if ms:
+                  seg = s[ms[-1].end():]
+                  lines = []
+                  for l in seg.split('\n'):
+                      if l.startswith('2027-') and ' ===' in l: break
+                      lines.append(l)
+                  print('\n'.join(l[:220] for l in lines[-160:]))
+              else:
+                  print('no marker; grep serial tails:')
+                  for l in s.split('\n'):
+                      if ('serial-b2' in l or 'valeos: update package' in l or 'valeos: update download' in l or 'open_updates' in l) and 'BASE64' not in l and len(l) < 400:
+                          print(l[:220])
+              print('##### %s failure context' % mode)
+              lines = [l for l in s.split('\n') if 'BASE64' not in l and len(l) < 500]
+              hit = [i for i, l in enumerate(lines) if 'UPDATE TEST' in l or 'FAILED' in l]
+              for i in hit[-2:]:
+                  print('\n'.join(l[:220] for l in lines[max(0, i-60):i+3]))
+          PY
           wc -c qemu-fail-log.txt
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git add qemu-fail-log.txt
-          git commit -m "QEMU-Fehlerlog ablegen"
+          git commit -m "QEMU-Fehlerlog genauer ablegen"
           git push
