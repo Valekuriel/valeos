@@ -214,6 +214,22 @@ restart_via_ui() { # serial expected_boot_slot
   fi
   if ! tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT="; then
     $ACT capture "$D/reboot-timeout.png" || true
+    # TCG/OVMF can stall on both the warm reboot and the QMP reset without
+    # writing a single serial line. Fall back to a cold power cycle: stop
+    # QEMU, keep the warm log for evidence and start the same disks again.
+    say "warm reboot stalled, cold power cycle"
+    stop_vm
+    cp "$serial" "$serial.warm" 2>/dev/null || true
+    rm -f "$serial"
+    start_vm "cold-$(basename "$serial" .log)" "$serial" installed
+    n=0
+    for i in $(seq 1 120); do
+      grep -q "BOOT_RESULT=" "$serial" 2>/dev/null && break
+      kill -0 "$QPID" 2>/dev/null || break
+      sleep 2
+    done
+  fi
+  if ! tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT="; then
     die "timeout waiting for 'BOOT_RESULT=' after reboot in $serial"
   fi
   tail -n +"$((n + 1))" "$serial" | grep -q "BOOT_SLOT=$slot" || die "restart booted wrong slot (wanted $slot)"
