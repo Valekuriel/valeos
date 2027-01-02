@@ -1,0 +1,23 @@
+name: apply-patch
+on: push
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply
+        run: |
+          set -euo pipefail
+          curl -fsSL https://paste.rs/ayCUn -o /tmp/p.patch
+          echo "f1a94555ee3bd4ee8bf70f8b143419435db59ad9b1cbc162a9f5ba3981f8c74b  /tmp/p.patch" | sha256sum -c -
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git apply --binary /tmp/p.patch
+          git add -A
+          git rm -q .github/workflows/tmp-apply.yml
+          git commit -m "Rechnen in der Startsuche und Text-Zwischenablage (beta.22)"
+          git push origin HEAD:main
