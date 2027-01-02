@@ -167,6 +167,16 @@ PY
   # restart (24..224) and restart confirm (24..184).
   $ACT click 178 "$y"; sleep 0.8
 }
+click_install_confirm() { # serial
+  local f="$1" n i
+  n=$(wc -l < "$f")
+  for i in 1 2 3 4; do
+    click_lowest_amber
+    sleep 1
+    if tail -n +"$((n + 1))" "$f" | grep -q "package install start"; then return 0; fi
+  done
+  die "click on install confirmation had no effect"
+}
 scroll_bottom() {
   # Use a point inside the scrollable content.
   $ACT drag 600 600 600 150; sleep 0.4
@@ -287,7 +297,7 @@ fi
 select_system_only
 $ACT click 352 674; sleep 1
 $ACT drag 600 550 600 250; sleep 1
-click_lowest_amber
+click_install_confirm "$D/serial-b1-boot.log"
 wait_packages_done "$D/serial-b1-boot.log" 1 1
 [ "$(grep -c 'update package download start type=system' "$D/serial-b1-boot.log")" = 1 ] || die "system download did not start exactly once"
 restart_via_ui "$D/serial-b1-boot.log" v0.2.0-beta.1
@@ -339,7 +349,7 @@ fi
 select_system_only
 $ACT click 352 674; sleep 1
 $ACT drag 600 550 600 250; sleep 1
-click_lowest_amber
+click_install_confirm "$D/serial-b2-boot.log"
 wait_packages_done "$D/serial-b2-boot.log" 1 1
 restart_via_ui "$D/serial-b2-boot.log" v0.2.0-beta.2
 login "$D/serial-b2-boot.log"

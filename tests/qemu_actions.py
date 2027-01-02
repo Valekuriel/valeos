@@ -65,9 +65,10 @@ def drag(x1, y1, x2, y2, steps=10):
     for i in range(1, steps + 1):
         send_pos(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
         time.sleep(0.08)
-    time.sleep(0.1)
+    # Hold still before the release so the list has no scroll momentum.
+    time.sleep(0.45)
     send_events([{"type": "btn", "data": {"down": False, "button": "left"}}])
-    time.sleep(0.35)
+    time.sleep(0.45)
 
 QCODES = {" ": "spc", "-": "minus", ".": "dot", "_": "minus", "/": "slash", ",": "comma",
           "(": "9", ")": "0",
