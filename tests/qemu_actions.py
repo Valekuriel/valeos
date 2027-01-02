@@ -213,6 +213,10 @@ if __name__ == "__main__":
     elif cmd == "keydown": key_event(sys.argv[2], True); time.sleep(0.25)
     elif cmd == "keyup": key_event(sys.argv[2], False); time.sleep(0.45)
     elif cmd == "capture": capture(sys.argv[2])
+    elif cmd == "reset":
+        q = QMP()
+        try: q.cmd("system_reset")
+        finally: q.close()
     elif cmd == "type_confirm": type_confirm()
     elif cmd == "wait_result": sys.exit(wait_result(sys.argv[2]))
     elif cmd == "changed": sys.exit(0 if changed(sys.argv[2], sys.argv[3]) else 1)

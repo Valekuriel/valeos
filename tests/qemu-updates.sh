@@ -196,7 +196,26 @@ restart_via_ui() { # serial expected_boot_slot
   n=$(wc -l < "$serial")
   click_lowest_amber
   sleep 2
-  wait_after "$serial" "$n" "BOOT_RESULT=" 180
+  local i
+  for i in $(seq 1 45); do
+    tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT=" && break
+    sleep 2
+  done
+  if ! tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT="; then
+    # A TCG/OVMF warm reset can stall without any serial output. Save the
+    # screen for the evidence log, then force a hardware reset and wait again.
+    $ACT capture "$D/reboot-stall.png" || true
+    $ACT reset || true
+    sleep 2
+    for i in $(seq 1 90); do
+      tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT=" && break
+      sleep 2
+    done
+  fi
+  if ! tail -n +"$((n + 1))" "$serial" 2>/dev/null | grep -q "BOOT_RESULT="; then
+    $ACT capture "$D/reboot-timeout.png" || true
+    die "timeout waiting for 'BOOT_RESULT=' after reboot in $serial"
+  fi
   tail -n +"$((n + 1))" "$serial" | grep -q "BOOT_SLOT=$slot" || die "restart booted wrong slot (wanted $slot)"
 }
 start_feed() { # version dir
