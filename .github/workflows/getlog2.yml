@@ -1,0 +1,25 @@
+name: getlog2
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  getlog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git pull --rebase || true
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165046115832/logs" -o /tmp/uefi.log
+          { echo "=== markers ==="; grep -aE 'FAILED|UPDATE TEST|case [0-9]|no amber|timeout waiting|had no effect|consent|BOOT_RESULT|update boot|Boot-Fallback|rollback' /tmp/uefi.log | grep -avE 'BASE64|[A-Za-z0-9+/]{200,}' | cut -c1-220 | tail -120; echo "=== last non-base64 ==="; awk 'length($0)<300' /tmp/uefi.log | grep -av 'BASE64' | tail -160; } > qemu-fail-log.txt
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add qemu-fail-log.txt
+          git commit -m "UEFI-Fehlerlog ablegen"
+          git push
