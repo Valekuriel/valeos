@@ -380,6 +380,23 @@ static void quick_close_cb(lv_event_t *e) {
     lv_async_call(quick_close_async, NULL);
 }
 
+/* Footer buttons of the quick panel (0.1.0-beta.21): jump straight to the
+ * network settings (WLAN list, password) or to all settings. */
+static void quick_open_cb(lv_event_t *e) {
+    int which = (int)(intptr_t)lv_event_get_user_data(e);
+    quick_close();
+    settings_search[0] = 0;
+    if (which == 1) {
+        settings_tab = ST_LOOK;
+    } else {
+        settings_tab = ST_NETWORK;
+    }
+    net_tab_changed(settings_tab);
+    open_app(APP_SETTINGS);
+    fprintf(stderr, "valeos: quick open destination=%d\n", which);
+    fflush(stderr);
+}
+
 static void quick_net_cb(lv_event_t *e) {
     int on = (int)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
     settings.net_on = on;
@@ -531,13 +548,23 @@ static void quick_build(void) {
     lv_obj_clear_flag(sep3, LV_OBJ_FLAG_SCROLLABLE);
 
     /* Notifications. */
-    make_label(quick_panel, L("BENACHRICHTIGUNGEN", "NOTIFICATIONS"), 16, 412, QP_W - 32, 0, C_MUTED, &valeos_font_14);
-    quick_notify_btns[0] = make_btn(quick_panel, L("An", "On"), 16, 432, 112, 36, settings.notify_allowed,
+    make_label(quick_panel, L("BENACHRICHTIGUNGEN", "NOTIFICATIONS"), 16, 406, QP_W - 32, 0, C_MUTED, &valeos_font_14);
+    quick_notify_btns[0] = make_btn(quick_panel, L("An", "On"), 16, 424, 112, 32, settings.notify_allowed,
                                     quick_notify_cb, (void *)(intptr_t)1);
-    quick_notify_btns[1] = make_btn(quick_panel, L("Aus", "Off"), 136, 432, 112, 36, !settings.notify_allowed,
+    quick_notify_btns[1] = make_btn(quick_panel, L("Aus", "Off"), 136, 424, 112, 32, !settings.notify_allowed,
                                     quick_notify_cb, (void *)(intptr_t)0);
     make_label(quick_panel, settings.notify_allowed ? L("Eingeblendet", "Shown") : L("Blockiert", "Blocked"),
-               262, 442, QP_W - 278, 0, C_MUTED, &valeos_font_14);
+               262, 432, QP_W - 278, 0, C_MUTED, &valeos_font_14);
+
+    /* Footer: straight to the network page and to all settings. */
+    lv_obj_t *sep4 = lv_obj_create(quick_panel);
+    lv_obj_set_pos(sep4, 0, 462);
+    lv_obj_set_size(sep4, QP_W - 2, 1);
+    set_style(sep4, C_LINE, C_LINE, 0);
+    lv_obj_clear_flag(sep4, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(sep4, LV_OBJ_FLAG_SCROLLABLE);
+    make_btn(quick_panel, L("Netzwerk", "Network"), 16, 468, 172, 28, 0, quick_open_cb, (void *)(intptr_t)0);
+    make_btn(quick_panel, L("Einstellungen", "Settings"), 196, 468, 176, 28, 0, quick_open_cb, (void *)(intptr_t)1);
 
     lv_obj_move_foreground(quick_backdrop);
     if (topbar) lv_obj_move_foreground(topbar);
@@ -578,6 +605,40 @@ static void quick_toggle(void) {
 /* ---------- calendar ---------- */
 #define CAL_W 292
 static lv_obj_t *cal_backdrop, *cal_panel;
+/* Month shown in the calendar (0 = current month). Closed resets to today. */
+static int cal_view_year = 0, cal_view_month = 0;
+
+static void cal_close(void);
+static void cal_build(void);
+
+static void cal_step_cb(lv_event_t *e) {
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    int ty = tm.tm_year + 1900, tmom = tm.tm_mon + 1;
+    int y = cal_view_year ? cal_view_year : ty;
+    int m = cal_view_month ? cal_view_month : tmom;
+    int ny = y, nm = m;
+    if (ui_cal_month_step(y, m, delta, &ny, &nm) != 0) return;
+    cal_close();
+    if (ny == ty && nm == tmom) {
+        cal_view_year = 0;
+        cal_view_month = 0;
+    } else {
+        cal_view_year = ny;
+        cal_view_month = nm;
+    }
+    cal_build();
+}
+
+static void cal_today_cb(lv_event_t *e) {
+    (void)e;
+    cal_close();
+    cal_view_year = 0;
+    cal_view_month = 0;
+    cal_build();
+}
 
 static void cal_close_async(void *p) {
     (void)p;
@@ -608,11 +669,14 @@ static void cal_build(void) {
     struct tm tm;
     localtime_r(&now, &tm);
     int year = tm.tm_year + 1900, month = tm.tm_mon + 1, today = tm.tm_mday;
-    int days = ui_cal_days_in_month(year, month);
-    int first = ui_cal_first_weekday(year, month);
+    int view_year = cal_view_year ? cal_view_year : year;
+    int view_month = cal_view_month ? cal_view_month : month;
+    int is_today = (view_year == year && view_month == month);
+    int days = ui_cal_days_in_month(view_year, view_month);
+    int first = ui_cal_first_weekday(view_year, view_month);
     int rows = (first + days + 6) / 7;
     if (rows < 1) rows = 1;
-    int cal_h = 82 + rows * 34 + 12;
+    int cal_h = 82 + rows * 34 + 44;
 
     int work_y, work_h;
     ui_work_area(H, settings.taskbar_top, TOP_H, TASK_H, &work_y, &work_h);
@@ -641,8 +705,10 @@ static void cal_build(void) {
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     char head[48];
-    snprintf(head, sizeof(head), "%s %d", ui_month_name(month, settings.lang), year);
-    make_label(cal_panel, head, 16, 14, CAL_W - 70, 0, C_TEXT, &valeos_font_20);
+    snprintf(head, sizeof(head), "%s %d", ui_month_name(view_month, settings.lang), view_year);
+    make_label(cal_panel, head, 16, 14, 0, 0, C_TEXT, &valeos_font_20);
+    make_btn(cal_panel, "<", CAL_W - 118, 12, 32, 32, 0, cal_step_cb, (void *)(intptr_t)(-1));
+    make_btn(cal_panel, ">", CAL_W - 82, 12, 32, 32, 0, cal_step_cb, (void *)(intptr_t)1);
     make_btn(cal_panel, "×", CAL_W - 46, 12, 32, 32, 0, cal_close_cb, NULL);
 
     int gx = (CAL_W - 7 * 36) / 2;
@@ -663,7 +729,7 @@ static void cal_build(void) {
         int x = gx + c * 36, y = 82 + r * 34;
         char num[16];
         snprintf(num, sizeof(num), "%d", d);
-        if (d == today) {
+        if (d == today && is_today) {
             lv_obj_t *cell = lv_obj_create(cal_panel);
             lv_obj_set_pos(cell, x + 2, y);
             lv_obj_set_size(cell, 32, 30);
@@ -678,13 +744,22 @@ static void cal_build(void) {
             lv_obj_set_style_text_align(dl, LV_TEXT_ALIGN_CENTER, 0);
         }
     }
+    /* Footer: jump back to the current month from any month view. */
+    int fy = 82 + rows * 34 + 6;
+    make_btn(cal_panel, L("Heute", "Today"), 16, fy, 84, 30, is_today ? 0 : 1, cal_today_cb, NULL);
+    if (!is_today) {
+        char foot[64];
+        snprintf(foot, sizeof(foot), "%s %d", ui_month_name(view_month, settings.lang), view_year);
+        lv_obj_t *fl = make_label(cal_panel, foot, 108, fy + 7, CAL_W - 124, 0, C_MUTED, &valeos_font_14);
+        lv_obj_set_style_text_align(fl, LV_TEXT_ALIGN_RIGHT, 0);
+    }
     lv_obj_move_foreground(cal_backdrop);
     if (topbar) lv_obj_move_foreground(topbar);
     if (taskbar) lv_obj_move_foreground(taskbar);
     if (win_preview) lv_obj_move_foreground(win_preview);
     cal_is_open = 1;
-    fprintf(stderr, "valeos: calendar open year=%d month=%d today=%d first=%d days=%d rows=%d\n",
-            year, month, today, first, days, rows);
+    fprintf(stderr, "valeos: calendar open year=%d month=%d today=%d first=%d days=%d rows=%d view=%d\n",
+            year, month, today, first, days, rows, is_today ? 0 : 1);
     fflush(stderr);
     update_chrome();
 }
@@ -695,6 +770,8 @@ static void cal_close(void) {
         cal_backdrop = NULL;
         cal_panel = NULL;
     }
+    cal_view_year = 0;
+    cal_view_month = 0;
     if (cal_is_open) {
         cal_is_open = 0;
         update_chrome();

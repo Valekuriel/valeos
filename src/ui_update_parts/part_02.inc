@@ -679,6 +679,10 @@ static void upd_fmt_time(long long epoch, char *out, size_t n) {
 }
 
 static void update_page(lv_obj_t *c) {
+    /* Restart button (staged release or pending package) is scrolled into
+     * view at the end of the page build, so it is visible without manual
+     * scrolling even when the page is longer than the window. */
+    lv_obj_t *restart_btn = NULL;
     upd_bar = NULL;
     upd_pct_lbl = NULL;
     upd_status_lbl = NULL;

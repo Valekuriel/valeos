@@ -32,7 +32,21 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
   solches Geraet vorhanden, die QEMU-TCG-Referenz ist in `docs/TESTING.md`
   dokumentiert und klar als Ersatzmessung benannt.
 
+## Runde beta.21 (Alltag und Bedienung)
+
+- [x] Luecken im Alltag geschlossen: Update-Pruefung ab Werk an (nur Pruefung,
+  Installation weiter nur auf Klick), Schnellzugriffe auf Netzwerk und
+  Einstellungen im Status-Popup, Monatsblaetter im Kalender, Rueckfrage beim
+  Schliessen ungespeicherter Notizen, `Startmenue anpassen` im
+  Taskleisten-Kontextmenue.
+- [x] Neue Funktionen: Bildschirmfoto per Druck-Taste/Desktop-Menue (PPM in
+  `~/Bilder`, Benachrichtigung mit Pfad) und Text-Editor im Dateien-Betrachter
+  (Bearbeiten, Speichern per Temp-Datei + Umbenennen, Abbrechen/Esc).
+- [x] Tests: `tests/test_ui_logic_073.inc`, Maus-Harness Modus 12,
+  QEMU-Live-Schritt fuer das Bildschirmfoto; alle Host- und QEMU-Tests gruen.
+- [ ] Offen bleibt unveraendert nur die Messung auf echter Alt-Hardware.
+
 ## Versionen
 
 0.0.37 (Altstand) -> 0.0.38 (Geruest) -> 0.0.39 (Dienst) -> 0.1.0 (Oberflaeche, Build, ISO). Weitere Stuecke jeweils +1.
-Aktuell: 0.1.0-beta.20 (Windows-11-Vergleich abgeschlossen; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).
+Aktuell: 0.1.0-beta.21 (Alltagsluecken geschlossen, Bildschirmfoto und Text-Editor in Dateien; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).

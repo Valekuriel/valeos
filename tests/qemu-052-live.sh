@@ -1110,7 +1110,7 @@ python3 tests/qemu_actions.py click 320 717; sleep 2
 python3 tests/qemu_actions.py capture "$D/z85-taskbar-closed.png"
 fail_if_same "$D/z84-taskbar-maximized.png" "$D/z85-taskbar-closed.png" "taskbar menu closes the window"
 # Free taskbar area at (1000, 776): Task-Manager, Taskleisten-Einstellungen,
-# Anheften von Apps. Three buttons remain: Hilfe (96), Dateien (302),
+# Startmenue anpassen. Three buttons remain: Hilfe (96), Dateien (302),
 # Dateien 2 (508); menu x=1000 y=610, item centres y=633/675/717.
 python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
 python3 tests/qemu_actions.py capture "$D/z86-ctx-taskbar-free.png"
@@ -1119,15 +1119,16 @@ python3 tests/qemu_actions.py click 1100 675; sleep 2
 python3 tests/qemu_actions.py capture "$D/z87-taskbar-settings.png"
 grep -qF 'valeos: taskbar settings' "$D/live-serial.log" || { echo "TASKBAR SETTINGS NOT LOGGED"; exit 1; }
 grep 'valeos: recent app=' "$D/live-serial.log" | tail -1 | grep -qF 'app=3' || { echo "TASKBAR SETTINGS DID NOT OPEN SETTINGS"; exit 1; }
-# Close Settings again (title bar X) and open the pin hint.
+# Close Settings again (title bar X) and open the start menu in edit mode.
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
 python3 tests/qemu_actions.py click 1100 717; sleep 1.5
-python3 tests/qemu_actions.py capture "$D/z88-pin-hint.png"
-grep -qF 'valeos: pin hint' "$D/live-serial.log" || { echo "PIN HINT NOT LOGGED"; exit 1; }
-fail_if_same "$D/z87-taskbar-settings.png" "$D/z88-pin-hint.png" "pin hint shows a toast"
-# Let the toast expire, then open the task manager from the free taskbar menu.
-sleep 5
+python3 tests/qemu_actions.py capture "$D/z88-start-edit.png"
+grep -qF 'valeos: start edit open' "$D/live-serial.log" || { echo "START EDIT NOT LOGGED"; exit 1; }
+fail_if_same "$D/z87-taskbar-settings.png" "$D/z88-start-edit.png" "start menu opens in edit mode"
+sleep 0.6
+# Close the start menu, then open the task manager from the free taskbar menu.
+python3 tests/qemu_actions.py key esc; sleep 1
 python3 tests/qemu_actions.py rightclick 1000 776; sleep 1
 python3 tests/qemu_actions.py click 1100 633; sleep 2
 python3 tests/qemu_actions.py capture "$D/z89-taskmanager.png"
@@ -1172,3 +1173,10 @@ fail_if_same "$D/z94-live-restore-ignored.png" "$D/z95-live-restore-back.png" "Z
 python3 tests/qemu_actions.py click 87 91; sleep 2
 python3 tests/qemu_actions.py capture "$D/z96-live-restore-closed.png"
 fail_if_same "$D/z95-live-restore-back.png" "$D/z96-live-restore-closed.png" "Laufwerke window closes"
+
+# ---- 0.1.0-beta.21: screenshot via Print key ----
+# The desktop is not locked; Print (KEY_SYSRQ) writes a PPM into ~/Bilder and
+# reports it as a notification. Check the serial log and the file list.
+python3 tests/qemu_actions.py key sysrq; sleep 1.5
+grep -qF 'valeos: screenshot ok=1 path=/home/valeos/Bilder/Bildschirmfoto-' "$D/live-serial.log" || { echo "SCREENSHOT NOT WRITTEN"; exit 1; }
+grep -qF 'valeos: notify app="Bildschirmfoto" kind=1' "$D/live-serial.log" || { echo "SCREENSHOT NOT NOTIFIED"; exit 1; }

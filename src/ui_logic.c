@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* Fold one character of a UTF-8 string to a lowercase ASCII letter. German
  * umlauts and sharp s fold to a/o/u/s; middle dot is skipped; *out is 0 when
@@ -392,8 +393,9 @@ void ui_settings_default(UiSettings *s) {
     s->net_on = 1;
     s->timeout_min = 0;
     s->lang = 0;
-    /* Privacy: no contact to the outside without an explicit opt-in. */
-    s->update_check = 0;
+    /* Update check: on by default, checks only and never installs without a
+     * click. Network services, telemetry and the online store stay off. */
+    s->update_check = 1;
     s->update_channel = 1;
     s->net_services = 0;
     s->telemetry = 0;
@@ -934,6 +936,70 @@ int ui_cal_first_weekday(int year, int month) {
     int w = (y + y / 4 - y / 100 + y / 400 + t[month - 1] + 1) % 7;
     if (w < 0) w += 7;
     return (w + 6) % 7;
+}
+
+/* Step the calendar view by delta months. Keeps the month in 1..12 and the
+ * year in 1..9999; returns 0 on success and -1 for invalid input. */
+int ui_cal_month_step(int year, int month, int delta, int *out_year, int *out_month) {
+    if (year < 1 || year > 9999 || month < 1 || month > 12) return -1;
+    int idx = year * 12 + (month - 1) + delta;
+    if (idx < 0) return -1;
+    int ny = idx / 12, nm = idx % 12 + 1;
+    if (ny < 1 || ny > 9999) return -1;
+    if (out_year) *out_year = ny;
+    if (out_month) *out_month = nm;
+    return 0;
+}
+
+/* ---------- 0.1.0-beta.21: screenshot helpers ---------- */
+int ui_screenshot_name(long now_s, char *out, size_t out_size) {
+    if (!out || out_size == 0) return -1;
+    out[0] = 0;
+    time_t t = (time_t)now_s;
+    struct tm tm;
+    if (!localtime_r(&t, &tm)) return -1;
+    int n = snprintf(out, out_size, "Bildschirmfoto-%04d%02d%02d-%02d%02d%02d.ppm",
+                     tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+    if (n < 0 || (size_t)n >= out_size) {
+        out[0] = 0;
+        return -1;
+    }
+    return 0;
+}
+
+static uint8_t fb_chan(uint32_t px, int off, int bits) {
+    uint32_t mask = (1u << bits) - 1u;
+    uint32_t v = (px >> off) & mask;
+    if (bits == 8) return (uint8_t)v;
+    return (uint8_t)((v * 255u + mask / 2u) / mask);
+}
+
+int ui_fb_to_rgb(const uint8_t *fb, int w, int h, int line_len, int bpp,
+                 int r_off, int g_off, int b_off, int r_bits, int g_bits, int b_bits,
+                 uint8_t *rgb) {
+    if (!fb || !rgb || w <= 0 || h <= 0) return -1;
+    if (bpp != 16 && bpp != 24 && bpp != 32) return -1;
+    int bytes = bpp / 8;
+    if (line_len < w * bytes) return -1;
+    int offs[3] = { r_off, g_off, b_off };
+    int bits[3] = { r_bits, g_bits, b_bits };
+    for (int i = 0; i < 3; i++) {
+        if (offs[i] < 0 || bits[i] < 1 || bits[i] > 8 || offs[i] + bits[i] > bpp) return -1;
+    }
+    for (int y = 0; y < h; y++) {
+        const uint8_t *row = fb + (size_t)y * (size_t)line_len;
+        uint8_t *dst = rgb + (size_t)y * (size_t)w * 3u;
+        for (int x = 0; x < w; x++) {
+            const uint8_t *p = row + (size_t)x * (size_t)bytes;
+            uint32_t px = (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+            if (bytes >= 3) px |= (uint32_t)p[2] << 16;
+            if (bytes == 4) px |= (uint32_t)p[3] << 24;
+            dst[x * 3 + 0] = fb_chan(px, offs[0], bits[0]);
+            dst[x * 3 + 1] = fb_chan(px, offs[1], bits[1]);
+            dst[x * 3 + 2] = fb_chan(px, offs[2], bits[2]);
+        }
+    }
+    return 0;
 }
 
 const char *ui_month_name(int month, int lang) {

@@ -395,6 +395,7 @@ static void help_page(lv_obj_t *c) {
                "  Super + Pfeil links/rechts    Fenster links/rechts andocken\n"
                "  Super + Pfeil oben/unten      Maximieren / Minimieren\n"
                "  Super + L                     Bildschirm sperren\n"
+               "  Druck (Print)                 Bildschirmfoto nach ~/Bilder/Bildschirmfoto-....ppm speichern\n"
                "  Alt + Tab halten und Tab      Übersicht aller Fenster;  loslassen wechselt, Esc bricht ab\n"
                "  Alt + F4                      Aktives Fenster schließen\n"
                "  Enter / Leertaste             Fokussierten Knopf auslösen;  Esc Fokus/Menü schließen\n"
@@ -422,7 +423,7 @@ static void ctx_backdrop_cb(lv_event_t *e) {
 
 /* Actions used by the desktop context menu and the window (taskbar) menu. */
 enum {
-    CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL,
+    CTX_SETTINGS, CTX_START, CTX_LOCK, CTX_CLOSE, CTX_HELP, CTX_MINALL, CTX_SHOT,
     CTX_WIN_OPEN = 10, CTX_WIN_MIN, CTX_WIN_MAX, CTX_WIN_RESTORE, CTX_WIN_CLOSE,
     CTX_TB_TASKS = 16, CTX_TB_SETTINGS, CTX_TB_HINT
 };
@@ -461,10 +462,11 @@ static void ctx_run(int action, int wid) {
         fflush(stderr);
     }
     else if (action == CTX_TB_HINT) {
-        toast_show("Anheften von Apps folgt in einem spaeteren Stueck.", 1);
-        fprintf(stderr, "valeos: pin hint\n");
+        start_open_edit();
+        fprintf(stderr, "valeos: taskbar customise\n");
         fflush(stderr);
     }
+    else if (action == CTX_SHOT) take_screenshot();
     /* Settings, network and start search menus (0.1.0-beta.8). */
     else if (action == CTX_SET_APPLY) settings_apply_cb(NULL);
     else if (action == CTX_SET_REVERT) settings_back_cb(NULL);
@@ -679,13 +681,13 @@ static void context_open(int x, int y) {
     if (in_taskbar) {
         ctx_win_id = -1;
         const int actions[3] = { CTX_TB_TASKS, CTX_TB_SETTINGS, CTX_TB_HINT };
-        const char *labels[3] = { "Task-Manager öffnen", "Taskleisten-Einstellungen", "Anheften von Apps" };
+        const char *labels[3] = { "Task-Manager öffnen", "Taskleisten-Einstellungen", "Startmenü anpassen" };
         context_popup(x, y, actions, labels, 3);
         return;
     }
     ctx_win_id = -1;
-    int actions[6];
-    const char *labels[6];
+    int actions[7];
+    const char *labels[7];
     int n = 0;
     actions[n] = CTX_SETTINGS; labels[n++] = "Einstellungen";
     actions[n] = CTX_START; labels[n++] = "Startmenü öffnen";
@@ -693,6 +695,7 @@ static void context_open(int x, int y) {
     actions[n] = CTX_LOCK; labels[n++] = "Bildschirm sperren";
     if (wm.active >= 0 && wm.w[wm.active].exists) { actions[n] = CTX_CLOSE; labels[n++] = "Aktives Fenster schließen"; }
     actions[n] = CTX_MINALL; labels[n++] = "Alle Fenster minimieren";
+    actions[n] = CTX_SHOT; labels[n++] = "Bildschirmfoto speichern";
     context_popup(x, y, actions, labels, n);
 }
 
@@ -798,6 +801,12 @@ static int shell_key_event(uint32_t code, int value) {
     }
     if (value != 1) return 0;
 
+    /* Print key: save a screenshot of the current screen (0.1.0-beta.21). */
+    if (code == KEY_SYSRQ) {
+        if (!lock_is_active()) take_screenshot();
+        return 1;
+    }
+
     if (alt_tab.open && code == KEY_ESC) {
         /* Esc cancels the window switch without changing focus. */
         ui_alt_tab_cancel(&alt_tab);
@@ -865,6 +874,9 @@ static int shell_key_event(uint32_t code, int value) {
         if (files_view_key(code)) return 1;
     }
     /* Notes shortcuts: Ctrl+S saves, Ctrl+N starts a new note (0.1.0-beta.14). */
+    if (ctrl_down && code == KEY_S) {
+        if (files_edit_save_key()) return 1;
+    }
     if (ctrl_down && notes_shortcut(code)) return 1;
     if (ctrl_down && code == KEY_Z) {
         if (files_undo_key()) return 1;

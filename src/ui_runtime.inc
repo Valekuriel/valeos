@@ -427,6 +427,89 @@ static void perf_log_cb(lv_timer_t *t) {
     perf_log("t10s");
 }
 
+/* Save a screenshot of the framebuffer as binary PPM (P6), which the Files
+ * image viewer can open. The Print key and the desktop menu call this; the
+ * result is reported as a notification with the full path (0.1.0-beta.21). */
+static void shot_mkdir_p(const char *path) {
+    char tmp[320];
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') { *p = 0; mkdir(tmp, 0755); *p = '/'; }
+    }
+    mkdir(tmp, 0755);
+}
+
+static void take_screenshot(void) {
+    if (!fb_mem || fb_fd < 0) {
+        notify_push("Bildschirmfoto", L("Nicht gespeichert", "Not saved"),
+                    L("Kein Bildschirmspeicher verfügbar.", "No screen memory available."), 2);
+        fprintf(stderr, "valeos: screenshot ok=0 err=nofb\n");
+        fflush(stderr);
+        return;
+    }
+    lv_refr_now(NULL);
+    int w = (int)vinfo.xres, h = (int)vinfo.yres;
+    if (w <= 0 || h <= 0) {
+        fprintf(stderr, "valeos: screenshot ok=0 err=size\n");
+        fflush(stderr);
+        return;
+    }
+    size_t px = (size_t)w * (size_t)h;
+    uint8_t *rgb = malloc(px * 3u);
+    if (!rgb) {
+        notify_push("Bildschirmfoto", L("Nicht gespeichert", "Not saved"),
+                    L("Zu wenig Speicher für das Bild.", "Not enough memory for the image."), 2);
+        fprintf(stderr, "valeos: screenshot ok=0 err=mem\n");
+        fflush(stderr);
+        return;
+    }
+    if (ui_fb_to_rgb(fb_mem, w, h, (int)finfo.line_length, (int)vinfo.bits_per_pixel,
+                     (int)vinfo.red.offset, (int)vinfo.green.offset, (int)vinfo.blue.offset,
+                     (int)vinfo.red.length, (int)vinfo.green.length, (int)vinfo.blue.length, rgb) != 0) {
+        free(rgb);
+        notify_push("Bildschirmfoto", L("Nicht gespeichert", "Not saved"),
+                    L("Dieses Bildschirmformat wird nicht unterstützt.", "This screen format is not supported."), 2);
+        fprintf(stderr, "valeos: screenshot ok=0 err=format bpp=%d\n", (int)vinfo.bits_per_pixel);
+        fflush(stderr);
+        return;
+    }
+    char dir[320];
+    const char *ov = getenv("VALEOS_SHOT_DIR");
+    if (ov && ov[0]) {
+        snprintf(dir, sizeof(dir), "%s", ov);
+    } else {
+        snprintf(dir, sizeof(dir), "/home/%s/Bilder",
+                 ui_user_valid(settings.user) ? settings.user : "valeos");
+    }
+    shot_mkdir_p(dir);
+    char name[64];
+    if (ui_screenshot_name((long)time(NULL), name, sizeof(name)) != 0) snprintf(name, sizeof(name), "Bildschirmfoto.ppm");
+    char path[420];
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    FILE *f = fopen(path, "wb");
+    int bad = 1;
+    if (f) {
+        bad = fprintf(f, "P6\n%d %d\n255\n", w, h) < 0;
+        if (!bad && fwrite(rgb, 1, px * 3u, f) != px * 3u) bad = 1;
+        if (fclose(f) != 0) bad = 1;
+        if (bad) unlink(path);
+    }
+    free(rgb);
+    if (bad) {
+        char body[480];
+        snprintf(body, sizeof(body), L("Konnte %s nicht schreiben.", "Could not write %s."), path);
+        notify_push("Bildschirmfoto", L("Nicht gespeichert", "Not saved"), body, 2);
+        fprintf(stderr, "valeos: screenshot ok=0 path=%s\n", path);
+        fflush(stderr);
+        return;
+    }
+    char body[480];
+    snprintf(body, sizeof(body), "%s", path);
+    notify_push("Bildschirmfoto", L("Gespeichert", "Saved"), body, 1);
+    fprintf(stderr, "valeos: screenshot ok=1 path=%s %dx%d bpp=%d\n", path, w, h, (int)vinfo.bits_per_pixel);
+    fflush(stderr);
+}
+
 int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &perf_start);
     if (fb_open_dev() != 0) return 1;

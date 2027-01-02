@@ -3,6 +3,7 @@
 #define VALEOS_UI_LOGIC_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 /* Case-insensitive text match; folds German umlauts and sharp s for search. */
 int ui_text_matches(const char *text, const char *query);
@@ -645,6 +646,18 @@ void ui_net_status_apply(const UiNetStatus *s, int net_on, UiNetInfo *info);
 /* Calendar month math, Monday = first column (0..6). */
 int ui_cal_days_in_month(int year, int month);
 int ui_cal_first_weekday(int year, int month);
+int ui_cal_month_step(int year, int month, int delta, int *out_year, int *out_month);
+
+/* ---------- 0.1.0-beta.21: screenshot ---------- */
+/* Filename "Bildschirmfoto-YYYYMMDD-HHMMSS.ppm" for a timestamp in local
+ * time. Returns 0 on success, -1 on bad input or a too small buffer. */
+int ui_screenshot_name(long now_s, char *out, size_t out_size);
+/* Convert a raw framebuffer (16, 24 or 32 bpp, with channel offsets/bits from
+ * the framebuffer info) into packed 24-bit RGB rows. Returns 0 on success,
+ * -1 on bad arguments or a stride smaller than one row. */
+int ui_fb_to_rgb(const uint8_t *fb, int w, int h, int line_len, int bpp,
+                 int r_off, int g_off, int b_off, int r_bits, int g_bits, int b_bits,
+                 uint8_t *rgb);
 const char *ui_month_name(int month, int lang);
 
 /* ---------- 0.1.0-beta.13: taskbar preview, grouping, window state ---------- */

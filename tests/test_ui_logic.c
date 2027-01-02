@@ -132,7 +132,7 @@ int main(void) {
     CHECK(st.accent == UI_ACCENT_DEFAULT);
     CHECK(st.taskbar_top == 0 && st.show_seconds == 0 && st.sound == 1 && st.volume == 60);
     CHECK(st.timeout_min == 0 && st.lang == 0 && !strcmp(st.user, "valeos"));
-    CHECK(st.update_check == 0 && st.net_services == 0 && st.telemetry == 0 && st.store_online == 0);
+    CHECK(st.update_check == 1 && st.net_services == 0 && st.telemetry == 0 && st.store_online == 0);
     CHECK(st.taskbar_show_start == 1 && st.taskbar_show_status == 1 && st.taskbar_show_bell == 1 &&
           st.taskbar_show_clock == 1 && st.taskbar_autohide == 0);
     CHECK(ui_settings_parse("theme=2\npattern=2\nanim=1\nclock12=1\naccent=6f9fc8\n", &st) == 0);
@@ -144,7 +144,7 @@ int main(void) {
                        "taskbar_show_bell=1\ntaskbar_show_clock=1\ntaskbar_autohide=0\n"
                        "notify_allowed=1\nshow_seconds=0\nsound=1\nvolume=60\nmuted=0\nnet_on=1\n"
                        "timeout_min=0\nlang=0\nuser=valeos\n"
-                       "update_check=0\nupdate_channel=1\nnet_services=0\ntelemetry=0\n"
+                       "update_check=1\nupdate_channel=1\nnet_services=0\ntelemetry=0\n"
                        "store_online=0\n"));
     /* 0.5.1 keys survive a write/read round trip. */
     CHECK(ui_settings_parse("taskbar_top=1\nshow_seconds=1\nsound=0\nvolume=85\n"
@@ -684,6 +684,7 @@ int main(void) {
 #include "test_ui_logic_070.inc"
 #include "test_ui_logic_071.inc"
 #include "test_ui_logic_072.inc"
+#include "test_ui_logic_073.inc"
     if (failures) {
         printf("UI logic tests: %d failure(s)\n", failures);
         return 1;

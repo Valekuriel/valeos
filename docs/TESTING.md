@@ -1,6 +1,17 @@
-# ValeOS testen (0.1.0-beta.20)
+# ValeOS testen (0.1.0-beta.21)
 
 Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+Neu in 0.1.0-beta.21: Bildschirmfoto per Druck-Taste (PPM in `~/Bilder`,
+Benachrichtigung mit Pfad) und Text-Editor im Dateien-Betrachter
+(`Bearbeiten`, `Speichern`/Strg+S atomar, `Abbrechen`/Esc); dazu
+Update-Pruefung ab Werk an (nur Pruefung, Installation nur auf Klick),
+Schnellzugriffe `Netzwerk`/`Einstellungen` im Status-Popup,
+Kalender-Monatsblaetter, Rueckfrage beim Schliessen ungespeicherter Notizen
+und `Startmenue anpassen` im Taskleisten-Menue. Geprueft in
+`tests/test_ui_logic_073.inc` (Update-Standard, Monatsrechnung,
+Bildschirmfoto-Name, Farbumwandlung 16/24/32 Bit), im Maus-Harness Modus 12
+und im QEMU-Live-Lauf (Druck-Taste, Serienlog `valeos: screenshot ok=1`).
+
 Neu in 0.1.0-beta.20: die restlichen fuenf Windows-11-Punkte: Datei-Explorer
 mit Tabs, Pfad kopieren und Rechte/Besitzer (12), Programm-Update-Rollback
 mit erhaltenen Nutzerdaten (14), lokale Update-Quelle fuer Ordner und
@@ -244,7 +255,15 @@ TCG ist typischerweise deutlich langsamer als echte CPU-Hardware.
   Einstiegskante, Dateisuche in Start mit Oeffnen im Dateien-Fenster, leeres
   Installer-Passwort sowie Shell-Apps einzeln entfernen und wiederherstellen
   (Punkt 16: verschwindet aus Start/Suche/Zuletzt, Shell bleibt bedienbar,
-  `removed=` in `start.conf`). Modus 9 prueft zusaetzlich, dass
+  `removed=` in `start.conf`). Modus 12 prueft die Runde beta.21: Update-
+  Pruefung und Kanal ab Werk an, Schnellzugriffe `Netzwerk` und
+  `Einstellungen` im Status-Popup, Kalender mit `>`/`<`/`Heute`, dritter
+  Eintrag `Startmenue anpassen` im freien Taskleisten-Menue, Bildschirmfoto
+  per Druck-Taste (PPM-Groesse und Kopf, Benachrichtigung) samt Desktop-
+  Menueeintrag, Rueckfrage beim Schliessen ungespeicherter Notizen
+  (`Abbrechen`, `Verwerfen`, `Speichern` mit Dateipruefung) und den
+  Text-Editor in Dateien (`Bearbeiten`, Speichern auf Platte, `Abbrechen`
+  verwirft, `Zurueck` in die Liste). Modus 9 prueft zusaetzlich, dass
   `settings.conf` und Home-Daten bei Live- und Systempaketen unveraendert
   bleiben (Punkt 13).
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den

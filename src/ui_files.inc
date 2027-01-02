@@ -38,6 +38,8 @@ static void fl_trash_meta_fill(int n);
 static int files_ctx_keyboard(int id);
 static void fl_restore_rows(int row);
 static void files_sel_update(void);
+static void fl_edit_cancel(void);
+static int files_edit_save_key(void);
 
 /* ---------- two-window contexts (0.1.0-beta.3) ---------- */
 static int files_ctx_of_window(int id) { return id == WIN_FILES ? 0 : (id == WIN_FILES2 ? 1 : -1); }
@@ -578,6 +580,8 @@ static int files_key_esc(void) {
     if (id < 0) return 0;
     fl_use_ctx(files_ctx_of_window(id));
     if (fl_dialog_mode && fl_dialog) { files_dialog_cancel(); return 1; }
+    /* Esc leaves the text editor without saving the changes. */
+    if (fl_view == 1 && fl_edit) { fl_edit_cancel(); return 1; }
     /* Esc in the search field clears the query first (0.1.0-beta.14): the
      * full folder comes back and the field loses the focus. */
     if (kb_focus && kb_focus == fl_ta_search && fl_search[0]) {

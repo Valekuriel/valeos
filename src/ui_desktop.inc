@@ -723,6 +723,17 @@ static void close_window(int id) {
     if (start_open) start_menu_set_open(0);
     hover_reset();
     if (id == WIN_SETTINGS && settings_dirty) settings_revert();
+    /* Unsaved notes: ask Save / Discard / Cancel instead of silently dropping
+     * the edits (0.1.0-beta.21). */
+    if (id == WIN_NOTES && wm.w[id].exists && notes_dirty) {
+        notes_pending = NOTES_ACT_CLOSE;
+        notes_prompt = NOTES_PROMPT_LEAVE;
+        if (wm.active != id) focus_window(id);
+        render_window(WIN_NOTES);
+        fprintf(stderr, "valeos: notes close prompt dirty=1\n");
+        fflush(stderr);
+        return;
+    }
     if (wm.w[id].exists) {
         char t[48], body[128];
         win_title_for(id, t, sizeof(t));
@@ -782,6 +793,11 @@ static void update_focus_for_input(void) {
         if (f->input_ta) lv_obj_clear_state(f->input_ta, LV_STATE_FOCUSED);
         if (f->dialog_mode && f->input_ta) {
             kb_focus = f->input_ta;
+            lv_obj_add_state(kb_focus, LV_STATE_FOCUSED);
+            return;
+        }
+        if (f->view == 1 && f->edit && f->edit_ta) {
+            kb_focus = f->edit_ta;
             lv_obj_add_state(kb_focus, LV_STATE_FOCUSED);
             return;
         }

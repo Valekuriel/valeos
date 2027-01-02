@@ -20,6 +20,8 @@ static void files_free_image(void) {
     fl_img_rot = 0;
     fl_view_idx = -1;
     fl_text_box = NULL;
+    fl_edit = 0;
+    fl_edit_ta = NULL;
     free(fl_text);
     fl_text = NULL;
     fl_text_trunc = 0;
@@ -531,11 +533,124 @@ static void files_open_row(int idx) {
     fl_redraw();
 }
 
+/* ---------- text editor in the viewer (0.1.0-beta.21) ----------
+ * "Bearbeiten" turns the read-only text viewer into a plain editor for files
+ * in writable folders. "Speichern" (or Ctrl+S) writes a temp file and renames
+ * it over the original, so a failed write never truncates the old file.
+ * "Abbrechen" and Esc leave without saving. */
+static void fl_edit_focus_cb(lv_event_t *e) {
+    fl_event_use(e);
+    if (fl_edit_ta) {
+        kb_focus = fl_edit_ta;
+        fl_kb_which = 0;
+    }
+}
+
+static void fl_edit_open_cb(lv_event_t *e) {
+    fl_event_use(e);
+    context_close();
+    if (fl_view != 1 || !fl_text) return;
+    if (fl_text_trunc) {
+        fl_say("Zu groß zum Bearbeiten", "Die Datei ist größer als die Vorschau und wird nur gelesen angezeigt.", 0);
+        fl_redraw();
+        return;
+    }
+    if (!fl_write_guard()) { fl_redraw(); return; }
+    fl_edit = 1;
+    fprintf(stderr, "valeos: files edit start name=\"%s\"\n", fl_view_name);
+    fflush(stderr);
+    fl_redraw();
+}
+
+static void fl_edit_cancel_cb(lv_event_t *e) {
+    fl_event_use(e);
+    fl_edit_cancel();
+}
+
+static void fl_edit_save_cb(lv_event_t *e) {
+    fl_event_use(e);
+    (void)e;
+    if (!files_edit_save_key()) return;
+    /* files_edit_save_key resolves the active Files window itself. */
+}
+
+static void fl_edit_cancel(void) {
+    if (!fl_edit) return;
+    fl_edit = 0;
+    fl_edit_ta = NULL;
+    kb_focus = NULL;
+    fl_kb_which = 0;
+    fprintf(stderr, "valeos: files edit cancel name=\"%s\"\n", fl_view_name);
+    fflush(stderr);
+    fl_redraw();
+}
+
+static int files_edit_save_key(void) {
+    int id = files_active_window();
+    if (id < 0) return 0;
+    fl_use_ctx(files_ctx_of_window(id));
+    if (fl_view != 1 || !fl_edit || !fl_edit_ta) return 0;
+    const char *txt = lv_textarea_get_text(fl_edit_ta);
+    if (!txt) txt = "";
+    char path[700];
+    if (ui_path_join_rel(fl_path, fl_view_name, path, sizeof(path)) != 0) {
+        fl_say("Speichern fehlgeschlagen", "Der Pfad ist ungültig.", 2);
+        fl_redraw();
+        return 1;
+    }
+    char tmp[720];
+    snprintf(tmp, sizeof(tmp), "%s.valeos-tmp", path);
+    size_t len = strlen(txt);
+    FILE *f = fopen(tmp, "wb");
+    int bad = !f;
+    if (f) {
+        bad = fwrite(txt, 1, len, f) != len;
+        if (fclose(f) != 0) bad = 1;
+    }
+    if (!bad && rename(tmp, path) != 0) bad = 1;
+    if (bad) {
+        int err = errno;
+        unlink(tmp);
+        char body[260];
+        snprintf(body, sizeof(body), "\"%s\" konnte nicht gespeichert werden: %s", fl_view_name, fl_errtext(err));
+        fl_say("Speichern fehlgeschlagen", body, 2);
+        fprintf(stderr, "valeos: files edit save name=\"%s\" ok=0 err=%d\n", fl_view_name, err);
+        fflush(stderr);
+        fl_redraw();
+        return 1;
+    }
+    free(fl_text);
+    fl_text = NULL;
+    size_t cap = FL_TEXT_VIEW_MAX + 1;
+    fl_text = malloc(cap);
+    if (fl_text) ui_text_clip(txt, len, fl_text, cap, FL_TEXT_VIEW_MAX, &fl_text_trunc);
+    fl_text_bytes = len;
+    fl_edit = 0;
+    fl_edit_ta = NULL;
+    kb_focus = NULL;
+    fl_kb_which = 0;
+    char body[260];
+    snprintf(body, sizeof(body), "\"%s\" wurde gespeichert.", fl_view_name);
+    fl_say("Gespeichert", body, 1);
+    fprintf(stderr, "valeos: files edit save name=\"%s\" ok=1 bytes=%zu\n", fl_view_name, len);
+    fflush(stderr);
+    fl_redraw();
+    return 1;
+}
+
 static void files_view_page(lv_obj_t *c) {
     fl_text_box = NULL;
-    make_btn(c, "Zurück", 8, 8, 96, 38, 0, fl_view_back_cb, NULL);
+    fl_edit_ta = NULL;
+    int edit = fl_view == 1 && fl_edit;
+    if (edit) {
+        make_btn(c, "Speichern", 8, 8, 120, 38, 1, fl_edit_save_cb, NULL);
+        make_btn(c, "Abbrechen", 138, 8, 116, 38, 0, fl_edit_cancel_cb, NULL);
+    } else {
+        make_btn(c, "Zurück", 8, 8, 96, 38, 0, fl_view_back_cb, NULL);
+    }
     char head[240];
     int tools = fl_view == 2 && fl_img_valid;
+    int can_edit = fl_view == 1 && fl_text && !fl_edit && !fl_text_trunc && ui_files_writable(fl_path);
     if (tools) {
         /* Image tools (0.1.0-beta.8): zoom, rotate and open the next image. */
         make_btn(c, "Vergrößern", 112, 8, 116, 38, 0, fl_zoom_in_cb, NULL);
@@ -544,14 +659,36 @@ static void files_view_page(lv_obj_t *c) {
         make_btn(c, "Nächstes Bild", 448, 8, 132, 38, 0, fl_next_img_cb, NULL);
         snprintf(head, sizeof(head), "%s  ·  Zoom %d %%  ·  %d°  ·  %d × %d Pixel", fl_view_name, fl_img_zoom,
                  fl_img_rot, fl_img.w, fl_img.h);
+    } else if (can_edit) {
+        make_btn(c, "Bearbeiten", 112, 8, 116, 38, 0, fl_edit_open_cb, NULL);
+        snprintf(head, sizeof(head), "%s", fl_view_name);
+    } else if (edit) {
+        snprintf(head, sizeof(head), "%s  ·  Bearbeiten", fl_view_name);
     } else {
         snprintf(head, sizeof(head), "%s", fl_view_name);
     }
-    int hx = tools ? 588 : 116, hw = tools ? CW - 600 : CW - 128;
+    int hx = edit ? 264 : (can_edit ? 236 : (tools ? 588 : 116));
+    int hw = CW - hx - 12;
     if (hw < 80) hw = 80;
     lv_obj_t *hl = make_label(c, head, hx, 17, hw, 0, C_TEXT, &valeos_font_16);
     lv_label_set_long_mode(hl, LV_LABEL_LONG_CLIP);
-    if (fl_view == 1) {
+    if (edit) {
+        lv_obj_t *ta = lv_textarea_create(c);
+        fl_edit_ta = ta;
+        lv_obj_set_pos(ta, 8, 54);
+        lv_obj_set_size(ta, CW - 16, CH - 62);
+        set_style(ta, C_PANEL, C_LINE, 1);
+        lv_obj_set_style_pad_all(ta, 10, 0);
+        lv_obj_set_style_text_color(ta, lv_color_hex(C_TEXT), 0);
+        lv_obj_set_style_text_font(ta, &valeos_font_14, 0);
+        lv_obj_set_style_border_color(ta, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
+        lv_obj_set_style_border_width(ta, 2, LV_STATE_FOCUSED);
+        lv_textarea_set_max_length(ta, FL_TEXT_VIEW_MAX);
+        lv_textarea_set_text(ta, fl_text ? fl_text : "");
+        lv_obj_add_event_cb(ta, fl_edit_focus_cb, LV_EVENT_CLICKED, NULL);
+        kb_focus = ta;
+        fl_kb_which = 0;
+    } else if (fl_view == 1) {
         lv_obj_t *box = lv_obj_create(c);
         fl_text_box = box;
         lv_obj_set_pos(box, 8, 54);

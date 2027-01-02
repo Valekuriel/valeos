@@ -55,13 +55,19 @@
         click_obj(find_btn(ctx_menu, "Taskleisten-Einstellungen"));
         check(!context_is_open && wm.active == WIN_SETTINGS, "Taskleisten-Einstellungen entry opens Settings");
         right_click(900, TASK_Y + TASK_H / 2);
-        click_obj(find_btn(ctx_menu, "Anheften von Apps"));
-        check(!context_is_open, "Anheften entry closes the menu");
+        click_obj(find_btn(ctx_menu, "Startmenü anpassen"));
+        check(!context_is_open && start_open && start_edit_mode == 1,
+              "Startmenü anpassen opens the start menu in edit mode");
+        click_obj(find_btn(start_menu, "Fertig"));
+        check(start_edit_mode == 0, "Fertig leaves the edit mode");
+        start_menu_set_open(0);
     } else if (probe_step == 6) {
-        /* Desktop context menu near the bottom right: clamped position and entries. */
+        /* Desktop context menu near the bottom right: clamped position and entries.
+         * Active window Settings adds "Aktives Fenster schließen" and beta.21 adds
+         * "Bildschirmfoto speichern": seven entries. */
         right_click(1100, 730);
-        check(context_is_open && ctx_n == 6, "right click on desktop opens 6 entries");
-        check(ctx_menu_at(1100, 730, 6), "desktop context menu is clamped to the work area");
+        check(context_is_open && ctx_n == 7, "right click on desktop opens 7 entries");
+        check(ctx_menu_at(1100, 730, 7), "desktop context menu is clamped to the work area");
         dump_ppm("out/probe_mm6_desktop_ctx.ppm");
         mouse_click(1240, 400);
         check(!context_is_open, "click on free area closes the context menu");
@@ -278,6 +284,9 @@ static void run6(void) {
         pump();
         check(upd_job == 3 && upd_progress > 0, "download reports progress");
         dump_ppm("out/probe_u6_progress.ppm");
+        /* A toast from an earlier step can cover the bottom-right cancel button. */
+        toast_close();
+        pump();
         uc = wins[WIN_UPDATE].content;
         lv_obj_t *cb = find_btn(uc, "Abbrechen");
         if (cb) click_obj(cb);

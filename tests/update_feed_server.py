@@ -299,13 +299,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with open(fp, "rb") as f:
                 while True:
-                    chunk = f.read(16384 if name == "beta.bin" else 65536)
+                    chunk = f.read(8192 if name == "beta.bin" else 65536)
                     if not chunk:
                         break
                     self.wfile.write(chunk)
                     self.wfile.flush()
                     if name == "beta.bin":
-                        time.sleep(0.05)
+                        time.sleep(0.08)
         except (BrokenPipeError, ConnectionResetError):
             pass
 

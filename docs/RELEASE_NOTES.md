@@ -1,3 +1,56 @@
+# ValeOS 0.1.0-beta.21
+
+Einundzwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release.
+Es enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte
+Update-Pakete fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.21-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.21-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.21-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.21-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.21-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.21-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
+
+## Neu in 0.1.0-beta.21
+
+- **Bildschirmfoto (Druck-Taste):** Die Druck-Taste (`Print`/`SysRq`) oder
+  der Eintrag `Bildschirmfoto speichern` im Desktop-Kontextmenue schreibt
+  den aktuellen Bildschirm als `~/Bilder/Bildschirmfoto-JJJJMMTT-HHMMSS.ppm`
+  (PPM, 16/24/32 Bit Framebuffer) und meldet den Pfad als Benachrichtigung.
+  Die Datei oeffnet der Bildbetrachter in Dateien direkt. Gesperrt ist die
+  Taste auf dem Sperrbildschirm wirkungslos. Test: Modus 12 im Maus-Harness
+  und der QEMU-Live-Lauf.
+- **Text-Editor in Dateien:** Der Textbetrachter hat fuer Dateien in
+  beschreibbaren Ordnern den Knopf `Bearbeiten` (nicht bei gekuerzten
+  Vorschauen). `Speichern` oder Strg+S schreibt erst in eine Temp-Datei und
+  benennt sie dann um, sodass ein Fehler die alte Datei nie beschneidet;
+  `Abbrechen` und Esc verwerfen ohne Speichern. Gespeichert wird als
+  Benachrichtigung bestaetigt. Test: Modus 12 im Maus-Harness.
+- **Update-Pruefung standardmaessig an:** Die taegliche Pruefung nach
+  Updates ist wie vorgegeben ab Werk eingeschaltet und prueft nur; Downloads
+  und Installation starten weiterhin nur auf ausdruecklichen Klick. Kein
+  Pflicht-Update, kein Neustart ohne Nachfrage. Netzwerkdienste, Telemetrie
+  und Online-Store bleiben standardmaessig aus. Der Installer-Hinweis nennt
+  den neuen Standard.
+- **Schnellzugriff im Status-Bereich:** Das Schnellfenster (Klick auf das
+  Netz-/Akkusymbol) hat unten die Knoepfe `Netzwerk` und `Einstellungen`,
+  die direkt den Netzwerk-Reiter bzw. die Einstellungen oeffnen.
+- **Kalender mit Monatsblaettern:** Der Kalender im Uhr-Popup hat `<`, `>`
+  und `Heute`, merkt sich das angezeigte Monat und markiert den heutigen Tag
+  nur im aktuellen Monat; die Fusszeile zeigt Monat und Jahr.
+- **Notizen fragen vor dem Schliessen:** Schliessen eines Fensters mit
+  ungespeicherten Aenderungen fragt jetzt `Speichern` / `Verwerfen` /
+  `Abbrechen`, statt die Eingabe still zu verlieren. Speichern schreibt und
+  schliesst, Verwerfen schliesst ohne Speichern, Abbrechen bleibt im Text.
+- **Taskleisten-Menue:** Der dritte Eintrag im Kontextmenue der freien
+  Taskleiste ist jetzt `Startmenue anpassen` und oeffnet das Startmenue im
+  Anpassen-Modus statt eines toten Endes; `Hilfe` nennt die Druck-Taste.
+- **Doku und Tests:** `docs/TESTING.md` beschreibt den neuen Maus-Modus 12,
+  den QEMU-Screenshot-Schritt und die Standardaenderung; `docs/WINDOWS11.md`
+  fuehrt Punkt 3 und 5 mit der neuen Update-Pruefung; `README.md`,
+  `docs/PLAN.md` und die Versionsdatei sind auf beta.21 gezogen.
+
 # ValeOS 0.1.0-beta.20
 
 Zwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release. Es

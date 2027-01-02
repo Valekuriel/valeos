@@ -301,6 +301,7 @@
 
 static void run10(void);
 static void run11(void);
+static void run12(void);
 static void bench_progress_hook(int done, int total) { (void)done; (void)total; }
 
 static void bench_hook(void) {
@@ -316,6 +317,7 @@ static void bench_hook(void) {
     else if (probe_mode == 9) run9();
     else if (probe_mode == 10) run10();
     else if (probe_mode == 11) run11();
+    else if (probe_mode == 12) run12();
     else run1();
 }
 
@@ -340,6 +342,7 @@ int __wrap_ioctl(int fd, unsigned long req, ...) {
         memset(v, 0, sizeof(*v));
         v->xres = 1280; v->yres = 800; v->bits_per_pixel = 32;
         v->red.offset = 16; v->green.offset = 8; v->blue.offset = 0;
+        v->red.length = 8; v->green.length = 8; v->blue.length = 8;
         return 0;
     }
     if (req == FBIOGET_FSCREENINFO) {
@@ -369,7 +372,7 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout) { return __real_po
 int main(int argc, char **argv) {
     if (argc > 1) {
         int m = atoi(argv[1]);
-        if (m >= 2 && m <= 11) probe_mode = m;
+        if (m >= 2 && m <= 12) probe_mode = m;
     }
     return valeos_main(argc, argv);
 }

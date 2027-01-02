@@ -386,13 +386,13 @@ static void privacy_label(char *out, size_t n, const char *name, int on) {
 
 static void show_privacy_page(lv_obj_t *c) {
     make_label(c, "Datenschutz - Kontakte nach aussen", 24, 20, CW - 48, 0, C_TEXT, &valeos_font_28);
-    make_label(c, "Jede Stelle einzeln. Ohne Haken kein Kontakt. Die Wahl landet in /etc/valeos/settings.conf.",
+    make_label(c, "Jede Stelle einzeln. Update-Pruefung ist standardmaessig an (nur Pruefung); alles andere nur mit Haken. Die Wahl landet in /etc/valeos/settings.conf.",
                24, 64, CW - 48, 44, C_MUTED, &valeos_font_14);
     static const char *names[4] = {
         "Update-Pruefung", "Telemetrie/Absturz", "Netzwerk-/Zeitdienste", "App-Store"
     };
     static const char *descs[4] = {
-        "Fragt hoechstens einmal pro Tag GitHub nach neuen Releases (api.github.com/repos/Valekuriel/valeos/releases). Ohne Haken bleibt Check now von Hand.",
+        "Fragt hoechstens einmal pro Tag GitHub nach neuen Releases (api.github.com/repos/Valekuriel/valeos/releases). Standard: An. Geladen oder installiert wird nichts ohne Klick.",
         "Absturzberichte und Telemetrie. Noch nicht eingebaut; dieser Schalter sperrt sie fuer die Zukunft.",
         "Netzwerk- und Zeitdienste. Der lokale Netzschalter oben bleibt davon unberuehrt.",
         "App-Store (Online-Quellen). Der lokale Store braucht kein Netz; Online-Quellen sind nur mit diesem Schalter erlaubt."
@@ -414,7 +414,7 @@ static void show_privacy_page(lv_obj_t *c) {
         y += 90;
     }
     make_btn(c, "Zurueck", 24, y + 6, 180, 44, 1, privacy_back_cb, NULL);
-    make_label(c, "Ohne Haken kein Kontakt. Updates nur nach Klick und Rueckfrage.", 220, y + 18, CW - 244, 0,
+    make_label(c, "Update-Pruefung: An standardmaessig, keine Installation ohne Klick. Uebrige Kontakte nur mit Haken.", 220, y + 18, CW - 244, 0,
                C_MUTED, &valeos_font_14);
 }
 
@@ -972,6 +972,6 @@ static void render_network(lv_obj_t *c) {
                          : "Status: getrennt (kein Anschluss ist aktiv)",
                24, 78, CW - 48, 0, up_now ? C_GREEN : C_MUTED, &valeos_font_16);
     make_label(c, buf, 24, 124, CW - 48, CH - 190, C_TEXT, &valeos_font_16);
-    make_label(c, "Nur Anzeige: Anschluss, Zustand und Hardware-Adresse. WLAN, IP-Adressen und DNS folgen mit dem App-Store-Schritt.",
+    make_label(c, "Anschluss, Zustand und Hardware-Adresse. WLAN, Passwoerter und IP-Adressen stehen in den Einstellungen unter Netzwerk.",
                24, CH - 44, CW - 48, 0, C_MUTED, &valeos_font_14);
 }

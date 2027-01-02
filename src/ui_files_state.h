@@ -119,6 +119,9 @@ typedef struct {
     char *text;
     int text_trunc;
     size_t text_bytes;
+    /* text editor in the viewer (0.1.0-beta.21) */
+    int edit;
+    lv_obj_t *edit_ta;
     /* trash view: original place and deletion time per row */
     char trash_orig[FL_TRASH_META_MAX][FL_TRASH_ORIG];
     char trash_when[FL_TRASH_META_MAX][FL_TRASH_WHEN];
@@ -213,6 +216,8 @@ static int fl_drives_n;
 #define fl_text (F->text)
 #define fl_text_trunc (F->text_trunc)
 #define fl_text_bytes (F->text_bytes)
+#define fl_edit (F->edit)
+#define fl_edit_ta (F->edit_ta)
 #define fl_trash_orig (F->trash_orig)
 #define fl_trash_when (F->trash_when)
 #define fl_trash_bytes (F->trash_bytes)

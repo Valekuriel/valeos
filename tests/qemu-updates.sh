@@ -245,6 +245,18 @@ done
 debugfs -w -R "rm /home/valeos/update-test.txt" "$D/part.img" >/dev/null 2>&1
 debugfs -w -R "write $D/update-test.txt /home/valeos/update-test.txt" "$D/part.img" >/dev/null 2>&1
 debugfs -w -R "sif /home/valeos/update-test.txt mode 0100644" "$D/part.img" >/dev/null 2>&1
+# The update check is on by default. This test drives every check by hand
+# against the local feed, so switch the automatic check off in the installed
+# system first; every other setting from the live session is kept.
+if debugfs -R "cat /etc/valeos/settings.conf" "$D/part.img" > "$D/settings.orig" 2>/dev/null && [ -s "$D/settings.orig" ]; then
+  grep -v '^update_check=' "$D/settings.orig" > "$D/settings.new" || true
+else
+  : > "$D/settings.new"
+fi
+printf 'update_check=0\n' >> "$D/settings.new"
+debugfs -w -R "rm /etc/valeos/settings.conf" "$D/part.img" >/dev/null 2>&1
+debugfs -w -R "write $D/settings.new /etc/valeos/settings.conf" "$D/part.img" >/dev/null 2>&1
+debugfs -w -R "sif /etc/valeos/settings.conf mode 0100644" "$D/part.img" >/dev/null 2>&1
 write_part
 
 verify_user_file() { # part.img label

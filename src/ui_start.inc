@@ -759,6 +759,18 @@ static void start_menu_set_open(int open) {
     update_focus_for_input();
 }
 
+/* Open the start menu directly in the edit view (taskbar context menu,
+ * 0.1.0-beta.21). */
+static void start_open_edit(void) {
+    if (!start_menu) return;
+    start_menu_set_open(1);
+    start_edit_mode = 1;
+    if (search_ta) lv_textarea_set_text(search_ta, "");
+    start_layout_tiles();
+    fprintf(stderr, "valeos: start edit open\n");
+    fflush(stderr);
+}
+
 static lv_obj_t *make_scroll_area(lv_obj_t *parent, int y, int h) {
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_set_pos(o, 0, y);

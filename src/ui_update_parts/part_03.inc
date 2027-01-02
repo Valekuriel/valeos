@@ -219,11 +219,11 @@
                                  "Restart now? The new version becomes active at boot; the old system stays as fallback."),
                            24, y, w, 44, C_TEXT, &valeos_font_16);
                 y += 48;
-                make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
+                restart_btn = make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
                 make_btn(sc, L("Abbrechen", "Cancel"), 196, y, 140, 42, 0, update_restart_no_cb, NULL);
                 y += 56;
             } else {
-                make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1, update_restart_click_cb, NULL);
+                restart_btn = make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1, update_restart_click_cb, NULL);
                 y += 56;
             }
         }
@@ -268,12 +268,12 @@
                                      "Restart now? The new version becomes active at boot; the old system stays as fallback."),
                                24, y, w, 44, C_TEXT, &valeos_font_16);
                     y += 48;
-                    make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
+                    restart_btn = make_btn(sc, L("Neu starten", "Restart"), 24, y, 160, 42, 1, update_restart_yes_cb, NULL);
                     make_btn(sc, L("Abbrechen", "Cancel"), 196, y, 140, 42, 0, update_restart_no_cb, NULL);
                     y += 56;
                 } else {
-                    make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1,
-                             update_restart_click_cb, NULL);
+                    restart_btn = make_btn(sc, L("Jetzt neu starten", "Restart now"), 24, y, 200, 42, 1,
+                                           update_restart_click_cb, NULL);
                     y += 56;
                 }
             }
@@ -286,6 +286,10 @@
                      "Automatic check: at most once a day, only when enabled;\n"
                      "without it, Check now asks by hand."),
                24, y + 8, w, 0, C_MUTED, &valeos_font_14);
+    if (restart_btn) {
+        lv_obj_update_layout(sc);
+        lv_obj_scroll_to_view(restart_btn, LV_ANIM_OFF);
+    }
 }
 
 static void update_open(void) {

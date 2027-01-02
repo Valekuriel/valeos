@@ -547,6 +547,7 @@ static void tab_store(lv_obj_t *c);
 static int store_start_list(UiStoreInstalled *out, int max);
 static void store_launch_id(const char *id);
 static void open_app(int app);
+static void take_screenshot(void);
 
 #include "ui_pages.inc"
 #include "ui_files.inc"

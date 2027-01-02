@@ -57,6 +57,8 @@ SRV=$!
 trap 'kill "$SRV" 2>/dev/null || true' EXIT
 for i in $(seq 1 100); do [ -s /tmp/pf/update/port ] && break; sleep 0.05; done
 PORT=$(cat /tmp/pf/update/port)
+# The test drives the opt-in switch itself: start with the check switched off.
+printf 'update_check=0\n' > /tmp/valeos-settings.conf
 VALEOS_UPDATE_STATE=/tmp/pf/update/state \
 VALEOS_UPDATE_DIR=/tmp/pf/update/data \
 VALEOS_BOOT_DIR=/tmp/pf/update/boot \
@@ -127,6 +129,8 @@ SRV=$!
 trap 'kill "$SRV" "$DAEMON" 2>/dev/null || true' EXIT
 for i in $(seq 1 200); do [ -s /tmp/pf/pkg/update/port ] && [ -S /tmp/pf/pkg/daemon.sock ] && break; sleep 0.05; done
 PORT=$(cat /tmp/pf/pkg/update/port)
+# Keep the package feed deterministic: only a click starts the check.
+printf 'update_check=0\n' > /tmp/valeos-settings.conf
 VALEOS_UPDATE_STATE=/tmp/pf/pkg/update/state \
 VALEOS_UPDATE_DIR=/tmp/pf/pkg/update/data \
 VALEOS_BOOT_DIR=/tmp/pf/pkg/update/boot \
@@ -172,3 +176,21 @@ VALEOS_FILES_HOME=/tmp/pf/files \
 VALEOS_NOTES_DIR=/tmp/pf/notizen \
   timeout 90 ./out/host_ui_mouse 11
 rm -f /tmp/valeos-settings.conf /tmp/pf/start.conf /tmp/pf/login.conf
+
+# Mode 12 (0.1.0-beta.21): quick panel shortcuts, calendar month navigation,
+# taskbar customise entry, screenshot via Print, notes close prompt and the
+# text editor in the Files viewer.
+rm -rf /tmp/pf/shots /tmp/pf/net
+mkdir -p /tmp/pf/shots /tmp/pf/net
+printf 'Heimnetz\nBuro\n' > /tmp/pf/net/saved
+printf '1\n' > /tmp/pf/net/wifi_enabled
+rm -f /tmp/valeos-settings.conf /tmp/pf/start2.conf /tmp/pf/login2.conf
+VALEOS_SHOT_DIR=/tmp/pf/shots \
+VALEOS_START_CONFIG=/tmp/pf/start2.conf \
+VALEOS_LOGIN_CONF=/tmp/pf/login2.conf \
+VALEOS_FILES_HOME=/tmp/pf/files \
+VALEOS_NOTES_DIR=/tmp/pf/notizen \
+VALEOS_NET_SCRIPT="$ROOT/tests/fake_network.sh" VALEOS_FAKE_NET_DIR=/tmp/pf/net VALEOS_FAKE_NET_DELAY=0.1 \
+  timeout 120 ./out/host_ui_mouse 12
+rm -f /tmp/valeos-settings.conf /tmp/pf/start2.conf /tmp/pf/login2.conf
+rm -rf /tmp/pf/shots /tmp/pf/net

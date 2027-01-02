@@ -9,7 +9,7 @@
 #define NOTES_LIST_MAX_W 220
 
 enum { NOTES_PROMPT_NONE = 0, NOTES_PROMPT_DELETE, NOTES_PROMPT_LEAVE };
-enum { NOTES_ACT_NEW = 1, NOTES_ACT_OPEN = 2 };
+enum { NOTES_ACT_CLOSE = -1, NOTES_ACT_NEW = 1, NOTES_ACT_OPEN = 2 };
 
 typedef struct { char name[UI_NOTE_NAME_MAX]; } NoteEntry;
 
@@ -270,6 +270,7 @@ static void notes_do_pending(void) {
     int act = notes_pending;
     notes_pending = 0;
     notes_prompt = NOTES_PROMPT_NONE;
+    if (act == NOTES_ACT_CLOSE) { close_window(WIN_NOTES); return; }
     if (act == NOTES_ACT_NEW) notes_new_now();
     else if (act >= NOTES_ACT_OPEN) notes_open_now(act - NOTES_ACT_OPEN);
 }
