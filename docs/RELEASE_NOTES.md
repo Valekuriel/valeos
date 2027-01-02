@@ -1,3 +1,40 @@
+# ValeOS 0.1.0-beta.23
+
+Dreiundzwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release.
+Es enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte
+Update-Pakete fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.23-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.23-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.23-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.23-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.23-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.23-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
+
+## Neu in 0.1.0-beta.23
+
+- **Neue Datei in Dateien:** Die Aktionsleiste und das Kontextmenue im
+  leeren Listenbereich haben den Eintrag `Neue Datei`. Der Dialog schlaegt
+  den ersten freien Namen vor (`Neue Datei.txt`, `Neue Datei 2.txt`, ...),
+  Enter oder `Anlegen` legt eine leere Textdatei an, ein vorhandener Name
+  wird mit klarer Meldung abgelehnt und nie ueberschrieben. Reine Namenslogik
+  in `ui_new_file_name()` (`tests/test_ui_logic_075.inc`), Bedienung im
+  Maus-Harness Modus 14.
+- **Notizen durchsuchen:** Ueber der Notizliste sitzt das Feld
+  `Notizen suchen` (Strg+F fokussiert es). Es filtert die Titel ohne Ruecksicht
+  auf Gross/Klein und Umlaute, Enter oeffnet den ersten Treffer, leere
+  Ergebnisse zeigen `Keine Treffer`, leeren des Feldes zeigt wieder alle
+  Notizen. Die Dateien selbst bleiben unveraendert. Test: Maus-Harness
+  Modus 14.
+- **Ruhigere QEMU-Tests:** BIOS- und UEFI-Jobs laufen im Workflow jetzt
+  nacheinander (`max-parallel: 1`) statt gleichzeitig auf einem Runner; das
+  vermeidet die Ressourcenkonkurrenz, die in beta.22 zu einem flakigen
+  UEFI-Boot gefuehrt hatte. Die Zeitlimits sind entsprechend angepasst.
+- **Doku und Tests:** `docs/TESTING.md` beschreibt Maus-Modus 14,
+  `README.md`, `docs/PLAN.md`, `docs/WINDOWS11.md` und die Versionsdatei sind
+  auf beta.23 gezogen.
+
 # ValeOS 0.1.0-beta.22
 
 Zweiundzwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release.

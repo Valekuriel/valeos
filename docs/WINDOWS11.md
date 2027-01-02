@@ -1,10 +1,10 @@
 # ValeOS gegen die Windows-11-Kritikpunkte
 
-Stand: 0.1.0-beta.22 (Release-Stand nach der Runde). Alle 16 Punkte sind
+Stand: 0.1.0-beta.23 (Release-Stand nach der Runde). Alle 16 Punkte sind
 erfuellt; offen bleibt nur die Messung auf echter Alt-Hardware (QEMU-Referenz
 in `docs/TESTING.md`).
 
-| # | Punkt | Status beta.22 | Umsetzung |
+| # | Punkt | Status beta.23 | Umsetzung |
 |---|-------|----------------|---------------------------|
 | 1 | Kein Konto-Zwang, kein Online-Zwang | Erfuellt | Kein Microsoft-Konto und kein Online-Login; die Oberflaeche braucht kein Internet. Neu: Anmeldepasswort im Installer optional (leer = kein Login), Login ohne Passwort mit Enter, Passwort in den Einstellungen entfernbar. |
 | 2 | Keine Werbung, keine Empfehlungen | Erfuellt | Keine Werbung, keine Empfehlungen, keine Vorschlaege in Start, Suche, Sperrbildschirm oder Einstellungen. App-Store-Platzhaltertext bereinigt. |
@@ -22,6 +22,16 @@ in `docs/TESTING.md`).
 | 14 | Update-Rueckgaengig sichtbar und einfach | Erfuellt | System-Rollback auf den vorherigen Boot-Slot ist im Updates-Fenster als Knopf sichtbar. Neu: Bei jedem App-Update (`vapp`/`.vpkg`) sichert der Store die vorherige Version; in der Liste "Installiert" erscheint "Auf vorherige Version zurueck" und stellt die alte Programmversion wieder her, waehrend Nutzerdaten unter `/home` und eigene Dateien im App-Ordner erhalten bleiben. |
 | 15 | Komplett offline faehig | Erfuellt | Installation und lokaler Store funktionieren offline. Neu: Im Updates-Fenster gibt es die lokale Update-Quelle fuer `.vpkg`-Dateien aus einem Ordner oder USB-Stick ("Ordner scannen", "USB-Stick") ohne Netzwerk; Signaturpruefung und Installation erfolgen erst auf Klick. |
 | 16 | System- und mitgelieferte Apps deinstallierbar | Erfuellt | Store-Programme werden restlos entfernt (Dateien, Zustand, Icon). Neu: Jede der elf mitgelieferten Shell-Apps laesst sich im Startmenue unter "Anpassen" einzeln entfernen ("Entfernen") und mit "Wiederherstellen" zurueckholen; entfernte Apps verschwinden aus Start, Suche und Zuletzt-Benutzt, die Shell und die Wiederherstellungsliste bleiben immer bedienbar. Zustand in `/etc/valeos/start.conf`. |
+
+## In dieser Runde umgesetzt (0.1.0-beta.23)
+
+- Dateien: `Neue Datei` legt eine leere Textdatei mit freiem Namensvorschlag
+  an; vorhandene Namen werden abgelehnt und nie ueberschrieben (Aktionsleiste
+  und leeres Kontextmenue, Enter/Klick).
+- Notizen: Titelsuche ueber der Liste (Strg+F, Gross/Klein und Umlaute,
+  Enter oeffnet den ersten Treffer, `Keine Treffer`).
+- Tests: `tests/test_ui_logic_075.inc`, Maus-Harness Modus 14; QEMU BIOS/UEFI
+  laufen im Workflow nacheinander.
 
 ## In dieser Runde umgesetzt (0.1.0-beta.22)
 

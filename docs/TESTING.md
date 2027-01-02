@@ -1,11 +1,17 @@
-# ValeOS testen (0.1.0-beta.22)
+# ValeOS testen (0.1.0-beta.23)
 
-Stand: 31.12.2026. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
-Neu in 0.1.0-beta.22: Rechnen in der Start-Suche (`12*7`, `(2+3)^2`,
-`1,5+2,25`, `200*10%`; Enter kopiert das Ergebnis) und Text-Zwischenablage
-Strg+C/Strg+X/Strg+V in Textfeldern ausser Passwortfeldern. Geprueft in
-`tests/test_ui_logic_074.inc` (Rechner, Ablage, UTF-8-Schnitt) und im
-Maus-Harness Modus 13. Neu in 0.1.0-beta.21: Bildschirmfoto per Druck-Taste (PPM in `~/Bilder`,
+Stand: 02.01.2027. Getestet wird headless in QEMU (SeaBIOS und OVMF/UEFI).
+Neu in 0.1.0-beta.23: `Neue Datei` in Dateien (Aktionsleiste und leeres
+Kontextmenue, freier Namensvorschlag, Enter, vorhandener Name wird
+abgelehnt) und Titelsuche in Notizen (Strg+F, Gross/Klein und Umlaute,
+Enter oeffnet ersten Treffer, `Keine Treffer`). Geprueft in
+`tests/test_ui_logic_075.inc` (Namensvorschlag, Umlautsuche) und im
+Maus-Harness Modus 14. QEMU laeuft BIOS und UEFI jetzt nacheinander
+(`max-parallel: 1`). Neu in 0.1.0-beta.22: Rechnen in der Start-Suche
+(`12*7`, `(2+3)^2`, `1,5+2,25`, `200*10%`; Enter kopiert das Ergebnis) und
+Text-Zwischenablage Strg+C/Strg+X/Strg+V in Textfeldern ausser
+Passwortfeldern. Geprueft in `tests/test_ui_logic_074.inc` (Rechner, Ablage,
+UTF-8-Schnitt) und im Maus-Harness Modus 13. Neu in 0.1.0-beta.21: Bildschirmfoto per Druck-Taste (PPM in `~/Bilder`,
 Benachrichtigung mit Pfad) und Text-Editor im Dateien-Betrachter
 (`Bearbeiten`, `Speichern`/Strg+S atomar, `Abbrechen`/Esc); dazu
 Update-Pruefung ab Werk an (nur Pruefung, Installation nur auf Klick),
@@ -273,7 +279,12 @@ TCG ist typischerweise deutlich langsamer als echte CPU-Hardware.
   `= 84` fuer `12*7` ohne Trefferzaehlung, Enter kopiert `84` und meldet es
   als Toast, Komma-/Klammerausdruecke, unvollstaendige Eingabe ohne
   Rechenzeile, Strg+C/Strg+V/Strg+X im Einstellungen-Suchfeld,
-  uebersprungene Passwortfelder sowie `Pfad kopieren` in Dateien.
+  uebersprungene Passwortfelder sowie `Pfad kopieren` in Dateien. Modus 14
+  prueft die Runde beta.23: `Neue Datei` in der Aktionsleiste und im leeren
+  Kontextmenue, Vorschlag `Neue Datei 2.txt` bei vorhandener `Neue Datei.txt`,
+  Anlegen per Klick und Enter, abgelehnter vorhandener Name ohne
+  Ueberschreiben, Notizen-Titelsuche (Filter, Umlaute, Enter oeffnet ersten
+  Treffer, Strg+F, `Keine Treffer`, leeren zeigt alle).
 - **Paketsignatur und Rotation:** `bash tests/test_pkg_sig.sh` prueft den
   Ed25519-Verifier mit zwei parallel gueltigen Schluesseln, Key-ID-Bindung,
   Ablehnung nach Entfernen des alten Schluessels sowie gueltiger,

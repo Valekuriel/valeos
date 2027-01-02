@@ -32,6 +32,19 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
   solches Geraet vorhanden, die QEMU-TCG-Referenz ist in `docs/TESTING.md`
   dokumentiert und klar als Ersatzmessung benannt.
 
+## Runde beta.23 (Neue Datei und Notizen-Suche)
+
+- [x] Dateien: `Neue Datei` in Aktionsleiste und leerem Kontextmenue, freier
+  Namensvorschlag (`Neue Datei.txt`, `Neue Datei 2.txt`, ...), Anlegen per
+  Enter/Klick, vorhandener Name wird abgelehnt und nicht ueberschrieben.
+- [x] Notizen: Titelsuche ueber der Liste (Strg+F, Gross/Klein und Umlaute,
+  Enter oeffnet ersten Treffer, `Keine Treffer`, leeren zeigt alle).
+- [x] QEMU-Workflow: BIOS und UEFI laufen nacheinander (`max-parallel: 1`),
+  Zeitlimit angepasst; keine parallelen QEMU-Laeufe mehr.
+- [x] Tests: `tests/test_ui_logic_075.inc`, Maus-Harness Modus 14,
+  Host- und QEMU-Tests (BIOS/UEFI nacheinander) gruen.
+- [ ] Offen bleibt unveraendert nur die Messung auf echter Alt-Hardware.
+
 ## Runde beta.22 (Rechnen und Zwischenablage)
 
 - [x] Rechnen in der Start-Suche: `12*7`, Klammern, `^`, Komma/Punkt und `%`
@@ -61,4 +74,4 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
 ## Versionen
 
 0.0.37 (Altstand) -> 0.0.38 (Geruest) -> 0.0.39 (Dienst) -> 0.1.0 (Oberflaeche, Build, ISO). Weitere Stuecke jeweils +1.
-Aktuell: 0.1.0-beta.22 (Rechnen in der Start-Suche und Text-Zwischenablage; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).
+Aktuell: 0.1.0-beta.23 (Neue Datei in Dateien und Notizen-Suche; QEMU BIOS/UEFI nacheinander; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).
