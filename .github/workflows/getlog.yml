@@ -9,41 +9,27 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch and store job logs
+      - name: Fetch scan screenshots
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126505/logs -o /tmp/bios.log
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126493/logs -o /tmp/uefi.log
-          python3 - <<'PY' > qemu-fail-log.txt
-          import re
+          python3 - <<'PY'
+          import re, base64
           for mode in ('bios', 'uefi'):
               s = open('/tmp/%s.log' % mode, errors='ignore').read()
-              print('##### %s serial-b2-boot tail' % mode)
-              ms = list(re.finditer(r'=== out/qemu-updates-%s/serial-b2-boot\.log ===' % mode, s))
-              print('markers:', len(ms))
-              if ms:
-                  seg = s[ms[-1].end():]
-                  lines = []
-                  for l in seg.split('\n'):
-                      if l.startswith('2027-') and ' ===' in l: break
-                      lines.append(l)
-                  print('\n'.join(l[:220] for l in lines[-160:]))
-              else:
-                  print('no marker; grep serial tails:')
-                  for l in s.split('\n'):
-                      if ('serial-b2' in l or 'valeos: update package' in l or 'valeos: update download' in l or 'open_updates' in l) and 'BASE64' not in l and len(l) < 400:
-                          print(l[:220])
-              print('##### %s failure context' % mode)
-              lines = [l for l in s.split('\n') if 'BASE64' not in l and len(l) < 500]
-              hit = [i for i, l in enumerate(lines) if 'UPDATE TEST' in l or 'FAILED' in l]
-              for i in hit[-2:]:
-                  print('\n'.join(l[:220] for l in lines[max(0, i-60):i+3]))
+              for name in ('scan.png', '12-result.png'):
+                  pat = r'=== BASE64:out/qemu-updates-%s/%s ===\s*\n([A-Za-z0-9+/=]+)' % (mode, re.escape(name))
+                  ms = re.findall(pat, s)
+                  print(mode, name, 'occurrences', len(ms))
+                  if ms:
+                      open('qemu-log-%s-%s' % (mode, name), 'wb').write(base64.b64decode(ms[-1]))
           PY
-          wc -c qemu-fail-log.txt
+          ls -la qemu-log-* || true
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
-          git add qemu-fail-log.txt
-          git commit -m "QEMU-Fehlerlog genauer ablegen"
+          git add qemu-log-*
+          git commit -m "QEMU-Scans aus dem Fehlerlog ablegen"
           git push
