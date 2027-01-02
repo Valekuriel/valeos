@@ -1,0 +1,23 @@
+name: apply-point2
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: |
+          set -e
+          curl -fsSL https://paste.rs/Tw1aV -o /tmp/p.patch
+          echo "b3c498a277c0c710e5117e9269039d1f10de9e7696a480a81be7327051e81182  /tmp/p.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/p.patch
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add -A
+          git rm -q .github/workflows/apply-point2.yml
+          git commit -m "Neustart-Wartezeit im QEMU-Test absichern, Diagnose-Dateien entfernen"
+          git push
