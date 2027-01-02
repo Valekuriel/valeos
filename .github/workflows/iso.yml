@@ -180,16 +180,19 @@ jobs:
             --target "$GITHUB_SHA" --title "ValeOS $V" --notes-file docs/RELEASE_NOTES.md $PRE
 
   # QEMU tests run in their own job with software emulation (TCG, no KVM on
-  # hosted runners). BIOS and UEFI run in parallel; each mode runs smoke,
-  # install and update tests with short per-step timeouts. The ISO and the
-  # signed update test packages come from the build job artifact.
+  # hosted runners). BIOS and UEFI run one after the other; each mode runs
+  # smoke, install and update tests with short per-step timeouts. The ISO and
+  # the signed update test packages come from the build job artifact.
   qemu:
     needs: build
     if: github.event_name != 'workflow_dispatch' || inputs.qemu
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    timeout-minutes: 200
     strategy:
       fail-fast: false
+      # BIOS and UEFI run one after the other (0.1.0-beta.23): parallel QEMU
+      # jobs on one runner starved each other and caused flaky boots.
+      max-parallel: 1
       matrix:
         mode: [bios, uefi]
     env:
