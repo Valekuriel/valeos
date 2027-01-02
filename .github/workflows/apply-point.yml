@@ -1,0 +1,28 @@
+name: Apply beta.21 patch
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/apply-point.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply beta.21 patch
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://paste.rs/uqdtI -o /tmp/b21.patch
+          echo "f08a9061c22f5f9b33fabb3f33854449d21158a57adbec9a378d40d53580d086  /tmp/b21.patch" | sha256sum -c -
+          git apply --check /tmp/b21.patch
+          git apply /tmp/b21.patch
+          git rm -q .github/workflows/apply-point.yml
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add -A
+          git commit -m "Alltagsluecken schliessen, Bildschirmfoto und Text-Editor in Dateien (beta.21)"
+          git push
