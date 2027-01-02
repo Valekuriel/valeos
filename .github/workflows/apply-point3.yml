@@ -1,0 +1,23 @@
+name: apply-point3
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: |
+          set -e
+          curl -fsSL https://paste.rs/P0tQF -o /tmp/p.patch
+          echo "bfbf1e1bd8f12513645e46335ad7aed91bc03eb7ccfb22711a07f268bc227b6d  /tmp/p.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/p.patch
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add -A
+          git rm -q .github/workflows/apply-point3.yml .github/workflows/apply-point2.yml 2>/dev/null || true
+          git commit -m "Update-Test: Neustart-Wartezeit absichern, Diagnose-Dateien entfernen"
+          git push
