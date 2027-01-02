@@ -1,0 +1,34 @@
+name: Get QEMU logs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  getlog:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and store job logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126505/logs -o /tmp/bios.log
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Valekuriel/valeos/actions/jobs/165023126493/logs -o /tmp/uefi.log
+          {
+            echo "=== BIOS filter ==="
+            grep -aE "FAIL|NOT LOGGED|NOT OPENED|TIMEOUT|die |case |^case|OK$|missing|not |did not|timeout|error|Error" /tmp/bios.log | tail -120 || true
+            echo "=== BIOS last 100 ==="
+            tail -100 /tmp/bios.log || true
+            echo "=== UEFI filter ==="
+            grep -aE "FAIL|NOT LOGGED|NOT OPENED|TIMEOUT|die |case |OK$|missing|not |did not|timeout|error|Error" /tmp/uefi.log | tail -120 || true
+            echo "=== UEFI last 100 ==="
+            tail -100 /tmp/uefi.log || true
+          } > qemu-fail-log.txt
+          wc -c qemu-fail-log.txt
+          git config user.name Valekuriel
+          git config user.email valekuriel@users.noreply.github.com
+          git add qemu-fail-log.txt
+          git commit -m "QEMU-Fehlerlog ablegen"
+          git push
