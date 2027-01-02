@@ -20,16 +20,16 @@ jobs:
           import re, base64
           for mode in ('bios', 'uefi'):
               s = open('/tmp/%s.log' % mode, errors='ignore').read()
-              for name in ('scan.png', '12-result.png'):
-                  pat = r'=== BASE64:out/qemu-updates-%s/%s ===\s*\n([A-Za-z0-9+/=]+)' % (mode, re.escape(name))
-                  ms = re.findall(pat, s)
-                  print(mode, name, 'occurrences', len(ms))
-                  if ms:
-                      open('qemu-log-%s-%s' % (mode, name), 'wb').write(base64.b64decode(ms[-1]))
+              pat = r'=== BASE64:out/qemu-updates-%s/scan\.png ===[^\n]*\n[^\n]*?([A-Za-z0-9+/=]{200,})' % mode
+              ms = re.findall(pat, s)
+              print(mode, 'occurrences', len(ms), [len(x) for x in ms])
+              if ms:
+                  open('qemu-log-%s-scan.png' % mode, 'wb').write(base64.b64decode(ms[-1]))
           PY
-          ls -la qemu-log-* || true
+          ls -la qemu-log-*
+          file qemu-log-* || true
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git add qemu-log-*
-          git commit -m "QEMU-Scans aus dem Fehlerlog ablegen"
+          git commit -m "QEMU-Scans erneut ablegen"
           git push
