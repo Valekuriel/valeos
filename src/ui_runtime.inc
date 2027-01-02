@@ -52,6 +52,8 @@ static char key_to_char(uint32_t code, int shift) {
     else if (code >= KEY_1 && code <= KEY_0) c = shift ? num_shift[code - KEY_1] : num[code - KEY_1];
     else if (code == KEY_SPACE) c = ' ';
     else if (code == KEY_MINUS) c = shift ? '_' : '-';
+    else if (code == KEY_EQUAL) c = shift ? '+' : '=';
+    else if (code == KEY_KPPLUS) c = '+';
     else if (code == KEY_DOT) c = '.';
     else if (code == KEY_SLASH) c = '/';
     else if (code == KEY_COMMA) c = ',';
@@ -74,6 +76,52 @@ static void keyboard_apply_text(void) {
     else files_search_typed(kb_focus);
 }
 
+/* Byte limit of the focused text field (0.1.0-beta.22, shared by typing and
+ * pasting). Names may be up to 99 bytes; passwords are checked where they are
+ * used. The note text takes up to a whole note and the title a note name; the
+ * Files editor takes the viewer limit. */
+static size_t kb_field_limit(lv_obj_t *o) {
+    if (o == notes_ta_body) return UI_NOTE_BUF - 1;
+    if (o == notes_ta_title) return UI_NOTE_NAME_MAX - 1;
+    if (o == flw[0].edit_ta || o == flw[1].edit_ta) return FL_VIEW_MAX;
+    return 99;
+}
+
+/* Ctrl+C / Ctrl+X / Ctrl+V on the focused text field (0.1.0-beta.22).
+ * Password fields are skipped so a secret never lands in the clipboard. */
+static void text_clip_key(uint32_t code) {
+    if (!kb_focus || !lv_obj_is_valid(kb_focus)) return;
+    if (lv_obj_check_type(kb_focus, &lv_textarea_class) && lv_textarea_get_password_mode(kb_focus))
+        return;
+    const char *cur = lv_textarea_get_text(kb_focus);
+    if (!cur) cur = "";
+    if (code == KEY_C || code == KEY_X) {
+        if (!cur[0]) return;
+        text_clip_set(cur);
+        if (code == KEY_X) {
+            lv_textarea_set_text(kb_focus, "");
+            fprintf(stderr, "valeos: clip cut len=%zu\n", text_clip_len);
+            fflush(stderr);
+            keyboard_apply_text();
+        }
+    } else if (code == KEY_V) {
+        if (!text_clip_len) return;
+        size_t limit = kb_field_limit(kb_focus);
+        size_t n = strlen(cur);
+        if (n >= limit) return;
+        size_t fit = ui_text_fit(text_clip, limit - n);
+        if (fit == 0) return;
+        char tmp[UI_CLIP_MAX + 1];
+        memcpy(tmp, text_clip, fit);
+        tmp[fit] = 0;
+        lv_textarea_set_cursor_pos(kb_focus, LV_TEXTAREA_CURSOR_LAST);
+        lv_textarea_add_text(kb_focus, tmp);
+        fprintf(stderr, "valeos: clip paste len=%zu\n", fit);
+        fflush(stderr);
+        keyboard_apply_text();
+    }
+}
+
 static void keyboard_key(uint32_t code, int shift) {
     if (code == KEY_LEFTSHIFT || code == KEY_RIGHTSHIFT) {
         shift_down = shift ? 1 : 0;
@@ -83,6 +131,10 @@ static void keyboard_key(uint32_t code, int shift) {
     /* An open context menu takes no typing (0.1.0-beta.9): letters must not
      * change the start search query behind the popup. */
     if (context_is_open) return;
+    if (ctrl_down && (code == KEY_C || code == KEY_X || code == KEY_V)) {
+        text_clip_key(code);
+        return;
+    }
     if (code == KEY_BACKSPACE) {
         /* Delete the last character in place (0.1.0-beta.14): lv_textarea_del_char
          * removes one whole UTF-8 character and sends one VALUE_CHANGED.
@@ -119,11 +171,7 @@ static void keyboard_key(uint32_t code, int shift) {
     else { enc[0] = (char)(0xC0 | (uc >> 6)); enc[1] = (char)(0x80 | (uc & 0x3F)); enc[2] = 0; el = 2; }
     const char *cur = lv_textarea_get_text(kb_focus);
     size_t n = cur ? strlen(cur) : 0;
-    /* Names may be up to 99 bytes; passwords are checked where they are used.
-     * The note text takes up to a whole note and the title a note name. */
-    size_t limit = 99;
-    if (kb_focus == notes_ta_body) limit = UI_NOTE_BUF - 1;
-    else if (kb_focus == notes_ta_title) limit = UI_NOTE_NAME_MAX - 1;
+    size_t limit = kb_field_limit(kb_focus);
     if (n + el <= limit) {
         lv_textarea_set_cursor_pos(kb_focus, LV_TEXTAREA_CURSOR_LAST);
         lv_textarea_add_text(kb_focus, enc);

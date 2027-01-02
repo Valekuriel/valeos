@@ -32,6 +32,18 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
   solches Geraet vorhanden, die QEMU-TCG-Referenz ist in `docs/TESTING.md`
   dokumentiert und klar als Ersatzmessung benannt.
 
+## Runde beta.22 (Rechnen und Zwischenablage)
+
+- [x] Rechnen in der Start-Suche: `12*7`, Klammern, `^`, Komma/Punkt und `%`
+  als erste bernsteinfarbene Zeile; Enter/Klick kopiert das Ergebnis, das
+  Startmenue bleibt offen, Trefferzahl ohne Rechenzeile.
+- [x] Text-Zwischenablage Strg+C/Strg+X/Strg+V in allen Textfeldern (ausser
+  Passwortfeldern), Feldgrenzen und UTF-8 sauber, gemeinsam mit `Pfad
+  kopieren` in Dateien und dem Rechenergebnis.
+- [x] Tests: `tests/test_ui_logic_074.inc`, Maus-Harness Modus 13,
+  Host- und QEMU-Tests (BIOS/UEFI) gruen.
+- [ ] Offen bleibt unveraendert nur die Messung auf echter Alt-Hardware.
+
 ## Runde beta.21 (Alltag und Bedienung)
 
 - [x] Luecken im Alltag geschlossen: Update-Pruefung ab Werk an (nur Pruefung,
@@ -49,4 +61,4 @@ Der Plan wurde am 27.12.2026 freigegeben. Kernpunkte: Linux-LTS mit Treibern/Fir
 ## Versionen
 
 0.0.37 (Altstand) -> 0.0.38 (Geruest) -> 0.0.39 (Dienst) -> 0.1.0 (Oberflaeche, Build, ISO). Weitere Stuecke jeweils +1.
-Aktuell: 0.1.0-beta.21 (Alltagsluecken geschlossen, Bildschirmfoto und Text-Editor in Dateien; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).
+Aktuell: 0.1.0-beta.22 (Rechnen in der Start-Suche und Text-Zwischenablage; offen nur echte Alt-Hardware-Messung, siehe `docs/WINDOWS11.md` und `docs/TESTING.md`).

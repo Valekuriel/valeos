@@ -2,6 +2,7 @@
 #include "ui_logic.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1871,4 +1872,235 @@ int ui_note_status_text(int words, int chars, int state, char *out, size_t out_s
     snprintf(out, out_size, "%d %s · %d %s · %s", words, words == 1 ? "Wort" : "Wörter",
              chars, chars == 1 ? "Zeichen" : "Zeichen", st);
     return (int)strlen(out);
+}
+
+/* ---------- 0.1.0-beta.22: calculator in the start search ---------- */
+
+typedef struct {
+    const char *p;
+    int op;     /* at least one binary operator or percent seen */
+    int depth;  /* parenthesis depth, capped at 16 */
+    int bad;    /* syntax or range error */
+} UiCalc;
+
+static void calc_ws(UiCalc *c) {
+    while (*c->p == ' ' || *c->p == '\t') c->p++;
+}
+
+static double calc_expr(UiCalc *c);
+
+static double calc_num(UiCalc *c) {
+    calc_ws(c);
+    int any = 0, frac = 0;
+    double v = 0, scale = 1;
+    while (isdigit((unsigned char)*c->p)) {
+        any = 1;
+        if (!frac) {
+            v = v * 10 + (*c->p - '0');
+            if (v > 1e13) { c->bad = 1; return 0; }
+        } else {
+            scale /= 10;
+            v += (*c->p - '0') * scale;
+        }
+        c->p++;
+    }
+    if (*c->p == '.' || *c->p == ',') {
+        c->p++;
+        frac = 1;
+        int fa = 0;
+        while (isdigit((unsigned char)*c->p)) {
+            fa = 1;
+            scale /= 10;
+            v += (*c->p - '0') * scale;
+            c->p++;
+        }
+        if (!fa) { c->bad = 1; return 0; }
+        any = 1;
+    }
+    if (!any) { c->bad = 1; return 0; }
+    return v;
+}
+
+static double calc_abs(double v) { return v < 0 ? -v : v; }
+
+/* Integer powers only, so the shell does not need libm. Exponents beyond
+ * +/-100 or results at or above 1e12 are range errors. */
+static double calc_pow(UiCalc *c, double base, double ex) {
+    if (ex != (double)(long long)ex) { c->bad = 1; return 0; }
+    long long e = (long long)ex;
+    int neg = e < 0;
+    if (neg) e = -e;
+    if (e > 100) { c->bad = 1; return 0; }
+    double r = 1;
+    for (long long i = 0; i < e; i++) {
+        r *= base;
+        if (!isfinite(r) || calc_abs(r) >= 1e12) { c->bad = 1; return 0; }
+    }
+    if (neg) {
+        if (calc_abs(r) < 1e-12) { c->bad = 1; return 0; }
+        r = 1.0 / r;
+        if (calc_abs(r) >= 1e12) { c->bad = 1; return 0; }
+    }
+    return r;
+}
+
+static double calc_primary(UiCalc *c) {
+    calc_ws(c);
+    double v;
+    if (*c->p == '(') {
+        if (++c->depth > 16) { c->bad = 1; return 0; }
+        c->p++;
+        v = calc_expr(c);
+        calc_ws(c);
+        if (c->bad) return 0;
+        if (*c->p != ')') { c->bad = 1; return 0; }
+        c->p++;
+        c->depth--;
+    } else {
+        v = calc_num(c);
+    }
+    if (c->bad) return 0;
+    calc_ws(c);
+    while (*c->p == '%') {
+        v /= 100.0;
+        c->op = 1;
+        c->p++;
+        calc_ws(c);
+    }
+    return v;
+}
+
+static double calc_unary(UiCalc *c);
+
+static double calc_power(UiCalc *c) {
+    double base = calc_primary(c);
+    if (c->bad) return 0;
+    calc_ws(c);
+    if (*c->p != '^') return base;
+    c->p++;
+    c->op = 1;
+    double ex = calc_unary(c);
+    if (c->bad) return 0;
+    return calc_pow(c, base, ex);
+}
+
+static double calc_unary(UiCalc *c) {
+    calc_ws(c);
+    if (*c->p == '-') { c->p++; return -calc_unary(c); }
+    if (*c->p == '+') { c->p++; return calc_unary(c); }
+    return calc_power(c);
+}
+
+static double calc_term(UiCalc *c) {
+    double v = calc_unary(c);
+    if (c->bad) return 0;
+    for (;;) {
+        calc_ws(c);
+        char op = *c->p;
+        if (op != '*' && op != '/') break;
+        c->p++;
+        c->op = 1;
+        double r = calc_unary(c);
+        if (c->bad) return 0;
+        if (op == '/') {
+            if (calc_abs(r) < 1e-12) { c->bad = 1; return 0; }
+            v /= r;
+        } else {
+            v *= r;
+        }
+        if (!isfinite(v) || calc_abs(v) >= 1e12) { c->bad = 1; return 0; }
+    }
+    return v;
+}
+
+static double calc_expr(UiCalc *c) {
+    double v = calc_term(c);
+    if (c->bad) return 0;
+    for (;;) {
+        calc_ws(c);
+        char op = *c->p;
+        if (op != '+' && op != '-') break;
+        c->p++;
+        c->op = 1;
+        double r = calc_term(c);
+        if (c->bad) return 0;
+        v = (op == '+') ? v + r : v - r;
+        if (!isfinite(v) || calc_abs(v) >= 1e12) { c->bad = 1; return 0; }
+    }
+    return v;
+}
+
+int ui_calc_eval(const char *expr, int comma, char *out, size_t outn) {
+    if (out && outn) out[0] = 0;
+    if (!expr || !out || outn < 2) return 0;
+    UiCalc c = { expr, 0, 0, 0 };
+    calc_ws(&c);
+    if (*c.p == '=') { c.p++; calc_ws(&c); }
+    size_t len = strlen(c.p);
+    if (len == 0 || len > 63) return 0;
+    double v = calc_expr(&c);
+    calc_ws(&c);
+    if (*c.p == '=') { c.p++; calc_ws(&c); }
+    if (c.bad || *c.p || !c.op || !isfinite(v) || calc_abs(v) >= 1e12) return 0;
+    if (calc_abs(v) < 5e-7) v = 0.0;
+    char buf[64];
+    if (calc_abs(v - (double)(long long)v) < 1e-9) {
+        snprintf(buf, sizeof(buf), "%lld", (long long)v);
+    } else {
+        snprintf(buf, sizeof(buf), "%.6f", v);
+        char *dot = strchr(buf, '.');
+        if (dot) {
+            char *e = buf + strlen(buf) - 1;
+            while (e > dot && *e == '0') *e-- = 0;
+            if (e == dot) *e = 0;
+            if (comma) { dot = strchr(buf, '.'); if (dot) *dot = ','; }
+        }
+    }
+    if (strlen(buf) >= outn) return 0;
+    strcpy(out, buf);
+    return 1;
+}
+
+/* ---------- 0.1.0-beta.22: text clipboard helpers ---------- */
+
+/* Length of the valid UTF-8 prefix of s[0..n) when the sequence was cut at
+ * byte n: an incomplete trailing character (lead plus missing continuation
+ * bytes) is dropped. */
+static size_t utf8_trim_prefix(const char *s, size_t n) {
+    size_t i = n;
+    while (i > 0 && ((unsigned char)s[i - 1] & 0xC0) == 0x80) i--;
+    if (i == 0) return n;
+    unsigned char lead = (unsigned char)s[i - 1];
+    size_t need = 1;
+    if ((lead & 0xE0) == 0xC0) need = 2;
+    else if ((lead & 0xF0) == 0xE0) need = 3;
+    else if ((lead & 0xF8) == 0xF0) need = 4;
+    size_t have = n - (i - 1);
+    return have < need ? i - 1 : n;
+}
+
+size_t ui_clip_take(char *clip, size_t cap, const char *text) {
+    if (!clip || cap == 0) return 0;
+    clip[0] = 0;
+    if (!text) return 0;
+    size_t n = 0;
+    int cut = 0;
+    for (const char *s = text; *s; s++) {
+        char ch = *s;
+        if (ch == '\r') continue;
+        if (ch == '\n' || ch == '\t') ch = ' ';
+        if (n + 1 >= cap) { cut = 1; break; }
+        clip[n++] = ch;
+    }
+    if (cut) n = utf8_trim_prefix(clip, n);
+    clip[n] = 0;
+    return n;
+}
+
+size_t ui_text_fit(const char *add, size_t room) {
+    if (!add || room == 0) return 0;
+    size_t len = strlen(add);
+    size_t n = len > room ? room : len;
+    if (n < len) n = utf8_trim_prefix(add, n);
+    return n;
 }

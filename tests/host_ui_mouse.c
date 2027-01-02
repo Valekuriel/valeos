@@ -7,3 +7,4 @@
 #include "host_ui_mouse_parts/part_06.inc"
 #include "host_ui_mouse_parts/part_07.inc"
 #include "host_ui_mouse_parts/part_08.inc"
+#include "host_ui_mouse_parts/part_09.inc"

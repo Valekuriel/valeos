@@ -1,10 +1,10 @@
 # ValeOS gegen die Windows-11-Kritikpunkte
 
-Stand: 0.1.0-beta.21 (Release-Stand nach der Runde). Alle 16 Punkte sind
+Stand: 0.1.0-beta.22 (Release-Stand nach der Runde). Alle 16 Punkte sind
 erfuellt; offen bleibt nur die Messung auf echter Alt-Hardware (QEMU-Referenz
 in `docs/TESTING.md`).
 
-| # | Punkt | Status beta.21 | Umsetzung |
+| # | Punkt | Status beta.22 | Umsetzung |
 |---|-------|----------------|---------------------------|
 | 1 | Kein Konto-Zwang, kein Online-Zwang | Erfuellt | Kein Microsoft-Konto und kein Online-Login; die Oberflaeche braucht kein Internet. Neu: Anmeldepasswort im Installer optional (leer = kein Login), Login ohne Passwort mit Enter, Passwort in den Einstellungen entfernbar. |
 | 2 | Keine Werbung, keine Empfehlungen | Erfuellt | Keine Werbung, keine Empfehlungen, keine Vorschlaege in Start, Suche, Sperrbildschirm oder Einstellungen. App-Store-Platzhaltertext bereinigt. |
@@ -14,7 +14,7 @@ in `docs/TESTING.md`).
 | 6 | Niedrige Hardware-Anforderungen | Erfuellt | QEMU-Referenz laeuft mit 2 GB RAM und 20-GB-Platte unter TCG: Boot 38,2 s bis zur Shell, 1,72 GiB RAM im Leerlauf frei, Taskleiste 8 ms (`docs/TESTING.md`, Lauf 53020451514). Rootfs schlank, Mindestgroesse 8 GiB. Kein echtes Altgeraet im Projekt vorhanden; der offene Rest ist die Messung auf echter Alt-Hardware. |
 | 7 | Taskleiste frei | Erfuellt | Position (oben/unten) und Groesse (klein/mittel/gross) sind in den Einstellungen, ohne Registry. Neu: Schalter fuer Start, Status, Glocke und Uhr sowie Auto-Ausblenden mit Einstiegskante. |
 | 8 | Startmenue mit eigener Anordnung | Erfuellt | Neu: Anpassen-Modus im Startmenue (Hoch/Runter, Anheften/Ausblenden, Standard), gespeichert in `/etc/valeos/start.conf`. |
-| 9 | Schnelle, werbefreie Suche | Erfuellt | Start-Suche findet Programme, Einstellungen und seit beta.19 Dateien im Home-Bereich, ohne Werbung, per Tastatur bedienbar; Dateitreffer oeffnen direkt im Dateien-Fenster. |
+| 9 | Schnelle, werbefreie Suche | Erfuellt | Start-Suche findet Programme, Einstellungen und seit beta.19 Dateien im Home-Bereich, ohne Werbung, per Tastatur bedienbar; Dateitreffer oeffnen direkt im Dateien-Fenster. Neu: Rechnen direkt in der Suche (`12*7`, Enter kopiert das Ergebnis); Strg+C/X/V als Text-Zwischenablage in allen Feldern ausser Passwortfeldern. |
 | 10 | Keine versteckten Einstellungen | Erfuellt | Alle Einstellungen in neun Klartext-Reitern, keine alte Systemsteuerung. Neu: Suchfeld in den Einstellungen findet Reiter und Schalter im Klartext und springt direkt dorthin. |
 | 11 | Kontextmenues flach und vollstaendig | Erfuellt | Kontextmenues sind flache Aktionslisten ohne Untermenue und ohne "Weitere Optionen anzeigen". |
 | 12 | Datei-Explorer: Tabs, Adressleiste, Rechte/Besitzer | Erfuellt | Echte Adressleiste mit Pfad-Eingabe, Zurueck/Vorwaerts, "Pfad kopieren", bis zu vier Tabs pro Dateifenster (Neu, Wechseln, Schliessen, eigener Verlauf) sowie Rechte- und Besitzer-Spalte. Dialog "Rechte" aendert chmod (oktal) und chown (Benutzer/Gruppe, Name oder ID) mit klarer Fehlermeldung. |
@@ -22,6 +22,15 @@ in `docs/TESTING.md`).
 | 14 | Update-Rueckgaengig sichtbar und einfach | Erfuellt | System-Rollback auf den vorherigen Boot-Slot ist im Updates-Fenster als Knopf sichtbar. Neu: Bei jedem App-Update (`vapp`/`.vpkg`) sichert der Store die vorherige Version; in der Liste "Installiert" erscheint "Auf vorherige Version zurueck" und stellt die alte Programmversion wieder her, waehrend Nutzerdaten unter `/home` und eigene Dateien im App-Ordner erhalten bleiben. |
 | 15 | Komplett offline faehig | Erfuellt | Installation und lokaler Store funktionieren offline. Neu: Im Updates-Fenster gibt es die lokale Update-Quelle fuer `.vpkg`-Dateien aus einem Ordner oder USB-Stick ("Ordner scannen", "USB-Stick") ohne Netzwerk; Signaturpruefung und Installation erfolgen erst auf Klick. |
 | 16 | System- und mitgelieferte Apps deinstallierbar | Erfuellt | Store-Programme werden restlos entfernt (Dateien, Zustand, Icon). Neu: Jede der elf mitgelieferten Shell-Apps laesst sich im Startmenue unter "Anpassen" einzeln entfernen ("Entfernen") und mit "Wiederherstellen" zurueckholen; entfernte Apps verschwinden aus Start, Suche und Zuletzt-Benutzt, die Shell und die Wiederherstellungsliste bleiben immer bedienbar. Zustand in `/etc/valeos/start.conf`. |
+
+## In dieser Runde umgesetzt (0.1.0-beta.22)
+
+- Rechnen in der Start-Suche: Ausdruck mit `+ - * / ^ %`, Klammern und
+  Dezimalkomma erscheint als erste Zeile; Enter oder Klick kopiert das
+  Ergebnis (Toast), das Startmenue bleibt offen.
+- Text-Zwischenablage Strg+C/Strg+X/Strg+V in allen Textfeldern ausser
+  Passwortfeldern, inklusive `Pfad kopieren` in Dateien und Rechenergebnis.
+- Tests: `tests/test_ui_logic_074.inc`, Maus-Harness Modus 13, QEMU BIOS/UEFI.
 
 ## In dieser Runde umgesetzt (0.1.0-beta.21)
 

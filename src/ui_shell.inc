@@ -391,6 +391,8 @@ static void help_page(lv_obj_t *c) {
                "  Super                         Startmenü öffnen und schließen\n"
                "  Pfeiltasten, Enter           Kacheln im Startmenü wählen und öffnen\n"
                "  Tippen im Startmenü           Suche nach Programmen und Einstellungen;  Enter startet den ersten Treffer\n"
+               "  Rechnen im Startmenü          z. B. 12*7 oder (2+3)^2;  Enter kopiert das Ergebnis in die Zwischenablage\n"
+               "  Strg+C / Strg+X / Strg+V      Text kopieren / ausschneiden / einfügen (nicht in Passwortfeldern)\n"
                "  Strg+S / Strg+N               Notizen speichern / neue Notiz (im Notizen-Fenster)\n"
                "  Super + Pfeil links/rechts    Fenster links/rechts andocken\n"
                "  Super + Pfeil oben/unten      Maximieren / Minimieren\n"

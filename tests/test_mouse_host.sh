@@ -194,3 +194,13 @@ VALEOS_NET_SCRIPT="$ROOT/tests/fake_network.sh" VALEOS_FAKE_NET_DIR=/tmp/pf/net 
   timeout 120 ./out/host_ui_mouse 12
 rm -f /tmp/valeos-settings.conf /tmp/pf/start2.conf /tmp/pf/login2.conf
 rm -rf /tmp/pf/shots /tmp/pf/net
+
+# Mode 13 (0.1.0-beta.22): calculator in the start search, text clipboard
+# (Ctrl+C/X/V, password fields skipped, Files path copy).
+rm -f /tmp/valeos-settings.conf /tmp/pf/start3.conf /tmp/pf/login3.conf
+VALEOS_START_CONFIG=/tmp/pf/start3.conf \
+VALEOS_LOGIN_CONF=/tmp/pf/login3.conf \
+VALEOS_FILES_HOME=/tmp/pf/files \
+VALEOS_NOTES_DIR=/tmp/pf/notizen \
+  timeout 90 ./out/host_ui_mouse 13
+rm -f /tmp/valeos-settings.conf /tmp/pf/start3.conf /tmp/pf/login3.conf

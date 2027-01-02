@@ -139,6 +139,20 @@ static lv_obj_t *kb_focus;
 static int shift_down = 0;
 static int ctrl_down = 0;
 
+/* Text clipboard (0.1.0-beta.22): one line of RAM, filled by Ctrl+C/Ctrl+X,
+ * the Files path button and the start search calculator. */
+static char text_clip[UI_CLIP_MAX] = "";
+static size_t text_clip_len = 0;
+static void text_clip_set(const char *s) {
+    text_clip_len = ui_clip_take(text_clip, sizeof(text_clip), s);
+    fprintf(stderr, "valeos: clip set len=%zu\n", text_clip_len);
+    fflush(stderr);
+}
+
+/* Result of the start search calculator, kept while the menu is open. */
+static char start_calc_result[40] = "";
+static int start_calc_show = 0;
+
 /* Desktop widgets (on the top layer, above all windows). */
 static lv_obj_t *topbar, *taskbar, *start_menu;
 static lv_obj_t *top_title_lbl;
@@ -210,7 +224,7 @@ static const StartItem start_items[] = {
 };
 #define START_ITEM_COUNT ((int)(sizeof(start_items) / sizeof(start_items[0])))
 #define START_FILE_MAX 12
-#define START_RESULT_MAX (START_ITEM_COUNT + START_FILE_MAX)
+#define START_RESULT_MAX (START_ITEM_COUNT + START_FILE_MAX + 1)
 static UiSearchItem start_search_items[START_ITEM_COUNT];
 
 static lv_obj_t *start_tiles[APP_COUNT];

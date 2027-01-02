@@ -264,7 +264,22 @@ static void start_open_file_path(const char *path) {
     render_window(wid);
 }
 
+/* Sentinel row for the start search calculator (0.1.0-beta.22). */
+#define START_CALC_ITEM (-2)
+
 static void start_activate_item(int idx) {
+    if (idx == START_CALC_ITEM) {
+        if (!start_calc_result[0]) return;
+        text_clip_set(start_calc_result);
+        char msg[160];
+        snprintf(msg, sizeof(msg),
+                 L("Ergebnis %s kopiert – mit Strg+V einfügen.",
+                   "Result %s copied – paste with Ctrl+V."), start_calc_result);
+        toast_show(msg, 1);
+        fprintf(stderr, "valeos: calc copy result=%s\n", start_calc_result);
+        fflush(stderr);
+        return;
+    }
     if (idx >= START_ITEM_COUNT) {
         int j = idx - START_ITEM_COUNT;
         start_menu_set_open(0);
@@ -344,24 +359,50 @@ static void start_layout_tiles(void) {
         start_file_n = 0;
         int scanned = 0;
         start_scan_files(files_home(), files_home(), q, 0, &scanned);
+        /* Calculator (0.1.0-beta.22): an expression like 12*7 becomes the
+         * first row; Enter or a click copies the result. */
+        start_calc_show = 0;
+        start_calc_result[0] = 0;
+        if (q && q[0] &&
+            ui_calc_eval(q, settings.lang != 0, start_calc_result, sizeof(start_calc_result)))
+            start_calc_show = 1;
+        int row_off = start_calc_show ? 1 : 0;
         int total = n + start_file_n;
-        start_visible_n = total;
-        for (int i = 0; i < n; i++) start_visible[i] = idx[i];
-        for (int j = 0; j < start_file_n; j++) start_visible[n + j] = START_ITEM_COUNT + j;
-        if (total == 0) {
+        start_visible_n = total + row_off;
+        if (start_calc_show) start_visible[0] = START_CALC_ITEM;
+        for (int i = 0; i < n; i++) start_visible[row_off + i] = idx[i];
+        for (int j = 0; j < start_file_n; j++) start_visible[row_off + n + j] = START_ITEM_COUNT + j;
+        if (total == 0 && !start_calc_show) {
             make_label(start_results, L("Keine Programme, Dateien oder Einstellungen gefunden.",
                                          "No programs, files or settings found."),
                        24, 12, START_W - 48, 0, C_MUTED, &valeos_font_16);
-        } else {
+        } else if (total > 0) {
             /* Flat hit counter above the result list (0.1.0-beta.9). */
             char cnt[48];
             snprintf(cnt, sizeof(cnt), "%d %s", total, L("Treffer", "hits"));
             make_label(start_results, cnt, 24, 2, START_W - 48, 0, C_MUTED, &valeos_font_14);
         }
+        if (start_calc_show) {
+            lv_obj_t *b = lv_btn_create(start_results);
+            lv_obj_set_pos(b, 24, 30);
+            lv_obj_set_size(b, START_W - 48, 60);
+            style_button(b, C_PANEL, C_AMBER, C_HOVER);
+            lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
+            lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+            char res[64];
+            snprintf(res, sizeof(res), "= %s", start_calc_result);
+            make_label(b, res, 20, 6, START_W - 88, 0, C_AMBER, &valeos_font_24);
+            make_label(b, L("Rechnen · Enter kopiert das Ergebnis",
+                             "Calculator · Enter copies the result"),
+                       20, 36, START_W - 88, 0, C_MUTED, &valeos_font_14);
+            lv_obj_add_event_cb(b, start_result_cb, LV_EVENT_CLICKED, (void *)(intptr_t)START_CALC_ITEM);
+            start_result_rows[0] = b;
+        }
         for (int i = 0; i < n; i++) {
             const StartItem *it = &start_items[idx[i]];
+            int row = row_off + i;
             lv_obj_t *b = lv_btn_create(start_results);
-            lv_obj_set_pos(b, 24, 30 + i * 68);
+            lv_obj_set_pos(b, 24, 30 + row * 68);
             lv_obj_set_size(b, START_W - 48, 60);
             style_button(b, C_BG, C_LINE, C_HOVER);
             lv_obj_set_style_border_color(b, lv_color_hex(C_AMBER), LV_STATE_FOCUSED);
@@ -370,10 +411,10 @@ static void start_layout_tiles(void) {
             make_label(b, it->name, 52, 8, START_W - 120, 0, C_TEXT, &valeos_font_20);
             make_label(b, it->sub, 52, 34, START_W - 120, 0, C_MUTED, &valeos_font_14);
             lv_obj_add_event_cb(b, start_result_cb, LV_EVENT_CLICKED, (void *)(intptr_t)idx[i]);
-            start_result_rows[i] = b;
+            start_result_rows[row] = b;
         }
         for (int j = 0; j < start_file_n; j++) {
-            int row = n + j;
+            int row = row_off + n + j;
             lv_obj_t *b = lv_btn_create(start_results);
             lv_obj_set_pos(b, 24, 30 + row * 68);
             lv_obj_set_size(b, START_W - 48, 60);
@@ -686,7 +727,7 @@ static void start_activate_first(void) {
     if (start_searching()) {
         int item = start_sel >= 0 && start_sel < start_visible_n ? start_visible[start_sel]
                                                                  : (start_visible_n > 0 ? start_visible[0] : -1);
-        if (item >= 0) start_activate_item(item);
+        if (item >= 0 || item == START_CALC_ITEM) start_activate_item(item);
         return;
     }
     int app = start_selected_app();
@@ -822,7 +863,7 @@ static void build_start_menu(void) {
     lv_obj_set_style_border_width(search_ta, 2, LV_STATE_FOCUSED);
     lv_textarea_set_one_line(search_ta, true);
     lv_textarea_set_max_length(search_ta, 32);
-    lv_textarea_set_placeholder_text(search_ta, L("Programme, Dateien, Einstellungen suchen", "Search programs, files, settings"));
+    lv_textarea_set_placeholder_text(search_ta, L("Suchen oder rechnen · z. B. 12*7", "Search or calculate · e.g. 12*7"));
     lv_obj_set_style_text_color(search_ta, lv_color_hex(C_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
     lv_obj_add_event_cb(search_ta, start_menu_consume_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(search_ta, search_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);

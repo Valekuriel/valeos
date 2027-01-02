@@ -1,3 +1,41 @@
+# ValeOS 0.1.0-beta.22
+
+Zweiundzwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release.
+Es enthaelt die ISO fuer Neuinstallationen sowie fuenf signierte
+Update-Pakete fuer bestehende Systeme:
+
+- `valeos-0.1.0-beta.22-amd64.iso` und `.sha256` (Neuinstallation)
+- `valeos-0.1.0-beta.22-security.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.22-performance.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.22-qol.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.22-driver.vpkg`, `.sha256` und `.sig`
+- `valeos-0.1.0-beta.22-system.vpkg`, `.sha256` und `.sig`
+- `TESTING.md`
+
+## Neu in 0.1.0-beta.22
+
+- **Rechnen in der Start-Suche:** Ein Ausdruck wie `12*7`, `(2+3)^2`,
+  `1,5+2,25` oder `200*10%` erscheint als erste, bernsteinfarbene Zeile
+  (`= 84`) in der Start-Suche. Enter oder Klick kopiert das Ergebnis in die
+  Zwischenablage und meldet es als Toast; das Startmenue bleibt offen, die
+  Trefferzahl zaehlt die Rechenzeile nicht mit. Unterstuetzt werden `+ - * /`,
+  `^`, Klammern, Dezimalkomma und -punkt, Vorzeichen und `%` (geteilt durch
+  100); Division durch null, unvollstaendige Ausdruecke und Ueberlaeufe
+  ergeben keine Rechenzeile. Dezimaltrenner im Ergebnis folgt der Sprache
+  (`3,5` bzw. `3.5`). Reine Logik in `ui_calc_eval()`
+  (`tests/test_ui_logic_074.inc`), Bedienung im Maus-Harness Modus 13.
+- **Text-Zwischenablage (Strg+C / Strg+X / Strg+V):** In jedem fokussierten
+  Textfeld (Start-Suche, Dateien-Suche und Pfadzeile, Text-Editor, Notizen,
+  Einstellungen) kopiert Strg+C den ganzen Inhalt, Strg+X kopiert und leert
+  das Feld, Strg+V haengt den Inhalt hinten an und beachtet die Feldgrenze
+  (99 Bytes, Notiztext, Notiztitel, Editor `FL_VIEW_MAX`) ohne ein UTF-8-
+  Zeichen zu zerschneiden. Passwortfelder werden uebersprungen; `Pfad
+  kopieren` in Dateien und das Rechenergebnis fuellen dieselbe Ablage.
+  Einzeilige Ablage (`ui_clip_take()`, `ui_text_fit()`), Hinweis in `Hilfe`.
+- **Doku und Tests:** `docs/TESTING.md` beschreibt Maus-Modus 13,
+  `docs/WINDOWS11.md` Punkt 9 nennt das Rechnen in der Suche, `README.md`,
+  `docs/PLAN.md` und die Versionsdatei sind auf beta.22 gezogen.
+
 # ValeOS 0.1.0-beta.21
 
 Einundzwanzigster Stand der Beta-Reihe. Dieses Release ist ein Pre-Release.

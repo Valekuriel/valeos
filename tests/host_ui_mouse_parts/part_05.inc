@@ -302,6 +302,7 @@
 static void run10(void);
 static void run11(void);
 static void run12(void);
+static void run13(void);
 static void bench_progress_hook(int done, int total) { (void)done; (void)total; }
 
 static void bench_hook(void) {
@@ -318,6 +319,7 @@ static void bench_hook(void) {
     else if (probe_mode == 10) run10();
     else if (probe_mode == 11) run11();
     else if (probe_mode == 12) run12();
+    else if (probe_mode == 13) run13();
     else run1();
 }
 
@@ -372,7 +374,7 @@ int __wrap_poll(struct pollfd *fds, nfds_t nfds, int timeout) { return __real_po
 int main(int argc, char **argv) {
     if (argc > 1) {
         int m = atoi(argv[1]);
-        if (m >= 2 && m <= 12) probe_mode = m;
+        if (m >= 2 && m <= 13) probe_mode = m;
     }
     return valeos_main(argc, argv);
 }

@@ -453,6 +453,7 @@ static void fl_path_copy_cb(lv_event_t *e) { fl_event_use(e);
     (void)e;
     context_close();
     fl_copy(fl_path_clip, sizeof(fl_path_clip), fl_path);
+    text_clip_set(fl_path);
     char msg[560];
     snprintf(msg, sizeof(msg), "\"%s\" ist in der Zwischenablage.", fl_path);
     fl_say("Pfad kopiert", msg, 0);

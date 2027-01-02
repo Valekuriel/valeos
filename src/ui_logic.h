@@ -729,4 +729,25 @@ int ui_note_words(const char *text);
  * length (0 on bad arguments). */
 int ui_note_status_text(int words, int chars, int state, char *out, size_t out_size);
 
+/* ---------- 0.1.0-beta.22: calculator in the start search, text clipboard ---------- */
+
+#define UI_CLIP_MAX 4096
+
+/* Evaluate a short arithmetic expression for the start search. Accepts
+ * numbers with '.' or ',' as decimal separator, the binary operators + - * /
+ * and ^ (power), postfix % (divide by 100) and parentheses; a leading or
+ * trailing '=' is ignored. `comma` selects ',' as decimal separator in the
+ * result. Returns 1 and writes the formatted result (integers without
+ * decimals, otherwise up to six trimmed decimals) when the input is a valid
+ * expression that uses at least one operator, stays inside (-1e12, 1e12) and
+ * has no division by zero. Returns 0 otherwise (out is cleared). */
+int ui_calc_eval(const char *expr, int comma, char *out, size_t outn);
+/* Copy a text into a single-line clipboard entry: CR is dropped, LF and TAB
+ * become one space, and the text is cut to cap-1 bytes without splitting a
+ * UTF-8 sequence. Returns the stored length; clip is "" for NULL. */
+size_t ui_clip_take(char *clip, size_t cap, const char *text);
+/* Bytes of `add` that fit into `room` bytes without splitting a UTF-8
+ * sequence (0 for NULL or no room). */
+size_t ui_text_fit(const char *add, size_t room);
+
 #endif
