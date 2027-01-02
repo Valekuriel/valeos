@@ -14,8 +14,8 @@ jobs:
           set -euo pipefail
           curl -fsSL https://paste.rs/BUhxi -o /tmp/p1.patch
           echo "4bc19df9dd5ec5cbc4baccd96dc79ba9c5fb7f95066da26ae5ea1b068c1a16e6  /tmp/p1.patch" | sha256sum -c -
-          curl -fsSL https://paste.rs/FPWw7 -o /tmp/p2.patch
-          echo "ba2abbcd9a10ad37aeecbe3da51d3c1e2a2efcf959e480d56a2ad3ebf5b73e36  /tmp/p2.patch" | sha256sum -c -
+          curl -fsSL https://paste.rs/cXRC4 -o /tmp/p2.patch
+          echo "1b52d48d3de91ce7fa081df549e110e269f46228e2e94327a57d2bca8578ca88  /tmp/p2.patch" | sha256sum -c -
           git config user.name Valekuriel
           git config user.email valekuriel@users.noreply.github.com
           git apply --binary /tmp/p1.patch
@@ -24,5 +24,5 @@ jobs:
           git commit -m "Dateien: Neue Datei und Notizen-Suche (beta.23)"
           git apply --binary /tmp/p2.patch
           git add -A
-          git commit -m "Version beta.23 und QEMU BIOS/UEFI nacheinander"
+          git commit -m "Version beta.23 und Doku"
           git push origin HEAD:main
